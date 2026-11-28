@@ -1,0 +1,182 @@
+[
+  {
+    "local_sequence": 0,
+    "source_sequence": 2220,
+    "peaks": [
+      {
+        "x": 442,
+        "y": 286,
+        "score": 0.9999999999999999
+      },
+      {
+        "x": 229,
+        "y": 189,
+        "score": 0.5987827874945485
+      },
+      {
+        "x": 426,
+        "y": 2,
+        "score": 0.5937489448679001
+      },
+      {
+        "x": 226,
+        "y": 49,
+        "score": 0.5920341634321452
+      }
+    ],
+    "best_minus_second": 0.4012172125054514,
+    "passes_min_score": true,
+    "passes_margin": true,
+    "score_at_anchor_xy": 0.9999999999999999
+  },
+  {
+    "local_sequence": 1,
+    "source_sequence": 2221,
+    "peaks": [
+      {
+        "x": 426,
+        "y": 2,
+        "score": 0.592475945516415
+      },
+      {
+        "x": 226,
+        "y": 49,
+        "score": 0.5900631826987313
+      },
+      {
+        "x": 229,
+        "y": 190,
+        "score": 0.5876048940473966
+      },
+      {
+        "x": 263,
+        "y": 68,
+        "score": 0.585893277053579
+      }
+    ],
+    "best_minus_second": 0.0024127628176837668,
+    "passes_min_score": false,
+    "passes_margin": false,
+    "score_at_anchor_xy": 0.4393745148493479
+  },
+  {
+    "local_sequence": 2,
+    "source_sequence": 2222,
+    "peaks": [
+      {
+        "x": 263,
+        "y": 68,
+        "score": 0.5956593441567727
+      },
+      {
+        "x": 426,
+        "y": 3,
+        "score": 0.5909678081171305
+      },
+      {
+        "x": 226,
+        "y": 49,
+        "score": 0.5888677044939239
+      },
+      {
+        "x": 229,
+        "y": 190,
+        "score": 0.5880879490093341
+      }
+    ],
+    "best_minus_second": 0.00469153603964223,
+    "passes_min_score": false,
+    "passes_margin": false,
+    "score_at_anchor_xy": 0.3526236949451936
+  },
+  {
+    "local_sequence": 3,
+    "source_sequence": 2223,
+    "peaks": [
+      {
+        "x": 442,
+        "y": 287,
+        "score": 0.694489482243342
+      },
+      {
+        "x": 229,
+        "y": 190,
+        "score": 0.6048736946917399
+      },
+      {
+        "x": 480,
+        "y": 287,
+        "score": 0.5945353583579965
+      },
+      {
+        "x": 426,
+        "y": 3,
+        "score": 0.5935156209995295
+      }
+    ],
+    "best_minus_second": 0.08961578755160204,
+    "passes_min_score": false,
+    "passes_margin": true,
+    "score_at_anchor_xy": 0.5055269208848266
+  },
+  {
+    "local_sequence": 4,
+    "source_sequence": 2224,
+    "peaks": [
+      {
+        "x": 442,
+        "y": 287,
+        "score": 0.6969524998702972
+      },
+      {
+        "x": 229,
+        "y": 190,
+        "score": 0.6019375732451038
+      },
+      {
+        "x": 262,
+        "y": 69,
+        "score": 0.6006327418646926
+      },
+      {
+        "x": 481,
+        "y": 287,
+        "score": 0.5904849321487898
+      }
+    ],
+    "best_minus_second": 0.0950149266251934,
+    "passes_min_score": false,
+    "passes_margin": true,
+    "score_at_anchor_xy": 0.5215411493429412
+  },
+  {
+    "local_sequence": 5,
+    "source_sequence": 2225,
+    "peaks": [
+      {
+        "x": 442,
+        "y": 288,
+        "score": 0.7133088504797492
+      },
+      {
+        "x": 229,
+        "y": 191,
+        "score": 0.6031192798045135
+      },
+      {
+        "x": 262,
+        "y": 69,
+        "score": 0.6006327418646925
+      },
+      {
+        "x": 481,
+        "y": 288,
+        "score": 0.5895918862396694
+      }
+    ],
+    "best_minus_second": 0.11018957067523572,
+    "passes_min_score": false,
+    "passes_margin": true,
+    "score_at_anchor_xy": 0.38299934717238415
+  }
+]

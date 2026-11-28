@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "kind": "source_conditioned_cue_evaluation_protocol",
+  "scope": "one_previously_viewed_recording_segment; one semantic calibration revision after observed initial failure; not a blind or cross-session test",
+  "source": {
+    "name": "Desktop 2026.11.27 - 00.29.27.02.mp4",
+    "sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+    "width": 910,
+    "height": 512,
+    "full_video_frames": 3032
+  },
+  "import": {
+    "source_uri": "urn:maple:owner-recording:dead-forest-ii:2026-11-27",
+    "permission": "explicit_permission",
+    "license": "Owner-provided recording; local analysis permitted; raw pixels are private",
+    "presentation_time": true,
+    "start_frame": 2220,
+    "max_frames": 85,
+    "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d"
+  },
+  "anchor": {
+    "source_sequence": 2231,
+    "actor_bbox": [
+      451,
+      222,
+      474,
+      252
+    ],
+    "cue_bbox": [
+      440,
+      271,
+      486,
+      278
+    ],
+    "reviewer": "independent_semantic_cue_review",
+    "subject": "Provisional target A gray long plate; ownership not asserted"
+  },
+  "matching": {
+    "algorithm_version": "frozen-rgb-cue-ncc-v1",
+    "config": {
+      "min_score": 0.9,
+      "peak_margin": 0.05,
+      "min_texture_std": 3.0
+    },
+    "template_update": "none",
+    "parameter_tuning_on_candidate_scores": false,
+    "actor_box": "fixed offset projection from the source anchor; not an independent body detector",
+    "calibration_revision_after_observed_failure": true
+  },
+  "evaluation": {
+    "actor_iou_threshold": 0.5,
+    "anchor_frames": [
+      2231
+    ],
+    "post_anchor_source_range": [
+      2232,
+      2304
+    ],
+    "keep_uncertain_separate": true,
+    "labels_used_by_inference": false,
+    "global_geometric_selector_terminal_invalidation_unchanged": true,
+    "baselines": [
+      "synthetic_palette",
+      "supplied_synthetic_lifecycle_onnx"
+    ],
+    "candidate": "frozen_rgb_cue",
+    "whole_game_control_evaluated": false,
+    "cross_session_generalization_evaluated": false,
+    "pre_anchor_frames_excluded_from_post_anchor": 11
+  },
+  "limitations": [
+    "The source segment has already been visually inspected; no claim of blind test or unbiased model selection.",
+    "Anchor frame is calibration and reported separately from subsequent frames.",
+    "Frozen cue similarity is not a calibrated identity probability.",
+    "Source cue visibility can support a position hypothesis; body shape, occluded identity and automatic recovery remain separate.",
+    "Calibration changed once after observing failure of the first crop; improvement is development evidence, not unbiased held-out accuracy."
+  ],
+  "created_before_revision_inference_utc": "2026-11-28T12:25:25.166617+00:00",
+  "revision": {
+    "number": 2,
+    "parent_protocol_sha256": "42134a926c82b811066690a578ca8c01d6c1cb14f1140dd2af4a1e19ec3f7a47",
+    "parent_summary_sha256": "a49beecdd7f716c86b7201ce3a34e5e746efd9a9db16566d8d910a54e83f9159",
+    "reason": "Initial crop mixed independently moving pet, glyph and background; replace once with one semantically reviewed target plate crop. Preserve all original results.",
+    "semantic_proposals_tested": 1,
+    "matching_thresholds_unchanged": true,
+    "independent_labels_unchanged": true,
+    "further_calibration_search_planned": false
+  }
+}

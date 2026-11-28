@@ -206,6 +206,17 @@ def _parser() -> argparse.ArgumentParser:
     )
     actor_labels.add_argument("path", type=Path)
     actor_labels.add_argument("--output", type=Path, required=True)
+    actor_cue = recording_commands.add_parser(
+        "actor-cue", help="freeze a reviewed source-frame visual cue for read-only localization"
+    )
+    actor_cue.add_argument("path", type=Path)
+    actor_cue.add_argument("--source-frame", type=int, required=True)
+    actor_cue.add_argument("--actor-bbox", type=int, nargs=4, required=True)
+    actor_cue.add_argument("--cue-bbox", type=int, nargs=4, required=True)
+    actor_cue.add_argument("--reviewer", required=True)
+    actor_cue.add_argument("--subject", required=True)
+    actor_cue.add_argument("--cue-config", type=Path)
+    actor_cue.add_argument("--output", type=Path, required=True)
     select_actor = recording_commands.add_parser(
         "select-actor", help="bind an explicitly reviewed player box to one source frame"
     )
@@ -412,6 +423,12 @@ def _parser() -> argparse.ArgumentParser:
     actor_score.add_argument("--model", type=Path)
     actor_score.add_argument("--manifest", type=Path)
     actor_score.add_argument("--actor-iou-threshold", type=float, default=0.5)
+    for cue_command in (recording_track, tracking_check, movement_score, actor_score):
+        cue_command.add_argument(
+            "--actor-cue",
+            type=Path,
+            help="source-bound frozen visual cue; cannot be combined with an ONNX model",
+        )
     model = commands.add_parser("model", help="local-only CPU YOLO training and ONNX export")
     model_commands = model.add_subparsers(dest="operation", required=True)
     train = model_commands.add_parser("train")
@@ -866,6 +883,28 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         from .recording_actor_evaluation import create_actor_label_template
 
         return create_actor_label_template(args.path, args.output)
+    if args.command == "recording" and args.operation == "actor-cue":
+        from .actor_cue import CueMatchConfig, create_recording_actor_cue
+        from .catalog import strict_json
+        from .local_files import read_regular
+
+        cue_config = (
+            CueMatchConfig.from_dict(
+                strict_json(read_regular(args.cue_config, 64 * 1024, "cue config").decode())
+            )
+            if args.cue_config is not None
+            else None
+        )
+        return create_recording_actor_cue(
+            args.path,
+            args.output,
+            source_sequence=args.source_frame,
+            actor_bbox=tuple(args.actor_bbox),
+            cue_bbox=tuple(args.cue_bbox),
+            reviewer=args.reviewer,
+            subject=args.subject,
+            config=cue_config,
+        )
     if args.command == "recording" and args.operation == "select-actor":
         from .actor_selection import ActorSelectionConfig
         from .catalog import strict_json
@@ -1048,9 +1087,18 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         return verify_trial_evidence(args.path, args.root)
     if args.command in {"vision", "lab", "recording"}:
         from .onnx_detector import OnnxDetector
-        from .vision import validate_terrain_source
+        from .vision import Detector, validate_terrain_source
 
-        detector = None
+        detector: Detector | None = None
+        cue_path = getattr(args, "actor_cue", None)
+        if cue_path is not None and (
+            getattr(args, "model", None) is not None or getattr(args, "manifest", None) is not None
+        ):
+            raise ValueError("--actor-cue cannot be combined with --model or --manifest")
+        if cue_path is not None:
+            from .actor_cue import FrozenCueDetector
+
+            detector = FrozenCueDetector(args.path, cue_path)
         if getattr(args, "model", None) or getattr(args, "manifest", None):
             if not args.model or not args.manifest:
                 raise ValueError("--model and --manifest must be supplied together")

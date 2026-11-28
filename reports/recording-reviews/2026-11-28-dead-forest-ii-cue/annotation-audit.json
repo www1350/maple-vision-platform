@@ -1,0 +1,37 @@
+{
+  "automatic_box_generation": false,
+  "coordinate_policy": "Original910x512 integer half-open XYXY; visible main avatar body core. Exclude nameplates, HP bars, pets, purple damage numbers, green particles, and ambiguous dark trailing silhouette. Do not infer hidden B body extent. Bounds have about1–3 px manual uncertainty.",
+  "detector_implementation_seen": false,
+  "exact_occlusion_boundary_measured": false,
+  "frame_identity_and_order_preserved": true,
+  "frozen_at_utc": "2026-11-28T12:06:48.908794+00:00",
+  "identity_policy": "Blue-note/short-name/gray-plate visual reference for provisional A, red-bar/green-plate reference for B. Fixed colour and internal track IDs are not identity evidence. This does not establish account ownership.",
+  "image_hashes_preserved": true,
+  "interpolated_boxes": false,
+  "kind": "independent_manual_actor_annotation_audit",
+  "labels_sha256": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+  "other_reference_frames": 49,
+  "ownership_verified": false,
+  "prediction_outputs_seen": false,
+  "reference_uncertain_range": [
+    2270,
+    2294
+  ],
+  "reviewed_frames": 85,
+  "reviewer": "independent_visual_review",
+  "schema_version": 1,
+  "source_name": "Desktop 2026.11.27 - 00.29.27.02.mp4",
+  "source_range": [
+    2220,
+    2304
+  ],
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "template_sha256": "ac953d0a2f8010e955e7aa0a370dcb63ac34091fe1e796c7bdd6effe841c7746",
+  "uncertain_interval_is_conservative_reviewer_choice": true,
+  "uncertain_target_frames": 25,
+  "visible_target_frames": 60,
+  "labels_file": "actor-labels.json",
+  "private_full_audit_sha256": "6409784f8aab6a7b5fe4568d5e1c7a9c1843c542b29b161f1088d43435e48d3b",
+  "publication": "method and source summary; per-frame coordinates and notes are in actor-labels.json",
+  "schema_repair": "annotation-schema-repair.json; subject and nine notes shortened only, coordinates and visibility unchanged"
+}

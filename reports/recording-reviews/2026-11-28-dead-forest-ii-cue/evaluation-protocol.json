@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "source_conditioned_cue_evaluation_protocol",
+  "created_before_first_candidate_inference_utc": "2026-11-28T12:06:09.028472+00:00",
+  "scope": "one_previously_viewed_recording_segment; not a blind or cross-session test",
+  "source": {
+    "name": "Desktop 2026.11.27 - 00.29.27.02.mp4",
+    "sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+    "width": 910,
+    "height": 512,
+    "full_video_frames": 3032
+  },
+  "import": {
+    "source_uri": "urn:maple:owner-recording:dead-forest-ii:2026-11-27",
+    "permission": "explicit_permission",
+    "license": "Owner-provided recording; local analysis permitted; raw pixels are private",
+    "presentation_time": true,
+    "start_frame": 2220,
+    "max_frames": 85,
+    "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d"
+  },
+  "anchor": {
+    "source_sequence": 2220,
+    "actor_bbox": [
+      450,
+      248,
+      474,
+      278
+    ],
+    "cue_bbox": [
+      442,
+      286,
+      474,
+      295
+    ],
+    "reviewer": "source_frame_visual_review",
+    "subject": "Provisional target A; short name and blue-note cue below body; ownership not asserted"
+  },
+  "matching": {
+    "algorithm_version": "frozen-rgb-cue-ncc-v1",
+    "config": {
+      "min_score": 0.9,
+      "peak_margin": 0.05,
+      "min_texture_std": 3.0
+    },
+    "template_update": "none",
+    "parameter_tuning_on_candidate_scores": false,
+    "actor_box": "fixed offset projection from the source anchor; not an independent body detector"
+  },
+  "evaluation": {
+    "actor_iou_threshold": 0.5,
+    "anchor_frames": [
+      2220
+    ],
+    "post_anchor_source_range": [
+      2221,
+      2304
+    ],
+    "keep_uncertain_separate": true,
+    "labels_used_by_inference": false,
+    "global_geometric_selector_terminal_invalidation_unchanged": true,
+    "baselines": [
+      "synthetic_palette",
+      "supplied_synthetic_lifecycle_onnx"
+    ],
+    "candidate": "frozen_rgb_cue",
+    "whole_game_control_evaluated": false,
+    "cross_session_generalization_evaluated": false
+  },
+  "limitations": [
+    "The source segment has already been visually inspected; no claim of blind test or unbiased model selection.",
+    "Anchor frame is calibration and reported separately from subsequent frames.",
+    "Frozen cue similarity is not a calibrated identity probability.",
+    "Source cue visibility can support a position hypothesis; body shape, occluded identity and automatic recovery remain separate."
+  ]
+}

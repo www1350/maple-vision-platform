@@ -1,0 +1,18 @@
+{
+  "recorded_before_first_candidate_inference_utc": "2026-11-28T12:12:25.123238+00:00",
+  "files": {
+    "actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "evaluation-protocol.json": "42134a926c82b811066690a578ca8c01d6c1cb14f1140dd2af4a1e19ec3f7a47",
+    "source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe"
+  },
+  "labels_frozen_before_candidate_predictions": true,
+  "label_author_did_not_view_implementation_or_predictions": true,
+  "schema_repair": {
+    "old_sha256": "c39af0f38135e5b226fa80fbf92aa4dfb139a182ee0b56ffe0c303e59ef97655",
+    "new_sha256": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "subject_and_9_notes_shortened_only": true,
+    "coordinates_visibility_identities_unchanged": true,
+    "candidate_had_not_run": true,
+    "baseline_first_scoring_rejected_before_scores": true
+  }
+}

@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .actor_cue import FrozenCueDetector
 from .contracts import Detection
 from .dataset import (
     ANIMATION_DATASET_VERSION,
@@ -272,6 +273,17 @@ def _detector_metadata(detector: Detector, *, include_runtime: bool = False) -> 
                     "inference_runtime": detector.runtime_settings,
                 }
             )
+    elif isinstance(detector, FrozenCueDetector):
+        metadata.update(
+            {
+                "scope": "source_bound_visual_cue",
+                "method": "frozen_rgb_cue_ncc",
+                "cue_identity_bound": True,
+                "cue_identity": detector.identity_metadata,
+                "score_is_calibrated_probability": False,
+                "actor_box_is_cue_relative_projection": True,
+            }
+        )
     return metadata
 
 

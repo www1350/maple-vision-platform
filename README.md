@@ -43,6 +43,8 @@ python -m maple_vision.owned_window --input-confirmation input-binding-confirmat
 
 多人录像可在工作台原画面上框选观察目标，确认后导出源绑定的选择文件。独立身份评测分别记录选对目标、错跟他人、目标丢失和弃权，按已复核的连续帧查看身份变化；运动是否可判另行评分。[图形选人](docs/ACTOR_SELECTION.md) · [目标身份评测](docs/ACTOR_EVALUATION.md)
 
+原录像中的短名字或稳定标记现可作为一个冻结的外观线索，接入同一只读跟踪与复验。死亡之林Ⅱ的连续 85 帧已从完整原片恢复并建立独立身份参考；校准帧、可辨认帧与不确定帧分别报告。[固定线索定位](docs/ACTOR_CUES.md) · [实录案例与复现](reports/recording-reviews/2026-11-28-dead-forest-ii-cue/README.md)
+
 一个可在本机运行、训练和验证的**离线视觉研究平台与独立模拟器**。它包含本地知识目录、素材登记、合成数据集、YOLO 训练与 ONNX 推理、多职业/多地图任务，以及可重放的验证证据。
 
 支持从明确获准的 HTTPS JSON 导出预取静态知识，审查后离线应用至 SQLite。[知识同步](docs/KNOWLEDGE_SYNC.md)

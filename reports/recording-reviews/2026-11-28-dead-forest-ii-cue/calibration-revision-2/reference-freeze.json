@@ -1,0 +1,13 @@
+{
+  "recorded_before_revision_inference_utc": "2026-11-28T12:25:25.167103+00:00",
+  "files": {
+    "actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "evaluation-protocol.json": "e25ff08ab7d1afc9a31f4e3df253a82fd5fff68f28d5c0b2d7c0fd3e99e470d9",
+    "source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe"
+  },
+  "labels_unchanged_from_initial": true,
+  "label_author_did_not_view_implementation_or_predictions": true,
+  "calibration_is_post_failure_development_revision": true,
+  "initial_results_preserved_in_parent": true,
+  "semantic_review_sha256": "aa576140541959abe0311e6d555d675948695b7bc15ecdc18ef7e286d9190d51"
+}

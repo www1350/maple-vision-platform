@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "scope": "engineering verification; not real-game identity or action acceptance",
+  "targeted_tests": {
+    "tests": "217",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "time": "23.322"
+  },
+  "test_files": [
+    "tests/test_actor_cue.py",
+    "tests/test_recording_cue_cli.py",
+    "tests/test_recording_cue_case.py",
+    "tests/test_recording_actor_evaluation.py",
+    "tests/test_recording_tracking.py",
+    "tests/test_recording_tracking_cli.py",
+    "tests/test_actor_selection.py",
+    "tests/test_evaluation.py"
+  ],
+  "test_report_sha256": "cc2fcde765e4f12939232ea1ccaba75efbe4356f83a9d99f8ef49f5bd2ac6a41",
+  "ruff_check": "passed",
+  "ruff_format_check": "passed, 235 files",
+  "mypy": "passed, 67 source files",
+  "wheel_build": "passed after installing declared setuptools/wheel build dependencies into the fresh local environment",
+  "wheel_smoke": {
+    "passed": true,
+    "wheel": "maple_vision_platform-0.10.0-py3-none-any.whl",
+    "wheel_sha256": "bf8f1a1a99c7e07e7c171f7280453911bcdad97b1c24f7c39ce66bc82e65c2d4",
+    "python": "3.12.14",
+    "platform": "Linux",
+    "wall_seconds": 48.96,
+    "scope": "isolated_installed_runtime; training_and_accuracy_are_separate_gates"
+  },
+  "wheel_smoke_log_sha256": "64d8830cc828586a5b64855419a58b25b9fbb4fd053c62c213616255ff17cd72",
+  "runtime": {
+    "python": "3.12.14",
+    "numpy": "2.5.5",
+    "Pillow": "13.0.0",
+    "av": "17.1.0",
+    "onnxruntime": "1.32.0",
+    "pytest": "8.4.2",
+    "ruff": "0.17.6",
+    "mypy": "1.20.2",
+    "setuptools": "84.2.1",
+    "wheel": "0.48.0"
+  },
+  "independent_review": {
+    "implementation_and_cli": "no remaining blocking findings",
+    "fixed_finding": "Freeze implementation hashes before evaluation, recheck afterward, and reject the final summary if source changes.",
+    "regression": "Runs the reproducer control flow with heavy steps substituted, modifies real temporary source bytes during execution, and requires rejection of summary publication.",
+    "reviewer_saw_real_labels_or_scores": false
+  },
+  "remote_final_head_ci": "receipt belongs in the pull request after its exact final head is checked"
+}
