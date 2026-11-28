@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_reference_freeze",
+  "frozen_before_real_training_utc": "2026-11-28T16:56:44.837127+00:00",
+  "files": {
+    "candidate-labels.json": "8cfef78127a850cfa4e687a11ddc730332b91300648ef6d0b89d383544967617",
+    "evaluation-protocol.json": "d3ac1c7e3f9c7df0889932a7dc7fe55691b4005123904d5bb2935df91c4128ba",
+    "evaluation-source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "legacy-actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "legacy-actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358",
+    "preparation-record.json": "3b17847cb889e19a62b388b2854982655425d51ea76495807345af6f4ee458f3",
+    "training-annotations.json": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+    "training-source-manifest.json": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59"
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "domain": "authorized_recordings",
+  "frames": [
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "5cfd66c9f12e26cf89f0e60b631bea53a90d23c01004b34d244bf5b54bd21abb",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. Known positives: the lower green/orange visible player core and the complete upper text group. They are not paired because they belong to different visible positions. player is incomplete because the upper white climbing component cannot be isolated confidently as pure player body. actor_caption is independently incomplete because pets and their labels cover the lower text group.",
+      "objects": [
+        {
+          "bbox": [
+            449,
+            248,
+            468,
+            278
+          ],
+          "class_id": "player",
+          "object_id": "p1"
+        },
+        {
+          "bbox": [
+            440,
+            161,
+            486,
+            188
+          ],
+          "class_id": "actor_caption",
+          "object_id": "c1"
+        }
+      ],
+      "source_sequence": 2220,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. player is incomplete: the white climbing components may combine a player pose, attachment and/or pet overlap; no pure-body box is inferred. actor_caption is independently incomplete: the fixed white mouse pointer covers the lower-left part of the upper green text strip, and purple damage text covers the lower actor text. No complete group is supplied; the empty object list is not a negative frame.",
+      "objects": [],
+      "source_sequence": 2231,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "650bc74744039730bdbe0e06fafe53c28c79af214e3234a83e44e77e7452ae13",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. player is incomplete because the white climbing components cannot be confidently isolated as pure player bodies. actor_caption is independently incomplete: the pointer overlaps the upper green strip and damage text overlaps the lower group. Empty objects mean no confirmed complete positive under this protocol, not zero players/captions.",
+      "objects": [],
+      "source_sequence": 2232,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "48232c5e6a8ef5c132324c3f255f6e01df913db9afdc080389ce05e340a676be",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. Known positive: the complete lower actor text group. player remains incomplete because white climbing bodies/components are semantically unresolved. actor_caption is independently incomplete because the fixed white pointer crosses the upper middle row and green strip. No association is asserted without an independently confirmed body.",
+      "objects": [
+        {
+          "bbox": [
+            440,
+            244,
+            486,
+            271
+          ],
+          "class_id": "actor_caption",
+          "object_id": "c1"
+        }
+      ],
+      "source_sequence": 2240,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "17036717a51bbad3e5fa01a869417f6ec531379ac9296a1d75e2b4d21a7b0b6b",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. Known positive: the complete lower actor text group. player is incomplete because the two white climbing components cannot be independently bounded as pure player bodies. actor_caption is independently incomplete because the lower head overlaps the upper green strip, and the pointer is beside/over its upper text. No pair is asserted.",
+      "objects": [
+        {
+          "bbox": [
+            440,
+            241,
+            486,
+            266
+          ],
+          "class_id": "actor_caption",
+          "object_id": "c1"
+        }
+      ],
+      "source_sequence": 2250,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "54ca40179d22c68a18748089fee62676f51c41dc32895905fbd1a5cbe4e62b51",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. Known positive: the complete lower actor text group. player is incomplete because the central white components and adjacent body parts overlap and their pure-body semantics are unresolved. actor_caption is independently incomplete because the lower figure covers the upper name/middle rows and green strip.",
+      "objects": [
+        {
+          "bbox": [
+            440,
+            236,
+            486,
+            264
+          ],
+          "class_id": "actor_caption",
+          "object_id": "c1"
+        }
+      ],
+      "source_sequence": 2260,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "59a3fc22abac7f151cc2d779ab3ad704a2f4565b0221628462fc897fc75f8e30",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. player is incomplete because the central climbing figures/components overlap into a composite and no independent pure-body bounds are asserted. actor_caption is independently incomplete because the two groups interleave and cover one another. No missing object is converted to background.",
+      "objects": [],
+      "source_sequence": 2269,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "2292e2c767b1544c34d576ff8524741961d7e3e5c1d6f694f1b284030b2a8ad3",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. player is incomplete because the central white figures/components overlap and cannot be separated into pure player bounds. actor_caption is independently incomplete because the middle rows and the green/gray strips overlap. Empty objects do not certify an empty ROI.",
+      "objects": [],
+      "source_sequence": 2275,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "beee1acb5dc4d18b3641f37f7aeefa07de45aac9922cd1c2d9d03a1d4928ae8b",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. Known positive: the complete upper gray-strip actor text group. player is incomplete because the central/behind-platform white components overlap and remain semantically unresolved. actor_caption is independently incomplete because the other group first row is hidden by the upper group. The remaining star row and green strip are not completed into a guessed full group.",
+      "objects": [
+        {
+          "bbox": [
+            440,
+            237,
+            486,
+            264
+          ],
+          "class_id": "actor_caption",
+          "object_id": "c1"
+        }
+      ],
+      "source_sequence": 2285,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "e1062a07a3fdfba3bb18c03300920ac3c1b496defe71f3a3c5625dd60ab0e55c",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. Known positives: the upper green/orange visible player core and the complete lower text group. They are not paired. player is incomplete because the lower white body/component under the platform is semantically unresolved. actor_caption is independently incomplete because a beige/yellow pet label covers the upper actor first row. The adjacent white component is not included in the known player box or labeled as pet ground truth.",
+      "objects": [
+        {
+          "bbox": [
+            455,
+            206,
+            472,
+            234
+          ],
+          "class_id": "player",
+          "object_id": "p1"
+        },
+        {
+          "bbox": [
+            440,
+            275,
+            486,
+            301
+          ],
+          "class_id": "actor_caption",
+          "object_id": "c1"
+        }
+      ],
+      "source_sequence": 2295,
+      "split": "evaluation"
+    },
+    {
+      "association_coverage": "partial",
+      "associations": [],
+      "complete_classes": [],
+      "frame_rgb_sha256": "6fc80198e72be20b09bb76e07798b700324914f2cca3c8b4cbb0768469eb4f48",
+      "note": "Independent original-RGB evaluation reference, fixed ROI [350,105,535,340] only; no full-screen or identity/OCR claim. The initial [420,105,535,340] ROI was widened for training annotation feasibility before labels or new-model predictions; evaluation uses the same widened ROI and unchanged frame list. Completeness was judged separately per class. White components are not asserted to be pet ground truth. Known positives: the upper green/orange visible player core and the complete lower text group. They are not paired. player is incomplete because the lower white climbing component cannot be isolated confidently as pure body. actor_caption is independently incomplete because the lower figure overlaps the upper text group. The separate white pet and its beige caption to the left are excluded.",
+      "objects": [
+        {
+          "bbox": [
+            469,
+            217,
+            485,
+            245
+          ],
+          "class_id": "player",
+          "object_id": "p1"
+        },
+        {
+          "bbox": [
+            440,
+            286,
+            486,
+            313
+          ],
+          "class_id": "actor_caption",
+          "object_id": "c1"
+        }
+      ],
+      "source_sequence": 2304,
+      "split": "evaluation"
+    }
+  ],
+  "kind": "recording_detection_annotations",
+  "manifest_sha256": "9e4984e3a921b16bc54a9173d50e129689113dec788c78f9fb7115d7426619d3",
+  "region": [
+    350,
+    105,
+    535,
+    340
+  ],
+  "reviewer": "independent_visual_review:candidate_reference_review; original RGB only; no old boxes or candidate predictions",
+  "schema_version": 1,
+  "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040"
+}

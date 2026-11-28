@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "kind": "recording_candidate_training_receipt",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "inputs_sha256": {
+    "candidate-labels.json": "8cfef78127a850cfa4e687a11ddc730332b91300648ef6d0b89d383544967617",
+    "evaluation-protocol.json": "d3ac1c7e3f9c7df0889932a7dc7fe55691b4005123904d5bb2935df91c4128ba",
+    "evaluation-source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "legacy-actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "legacy-actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358",
+    "preparation-record.json": "3b17847cb889e19a62b388b2854982655425d51ea76495807345af6f4ee458f3",
+    "training-annotations.json": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+    "training-source-manifest.json": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+    "reference-freeze.json": "9a59ae07b0b065ab6cc06c3415d1efd7799cabbc09973ce42f5ce08dcc0c0ec5"
+  },
+  "implementation_files_sha256": {
+    "scripts/verify_recording_candidate_case.py": "774107acfea08645ddb903ff7bae899d26b67b3c0043f76af92bc12e5ca8c40e",
+    "src/maple_vision/__init__.py": "276f358410629a82864f3cd0c3245c1a2b5152215fcd826d014b10161c48a419",
+    "src/maple_vision/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+    "src/maple_vision/actor_cue.py": "f89d46f0968654620489b65ab6ba92034d29961b9e7bd41bb960575b0cae6fff",
+    "src/maple_vision/actor_flow.py": "6cadae52d024aa67190f7687bbfb44eda087bdf14971834ad4d8c752983be390",
+    "src/maple_vision/actor_selection.py": "eaf3d88b553dd5143fabee8a70f83bbfbd73078c835c1e102404cbf48a28b7dd",
+    "src/maple_vision/agent.py": "93736112453a4b509a845a499b43a0d59b69eee9dcd19dc4fd2c601bd80bb191",
+    "src/maple_vision/animation_pack.py": "538fd3a262682643801736fe3e82c66536b4b08942039d7105ecab70c9d4e5aa",
+    "src/maple_vision/asset_index.py": "d37702cc5b093d9a517991999f8a37e3be06c0137bfad1cec4e81c5cf1d07396",
+    "src/maple_vision/asset_registry.py": "d0ab7941f40199f82bef30d93569b8996392d243b30237c1f465c5b7de7249d3",
+    "src/maple_vision/catalog.py": "e122cca88b5cc5590d833169a4d073d3979107d440962f9a59f754a40d728c55",
+    "src/maple_vision/catalog_domains.py": "d7ff63fbbdf58eea2019d7ac734465cc51ca57325f3e7c14ae12b43ae6bc207a",
+    "src/maple_vision/class_package.py": "17137439372b1ac1fcaac3af9f6a95671fc8b1ddfbea7bdd0e44130ba9b0f0b2",
+    "src/maple_vision/cli.py": "8ec7f1d1c9caeba129a7a66d8eea909031ee3552a0115876d28ed5fe1834aa96",
+    "src/maple_vision/config.py": "7a08f2f08744a1322481c2a98b9acc08b7de61e9b6b04c1f2e68019286030f08",
+    "src/maple_vision/contracts.py": "7eadc65a9159acfd34d9f8b66a943d6f32032a25c3b2305a7f719b50e3fb152e",
+    "src/maple_vision/dataset.py": "53fe15a472625e0279a4654bc530b42596d62560eaceb6629e7fcd770670ba6e",
+    "src/maple_vision/desktop_observation.py": "c9305ee3db94bc0bc19eed4873b1ffdaca2b808c3cf46b25a413fc5a0f368204",
+    "src/maple_vision/desktop_observation_check.py": "0ad631172b6f05429578f81364c768afe662e6b084b53d0b7f28633f5a99d735",
+    "src/maple_vision/desktop_window.py": "504b96a7389743c2a4deba507562d490c3a0a6f5007f37953e7687de936efffb",
+    "src/maple_vision/desktop_window_check.py": "23e187fb9119be11ce225da08f0ff94cdb1ee455bcf13e4bb90576d677fa4a3c",
+    "src/maple_vision/evaluation.py": "4b51b0af4dd7204ba307750de524cf589ce3a01c7aa83b9380986bb5732c3dda",
+    "src/maple_vision/failure_bundle.py": "2cd9f6501b172729a97b0371a76468be9babb9d3233fdf83494e59866aac5a98",
+    "src/maple_vision/input_bindings.py": "f9279f0e0a4a0241ad6488adfd5081b70b3a61fbe8c2b59f0c29cd5fcc0551a5",
+    "src/maple_vision/knowledge.py": "296a16756d0d989288cff39b76d9dfef54238dfc7234c3c27454d845d4f1e41b",
+    "src/maple_vision/knowledge_sync.py": "8eb46955771de6db7b5270a2af53421b3097480734be464b601079e240490b45",
+    "src/maple_vision/lab.py": "810d71f770e5c15fc3622a41362ee8078ce319c6134a28f3e04fc9fb686979d0",
+    "src/maple_vision/local_files.py": "23fddda5dae8c1d923312dcff3fe3a24e521ed936c80b6b449231fb9aa00038a",
+    "src/maple_vision/map_pack.py": "a1be19513a6268c44c7287fe93e35b2d1593ede6121291fa00e9c3a1edfedf28",
+    "src/maple_vision/mission_program.py": "65168f470415b910c71c32d318a6641d450ae60efd3ebfd0eed679db2079c286",
+    "src/maple_vision/mission_verification.py": "2c06d057fbb946aba9992a078303e0f28b6d2e0ef08cf12f7429987c27054bd4",
+    "src/maple_vision/movement_hypotheses.py": "e4e73b3ab1255e0b0a5c576ec0a99359e478ba5f84ab745e6da9fce7de73c57c",
+    "src/maple_vision/navigation_graph.py": "ce79522d7b83c0ff8256217b4264850601a5ee5c924b1f1fd3a578f472445c19",
+    "src/maple_vision/ocr.py": "c0a4f3fcc136c43f4392afb364db36aa590dba2ebc518a20fa73999df8d0f0d2",
+    "src/maple_vision/onnx_detector.py": "73e0311f16828cb3494651dbf06ebe579fb989a93139abfdc64e5fcf2ad8ffa2",
+    "src/maple_vision/owned_evidence.py": "dc925483939b5bf7debe2a6de8b6c5d7b5f4dd1b09030de290fcdd031c4c7254",
+    "src/maple_vision/owned_key_image.py": "fcd0d41b561a59816603f2b344c0a890b896e5206e79043a44414526e19a1630",
+    "src/maple_vision/owned_live_route.py": "9ea040b182429d2aa7ab94b213c1bbe8fc3615a705456d099476fc1d7081f693",
+    "src/maple_vision/owned_route_execution.py": "00e008cb433e2932fc8132230c177e4b58082ae4a162563a62557afd466609f5",
+    "src/maple_vision/owned_route_playback.py": "9f959c067ddff232ad2a31dced0a0712935004a8da3197791ed2a3c651aef872",
+    "src/maple_vision/owned_session.py": "11ed5b0c56aca019fab6c0478732c5afb4f1bdc62fe480fb1d54288a04949831",
+    "src/maple_vision/owned_window.py": "f4aabc79ecb8cb4a19181e1318de629f7834e3b360f88da2a469d9f23691dd30",
+    "src/maple_vision/pipeline.py": "51e2efa87efabec1c5c667db14344197618e9f94b41d2c5c226ec920c9e00a10",
+    "src/maple_vision/ports.py": "bd42bbc78bb8e2cba65322d83b99b3f26b34359332e01ee3a394811ac9a2a349",
+    "src/maple_vision/profiles.py": "e47ed593ea600bf596fbc53311e8ecb45be56c3425831bcb5e747438e5141377",
+    "src/maple_vision/recording_actor_evaluation.py": "7082ddfa0ea549e209e979f30f76dbe783456a7c866bb3999c510bb32150c4f6",
+    "src/maple_vision/recording_candidate_evaluation.py": "93a06825513697c2badeda124f5e2a804eb269cb9489382e45ab44c097a387ae",
+    "src/maple_vision/recording_candidates.py": "b9330c119c1be0ccfcb4adaef7241c5cc91b2173d645d0278276e2198df439db",
+    "src/maple_vision/recording_dataset.py": "f226247a01021afb025f295ab8ba1a6552aedd2bd175e64038db0ea384cf4b20",
+    "src/maple_vision/recording_evaluation.py": "e03b2591475899c3a556541b5985d40a229a0ad182b2b60c0c7481cee2a4cf4a",
+    "src/maple_vision/recording_movement_evaluation.py": "61af12430730e9c99a0d3fdd836ca4b7420b07d315662c47672000b6c4a93761",
+    "src/maple_vision/recording_tracking.py": "2ede2df51d1745171dbd8112246b048c22f46a26a0d29ddf3a8117829e3b6dfa",
+    "src/maple_vision/recording_training.py": "bf8ee7048e3fc18f10e18ce10be3dc55c08c0f1ebc39a242119c051480ffeb39",
+    "src/maple_vision/recordings.py": "4c7f48249c308e60ce2f92130bc962c1a11e25d88988dd791c2e59dfb7bec025",
+    "src/maple_vision/runtime_evidence.py": "53897cd1133b113b46f8674d9f8a6322e22b71d537975125e1b2608ad0835c88",
+    "src/maple_vision/runtime_pipeline.py": "09dd4386987a1c0c65e24dd609dcb0805169bb8631252c6ff5f34ac4596f426f",
+    "src/maple_vision/scene.py": "0d7a6cf6f67e736f48a4cedd1b41e67a901a2f841469b8f181f404ef12cd0644",
+    "src/maple_vision/scene_animation.py": "474fcb1ae2f98d5082d1c403697c95178b3f383d18ef1d49de4c1c6b5c307302",
+    "src/maple_vision/sim_types.py": "720747f205d34d9097a40fb474b5f590dcd54c2f8c562de6d130203df511218d",
+    "src/maple_vision/simulation.py": "f09a61ad5911b64f99500ab297bb335d5ea591849e4770a727c30fe49a3de240",
+    "src/maple_vision/sources.py": "3ba91a6425cb801babde034e59e009b8bf1b27cd71e135c6eb6f5c4efeb7e3e9",
+    "src/maple_vision/sprite_pack.py": "181c262cc71d28959fe6c4bc998d2884073471dce0675c3ac4b9b13dfba3c631",
+    "src/maple_vision/state_estimation.py": "d341e549e1d09b1ce45f537deb4a1b4f5f2bc8232240a535477212e48ab8b0a0",
+    "src/maple_vision/task_runtime.py": "7d4c855a31fdd23653776cb74990ed4a2a1b6b0fecfc06be96b0df74f6d4fa23",
+    "src/maple_vision/telemetry.py": "e440078c53264e4b1d582cba5c656f094c11b333ab32b59625a5a092803b1243",
+    "src/maple_vision/terrain_audit.py": "2e353f6a33b33a6876da91494163e278f3714eb1490c4576dfe3e269f1e3dc86",
+    "src/maple_vision/terrain_metrics.py": "5fc9c0878638630343eec453f4c844a72c96981261001bd6dc165c26ec2e2b06",
+    "src/maple_vision/training.py": "f3f1121fac9e60d6cc0d047df088469300d0c3d430939008df2efbab9532fb84",
+    "src/maple_vision/trial_evidence.py": "736643108980bf476831d7523b5acb94ce72a280336e292f907b6fe7a9d47431",
+    "src/maple_vision/validation_resources.py": "390c0ff84d98f329761c23b98aa8196b53b2440f2d981546a43fecf7910deb86",
+    "src/maple_vision/vision.py": "341e395563bbf3b671f49a2388c0a5e195f7d1fdb6a3ba5bb5db0bbe0a3b2d24",
+    "src/maple_vision/workbench.py": "6e189d601d3bf0f16f61695c9cc1b427d2a2587cc02eeb56aafd56b327a83434",
+    "src/maple_vision/workbench_api.py": "73c6bd242f014ca60e0ee480d885a477c4eaecb562889a5c745100e9e26fbf62"
+  },
+  "files_sha256": {
+    "dataset/manifest.json": "3b0b80ce03df5a1e526e18849f0be24d32c23432351970ee115e578d84aa74b3",
+    "evaluation-recording/manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "model/export.json": "285e6bf7e7d68409d6f9e7442a9cab0a7a307c1effbe1d7dfeff1b5b5a870b7c",
+    "model/manifest.json": "0bc1c117aec4757bf4e81f6826215f4a98e6232c85e31eceb4129ce4593961f7",
+    "model/model.onnx": "6d6f73cb30886746f93dc5f2e05c269b08dfe6f3f4d0934dae4a61bf208a0aa0",
+    "training-recording/manifest.json": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+    "training/run/weights/best.pt": "b59af268e2c5a1efafbd7df6e837f4b5cbfdda29b19c2bca60fef9d8283cf343",
+    "training/run/weights/last.pt": "8ead6ee544e4bd2fb322273dc112d726c3e44e2a379c5ae6a4ccac3508ba6d0c",
+    "training/training.json": "63801c49ad8937a4a95dbabe4cabd090756a1606ab3837d46cfce9377498bd2f"
+  },
+  "dataset": {
+    "schema_version": 1,
+    "validated": true,
+    "scope": "authorized_recordings",
+    "split_unit": "temporal_windows_development",
+    "classes": [
+      "player",
+      "actor_caption"
+    ],
+    "frames": 6,
+    "split_frames": {
+      "train": 5,
+      "val": 1
+    },
+    "class_counts": {
+      "train": {
+        "player": 5,
+        "actor_caption": 5
+      },
+      "val": {
+        "player": 1,
+        "actor_caption": 1
+      }
+    },
+    "region": [
+      350,
+      105,
+      535,
+      340
+    ],
+    "session_id": "ac74e143f47e1a15de4dfe00d6e02a48f1d0480f53100a91f545ca4579630ad6",
+    "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+    "annotations_sha256": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+    "manifest_sha256": "3b0b80ce03df5a1e526e18849f0be24d32c23432351970ee115e578d84aa74b3",
+    "source_manifest_sha256": "eb01a3e9decac30cd33efe2a5d82d8a2e8dddb12f73109920d90bed81313fe97",
+    "omitted_frames": [
+      {
+        "source_sequence": 1980,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 1985,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 1990,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2005,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2020,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2025,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2030,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2035,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2040,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2045,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2050,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2055,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2060,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2065,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2070,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2075,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2080,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2085,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2090,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2095,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2145,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2160,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2175,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2190,
+        "split": "excluded"
+      }
+    ],
+    "omitted_pixels_materialized": false,
+    "independent_session_evaluation": false,
+    "output": "/workspace/scratch/c872debfd59b/candidate-work/registered-run/dataset"
+  },
+  "selected_checkpoint": "best_validation_fitness_within_fixed_budget",
+  "model_sha256": "6d6f73cb30886746f93dc5f2e05c269b08dfe6f3f4d0934dae4a61bf208a0aa0",
+  "real_candidate_training_attempts": 1,
+  "quality_acceptance_claimed": false,
+  "original_pixels_private": true
+}
