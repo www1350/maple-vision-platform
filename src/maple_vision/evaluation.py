@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .actor_cue import FrozenCueDetector
+from .actor_flow import ActorFlowDetector
 from .contracts import Detection
 from .dataset import (
     ANIMATION_DATASET_VERSION,
@@ -282,6 +283,18 @@ def _detector_metadata(detector: Detector, *, include_runtime: bool = False) -> 
                 "cue_identity": detector.identity_metadata,
                 "score_is_calibrated_probability": False,
                 "actor_box_is_cue_relative_projection": True,
+            }
+        )
+    elif isinstance(detector, ActorFlowDetector):
+        metadata.update(
+            {
+                "scope": "source_bound_actor_flow",
+                "method": "original_seed_forward_backward_lk",
+                "flow_identity_bound": True,
+                "flow_identity": detector.identity_metadata,
+                "score_is_calibrated_probability": False,
+                "actor_box_is_translation_projection": True,
+                "requires_fresh_instance_for_each_pass": True,
             }
         )
     return metadata

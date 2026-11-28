@@ -217,6 +217,16 @@ def _parser() -> argparse.ArgumentParser:
     actor_cue.add_argument("--subject", required=True)
     actor_cue.add_argument("--cue-config", type=Path)
     actor_cue.add_argument("--output", type=Path, required=True)
+    actor_flow = recording_commands.add_parser(
+        "actor-flow", help="bind a reviewed actor box for read-only feature motion tracking"
+    )
+    actor_flow.add_argument("path", type=Path)
+    actor_flow.add_argument("--source-frame", type=int, required=True)
+    actor_flow.add_argument("--actor-bbox", type=int, nargs=4, required=True)
+    actor_flow.add_argument("--reviewer", required=True)
+    actor_flow.add_argument("--subject", required=True)
+    actor_flow.add_argument("--flow-config", type=Path)
+    actor_flow.add_argument("--output", type=Path, required=True)
     select_actor = recording_commands.add_parser(
         "select-actor", help="bind an explicitly reviewed player box to one source frame"
     )
@@ -428,6 +438,11 @@ def _parser() -> argparse.ArgumentParser:
             "--actor-cue",
             type=Path,
             help="source-bound frozen visual cue; cannot be combined with an ONNX model",
+        )
+        cue_command.add_argument(
+            "--actor-flow",
+            type=Path,
+            help="source-bound sequential feature tracker; exclusive with cue or ONNX detection",
         )
     model = commands.add_parser("model", help="local-only CPU YOLO training and ONNX export")
     model_commands = model.add_subparsers(dest="operation", required=True)
@@ -905,6 +920,27 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             subject=args.subject,
             config=cue_config,
         )
+    if args.command == "recording" and args.operation == "actor-flow":
+        from .actor_flow import ActorFlowConfig, create_recording_actor_flow
+        from .catalog import strict_json
+        from .local_files import read_regular
+
+        flow_config = (
+            ActorFlowConfig.from_dict(
+                strict_json(read_regular(args.flow_config, 64 * 1024, "flow config").decode())
+            )
+            if args.flow_config is not None
+            else None
+        )
+        return create_recording_actor_flow(
+            args.path,
+            args.output,
+            source_sequence=args.source_frame,
+            actor_bbox=tuple(args.actor_bbox),
+            reviewer=args.reviewer,
+            subject=args.subject,
+            config=flow_config,
+        )
     if args.command == "recording" and args.operation == "select-actor":
         from .actor_selection import ActorSelectionConfig
         from .catalog import strict_json
@@ -1091,6 +1127,15 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
 
         detector: Detector | None = None
         cue_path = getattr(args, "actor_cue", None)
+        flow_path = getattr(args, "actor_flow", None)
+        if flow_path is not None and (
+            cue_path is not None
+            or getattr(args, "model", None) is not None
+            or getattr(args, "manifest", None) is not None
+        ):
+            raise ValueError(
+                "--actor-flow cannot be combined with --actor-cue, --model or --manifest"
+            )
         if cue_path is not None and (
             getattr(args, "model", None) is not None or getattr(args, "manifest", None) is not None
         ):
@@ -1099,6 +1144,10 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             from .actor_cue import FrozenCueDetector
 
             detector = FrozenCueDetector(args.path, cue_path)
+        if flow_path is not None:
+            from .actor_flow import ActorFlowDetector
+
+            detector = ActorFlowDetector(args.path, flow_path)
         if getattr(args, "model", None) or getattr(args, "manifest", None):
             if not args.model or not args.manifest:
                 raise ValueError("--model and --manifest must be supplied together")

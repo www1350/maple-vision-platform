@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "kind": "original_seed_actor_flow_development_protocol",
+  "frozen_before_first_flow_candidate_inference_utc": "2026-11-28T15:06:48.677210+00:00",
+  "scope": "one previously inspected development segment; new algorithm after preserved RGB failures; no blind or cross-session claim",
+  "candidate_count": 1,
+  "parameter_or_anchor_search_planned": false,
+  "source": {
+    "name": "Desktop 2026.11.27 - 00.29.27.02.mp4",
+    "sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+    "width": 910,
+    "height": 512,
+    "full_video_frames": 3032
+  },
+  "import": {
+    "source_uri": "urn:maple:owner-recording:dead-forest-ii:2026-11-27",
+    "permission": "explicit_permission",
+    "license": "Owner-provided recording; local analysis permitted; raw pixels are private",
+    "presentation_time": true,
+    "start_frame": 2220,
+    "max_frames": 85,
+    "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d"
+  },
+  "anchor": {
+    "source_sequence": 2231,
+    "actor_bbox": [
+      451,
+      222,
+      474,
+      252
+    ],
+    "reviewer": "source_conditioned_flow_trial",
+    "subject": "Provisional target A; original-seed local motion; ownership not asserted"
+  },
+  "algorithm_version": "frozen-origin-lk-v1",
+  "config": {
+    "schema_version": 1,
+    "max_features": 64,
+    "quality_level": 0.01,
+    "min_distance": 2.0,
+    "block_size": 3,
+    "window_size": 15,
+    "pyramid_levels": 2,
+    "max_iterations": 30,
+    "epsilon": 0.01,
+    "min_eigenvalue": 0.0001,
+    "min_points": 6,
+    "min_retained_fraction": 0.5,
+    "max_forward_backward_error": 1.0,
+    "max_patch_error": 25.0,
+    "max_translation_residual": 1.5,
+    "min_spread_fraction": 0.2,
+    "max_step_pixels": 32.0,
+    "max_frame_gap_ms": 100
+  },
+  "selection": "byte-identical prior actor-selection.json; default confidence0.7 is unchanged",
+  "evaluation": {
+    "actor_iou_threshold": 0.5,
+    "calibration_frame": 2231,
+    "pre_anchor_range": [
+      2220,
+      2230
+    ],
+    "visible_before_uncertainty": [
+      2232,
+      2269
+    ],
+    "uncertain_range": [
+      2270,
+      2294
+    ],
+    "visible_after_uncertainty": [
+      2295,
+      2304
+    ],
+    "post_anchor_visible_denominator": 48,
+    "labels_used_by_detection_or_selection": false,
+    "separate_flow_loss_and_selector_invalidation": true,
+    "all_passes_require_new_detector_instances": true,
+    "generalization_or_real_game_promotion_claimed": false
+  },
+  "baseline_case_commit": "d8c75c8f6c50e40578c7431fe712ac873fc9d87b",
+  "baselines": {
+    "summary.json": "bc0716ff9eb117afba169636b1d1e8304692c640f0fa34118b23ce81e8756517",
+    "evaluation-protocol.json": "e25ff08ab7d1afc9a31f4e3df253a82fd5fff68f28d5c0b2d7c0fd3e99e470d9",
+    "actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358",
+    "actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "synthetic_palette-benchmark.json": "a06cd6ccd404c7a6f68fd1d3ef3eb888b6e80d5d9f3060d342a71bf484ff9653",
+    "supplied_synthetic_lifecycle_onnx-benchmark.json": "4b42993f893175eab82f8cd08f3c3157a837bb66395a4dd98afcda5b99913974",
+    "frozen_rgb_cue-benchmark.json": "1881ee6162cb65071fbbc1468e95b56df4aa55f67ec214fc252b89110a151384"
+  },
+  "limitations": [
+    "Original corner IDs only; no reseeding, relocalization or reidentification.",
+    "ROI masks select corner centers; LK windows and image pyramids still read neighboring background.",
+    "Forward-backward consistency and smooth motion do not establish identity through occlusion.",
+    "One output player does not expose all other players to selector competition checks.",
+    "Confidence is retained original feature fraction, not calibrated identity probability.",
+    "The known 25 uncertain reference frames remain uncertain and break scored identity continuity.",
+    "Any implementation repair after real inference must preserve the original result and be disclosed; no silent threshold tuning."
+  ]
+}

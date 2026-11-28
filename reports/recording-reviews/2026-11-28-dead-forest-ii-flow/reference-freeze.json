@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "frozen_before_first_flow_candidate_inference_utc": "2026-11-28T15:06:48.680169+00:00",
+  "files": {
+    "actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358",
+    "evaluation-protocol.json": "49d2240cb0d1c714605ac73255089b885d9e8d897e1916c81322e0feb6d7d2c0"
+  },
+  "labels_and_selection_identical_to_previous_case": true,
+  "prior_results_unchanged": true
+}

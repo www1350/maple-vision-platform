@@ -54,6 +54,8 @@ detector-only 帧中的高置信度框现在会作为只读假设进入时序状
 
 随后已从玩家此前上传的完整Ⅱ原片恢复连续 85 帧，独立逐帧参考覆盖 60 帧可辨认目标与 25 帧不确定。[固定外观线索定位](ACTOR_CUES.md)从一个源帧的名字或标记纹理产生人物位置假设，配置和像素身份进入同一完整复验；预测不读取参考标签。原选择器的永久失效行为保持。限定片段的基线对照、校准帧和失效位置在[本轮实录记录](../reports/recording-reviews/2026-11-28-dead-forest-ii-cue/README.md)分别说明，不能将其替代真实域通用检测、跨遮挡恢复、地形及动作效果验收。
 
+同一第 2231 帧锚点现已增加[原始特征光流](ACTOR_FLOW.md)候选，使用相邻帧局部运动、往返检查和原始特征保留率，不补点或自动重识别。真实片段已完成三遍新实例复验；下一帧 27 个初始点只剩 10 个通过筛选，低于冻结的 50% 保留门槛，检测器与选择器在 2232 同时进入永久失效。排除校准后的正确跟踪为 **0/48**，与历史 RGB 线索相同；25 帧身份不确定仍保留，不能宣称多人连续身份已解决。[固定条件结果及首个失败](../reports/recording-reviews/2026-11-28-dead-forest-ii-flow/README.md)明确了当前缺口位于遮挡区间之前的人物持续定位，后续需要更可靠的人物主体及其他玩家候选。
+
 五项长期复用资产是游戏知识库、素材索引、数据集工厂、模拟器、独立验证平台。模拟器真值只供独立评测，视觉决策只能看到当前输入源能观察到的信息。新增地图主要新增地图包与样本，新增职业主要新增能力包、角色键位和对应测试。[运行合同](https://github.com/www1350/maple-vision-platform/blob/main/docs/TASK_RUNTIME.md) · [职业包](https://github.com/www1350/maple-vision-platform/blob/main/docs/CLASS_PACKAGES.md) · [任务配置](https://github.com/www1350/maple-vision-platform/blob/main/docs/MISSION_PROGRAMS.md)
 
 ## 三、第一条路线怎样打通

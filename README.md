@@ -45,6 +45,8 @@ python -m maple_vision.owned_window --input-confirmation input-binding-confirmat
 
 原录像中的短名字或稳定标记现可作为一个冻结的外观线索，接入同一只读跟踪与复验。死亡之林Ⅱ的连续 85 帧已从完整原片恢复并建立独立身份参考；校准帧、可辨认帧与不确定帧分别报告。[固定线索定位](docs/ACTOR_CUES.md) · [实录案例与复现](reports/recording-reviews/2026-11-28-dead-forest-ii-cue/README.md)
 
+新增的原始特征光流可在同一人物框内初始化特征并逐帧追踪，首次质量失败后停止且不自动换人。每次重放必须新建检测器，校准、种子、参数与运行环境均进入完整复验。沿用上一轮的第 2231 帧人物框实测，下一帧仅 10/27 特征通过，校准后正确跟踪仍为 **0/48**；这是保留的失败候选，尚未改善真实人物持续定位。[光流合同](docs/ACTOR_FLOW.md) · [实际结果与失效诊断](reports/recording-reviews/2026-11-28-dead-forest-ii-flow/README.md)
+
 一个可在本机运行、训练和验证的**离线视觉研究平台与独立模拟器**。它包含本地知识目录、素材登记、合成数据集、YOLO 训练与 ONNX 推理、多职业/多地图任务，以及可重放的验证证据。
 
 支持从明确获准的 HTTPS JSON 导出预取静态知识，审查后离线应用至 SQLite。[知识同步](docs/KNOWLEDGE_SYNC.md)
