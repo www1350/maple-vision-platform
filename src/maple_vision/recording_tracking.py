@@ -676,6 +676,13 @@ def _line(row: dict[str, object]) -> bytes:
     return encoded
 
 
+def _require_fresh_detector(detector: Detector | None) -> None:
+    from .actor_flow import ActorFlowDetector
+
+    if isinstance(detector, ActorFlowDetector) and not detector.is_fresh:
+        raise ValueError("use a fresh ActorFlowDetector instance for each recording pass")
+
+
 def track_recording(
     recording: Path,
     output: Path,
@@ -688,6 +695,7 @@ def track_recording(
     preview_max_frames: int = 120,
 ) -> dict[str, object]:
     """Track all imported frames; sample only the bounded presentation GIF."""
+    _require_fresh_detector(detector)
     root = Path(recording)
     manifest = _validated_manifest(root)
     if state_config is not None and not isinstance(state_config, StateConfig):
@@ -791,6 +799,7 @@ def verify_recording_tracking(
     recording: Path, replay: Path, detector: Detector | None = None
 ) -> dict[str, object]:
     """Recompute the whole trajectory and GIF; never trust the stored beliefs."""
+    _require_fresh_detector(detector)
     root, replay = Path(recording), Path(replay)
     manifest = _validated_manifest(root)
     report = _read_report(replay)

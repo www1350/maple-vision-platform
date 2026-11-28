@@ -1,0 +1,506 @@
+{
+  "schema_version": 1,
+  "kind": "source_conditioned_original_seed_flow_case",
+  "scope": "one previously inspected development segment; new algorithm after preserved RGB failures; no blind or cross-session claim",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d",
+  "input_sha256": {
+    "actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358",
+    "evaluation-protocol.json": "49d2240cb0d1c714605ac73255089b885d9e8d897e1916c81322e0feb6d7d2c0",
+    "reference-freeze.json": "e17bafac6d2bf8bc4248a63b81a45d560eb06ae7a32363a47c9bf39b44156ce4",
+    "source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe"
+  },
+  "historical_baseline_sha256": {
+    "actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358",
+    "evaluation-protocol.json": "e25ff08ab7d1afc9a31f4e3df253a82fd5fff68f28d5c0b2d7c0fd3e99e470d9",
+    "frozen_rgb_cue-benchmark.json": "1881ee6162cb65071fbbc1468e95b56df4aa55f67ec214fc252b89110a151384",
+    "source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "summary.json": "bc0716ff9eb117afba169636b1d1e8304692c640f0fa34118b23ce81e8756517",
+    "supplied_synthetic_lifecycle_onnx-benchmark.json": "4b42993f893175eab82f8cd08f3c3157a837bb66395a4dd98afcda5b99913974",
+    "synthetic_palette-benchmark.json": "a06cd6ccd404c7a6f68fd1d3ef3eb888b6e80d5d9f3060d342a71bf484ff9653"
+  },
+  "historical_baselines_reinferred_in_this_run": false,
+  "historical_baselines": {
+    "synthetic_palette": {
+      "all_frame_metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 0,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 0,
+        "selected_visible_target_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.0,
+        "target_recall": 0.0,
+        "visible_selection_coverage": 0.0,
+        "visible_target_frames": 60
+      },
+      "all_frame_outcomes": {
+        "ambiguous_reference_match": 0,
+        "correct_abstention_not_visible": 0,
+        "correct_target": 0,
+        "localization_mismatch": 0,
+        "missed_visible_target": 60,
+        "reference_uncertain": 25,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "wrong_other_actor": 0
+      },
+      "post_anchor": {
+        "frames": 73,
+        "visible_target_frames": 48,
+        "uncertain_target_frames": 25,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 48,
+          "reference_uncertain": 25
+        }
+      },
+      "continuity": {
+        "correct_target_intervals": [],
+        "eligible_adjacent_identity_pairs": 0,
+        "longest_correct_target_interval": null,
+        "longest_correct_target_run_frames": 0,
+        "reference_identity_changes": 0
+      },
+      "before_uncertainty": {
+        "frames": 38,
+        "visible_target_frames": 38,
+        "uncertain_target_frames": 0,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 38
+        }
+      },
+      "uncertain": {
+        "frames": 25,
+        "visible_target_frames": 0,
+        "uncertain_target_frames": 25,
+        "correct_target_frames": 0,
+        "target_recall": null,
+        "outcome_counts": {
+          "reference_uncertain": 25
+        }
+      },
+      "after_uncertainty": {
+        "frames": 10,
+        "visible_target_frames": 10,
+        "uncertain_target_frames": 0,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 10
+        }
+      }
+    },
+    "supplied_synthetic_lifecycle_onnx": {
+      "all_frame_metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 0,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 0,
+        "selected_visible_target_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.0,
+        "target_recall": 0.0,
+        "visible_selection_coverage": 0.0,
+        "visible_target_frames": 60
+      },
+      "all_frame_outcomes": {
+        "ambiguous_reference_match": 0,
+        "correct_abstention_not_visible": 0,
+        "correct_target": 0,
+        "localization_mismatch": 0,
+        "missed_visible_target": 60,
+        "reference_uncertain": 25,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "wrong_other_actor": 0
+      },
+      "post_anchor": {
+        "frames": 73,
+        "visible_target_frames": 48,
+        "uncertain_target_frames": 25,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 48,
+          "reference_uncertain": 25
+        }
+      },
+      "continuity": {
+        "correct_target_intervals": [],
+        "eligible_adjacent_identity_pairs": 0,
+        "longest_correct_target_interval": null,
+        "longest_correct_target_run_frames": 0,
+        "reference_identity_changes": 0
+      },
+      "before_uncertainty": {
+        "frames": 38,
+        "visible_target_frames": 38,
+        "uncertain_target_frames": 0,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 38
+        }
+      },
+      "uncertain": {
+        "frames": 25,
+        "visible_target_frames": 0,
+        "uncertain_target_frames": 25,
+        "correct_target_frames": 0,
+        "target_recall": null,
+        "outcome_counts": {
+          "reference_uncertain": 25
+        }
+      },
+      "after_uncertainty": {
+        "frames": 10,
+        "visible_target_frames": 10,
+        "uncertain_target_frames": 0,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 10
+        }
+      }
+    },
+    "frozen_rgb_cue": {
+      "all_frame_metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 1,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 1,
+        "selected_visible_target_frames": 1,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.016666666666666666,
+        "target_recall": 0.016666666666666666,
+        "visible_selection_coverage": 0.016666666666666666,
+        "visible_target_frames": 60
+      },
+      "all_frame_outcomes": {
+        "ambiguous_reference_match": 0,
+        "correct_abstention_not_visible": 0,
+        "correct_target": 1,
+        "localization_mismatch": 0,
+        "missed_visible_target": 59,
+        "reference_uncertain": 25,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "wrong_other_actor": 0
+      },
+      "post_anchor": {
+        "frames": 73,
+        "visible_target_frames": 48,
+        "uncertain_target_frames": 25,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 48,
+          "reference_uncertain": 25
+        }
+      },
+      "continuity": {
+        "correct_target_intervals": [
+          {
+            "end_sequence": 11,
+            "end_source_sequence": 2231,
+            "end_source_timestamp_ms": 74367,
+            "frames": 1,
+            "start_sequence": 11,
+            "start_source_sequence": 2231,
+            "start_source_timestamp_ms": 74367
+          }
+        ],
+        "eligible_adjacent_identity_pairs": 0,
+        "longest_correct_target_interval": {
+          "end_sequence": 11,
+          "end_source_sequence": 2231,
+          "end_source_timestamp_ms": 74367,
+          "frames": 1,
+          "start_sequence": 11,
+          "start_source_sequence": 2231,
+          "start_source_timestamp_ms": 74367
+        },
+        "longest_correct_target_run_frames": 1,
+        "reference_identity_changes": 0
+      },
+      "before_uncertainty": {
+        "frames": 38,
+        "visible_target_frames": 38,
+        "uncertain_target_frames": 0,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 38
+        }
+      },
+      "uncertain": {
+        "frames": 25,
+        "visible_target_frames": 0,
+        "uncertain_target_frames": 25,
+        "correct_target_frames": 0,
+        "target_recall": null,
+        "outcome_counts": {
+          "reference_uncertain": 25
+        }
+      },
+      "after_uncertainty": {
+        "frames": 10,
+        "visible_target_frames": 10,
+        "uncertain_target_frames": 0,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 10
+        }
+      }
+    }
+  },
+  "flow_result": {
+    "all_frame_metrics": {
+      "visible_target_frames": 60,
+      "correct_target_frames": 1,
+      "selected_visible_target_frames": 1,
+      "target_recall": 0.016666666666666666,
+      "visible_selection_coverage": 0.016666666666666666,
+      "not_visible_frames": 0,
+      "selected_when_not_visible_frames": 0,
+      "not_visible_selection_rate": null,
+      "reviewed_decidable_frames": 60,
+      "selected_decidable_frames": 1,
+      "selection_coverage": 0.016666666666666666,
+      "correct_abstention_not_visible_frames": 0
+    },
+    "all_frame_outcomes": {
+      "correct_target": 1,
+      "wrong_other_actor": 0,
+      "localization_mismatch": 0,
+      "ambiguous_reference_match": 0,
+      "missed_visible_target": 59,
+      "correct_abstention_not_visible": 0,
+      "selected_when_not_visible": 0,
+      "unreviewed": 0,
+      "reference_uncertain": 25
+    },
+    "post_anchor": {
+      "frames": 73,
+      "visible_target_frames": 48,
+      "uncertain_target_frames": 25,
+      "correct_target_frames": 0,
+      "target_recall": 0.0,
+      "outcome_counts": {
+        "missed_visible_target": 48,
+        "reference_uncertain": 25
+      }
+    },
+    "continuity": {
+      "eligible_adjacent_identity_pairs": 0,
+      "reference_identity_changes": 0,
+      "longest_correct_target_run_frames": 1,
+      "longest_correct_target_interval": {
+        "start_sequence": 11,
+        "end_sequence": 11,
+        "start_source_sequence": 2231,
+        "end_source_sequence": 2231,
+        "start_source_timestamp_ms": 74367,
+        "end_source_timestamp_ms": 74367,
+        "frames": 1
+      },
+      "correct_target_intervals": [
+        {
+          "start_sequence": 11,
+          "end_sequence": 11,
+          "start_source_sequence": 2231,
+          "end_source_sequence": 2231,
+          "start_source_timestamp_ms": 74367,
+          "end_source_timestamp_ms": 74367,
+          "frames": 1
+        }
+      ]
+    },
+    "before_uncertainty": {
+      "frames": 38,
+      "visible_target_frames": 38,
+      "uncertain_target_frames": 0,
+      "correct_target_frames": 0,
+      "target_recall": 0.0,
+      "outcome_counts": {
+        "missed_visible_target": 38
+      }
+    },
+    "uncertain": {
+      "frames": 25,
+      "visible_target_frames": 0,
+      "uncertain_target_frames": 25,
+      "correct_target_frames": 0,
+      "target_recall": null,
+      "outcome_counts": {
+        "reference_uncertain": 25
+      }
+    },
+    "after_uncertainty": {
+      "frames": 10,
+      "visible_target_frames": 10,
+      "uncertain_target_frames": 0,
+      "correct_target_frames": 0,
+      "target_recall": 0.0,
+      "outcome_counts": {
+        "missed_visible_target": 10
+      }
+    }
+  },
+  "calibration_frames": [
+    2231
+  ],
+  "flow_final_diagnostic": {
+    "schema_version": 1,
+    "algorithm_version": "frozen-origin-lk-v1",
+    "status": "invalidated",
+    "reason": "insufficient_retained_fraction",
+    "last_sequence": 12,
+    "last_source_sequence": 2232,
+    "last_timestamp_ms": 400,
+    "seed_count": 27,
+    "active_points": 0,
+    "retained_fraction": 0.0,
+    "translation": null,
+    "last_quality": {
+      "backward_points": 10,
+      "consensus_points": 10,
+      "forward_backward_points": 10,
+      "forward_points": 10,
+      "previous_points": 27,
+      "retained_fraction": 0.37037037037037035
+    },
+    "first_failure": {
+      "reason": "insufficient_retained_fraction",
+      "sequence": 12,
+      "source_sequence": 2232,
+      "timestamp_ms": 400
+    }
+  },
+  "selection_first_invalidated": {
+    "action_execution": "none",
+    "actionable": false,
+    "actor_track_id": null,
+    "belief_sha256": "79265b8688c277be4a1e73fcc833107f801e55b51a9d379aa8d89c706a2df6d8",
+    "epoch": 1,
+    "now_ms": 400,
+    "owner_identity_verified": false,
+    "read_only": true,
+    "reason": "unusable_current_belief",
+    "schema_version": 1,
+    "selection_id": "bf9e66a7bbcd9b01c7be3b4fab98ab3ba843f5ec7889224a059466191f0c4a32",
+    "source_id": "recording-window:e969da02bd777ced52cd8f8919ff6b74fae390b5004c5e7922b8070035818266",
+    "source_sequence": 2232,
+    "status": "invalidated",
+    "timestamp_ms": 400
+  },
+  "detection_frames": 1,
+  "low_confidence_detection_source_frames": [],
+  "diagnostic_pass_matches_recorded_detections": true,
+  "implementation_files_sha256": {
+    "scripts/verify_recording_flow_case.py": "f831ef604701b24bd3d5d1c725dcd43c0134487c3404c00c14111c8f87e53a2a",
+    "src/maple_vision/__init__.py": "276f358410629a82864f3cd0c3245c1a2b5152215fcd826d014b10161c48a419",
+    "src/maple_vision/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+    "src/maple_vision/actor_cue.py": "f89d46f0968654620489b65ab6ba92034d29961b9e7bd41bb960575b0cae6fff",
+    "src/maple_vision/actor_flow.py": "6cadae52d024aa67190f7687bbfb44eda087bdf14971834ad4d8c752983be390",
+    "src/maple_vision/actor_selection.py": "eaf3d88b553dd5143fabee8a70f83bbfbd73078c835c1e102404cbf48a28b7dd",
+    "src/maple_vision/agent.py": "93736112453a4b509a845a499b43a0d59b69eee9dcd19dc4fd2c601bd80bb191",
+    "src/maple_vision/animation_pack.py": "538fd3a262682643801736fe3e82c66536b4b08942039d7105ecab70c9d4e5aa",
+    "src/maple_vision/asset_index.py": "d37702cc5b093d9a517991999f8a37e3be06c0137bfad1cec4e81c5cf1d07396",
+    "src/maple_vision/asset_registry.py": "d0ab7941f40199f82bef30d93569b8996392d243b30237c1f465c5b7de7249d3",
+    "src/maple_vision/catalog.py": "e122cca88b5cc5590d833169a4d073d3979107d440962f9a59f754a40d728c55",
+    "src/maple_vision/catalog_domains.py": "d7ff63fbbdf58eea2019d7ac734465cc51ca57325f3e7c14ae12b43ae6bc207a",
+    "src/maple_vision/class_package.py": "17137439372b1ac1fcaac3af9f6a95671fc8b1ddfbea7bdd0e44130ba9b0f0b2",
+    "src/maple_vision/cli.py": "58d37b796ca10a5c23b9037b31c4f037bf34018e3c00a5726f92a89145452678",
+    "src/maple_vision/config.py": "7a08f2f08744a1322481c2a98b9acc08b7de61e9b6b04c1f2e68019286030f08",
+    "src/maple_vision/contracts.py": "7eadc65a9159acfd34d9f8b66a943d6f32032a25c3b2305a7f719b50e3fb152e",
+    "src/maple_vision/dataset.py": "53fe15a472625e0279a4654bc530b42596d62560eaceb6629e7fcd770670ba6e",
+    "src/maple_vision/desktop_observation.py": "c9305ee3db94bc0bc19eed4873b1ffdaca2b808c3cf46b25a413fc5a0f368204",
+    "src/maple_vision/desktop_observation_check.py": "0ad631172b6f05429578f81364c768afe662e6b084b53d0b7f28633f5a99d735",
+    "src/maple_vision/desktop_window.py": "504b96a7389743c2a4deba507562d490c3a0a6f5007f37953e7687de936efffb",
+    "src/maple_vision/desktop_window_check.py": "23e187fb9119be11ce225da08f0ff94cdb1ee455bcf13e4bb90576d677fa4a3c",
+    "src/maple_vision/evaluation.py": "b3b0276b2634e2e0b5a3d39ec5a2dac1015bc41c2017b153cb6c4109967ee535",
+    "src/maple_vision/failure_bundle.py": "2cd9f6501b172729a97b0371a76468be9babb9d3233fdf83494e59866aac5a98",
+    "src/maple_vision/input_bindings.py": "f9279f0e0a4a0241ad6488adfd5081b70b3a61fbe8c2b59f0c29cd5fcc0551a5",
+    "src/maple_vision/knowledge.py": "296a16756d0d989288cff39b76d9dfef54238dfc7234c3c27454d845d4f1e41b",
+    "src/maple_vision/knowledge_sync.py": "8eb46955771de6db7b5270a2af53421b3097480734be464b601079e240490b45",
+    "src/maple_vision/lab.py": "810d71f770e5c15fc3622a41362ee8078ce319c6134a28f3e04fc9fb686979d0",
+    "src/maple_vision/local_files.py": "23fddda5dae8c1d923312dcff3fe3a24e521ed936c80b6b449231fb9aa00038a",
+    "src/maple_vision/map_pack.py": "a1be19513a6268c44c7287fe93e35b2d1593ede6121291fa00e9c3a1edfedf28",
+    "src/maple_vision/mission_program.py": "65168f470415b910c71c32d318a6641d450ae60efd3ebfd0eed679db2079c286",
+    "src/maple_vision/mission_verification.py": "2c06d057fbb946aba9992a078303e0f28b6d2e0ef08cf12f7429987c27054bd4",
+    "src/maple_vision/movement_hypotheses.py": "e4e73b3ab1255e0b0a5c576ec0a99359e478ba5f84ab745e6da9fce7de73c57c",
+    "src/maple_vision/navigation_graph.py": "ce79522d7b83c0ff8256217b4264850601a5ee5c924b1f1fd3a578f472445c19",
+    "src/maple_vision/ocr.py": "c0a4f3fcc136c43f4392afb364db36aa590dba2ebc518a20fa73999df8d0f0d2",
+    "src/maple_vision/onnx_detector.py": "73e0311f16828cb3494651dbf06ebe579fb989a93139abfdc64e5fcf2ad8ffa2",
+    "src/maple_vision/owned_evidence.py": "dc925483939b5bf7debe2a6de8b6c5d7b5f4dd1b09030de290fcdd031c4c7254",
+    "src/maple_vision/owned_key_image.py": "fcd0d41b561a59816603f2b344c0a890b896e5206e79043a44414526e19a1630",
+    "src/maple_vision/owned_live_route.py": "9ea040b182429d2aa7ab94b213c1bbe8fc3615a705456d099476fc1d7081f693",
+    "src/maple_vision/owned_route_execution.py": "00e008cb433e2932fc8132230c177e4b58082ae4a162563a62557afd466609f5",
+    "src/maple_vision/owned_route_playback.py": "9f959c067ddff232ad2a31dced0a0712935004a8da3197791ed2a3c651aef872",
+    "src/maple_vision/owned_session.py": "11ed5b0c56aca019fab6c0478732c5afb4f1bdc62fe480fb1d54288a04949831",
+    "src/maple_vision/owned_window.py": "f4aabc79ecb8cb4a19181e1318de629f7834e3b360f88da2a469d9f23691dd30",
+    "src/maple_vision/pipeline.py": "51e2efa87efabec1c5c667db14344197618e9f94b41d2c5c226ec920c9e00a10",
+    "src/maple_vision/ports.py": "bd42bbc78bb8e2cba65322d83b99b3f26b34359332e01ee3a394811ac9a2a349",
+    "src/maple_vision/profiles.py": "e47ed593ea600bf596fbc53311e8ecb45be56c3425831bcb5e747438e5141377",
+    "src/maple_vision/recording_actor_evaluation.py": "7082ddfa0ea549e209e979f30f76dbe783456a7c866bb3999c510bb32150c4f6",
+    "src/maple_vision/recording_evaluation.py": "e03b2591475899c3a556541b5985d40a229a0ad182b2b60c0c7481cee2a4cf4a",
+    "src/maple_vision/recording_movement_evaluation.py": "61af12430730e9c99a0d3fdd836ca4b7420b07d315662c47672000b6c4a93761",
+    "src/maple_vision/recording_tracking.py": "3851980cc6a5029ed3636a11be6a4864db0c25198b8b3fe0b7e6ecb63be1b47b",
+    "src/maple_vision/recordings.py": "4c7f48249c308e60ce2f92130bc962c1a11e25d88988dd791c2e59dfb7bec025",
+    "src/maple_vision/runtime_evidence.py": "53897cd1133b113b46f8674d9f8a6322e22b71d537975125e1b2608ad0835c88",
+    "src/maple_vision/runtime_pipeline.py": "09dd4386987a1c0c65e24dd609dcb0805169bb8631252c6ff5f34ac4596f426f",
+    "src/maple_vision/scene.py": "0d7a6cf6f67e736f48a4cedd1b41e67a901a2f841469b8f181f404ef12cd0644",
+    "src/maple_vision/scene_animation.py": "474fcb1ae2f98d5082d1c403697c95178b3f383d18ef1d49de4c1c6b5c307302",
+    "src/maple_vision/sim_types.py": "720747f205d34d9097a40fb474b5f590dcd54c2f8c562de6d130203df511218d",
+    "src/maple_vision/simulation.py": "f09a61ad5911b64f99500ab297bb335d5ea591849e4770a727c30fe49a3de240",
+    "src/maple_vision/sources.py": "3ba91a6425cb801babde034e59e009b8bf1b27cd71e135c6eb6f5c4efeb7e3e9",
+    "src/maple_vision/sprite_pack.py": "181c262cc71d28959fe6c4bc998d2884073471dce0675c3ac4b9b13dfba3c631",
+    "src/maple_vision/state_estimation.py": "d341e549e1d09b1ce45f537deb4a1b4f5f2bc8232240a535477212e48ab8b0a0",
+    "src/maple_vision/task_runtime.py": "7d4c855a31fdd23653776cb74990ed4a2a1b6b0fecfc06be96b0df74f6d4fa23",
+    "src/maple_vision/telemetry.py": "e440078c53264e4b1d582cba5c656f094c11b333ab32b59625a5a092803b1243",
+    "src/maple_vision/terrain_audit.py": "2e353f6a33b33a6876da91494163e278f3714eb1490c4576dfe3e269f1e3dc86",
+    "src/maple_vision/terrain_metrics.py": "5fc9c0878638630343eec453f4c844a72c96981261001bd6dc165c26ec2e2b06",
+    "src/maple_vision/training.py": "f3f1121fac9e60d6cc0d047df088469300d0c3d430939008df2efbab9532fb84",
+    "src/maple_vision/trial_evidence.py": "736643108980bf476831d7523b5acb94ce72a280336e292f907b6fe7a9d47431",
+    "src/maple_vision/validation_resources.py": "390c0ff84d98f329761c23b98aa8196b53b2440f2d981546a43fecf7910deb86",
+    "src/maple_vision/vision.py": "341e395563bbf3b671f49a2388c0a5e195f7d1fdb6a3ba5bb5db0bbe0a3b2d24",
+    "src/maple_vision/workbench.py": "6e189d601d3bf0f16f61695c9cc1b427d2a2587cc02eeb56aafd56b327a83434",
+    "src/maple_vision/workbench_api.py": "73c6bd242f014ca60e0ee480d885a477c4eaecb562889a5c745100e9e26fbf62"
+  },
+  "implementation_files_unchanged_during_evaluation": true,
+  "files_sha256": {
+    "actor-flow.json": "84e1349c6f96bb4218fe13ba1ebf31e3e2953562c14162c8a26e0a395cbd6931",
+    "flow-diagnostics.json": "f30d377da8dc09a2e13eb72ab23b6bda33b7420277e6b4ecd4ce0527be356e93",
+    "original_seed_flow-benchmark.json": "6c8e6298524cdfa1372a18c67930a885dd688964b171e5c517e3214c7f6a89bf",
+    "original_seed_flow/report.json": "e8328440c0ddf05f7044ec101ad422647cb402e044b79bce81ac19bf4cbc51bf",
+    "original_seed_flow/tracks.jsonl": "633a8867cb234bcce72e2b6d93e0c3b77d501adff562aff5ab4e549d924e1367",
+    "original_seed_flow/preview.gif": "416cc558d46b7fc430389123d788fa6c1a3ee50fd17cd06905cd21d749602eb3"
+  },
+  "identity_during_uncertain_frames_established": false,
+  "automatic_reidentification_implemented": false,
+  "held_out_session_evaluated": false,
+  "action_execution": "none",
+  "limitations": [
+    "Original corner IDs only; no reseeding, relocalization or reidentification.",
+    "ROI masks select corner centers; LK windows and image pyramids still read neighboring background.",
+    "Forward-backward consistency and smooth motion do not establish identity through occlusion.",
+    "One output player does not expose all other players to selector competition checks.",
+    "Confidence is retained original feature fraction, not calibrated identity probability.",
+    "The known 25 uncertain reference frames remain uncertain and break scored identity continuity.",
+    "Any implementation repair after real inference must preserve the original result and be disclosed; no silent threshold tuning."
+  ]
+}
