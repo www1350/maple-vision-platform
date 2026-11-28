@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "kind": "independent_read_only_update_budget_evidence_audit",
+  "auditor": "independent_update_budget_audit_agent",
+  "audited_at_utc": "2026-11-28T19:45:30.937075+00:00",
+  "status": "passed_integrity_and_reporting_checks_model_quality_not_accepted",
+  "audit_training_calls": 0,
+  "audit_model_forward_calls": 0,
+  "protocol_sha256": "46ee13e1b436c506bca4816b3023c387b8ccf54d92c94848f32ac487da262611",
+  "training_receipt_sha256": "8fb03f8c11621e30ed004eae410f3ba23337a853883e5fe2ffe294a14c4e093e",
+  "evaluation_summary_sha256": "e9cf1717b4d19d51fd916ae7c3f201da6fd4c93249b59d07a95a5fc643d2504e",
+  "model_sha256": "faeec064aa98a9d8f58b560a5c32e024de302ed4a7b3ce66c8ef8b6276e1e773",
+  "best_weights_sha256": "29520b0973d763dd85928715287f0d4dc284e50c74e12ab38a8c5ec928a63759",
+  "last_weights_sha256": "eec57ecc402214ff499a0da3deddd1f9bc82e26d4b5ba7efbef7591db93cbf1a",
+  "integrity": {
+    "registered_implementation_files_verified": 73,
+    "frozen_reference_inputs_verified": 10,
+    "training_receipt_files_verified": 9,
+    "evaluation_files_verified": 6,
+    "protocol_and_inputs_unchanged_during_audit": true,
+    "actual_original_video_file_sha256_verified": true,
+    "raw_video_independently_redecoded_by_this_audit": false,
+    "old_dataset_exact_file_inventory_match": true,
+    "original_and_private_snapshot_exact_file_inventory_match": true,
+    "identical_files_per_dataset": 22,
+    "dataset_manifest_sha256": "3b0b80ce03df5a1e526e18849f0be24d32c23432351970ee115e578d84aa74b3",
+    "windows": {
+      "training": {
+        "manifest_sha256": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+        "frame_count": 211,
+        "validation": {
+          "schema_version": 3,
+          "session_id": "ac74e143f47e1a15de4dfe00d6e02a48f1d0480f53100a91f545ca4579630ad6",
+          "scope": "user_supplied_recording",
+          "source_kind": "mp4",
+          "frame_count": 211,
+          "fps": null,
+          "timebase": "video_presentation_ticks",
+          "width": 910,
+          "height": 512,
+          "truncated": true,
+          "completion_reason": "frame_limit",
+          "source_start_frame": 1980,
+          "validated": true,
+          "timing_accuracy": "source_pts"
+        }
+      },
+      "evaluation": {
+        "manifest_sha256": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+        "frame_count": 85,
+        "validation": {
+          "schema_version": 3,
+          "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d",
+          "scope": "user_supplied_recording",
+          "source_kind": "mp4",
+          "frame_count": 85,
+          "fps": null,
+          "timebase": "video_presentation_ticks",
+          "width": 910,
+          "height": 512,
+          "truncated": true,
+          "completion_reason": "frame_limit",
+          "source_start_frame": 2220,
+          "validated": true,
+          "timing_accuracy": "source_pts"
+        }
+      }
+    }
+  },
+  "observed_training": {
+    "accumulate": 1,
+    "adamw_parameters_with_state": 71,
+    "adamw_step_max": 400,
+    "adamw_step_min": 400,
+    "batches_per_epoch": 2,
+    "complete": true,
+    "configured_batch_size": 4,
+    "ema_updates": 400,
+    "epochs_completed": 200,
+    "loader_batch_size": 4,
+    "measurement": "torch_optimizer_step_post_hook",
+    "microbatches_completed": 400,
+    "microbatches_started": 400,
+    "nominal_batch_size": 4,
+    "optimizer_steps": 400,
+    "schema_version": 1,
+    "train_images": 5
+  },
+  "training_curve": {
+    "rows": 200,
+    "epochs": [
+      1,
+      200
+    ],
+    "every_epoch_two_microbatches_and_two_updates": true,
+    "all_epoch_cumulative_counters_match": true,
+    "finite_curve_and_monotonic_time": true,
+    "wall_seconds": 142.445423,
+    "best_csv_fitness": 0.14925,
+    "epochs_at_peak_csv_fitness": [
+      188,
+      189
+    ],
+    "last_csv_fitness": 0.0,
+    "checkpoint_optimizer_state_stripped": true,
+    "actual_update_evidence": "live_optimizer_post_hook_ema_adamw_receipt_not_stripped_checkpoint",
+    "export_uses_best_weights_hash": true
+  },
+  "fit_diagnostic": {
+    "scope": "five_seen_training_images_and_one_previously_used_checkpoint_selection_image",
+    "counts_by_split": {
+      "train": {
+        "true_positive": 10,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "val": {
+        "true_positive": 0,
+        "false_positive": 0,
+        "false_negative": 2
+      }
+    },
+    "independent_stored_box_iou_recalculation": true,
+    "matched_reference_ious": [
+      {
+        "source_sequence": 1995,
+        "class_id": "player",
+        "iou": 0.9065191359507168
+      },
+      {
+        "source_sequence": 1995,
+        "class_id": "actor_caption",
+        "iou": 0.9538345168351312
+      },
+      {
+        "source_sequence": 2000,
+        "class_id": "player",
+        "iou": 0.9668522698305303
+      },
+      {
+        "source_sequence": 2000,
+        "class_id": "actor_caption",
+        "iou": 0.9340538492571493
+      },
+      {
+        "source_sequence": 2010,
+        "class_id": "player",
+        "iou": 0.9439143451679114
+      },
+      {
+        "source_sequence": 2010,
+        "class_id": "actor_caption",
+        "iou": 0.9810677106359411
+      },
+      {
+        "source_sequence": 2015,
+        "class_id": "player",
+        "iou": 0.9802707814569109
+      },
+      {
+        "source_sequence": 2015,
+        "class_id": "actor_caption",
+        "iou": 0.9694342268199194
+      },
+      {
+        "source_sequence": 2100,
+        "class_id": "player",
+        "iou": 0.9835988810355022
+      },
+      {
+        "source_sequence": 2100,
+        "class_id": "actor_caption",
+        "iou": 0.9811027375685876
+      }
+    ],
+    "unchanged_project_confidence_threshold": 0.25
+  },
+  "post_export_forward_budget": {
+    "registered": 261,
+    "completed_seen_image_rows": 6,
+    "completed_initial_tracking_frames": 85,
+    "completed_candidate_reinference_frames": 85,
+    "completed_actor_reinference_frames": 85,
+    "accounted_total": 261,
+    "consistent_with_registered_budget": true,
+    "basis": "completed_pass_receipts_and_frozen_code_one_detector_forward_per_image",
+    "global_runtime_forward_hook_counter_available": false,
+    "audit_did_not_repeat_any_pass": true,
+    "export_zero_input_smoke_is_not_a_real_image_forward": true
+  },
+  "development_result": {
+    "frames": 85,
+    "detection_frames": 0,
+    "provided_player_matches": 0,
+    "provided_player_references": 3,
+    "provided_caption_matches": 0,
+    "provided_caption_references": 7,
+    "complete_class_precision_recall": null,
+    "complete_pair_precision_recall": null,
+    "legacy_post_anchor_visible_matches": 0,
+    "legacy_post_anchor_visible_references": 48,
+    "legacy_uncertain_frames": 25,
+    "first_invalidated_source_sequence": 2231,
+    "first_invalidated_reason": "unusable_current_belief",
+    "new_data_review_labels_used": false,
+    "deployment_promoted": false
+  },
+  "native_validation_metric_boundary": {
+    "reported_best_metrics": {
+      "fitness": 0.14925,
+      "metrics/mAP50(B)": 0.24875,
+      "metrics/mAP50-95(B)": 0.14925,
+      "metrics/precision(B)": 0.25,
+      "metrics/recall(B)": 0.5
+    },
+    "native_detection_confidence_prefilter_default": 0.001,
+    "native_nms_iou_default": 0.7,
+    "native_p_r_selection": "maximum_smoothed_mean_F1_curve_index_not_fixed_operational_confidence",
+    "native_preprocessing": "original_rectangular_validation_loader",
+    "project_fit_diagnostic_preprocessing": "fixed_square_project_PIL_letterbox",
+    "actual_native_selected_curve_confidence_not_preserved": true,
+    "metrics_are_not_fixed_0_25_operating_point_scores": true,
+    "native_source_files_sha256": {
+      "ultralytics/engine/validator.py": "bb2e783b177ee4d5bd80f34b32890c7f13490447c5eea663afb87e31c3a87753",
+      "ultralytics/utils/metrics.py": "4239fa9c82c1d6e91ee5bd1763b39630acc8fc0072a34e536b0303bb195bb63e"
+    }
+  },
+  "conclusions": [
+    "The new run completed 400 measured optimizer steps and fits all 10 references on the five original training images under the project preprocessing.",
+    "The sole previously used validation image still has zero detections at confidence 0.25, and all 85 previously observed development frames remain empty.",
+    "More updates improved fitting but did not solve validation or development-window detection; no promotion, generalization or full-scene accuracy claim follows.",
+    "The prior same-tensor PT/ONNX parity and 403-versus-404-pixel loader diagnosis justify explicitly aligning and binding training/inference preprocessing in a separately registered increment.",
+    "New independently reviewed multiplayer labels and broader scene/pose/occlusion coverage should precede another accuracy attempt; correlated adjacent frames are not independent sessions.",
+    "Further epoch increases alone are not supported as the next priority by the present train-fit/validation failure pattern."
+  ],
+  "limitations": [
+    "This audit verifies stored bytes, numerical consistency and frozen execution paths; it does not independently rerun the model.",
+    "The 261 post-export real-image call accounting follows completed per-pass receipts and source code, not an additional global runtime hook.",
+    "No new body/caption semantic ground truth is asserted by this audit; partial and historical uncertain references retain their existing scope.",
+    "The original 25-update count remains derived from source; the new 400-update count was observed during execution."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "private_recording_fit_artifact_receipt",
+  "filename": "maple-candidate-fit-multiplayer-20261129.zip",
+  "size_bytes": 56042452,
+  "sha256": "f277dc45551fa5654c092089e7284c14a23a6577f6e8354b38fd1edad0e5f657",
+  "verified_members": 143,
+  "all_member_hashes_and_sizes_verified": true,
+  "raw_reference_pngs": 60,
+  "new_annotated_frames": 38,
+  "model_sha256": "faeec064aa98a9d8f58b560a5c32e024de302ed4a7b3ce66c8ef8b6276e1e773",
+  "public_reference_freeze_sha256": "70c378435bef9a67ec47cc62ad6fffb2f624fc19d9baf549225d1569b9589cc7",
+  "raw_videos_duplicated": false,
+  "public_repository_code_in_private_bundle": false,
+  "original_diagnostic_bundle": {
+    "filename": "pr92-diagnostic-artifacts.tar.gz",
+    "size_bytes": 20475826,
+    "sha256": "5a01f7ddced2aa997a3b67818bb6f70c3aecfbc5b1e6800e2d0f0472973293a8"
+  }
+}

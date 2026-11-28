@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "multiplayer_reference_validation",
+  "strict_source_bound_annotations": {
+    "I": "passed",
+    "II": "passed"
+  },
+  "annotation_counts": {
+    "formal_annotation_frames": 38,
+    "player_boxes": 76,
+    "actor_caption_boxes": 68,
+    "bbox_total": 144,
+    "within_frame_associations": 68,
+    "body_complete_frames": 38,
+    "caption_complete_frames": 30,
+    "association_complete_frames": 30,
+    "split_counts": {
+      "excluded": 38,
+      "train": 0,
+      "val": 0,
+      "evaluation": 0
+    }
+  },
+  "all_fixed_rois_preserved": true,
+  "all_initial_samples_logged": 61,
+  "all_detail_frames_logged": 120,
+  "all_formal_frames_have_matching_original_rgb_and_pts": true,
+  "roi_unique_hash_counts": [
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "count": 30
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-standing",
+      "count": 30
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "count": 30
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "count": 30
+    }
+  ],
+  "historical_annotation_hashes_unchanged": {
+    "training-annotations.json": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+    "candidate-labels.json": "8cfef78127a850cfa4e687a11ddc730332b91300648ef6d0b89d383544967617"
+  },
+  "visual_review": {
+    "I_primary": "all 30 formal frames individually measured and checked as overlays by source_i_review",
+    "I_second_reviewer_frames": [
+      705,
+      720,
+      734
+    ],
+    "II_primary": "all 8 formal frames individually measured and checked as overlays by recording_data_review",
+    "note": "Strict validators verify source identity and schema, not semantic correctness; semantic decisions come from the original-pixel review records."
+  },
+  "pixels_published": false,
+  "selection_plan_hashes": {
+    "initial_61_frame_plan": "3d07401e3b42e882131dfb3584ce33cc7421fb7208a5b6b79a6454320285cfdf",
+    "source_i_fixed_detail_plan": "54eee072220b34646654163a15aed3054411fb5cefeacfb8dee610dcf54e145a",
+    "source_ii_fixed_detail_plan": "2e4f3038b262357bce18e58d29ebc43f4f753a70887c8e61aa06d2aac44bd4c4"
+  },
+  "reproduction_helper_verification": {
+    "mode": "validate both existing standard recording directories",
+    "status": "passed",
+    "source_i_imported_frames": 30,
+    "source_ii_imported_frames": 30,
+    "source_i_annotated_frames": 30,
+    "source_ii_annotated_frames": 8,
+    "av_version": "17.1.0",
+    "pillow_version": "13.0.0"
+  }
+}

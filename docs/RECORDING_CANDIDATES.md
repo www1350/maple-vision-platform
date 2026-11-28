@@ -104,6 +104,7 @@ training = train_recording_yolo(
     epochs=40,
     image_size=640,
     batch=8,
+    nominal_batch_size=64,
     seed=17,
     threads=2,
 )
@@ -123,7 +124,7 @@ export_yolo(
 maple-vision model train-recording artifacts/recording-detection-data \
   --config local-model/actor-candidates.yaml \
   --output artifacts/recording-candidate-training \
-  --epochs 40 --image-size 640 --batch 8 --seed 17 --threads 2
+  --epochs 40 --image-size 640 --batch 8 --nominal-batch-size 64 --seed 17 --threads 2
 maple-vision model export artifacts/recording-candidate-training/run/weights/best.pt \
   --output artifacts/recording-candidate-model \
   --image-size 640 --scope authorized_recordings
@@ -131,7 +132,13 @@ maple-vision model export artifacts/recording-candidate-training/run/weights/bes
 
 训练从随机初始化开始，使用 CPU、`workers=0`、`pretrained=False`、固定种子和私有数据快照。默认几何及颜色增强关闭，使用 AdamW、学习率 0.001；训练期间依据 val 选择 best checkpoint，同时保留 last checkpoint。验证成绩用于这一次训练内部的 checkpoint 选择，不能再称为留出成绩。
 
-预算范围为 1–200 epochs、64–1280 且为 32 倍数的输入边长、1–64 batch 和 1–8 个 PyTorch 线程，另有 batch×输入面积上限。程序记录实际线程数、依赖版本、数据/annotation/配置哈希及 best/last 权重哈希；结束时重新验证源数据、私有快照和配置。临时的库运行设置由既有 offline guard 恢复。
+预算范围为 1–200 epochs、64–1280 且为 32 倍数的输入边长、1–64 batch 和 1–8 个 PyTorch 线程，另有 batch×输入面积上限。`nominal_batch_size` / `--nominal-batch-size` 为 1–1024 的整数且不得小于 batch，默认 64 与既有训练行为一致。它显式传给训练库的 `nbs`，影响梯度累积；取值等于 batch 时，每个完成的训练批次都可更新参数。轮数本身不能说明实际发生了多少次参数更新。
+
+新生成的成功和失败报告均包含 `training_progress`。程序在真实优化器上安装 step post-hook，记录实际 `optimizer.step` 调用数，再核对 live EMA updates 与 AdamW state 的 step 计数；同时记录实际 loader batch、梯度累积、已开始／已完成批次、完整 epoch 和每轮更新明细。计数缺失或不一致、运行中重启／替换优化器／改变批次设置、零次更新或未完成固定预算，都会保留失败报告，不能标记训练完成。hook 与本次注册的 callback 在退出时清理。历史报告没有这些实测字段，不补写推算值作为历史实测。
+
+例如 5 张训练图、batch 4、8 epochs 共 16 个训练批次，在当前固定训练库下，nbs 64 累积到 16 个批次才更新，实测为 1 次；nbs 4 则实测 16 次。原 2 张图、batch 2、1 epoch 的原生 smoke 也确实更新 1 次，因为训练库会把累积上限缩到可用总批次数。独立测试检查真实 AdamW 调用、内部 step 和可训练权重变化，不把导出成功视作训练已发生的唯一证据。
+
+程序另记录实际线程数、依赖版本、数据/annotation/配置哈希及 best/last 权重哈希；结束时重新验证源数据、私有快照和配置。临时的库运行设置由既有 offline guard 恢复。
 
 一旦开始了一个输出目录，中途失败会保留输入快照、部分训练 run 和 `training-failure.json`。已存在的路径不能覆盖重跑；修复后的新尝试需使用新目录并保留前次记录。训练完成和 ONNX 导出通过只说明工程步骤完成，实际候选质量由独立参考评测。
 

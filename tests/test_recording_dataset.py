@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from contextlib import contextmanager
+from functools import wraps
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -37,11 +38,18 @@ def write(path, document):
     path.write_text(canonical_json(document) + "\n", encoding="utf-8")
 
 
-def case(tmp_path, *, duplicate_source=False, duplicate_crop=False, draw_shapes=False):
+def case(
+    tmp_path,
+    *,
+    duplicate_source=False,
+    duplicate_crop=False,
+    draw_shapes=False,
+    split_order=("train", "val", "evaluation", "excluded"),
+):
     source = tmp_path / "source"
     source.mkdir()
     generator = np.random.default_rng(7301)
-    arrays = [generator.integers(0, 256, size=(48, 64, 3), dtype=np.uint8) for _ in range(4)]
+    arrays = [generator.integers(0, 256, size=(48, 64, 3), dtype=np.uint8) for _ in split_order]
     if draw_shapes:
         for index, array in enumerate(arrays):
             array[:] = (10 + index * 12, 20, 30)
@@ -64,7 +72,7 @@ def case(tmp_path, *, duplicate_source=False, duplicate_crop=False, draw_shapes=
     )
     manifest = json.loads((recording / "manifest.json").read_text())
     frames = []
-    for index, split in enumerate(("train", "val", "evaluation", "excluded")):
+    for index, split in enumerate(split_order):
         frames.append(
             {
                 "source_sequence": index,
@@ -324,6 +332,11 @@ def actor_config(tmp_path):
         {"threads": 0},
         {"threads": 9},
         {"threads": True},
+        {"nominal_batch_size": 0},
+        {"nominal_batch_size": 1025},
+        {"nominal_batch_size": True},
+        {"nominal_batch_size": 2.5},
+        {"batch": 4, "nominal_batch_size": 3},
     ],
 )
 def test_training_budget_is_checked_before_output_or_optional_runtime(tmp_path, kwargs):
@@ -333,7 +346,7 @@ def test_training_budget_is_checked_before_output_or_optional_runtime(tmp_path, 
     assert not output.exists()
 
 
-def install_fake_training(monkeypatch, *, failure=False):
+def install_fake_training(monkeypatch, *, failure=False, progress_fault=None):
     import maple_vision.recording_training as training
 
     observed = {}
@@ -343,10 +356,44 @@ def install_fake_training(monkeypatch, *, failure=False):
         get_num_threads=lambda: observed["threads"],
     )
 
+    class Optimizer:
+        def __init__(self):
+            self.state = {}
+            self.hooks = []
+            observed["optimizer"] = self
+
+        def register_step_post_hook(self, callback):
+            self.hooks.append(callback)
+            return SimpleNamespace(remove=lambda: self.hooks.remove(callback))
+
+        def step(self):
+            old = self.state.get("parameter", {}).get("step", 0)
+            self.state["parameter"] = {
+                "step": old + (2 if progress_fault == "state_mismatch" else 1)
+            }
+            for callback in self.hooks:
+                callback(self, (), {})
+
+    class Loader:
+        def __init__(self, count, batch):
+            self.dataset = list(range(count))
+            self.batch_size = min(count, batch)
+
+        def __len__(self):
+            return (len(self.dataset) + self.batch_size - 1) // self.batch_size
+
     class Model:
         def __init__(self, config, **kwargs):
             observed["config"] = Path(config)
             observed["constructor"] = kwargs
+            self.callbacks = {}
+
+        def add_callback(self, event, callback):
+            self.callbacks.setdefault(event, []).append(callback)
+
+        def emit(self, event, trainer):
+            for callback in self.callbacks.get(event, []):
+                callback(trainer)
 
         def train(self, **kwargs):
             observed["arguments"] = kwargs
@@ -361,8 +408,44 @@ def install_fake_training(monkeypatch, *, failure=False):
             weights = project / "run" / "weights"
             weights.mkdir(parents=True)
             (weights / "last.pt").write_bytes(b"independent partial test checkpoint")
-            if failure:
-                raise RuntimeError("deliberate native training failure")
+            loader = Loader(len(observed["train"]), kwargs["batch"])
+            trainer = SimpleNamespace(
+                args=SimpleNamespace(nbs=kwargs["nbs"], epochs=kwargs["epochs"]),
+                batch_size=kwargs["batch"],
+                train_loader=loader,
+                accumulate=min(
+                    max(round(kwargs["nbs"] / kwargs["batch"]), 1),
+                    len(loader) * kwargs["epochs"],
+                ),
+                optimizer=Optimizer(),
+                ema=SimpleNamespace(updates=0),
+                epoch=0,
+                epochs=kwargs["epochs"],
+            )
+            observed["trainer"] = trainer
+            self.trainer = trainer
+            self.emit("on_train_start", trainer)
+            last_step = -1
+            for epoch in range(kwargs["epochs"]):
+                trainer.epoch = epoch
+                self.emit("on_train_epoch_start", trainer)
+                for batch_index in range(len(loader)):
+                    self.emit("on_train_batch_start", trainer)
+                    sequence = epoch * len(loader) + batch_index
+                    if (
+                        sequence - last_step >= trainer.accumulate
+                        and progress_fault != "zero_steps"
+                    ):
+                        trainer.optimizer.step()
+                        if progress_fault != "ema_mismatch":
+                            trainer.ema.updates += 1
+                        last_step = sequence
+                    if progress_fault != "missing_batch_end":
+                        self.emit("on_train_batch_end", trainer)
+                    if failure:
+                        raise RuntimeError("deliberate native training failure")
+                self.emit("on_train_epoch_end", trainer)
+            self.emit("on_train_end", trainer)
             (weights / "best.pt").write_bytes(b"independent best test checkpoint")
             return SimpleNamespace(results_dict={"test_metric": 0.25})
 
@@ -401,6 +484,14 @@ def test_training_consumes_private_verified_snapshot_and_from_scratch_cpu_settin
     assert observed["arguments"]["pretrained"] is False
     assert observed["arguments"]["epochs"] == 2
     assert observed["arguments"]["imgsz"] == 64
+    assert observed["arguments"]["nbs"] == report["settings"]["nominal_batch_size"] == 64
+    progress = report["training_progress"]
+    assert progress["complete"]
+    assert progress["optimizer_steps"] == progress["ema_updates"] == 1
+    assert progress["microbatches_started"] == progress["microbatches_completed"] == 2
+    assert progress["accumulate"] == 2
+    assert progress["adamw_step_min"] == progress["adamw_step_max"] == 1
+    assert observed["optimizer"].hooks == []
     assert observed["config"].is_relative_to(output)
     for split in ("train", "val"):
         assert len(observed[split]) == 1
@@ -418,7 +509,7 @@ def test_training_consumes_private_verified_snapshot_and_from_scratch_cpu_settin
 def test_failed_training_preserves_snapshot_partial_checkpoint_and_failure_record(
     dataset, tmp_path, monkeypatch
 ):
-    install_fake_training(monkeypatch, failure=True)
+    observed = install_fake_training(monkeypatch, failure=True)
     output = tmp_path / "failed-training"
     with pytest.raises(RuntimeError, match="deliberate native training failure"):
         train_recording_yolo(dataset, output, actor_config(tmp_path), image_size=64, batch=2)
@@ -426,8 +517,68 @@ def test_failed_training_preserves_snapshot_partial_checkpoint_and_failure_recor
     assert (output / "run/weights/last.pt").read_bytes() == b"independent partial test checkpoint"
     assert (output / "training-failure.json").is_file()
     assert not (output / "training.json").exists()
+    progress = json.loads((output / "training-failure.json").read_text())["training_progress"]
+    assert progress["complete"] is False
+    assert progress["microbatches_started"] == progress["microbatches_completed"] == 1
+    assert progress["optimizer_steps"] == 0
+    assert observed["optimizer"].hooks == []
     with pytest.raises(FileExistsError):
         train_recording_yolo(dataset, output, actor_config(tmp_path), image_size=64, batch=2)
+
+
+@pytest.mark.parametrize(
+    "fault", ["zero_steps", "ema_mismatch", "state_mismatch", "missing_batch_end"]
+)
+def test_training_rejects_incomplete_or_inconsistent_observed_updates(
+    dataset, tmp_path, monkeypatch, fault
+):
+    observed = install_fake_training(monkeypatch, progress_fault=fault)
+    output = tmp_path / "inconsistent-training"
+    with pytest.raises(ValueError):
+        train_recording_yolo(
+            dataset,
+            output,
+            actor_config(tmp_path),
+            image_size=64,
+            epochs=2,
+            batch=2,
+            nominal_batch_size=2,
+        )
+    assert not (output / "training.json").exists()
+    assert (output / "training-failure.json").is_file()
+    assert observed["optimizer"].hooks == []
+
+
+@pytest.mark.parametrize("specified, expected", [(None, 64), (4, 4)])
+def test_recording_training_cli_forwards_explicit_or_default_update_budget(
+    tmp_path, monkeypatch, capsys, specified, expected
+):
+    from maple_vision.cli import main
+
+    observed = {}
+
+    def trainer(*args, **kwargs):
+        observed.update(kwargs)
+        return {"status": "test-only"}
+
+    monkeypatch.setattr("maple_vision.recording_training.train_recording_yolo", trainer)
+    args = [
+        "model",
+        "train-recording",
+        str(tmp_path / "data"),
+        "--output",
+        str(tmp_path / "output"),
+        "--config",
+        str(tmp_path / "model.yaml"),
+        "--batch",
+        "4",
+    ]
+    if specified is not None:
+        args += ["--nominal-batch-size", str(specified)]
+    assert main(args) == 0
+    assert observed["nominal_batch_size"] == expected
+    assert observed["batch"] == 4
+    assert json.loads(capsys.readouterr().out)["status"] == "test-only"
 
 
 @pytest.mark.skipif(
@@ -460,6 +611,15 @@ def test_native_recording_training_reads_actual_data_and_exports_two_class_model
     assert result["scope"] == "authorized_recordings"
     assert result["settings"]["pretrained"] is False
     assert result["effective_cpu_threads"] == 2
+    progress = result["training_progress"]
+    assert progress["complete"]
+    assert progress["nominal_batch_size"] == 64
+    # The pinned trainer caps accumulation by total available microbatches.
+    # This one-epoch smoke really performs an update despite default nbs=64.
+    assert progress["accumulate"] == 1
+    assert progress["optimizer_steps"] == progress["ema_updates"] == 1
+    assert progress["adamw_step_min"] == progress["adamw_step_max"] == 1
+    assert progress["microbatches_completed"] == progress["epochs_completed"] == 1
     assert Path(result["weights"]).is_file()
     assert validate_recording_dataset(dataset)["split_frames"] == {"train": 2, "val": 1}
     assert validate_recording_dataset(tmp_path / "native-training/input_snapshot")["validated"]
@@ -487,6 +647,88 @@ def test_native_recording_training_reads_actual_data_and_exports_two_class_model
     assert detector.loaded_model_sha256 == manifest.model_sha256
     assert exported["smoke_inference"] == "passed"
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.skipif(
+    os.environ.get("MAPLE_TRAINING_SMOKE") != "1",
+    reason="opt-in actual AdamW update-budget comparison on self-authored pixels",
+)
+@pytest.mark.parametrize("nominal_batch_size, expected_updates", [(64, 1), (4, 16)])
+def test_native_accumulation_counts_actual_adamw_calls_and_changes_trainable_parameters(
+    tmp_path, monkeypatch, nominal_batch_size, expected_updates
+):
+    import torch
+
+    recording, annotations, _ = case(
+        tmp_path, draw_shapes=True, split_order=("train",) * 5 + ("val",)
+    )
+    dataset = tmp_path / "budget-dataset"
+    create_recording_dataset(recording, annotations, dataset)
+    original_step = torch.optim.AdamW.step
+    observed = []
+
+    # Preserve the native wrapper metadata if an earlier smoke already caused
+    # PyTorch to wrap AdamW.step. Otherwise its next optimizer constructor would
+    # install a second profiling wrapper and dispatch every post-hook twice.
+    @wraps(original_step)
+    def independently_observed_step(optimizer, *args, **kwargs):
+        parameters = [
+            parameter
+            for group in optimizer.param_groups
+            for parameter in group["params"]
+            if parameter.requires_grad and parameter.grad is not None
+        ]
+        before = [parameter.detach().clone() for parameter in parameters]
+        value = original_step(optimizer, *args, **kwargs)
+        steps = [int(state["step"].item()) for state in optimizer.state.values() if "step" in state]
+        observed.append(
+            {
+                "minimum": min(steps),
+                "maximum": max(steps),
+                "changed": any(
+                    not torch.equal(previous, current)
+                    for previous, current in zip(before, parameters, strict=True)
+                ),
+            }
+        )
+        return value
+
+    # This observes the real optimizer implementation independently of the
+    # production post-hook, and checks state and trainable weights as well.
+    monkeypatch.setattr(torch.optim.AdamW, "step", independently_observed_step)
+    result = train_recording_yolo(
+        dataset,
+        tmp_path / "budget-training",
+        actor_config(tmp_path),
+        epochs=8,
+        image_size=64,
+        batch=4,
+        seed=23,
+        threads=2,
+        nominal_batch_size=nominal_batch_size,
+    )
+    progress = result["training_progress"]
+    assert len(observed) == expected_updates
+    assert all(row["changed"] for row in observed)
+    assert [row["minimum"] for row in observed] == list(range(1, expected_updates + 1))
+    assert [row["maximum"] for row in observed] == list(range(1, expected_updates + 1))
+    assert progress["complete"]
+    assert progress["nominal_batch_size"] == nominal_batch_size
+    assert progress["configured_batch_size"] == progress["loader_batch_size"] == 4
+    assert progress["train_images"] == 5
+    assert progress["batches_per_epoch"] == 2
+    assert progress["accumulate"] == (16 if nominal_batch_size == 64 else 1)
+    assert progress["microbatches_started"] == progress["microbatches_completed"] == 16
+    assert progress["optimizer_steps"] == progress["ema_updates"] == expected_updates
+    assert progress["adamw_step_min"] == progress["adamw_step_max"] == expected_updates
+    assert progress["adamw_parameters_with_state"] > 0
+    assert progress["epochs_completed"] == len(progress["epochs"]) == 8
+    assert [row["epoch"] for row in progress["epochs"]] == list(range(1, 9))
+    assert all(row["microbatches"] == 2 for row in progress["epochs"])
+    assert [row["optimizer_steps"] for row in progress["epochs"]] == (
+        [0] * 7 + [1] if nominal_batch_size == 64 else [2] * 8
+    )
+    assert sum(row["ema_updates"] for row in progress["epochs"]) == expected_updates
 
 
 def test_import_does_not_require_heavy_training_or_inference_libraries(tmp_path):

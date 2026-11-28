@@ -1,0 +1,180 @@
+{
+  "kind": "previously_used_train_val_images_fixed_preprocessing_diagnostic",
+  "forward_calls": 6,
+  "model_sha256": "faeec064aa98a9d8f58b560a5c32e024de302ed4a7b3ce66c8ef8b6276e1e773",
+  "preprocessing": "unchanged_project_pil_letterbox",
+  "counts_by_split": {
+    "train": {
+      "true_positive": 10,
+      "false_positive": 0,
+      "false_negative": 0
+    },
+    "val": {
+      "true_positive": 0,
+      "false_positive": 0,
+      "false_negative": 2
+    }
+  },
+  "rows": [
+    {
+      "source_sequence": 1995,
+      "split": "train",
+      "image_sha256": "fc7efc023631d89b430a12f793d03acb22166b5947df87563cb19263550bfeac",
+      "detections": [
+        {
+          "class_id": "player",
+          "bbox": [
+            134.2370828860451,
+            168.4324111044407,
+            153.32983920946901,
+            195.22356495261192
+          ],
+          "confidence": 0.9230707287788391
+        },
+        {
+          "class_id": "actor_caption",
+          "bbox": [
+            124.02817643309942,
+            194.76981922984123,
+            172.67472108599566,
+            221.88887909054756
+          ],
+          "confidence": 0.917725682258606
+        }
+      ],
+      "true_positive": 2,
+      "false_positive": 0,
+      "false_negative": 0
+    },
+    {
+      "source_sequence": 2000,
+      "split": "train",
+      "image_sha256": "e1ff40c591f8fd9a0217c0b7e4b683698bf3776d41276bcf9dad2cc6d55ea9b5",
+      "detections": [
+        {
+          "class_id": "player",
+          "bbox": [
+            127.74103585898729,
+            138.10750618577003,
+            144.1530266470708,
+            167.1355925500393
+          ],
+          "confidence": 0.8736330270767212
+        },
+        {
+          "class_id": "actor_caption",
+          "bbox": [
+            115.82432446349644,
+            168.56615781784058,
+            163.59293367371666,
+            194.44989025592804
+          ],
+          "confidence": 0.5688361525535583
+        }
+      ],
+      "true_positive": 2,
+      "false_positive": 0,
+      "false_negative": 0
+    },
+    {
+      "source_sequence": 2010,
+      "split": "train",
+      "image_sha256": "37d838b31fa3567a25c818864291432af3bb5a7bb45fb1a290a4c20d49be6e82",
+      "detections": [
+        {
+          "class_id": "player",
+          "bbox": [
+            83.11512466695706,
+            128.72038066387177,
+            100.5258041457562,
+            162.57084250450134
+          ],
+          "confidence": 0.7522085309028625
+        },
+        {
+          "class_id": "actor_caption",
+          "bbox": [
+            65.99959683477435,
+            164.12780076265335,
+            116.51206951283343,
+            187.09122270345688
+          ],
+          "confidence": 0.43074145913124084
+        }
+      ],
+      "true_positive": 2,
+      "false_positive": 0,
+      "false_negative": 0
+    },
+    {
+      "source_sequence": 2015,
+      "split": "train",
+      "image_sha256": "ad5dd33a1a4f23a30c1b86b6cf6e3752c18406175ec9b611aee64953d4509cfd",
+      "detections": [
+        {
+          "class_id": "player",
+          "bbox": [
+            64.22567845574088,
+            148.04049506783485,
+            82.07561985138923,
+            179.94048342108727
+          ],
+          "confidence": 0.9764227867126465
+        },
+        {
+          "class_id": "actor_caption",
+          "bbox": [
+            52.08977739509223,
+            179.41100135445595,
+            98.25774588005123,
+            206.22400626540184
+          ],
+          "confidence": 0.9240602254867554
+        }
+      ],
+      "true_positive": 2,
+      "false_positive": 0,
+      "false_negative": 0
+    },
+    {
+      "source_sequence": 2100,
+      "split": "train",
+      "image_sha256": "b882baab931efa11fca1f9651c2847b753de5552ec6ba02bc43fe85697ce3fd6",
+      "detections": [
+        {
+          "class_id": "player",
+          "bbox": [
+            35.06501938509882,
+            117.91133925318718,
+            55.174522399902344,
+            148.04987981915474
+          ],
+          "confidence": 0.9615530967712402
+        },
+        {
+          "class_id": "actor_caption",
+          "bbox": [
+            22.92716052336965,
+            147.80733302235603,
+            69.97716217419645,
+            172.22008273005486
+          ],
+          "confidence": 0.9212620258331299
+        }
+      ],
+      "true_positive": 2,
+      "false_positive": 0,
+      "false_negative": 0
+    },
+    {
+      "source_sequence": 2130,
+      "split": "val",
+      "image_sha256": "15137da49a5bb83c8c356b966c77f2e924c296acb3040ae3414bac032f873948",
+      "detections": [],
+      "true_positive": 0,
+      "false_positive": 0,
+      "false_negative": 2
+    }
+  ],
+  "independent_quality_acceptance": false
+}

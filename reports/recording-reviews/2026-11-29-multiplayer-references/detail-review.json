@@ -1,0 +1,4558 @@
+{
+  "schema_version": 1,
+  "kind": "fixed_original_pixel_detail_review_inventory",
+  "new_model_frame_predictions_read": false,
+  "frame_count": 120,
+  "body_complete_frames": 38,
+  "caption_complete_frames": 30,
+  "association_complete_frames": 30,
+  "formal_annotation_frames": 38,
+  "negative_example_policy": "Incomplete/unresolved frames and unknown shapes are not background negatives. Existing training and evaluation annotations are unchanged.",
+  "rows": [
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 705,
+      "stream_index": 1,
+      "pts": 14100,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23500.0,
+      "frame_rgb_sha256": "761c2d2ddb3fd782a0969ff8ca8639e4e187c7c4e921171ddb74fba208cdcf4a",
+      "roi_rgb_sha256": "0d5bd546790ba814fc63a1704568e2531526f0af782d6a8a003ac3625311fba1",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 706,
+      "stream_index": 1,
+      "pts": 14120,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23533.333333333332,
+      "frame_rgb_sha256": "bf6493aee1f547f419056699913a777683c00b2de3614c68113978e2b35c2edf",
+      "roi_rgb_sha256": "00197e44e02a41379823139499104ea92686cacd44ec48cf134c678688e06b0b",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 707,
+      "stream_index": 1,
+      "pts": 14140,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23566.666666666668,
+      "frame_rgb_sha256": "e203d1e16539fea9fe4c731671d8356ea9aafcd61f78600ecc31bb16490138f4",
+      "roi_rgb_sha256": "6c1216e2ab72efc7b6b61f57cd71bf9513196307ab28e22ff0f04bb148f802ba",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 708,
+      "stream_index": 1,
+      "pts": 14160,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23600.0,
+      "frame_rgb_sha256": "f025e82382736ed89d42fde69fa9d2e70e841490529e45e62426fca01bae43c3",
+      "roi_rgb_sha256": "62e2dbd0ea55fce173ecce77947288d99298b74b4b7b58ec0ddffa8b27819ef5",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 709,
+      "stream_index": 1,
+      "pts": 14180,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23633.333333333332,
+      "frame_rgb_sha256": "3432caf91a63e8ef8018e2cbb05d39a9e768f2b67442257dd3c4eb921fd1ed81",
+      "roi_rgb_sha256": "ea2ec7785e63b7678397bdb4f5488c78147ee03972899acf597fcb4a93875e52",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 710,
+      "stream_index": 1,
+      "pts": 14200,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23666.666666666668,
+      "frame_rgb_sha256": "ce613762e0573263ee3b30d3931fcc08cf684628c1484fff30bc8d0e6cbf9b83",
+      "roi_rgb_sha256": "fe914250905920b42d9a4b295636a6e9b44dbde894e574832c2555793bee3053",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 711,
+      "stream_index": 1,
+      "pts": 14220,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23700.0,
+      "frame_rgb_sha256": "493213337e338751aee3aaaa48849fa40f23e911e45c914d641c96b3dcb1532d",
+      "roi_rgb_sha256": "4f1cf15b0162574fa72a1f30dd367ce0d1a74f0eb4ec33c555601c460268c54a",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 712,
+      "stream_index": 1,
+      "pts": 14240,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23733.333333333332,
+      "frame_rgb_sha256": "115c843def2490a9b75d64f4cae65112522f777707054303a23e0778d568b689",
+      "roi_rgb_sha256": "18bd2d83ffdc4ea32be9bea973e018828e414b41a80a42a9be9f25ca8540ad79",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 713,
+      "stream_index": 1,
+      "pts": 14260,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23766.666666666668,
+      "frame_rgb_sha256": "e0c03476495ba93a227454343c0f14952e796a77dd2fea56d84a3d2062d3663f",
+      "roi_rgb_sha256": "dfdbea574ba21f8c108066aa5451ebe3675d73b5450d5dd6feadb9986a8566af",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 714,
+      "stream_index": 1,
+      "pts": 14280,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23800.0,
+      "frame_rgb_sha256": "4c9dd62cba8e198ae8f1829d881006a30f02e3709bded8d35f290f1720b87162",
+      "roi_rgb_sha256": "e7748a4b66463e763e8c0738c321d081011d3059c24f1751412219df5b41c50d",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 715,
+      "stream_index": 1,
+      "pts": 14300,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23833.333333333332,
+      "frame_rgb_sha256": "7dfe1f4b085d1b356a512932c040b70291a21813f926d4cbdcf39519f7ce8bd6",
+      "roi_rgb_sha256": "f8f98f487a7b151d088b2340807e2436616cb5b3d50d2264cfe6f96807a87926",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 716,
+      "stream_index": 1,
+      "pts": 14320,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23866.666666666668,
+      "frame_rgb_sha256": "2251a9e797e553b911e3ede4f980ca2220a4199b9d45417ba1b74b48e48bbcc7",
+      "roi_rgb_sha256": "a8e224313d595facb49239e1de0a9a7c389f7afdedcbe46259d232427143f58e",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 717,
+      "stream_index": 1,
+      "pts": 14340,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23900.0,
+      "frame_rgb_sha256": "4a76e560a352726b13e654b4cf5c3213eafeaa444813d0aa1222f152525c6e7b",
+      "roi_rgb_sha256": "7df6a9d0ece5e663fa446265ee617382d371cfef5b9e1d52bdaae4ffb501bf5d",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 718,
+      "stream_index": 1,
+      "pts": 14360,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23933.333333333332,
+      "frame_rgb_sha256": "e8e16d7b58f18293c0ae3e430c02846fef73bec3430416e84b38a11c83ace2ec",
+      "roi_rgb_sha256": "1735fced7220afd22a6ebdd1b3e2e5c9e83c4266856695caffb6fac60732257d",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 719,
+      "stream_index": 1,
+      "pts": 14380,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 23966.666666666668,
+      "frame_rgb_sha256": "4c873dffa93ffbed5f003f2c1ce1a970f16e007ea87afba86cb2078e04a69756",
+      "roi_rgb_sha256": "ead06e9cd25c90de60246bd62ab5a6c79eef78898f90b81c6bfcf5284fdbca01",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 720,
+      "stream_index": 1,
+      "pts": 14400,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24000.0,
+      "frame_rgb_sha256": "575668a38beb06f9c1e4cd15d2563693b6897d160089eacc8eced51b07782d96",
+      "roi_rgb_sha256": "b7adf893b41f09dc215aa5a4edb6930ad6b3f754bf5ae2faf00b2bee686fba96",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 721,
+      "stream_index": 1,
+      "pts": 14420,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24033.333333333332,
+      "frame_rgb_sha256": "2cb5bb452a199953032773d72c07e10dbfb5fe695a7dfae667bab932307d6a10",
+      "roi_rgb_sha256": "c7849fe4fdf5cbe3c369478b8053553b2c43560341022d9be96da15f8d36dc99",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 722,
+      "stream_index": 1,
+      "pts": 14440,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24066.666666666668,
+      "frame_rgb_sha256": "bbdd641f948d3be3fa00da4b9bf30b34e4ee1f45395393219a930ec758670d85",
+      "roi_rgb_sha256": "f72bb2b7cc6b6ab6804d96863ca0aca952b4414e52e1e25f0c6762ab5a78b2ff",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 723,
+      "stream_index": 1,
+      "pts": 14460,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24100.0,
+      "frame_rgb_sha256": "2996bfbe4a4ea02eb230fc672b0c16345b3bc91a9632991c714187709288c318",
+      "roi_rgb_sha256": "09dbe45df2e38cd620fbab489843da1bc31955c78a5d72a8e5a7379f47d3a249",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 724,
+      "stream_index": 1,
+      "pts": 14480,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24133.333333333332,
+      "frame_rgb_sha256": "de8f0eb97f07c4b5f919cb164fc158b1d9048991b2ef836b1947c05b3d8d583f",
+      "roi_rgb_sha256": "094d05cfd1b5b5c85495ad793e6644b6228385981d0e95e3085ce6448da49631",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 725,
+      "stream_index": 1,
+      "pts": 14500,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24166.666666666668,
+      "frame_rgb_sha256": "d1a52eef61d0ae6f33f68c680d0df2afd8688afffd563f2378e4e75c747167e2",
+      "roi_rgb_sha256": "2d8cbf0a47cd636311158364429a3395c580419a3f4e9f059a4aa6bff7e370e2",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 726,
+      "stream_index": 1,
+      "pts": 14520,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24200.0,
+      "frame_rgb_sha256": "375b87b3e14ec18e0d70a9f3c1e20b2c5fc2ae42de5f9683d18746faf55b01ca",
+      "roi_rgb_sha256": "8b202871953fcdd23fb0e60dfee9ff8af656f07ced46b42f857492d69a58702f",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 727,
+      "stream_index": 1,
+      "pts": 14540,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24233.333333333332,
+      "frame_rgb_sha256": "02ae0ce842fccb20ad81a19923fd449355161a3d43d17e9b459c966dc01be158",
+      "roi_rgb_sha256": "9e7611f9647aca260e414855ed2693f37f0d7c640273a341af57390e63903940",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 728,
+      "stream_index": 1,
+      "pts": 14560,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24266.666666666668,
+      "frame_rgb_sha256": "a56fa653f6dac18fa074c1a067fdd3b2c0c74921548224f12735c483a3dcae94",
+      "roi_rgb_sha256": "b7bf16117ac43193b828781be37167936c25b3f045012fb401fbf07b2023ee21",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 729,
+      "stream_index": 1,
+      "pts": 14580,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24300.0,
+      "frame_rgb_sha256": "4e8746576cd0c643fcfb7eeeadbd6e833d6aac5bda6df32ae88809539aec3170",
+      "roi_rgb_sha256": "c0715049adbc3d07edcb060e7b040b72086518f2c10660bf7f1a55970ccf6f1a",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 730,
+      "stream_index": 1,
+      "pts": 14600,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24333.333333333332,
+      "frame_rgb_sha256": "61d9b80b145fa46b528760b09acafc6fa4a2890082e96eedb2132ee15a932835",
+      "roi_rgb_sha256": "518d5a3fd313b0fff9a763add6fd305ea1b1034416bab86744d2816a7bf36bba",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 731,
+      "stream_index": 1,
+      "pts": 14620,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24366.666666666668,
+      "frame_rgb_sha256": "d45dc55d1026443dd6bdd178fa8a04b7cbc62213820c2459756685e5172f3260",
+      "roi_rgb_sha256": "df2426e1046618f68a94732898b80a56618b67ff134a6bed304819813d7f542e",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 732,
+      "stream_index": 1,
+      "pts": 14640,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24400.0,
+      "frame_rgb_sha256": "9e7014973397ec0cd3f0a8d04748d7d94755f3d8559a051bce4b6c4b8b6d6913",
+      "roi_rgb_sha256": "f68451fbde1d8f9dfe1db9d9301cd34aacecca9af1b952d502f2e2f115dab3dd",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 733,
+      "stream_index": 1,
+      "pts": 14660,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24433.333333333332,
+      "frame_rgb_sha256": "bc51f17133dd3bb98ca43d58ed5a5d06057be37f4f2c48f4c2b84902aa7520ad",
+      "roi_rgb_sha256": "09dd8fca0543ec616b81b250912c29989083921a06986f8accdc5368eb2f3573",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_sequence": 734,
+      "stream_index": 1,
+      "pts": 14680,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 24466.666666666668,
+      "frame_rgb_sha256": "46e490aec6778ede4efca03eee66cb76c847de86cae351fea297e59f5ee20e82",
+      "roi_rgb_sha256": "3d4d53caba866abbc2771ace3afb82a73b7afecca0f77cb71c0e773a4d718168",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": true,
+      "association_reference_complete": true,
+      "body_observation": "固定 ROI 内两个上下分开的悬绳人形；上方棕色头部、下方红色头部/白色衣体，头部、衣体与肢体末端可见。没有把白色衣体猜成宠物。",
+      "caption_observation": "每个人物正下方均有独立两行文字组；文字完整位于 ROI 内，没有伤害字、效果或其他对象遮住文字。",
+      "association_observation": "每组文字紧随其上方人物，组间分离且没有其他候选身体/文字；允许建立两个当帧对应关系，不推断跨帧身份或所有权。",
+      "boundary_observation": "两个身体与两组文字均完整落在冻结 ROI 内；ROI 上缘有窗口/静态建筑边缘，不是被截断的人物或人物文字。",
+      "unresolved_objects_not_assigned_background": [],
+      "exclusion_reasons": [],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1785,
+      "stream_index": 1,
+      "pts": 35700,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59500.0,
+      "frame_rgb_sha256": "62daffcedb55bc68abff8201fbbdecb55b6a21f5e7401414dfd0ab793a07e113",
+      "roi_rgb_sha256": "d2f44c384b7f007e4b2983d4638630e6eb970660ecad50e273003003fd680031",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物与右侧红粉头部人物分开；后者身体带绿色覆盖图形。",
+      "caption_observation": "黑帽人物多行文字与橙色小形体标签相接，另一人物下方也有混合文字组。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "green_effect_body_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1786,
+      "stream_index": 1,
+      "pts": 35720,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59533.333333333336,
+      "frame_rgb_sha256": "91a5c9c1e40244bae3fce3ce3cf75e0b98f781c4696511b1c25aa245ea4999af",
+      "roi_rgb_sha256": "7c673d0b9fabadda04b5633a9d19e13ec47af94c42bf6d7f0cdbf30180f5baac",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "两个人物主体分开；右侧绿色图形仍覆盖部分身体。",
+      "caption_observation": "两处人物文字都可见，但小形体标签与人物文字贴近，完整目标集合未确定。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "green_effect_body_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1787,
+      "stream_index": 1,
+      "pts": 35740,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59566.666666666664,
+      "frame_rgb_sha256": "f18aab30bfc093a602a0936f80139eae32e1125d803f9d60d6735b91fad81b74",
+      "roi_rgb_sha256": "a417228fa7e51ba8614fbf16eab47edb543f951a5b9aabeb73381d9151234b79",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物移向中部，右侧人物有绿色身体覆盖；周边小脸形体仍不能自动排为背景。",
+      "caption_observation": "黑帽人物文字右侧贴近黄色标签；右侧人物组混有棕色标签。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "green_effect_body_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1788,
+      "stream_index": 1,
+      "pts": 35760,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59600.0,
+      "frame_rgb_sha256": "4406514968af5d3446113544cc321ce1cddb1b0f7ebbc60767d8bacaadc35be7",
+      "roi_rgb_sha256": "b374a8775715c755e9bfe08f11c43e335ec9d7f222a7ec3b25629dbe6e98b90b",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "两个人物主体仍分开，右侧身体仍受绿色效果影响。",
+      "caption_observation": "中下方多个不同底色的标签相接，不能只选其中两组并宣告完整。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "green_effect_body_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1789,
+      "stream_index": 1,
+      "pts": 35780,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59633.333333333336,
+      "frame_rgb_sha256": "bf4e9dfa08af544c11fad6d54813bd91b6d36c6028721b6a0f24b19f0f74af6f",
+      "roi_rgb_sha256": "032084c7c167c07d8f1ea7619179e883cd4e35056a9835e5dfb71e306c256a0b",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物靠近橙色小形体；右侧人物可见但绿色覆盖仍在。",
+      "caption_observation": "黑帽人物下方三层文字与小形体标签局部挤在一起。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "green_effect_body_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1790,
+      "stream_index": 1,
+      "pts": 35800,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59666.666666666664,
+      "frame_rgb_sha256": "b9ecc865119778c3defbbcb706bc57d6c8cd591513224387954f4aaa142b9aaa",
+      "roi_rgb_sha256": "a74e1a220339fbc8441ac45b53b28b12369ba850fb474a530f49cd8d529ac4c5",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "右侧人物主体被蓝色竖直效果遮住；黑帽人物在左侧可辨。",
+      "caption_observation": "右侧文字仍留在蓝色效果下方，不能据文字补出身体或宣布关联完整。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1791,
+      "stream_index": 1,
+      "pts": 35820,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59700.0,
+      "frame_rgb_sha256": "c33c6d776b7a31cdcb66466e223a37eb90f02ab2d588cdb72937e8718471e9f1",
+      "roi_rgb_sha256": "886f497e62d66ee0fc9c359546f152d8292bc2b2d4b71e4bc41ad92af91c872f",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "蓝色效果出现在黑帽人物旁；第二个人物主体大部分不可辨。",
+      "caption_observation": "蓝色效果、人物文字及小形体标签相邻并交叠，无法完整分组。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1792,
+      "stream_index": 1,
+      "pts": 35840,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59733.333333333336,
+      "frame_rgb_sha256": "7106ff3aedc7aa2ff09e474ae01c772489d9bfd4df64aae458b1729ea489f3e5",
+      "roi_rgb_sha256": "d439392a320045588f55839fd2a4f16f3bab2424d8af825d41685309eb4eef6d",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物开始升高；下方第二人物被效果及叠加元素遮住。",
+      "caption_observation": "上升人物的文字向下延伸至拥挤标签/效果区。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1793,
+      "stream_index": 1,
+      "pts": 35860,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59766.666666666664,
+      "frame_rgb_sha256": "c7cec0ce8c99b5e1fcb34c30b784753182e0a94edd2d118b7ae78f2a1b6c8700",
+      "roi_rgb_sha256": "4ff361c0a4695f83d5744d21e164ed3a28e504a043a7fdce3ebffbc5d9d310b2",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物已离地；下方有局部人形颜色但被蓝色效果和文字遮挡。",
+      "caption_observation": "悬空人物多行文字下缘进入第二人物/小形体标签区域。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1794,
+      "stream_index": 1,
+      "pts": 35880,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59800.0,
+      "frame_rgb_sha256": "ea0cdcba1f6f6960c0ea7c64dbdfa63e38d898ca36812b45e94b7e79826ca6ea",
+      "roi_rgb_sha256": "02e1ef9c9216ee6b05db7449d374a107fefb0c1b702f69a3b61e8509b01bf901",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物继续升高，地面第二人物只有局部露出。",
+      "caption_observation": "两个人物文字和地面小对象标签在中下部接触，遮挡的文字不补全。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1795,
+      "stream_index": 1,
+      "pts": 35900,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59833.333333333336,
+      "frame_rgb_sha256": "28a2b967ebfa7ed2f8bad153083bbc738fd5fd8c06be0e86b12e6b89029b6b9c",
+      "roi_rgb_sha256": "b92b7c925a406b7b515e238151bf21ea84f89e9bcf9d21c7c77d3f2261982580",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中黑帽人物主体较清楚；地面人物头/身体仍受蓝色效果遮挡。",
+      "caption_observation": "空中人物文字下方紧贴蓝色效果与其他标签，地面组未完整可见。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1796,
+      "stream_index": 1,
+      "pts": 35920,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59866.666666666664,
+      "frame_rgb_sha256": "bee0c4ee5e2cd5c535858c2ed50cfd4e0050c806935fbe567a631e0ecb65590a",
+      "roi_rgb_sha256": "336dfc991a802aa132c55f6b9b2f35bb53f21e7d46f9003102cabae3c7b1e3a4",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中黑帽人物清楚；地面人物仍被蓝色效果局部覆盖。",
+      "caption_observation": "新紫色 15 直接压在空中人物中间文字行，文字和配对均不能标完整。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1797,
+      "stream_index": 1,
+      "pts": 35940,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59900.0,
+      "frame_rgb_sha256": "b99b379ea0763c6e6cdc4c0416b0d1ce446e82325b048cf9b3e8d73eb1ccc399",
+      "roi_rgb_sha256": "3ef0c3a1cc0d5ff84b62f11dc1f27d7bec820fb1c386cee32a633b067a4e28cd",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中人物边界较清楚，地面第二人物仍有蓝色覆盖。",
+      "caption_observation": "紫色 15 覆盖空中人物中间文字；底部还存在小对象标签交叠。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1798,
+      "stream_index": 1,
+      "pts": 35960,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59933.333333333336,
+      "frame_rgb_sha256": "21fe8181c16c0bec8df88ff30f60577018127076113fae5d1996303aea19221f",
+      "roi_rgb_sha256": "963269b7428d608fafebe040ba6ae2c1102e9cdf2fb97b5ee837218b8cc5bc0a",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中黑帽人物与地面区域分开；地面第二人物蓝色覆盖未消失。",
+      "caption_observation": "空中人物文字仍受紫色 15 遮挡。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1799,
+      "stream_index": 1,
+      "pts": 35980,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 59966.666666666664,
+      "frame_rgb_sha256": "042aa2519cf405e9929b2425f9f2f33bf5455d995df7c7993c06fe3cf513051e",
+      "roi_rgb_sha256": "9c628ff34c0ab467dfba971266aff1de02bc5de6438f4e235e3013815190338c",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中主体清楚，地面红粉头部人物开始更可辨，但脸/头仍带蓝色覆盖。",
+      "caption_observation": "空中人物中间文字被紫色 15 覆盖，不能以相邻帧补字。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1800,
+      "stream_index": 1,
+      "pts": 36000,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60000.0,
+      "frame_rgb_sha256": "1dd0e9eb09a448a2e62868bcbb2decbecdc2bd710b455dd741473e65fe37c60f",
+      "roi_rgb_sha256": "9b30805a155cdea560d62fd3021d44316448a9648cf3d7e2f6b6e3fa7cda6ead",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中黑帽人物与地面红粉人物主体都清楚、彼此分开。",
+      "caption_observation": "紫色 15 覆盖空中人物中间文字行；地面文字旁仍有其他小对象标签。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1801,
+      "stream_index": 1,
+      "pts": 36020,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60033.333333333336,
+      "frame_rgb_sha256": "fef28c961232280b40cad59e393b9f554addf0985193204775ede34cc9e800ec",
+      "roi_rgb_sha256": "39ef1564d4afd87f572142cd25070701fe228ed90e936b3d31331d38aaa846b5",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "两个人物可辨且分开；地面人物头部附近出现绿色图形。",
+      "caption_observation": "空中人物中间文字继续受到紫色 15 遮挡。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1802,
+      "stream_index": 1,
+      "pts": 36040,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60066.666666666664,
+      "frame_rgb_sha256": "73c3b13af57816c04edea7bfb456a8ed0c5577dff88d61a896f49bc3ac2cdafe",
+      "roi_rgb_sha256": "2a57badbaa9600bd357cefd5dffa6aecdc181c9117c334fd3132b3e8a32a2b8a",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中人物与地面人物仍分开，周边小形体数量不能并入人物或一律排除。",
+      "caption_observation": "紫色 15 覆盖空中人物文字，旁侧标签的目标资格也未穷尽。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1803,
+      "stream_index": 1,
+      "pts": 36060,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60100.0,
+      "frame_rgb_sha256": "15c5c518277460113f446761f05b6e4f49b80379df3f232667c4cabe155e5e9a",
+      "roi_rgb_sha256": "76a036621546a485bad73de0b42b49f18177ce7d896b8568b1cb9bd7473dde88",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "空中人物出现红色弧状效果，地面人物仍可辨。",
+      "caption_observation": "紫色 15 仍碰覆空中人物文字左部，不能标文字/关联完整。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_caption_occlusion"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1804,
+      "stream_index": 1,
+      "pts": 36080,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60133.333333333336,
+      "frame_rgb_sha256": "38288690a25953da0fae3911d4765dc822afbc73fed4c787ebe2f9c0ece84ebc",
+      "roi_rgb_sha256": "3745dcb157d6f66e2ccd9c19d20607311a15536107791642d824190fc1e506d9",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "两个主要人物可辨；紫色 1705 覆盖地面人物头部区域，空中人物有红弧效果。",
+      "caption_observation": "紫色数字靠近空中人物文字边缘；全 ROI 小对象标签归类仍未完成。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_head_region_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1805,
+      "stream_index": 1,
+      "pts": 36100,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60166.666666666664,
+      "frame_rgb_sha256": "27ecc858cb29ab77abbcbdb70d7332f7f235a0591b724e038926f254574986aa",
+      "roi_rgb_sha256": "caf2cb0748d08df2b5fd70963ea9d006daaf583a6fea16ecccae7f5912bb7ee2",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "两个主要人物仍分开；地面头部区域受紫色伤害字影响，空中人物有红弧。",
+      "caption_observation": "空中人物文字与下方标签仍靠近，不能凭主体清楚宣告全类完整。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_head_region_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1806,
+      "stream_index": 1,
+      "pts": 36120,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60200.0,
+      "frame_rgb_sha256": "031c3c42f72785c76338f3b8de26a19c57b24dea701b7fce03658a152d075a48",
+      "roi_rgb_sha256": "154890b595e5014edae2d035e5c959fc3c2521caa40b263869a517c0b2cf2b82",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物下降并带红弧；地面人物头部仍有紫色伤害字覆盖。",
+      "caption_observation": "下降人物下方文字与橙色形体/黄色标签开始明显相交。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_head_region_overlap",
+        "foreground_or_label_caption_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1807,
+      "stream_index": 1,
+      "pts": 36140,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60233.333333333336,
+      "frame_rgb_sha256": "0f2fb57c836a7c7d9c4aa3ad20a1abf8798890ab968d010ed771e5ad944fedab",
+      "roi_rgb_sha256": "6f752eda02d1a51238b7b850305e6c91173a87b037bdf2613b7777794b86ba1c",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "黑帽人物下降、橙红弧明显；地面人物头部被伤害字局部覆盖。",
+      "caption_observation": "黑帽人物多行文字右部与橙色小形体及标签交叠。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_head_region_overlap",
+        "foreground_or_label_caption_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1808,
+      "stream_index": 1,
+      "pts": 36160,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60266.666666666664,
+      "frame_rgb_sha256": "51f147259fdecc76555814c8e4a9d3fea6de7d8cb98bfdd3d9d140bf8c4b4ff2",
+      "roi_rgb_sha256": "3fbc673f2f324e33b3a2f00c53951e534c4136da85ecd5da1f2bb65373072c25",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "两个主要人物分开但都有邻近效果或小形体；黑帽人物继续下降。",
+      "caption_observation": "下降人物文字与小形体/黄色标签重叠，完整文字边界不宜补出。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_head_region_overlap",
+        "foreground_or_label_caption_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1809,
+      "stream_index": 1,
+      "pts": 36180,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60300.0,
+      "frame_rgb_sha256": "e7f5dd17e5a160ee381b57eea98de06807d55c15e4f1bda250e828b2d181e511",
+      "roi_rgb_sha256": "d7f54a1c56caceeb77e54b32cb5a751b73780eeb0d0573d0121807c65c80d3f0",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "地面人物靠近左侧白色形体，黑帽人物在右侧动作；伤害字仍覆盖头部附近。",
+      "caption_observation": "黑帽人物文字与黄色标签重叠，左侧人物文字靠近白色形体标签。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_head_region_overlap",
+        "foreground_or_label_caption_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1810,
+      "stream_index": 1,
+      "pts": 36200,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60333.333333333336,
+      "frame_rgb_sha256": "fdd726f9f7270242c8c6520b98d37d711428060cc8a8a4e27f21fc5e8a07c3a0",
+      "roi_rgb_sha256": "d2fa119aea0a6996c7370d365cd6d7e2cb7bf85401ac27fbc5d8dc0cdbf60b35",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "左侧人物与白色形体接近/重叠；右侧黑帽人物贴近橙色、浅色形体。",
+      "caption_observation": "两处人物文字均受周边小形体标签干扰。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "damage_digit_head_region_overlap",
+        "foreground_or_label_caption_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1811,
+      "stream_index": 1,
+      "pts": 36220,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60366.666666666664,
+      "frame_rgb_sha256": "4150e5e245450c4824abb5f3c086fef833f33107f0bc018814151088bebb8e8a",
+      "roi_rgb_sha256": "35978c680da884b827f870f12f98e70e4ee092158e8bec6a199d1fb5fc1c6a37",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "左侧人物位置出现蓝色效果，主体大部分被遮住；右侧黑帽人物落向地面。",
+      "caption_observation": "左侧文字与蓝色效果下的其他标签相交；右侧人物文字也混入黄色标签。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "主体未因移动 ROI 被重新筛选；边缘与未知对象仍在该固定 ROI 的复核范围中。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "foreground_or_label_caption_overlap"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1812,
+      "stream_index": 1,
+      "pts": 36240,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60400.0,
+      "frame_rgb_sha256": "ab8522466423bcf271ccef42acd6b5835709cac5ad4786405fdfbf2fa263dabf",
+      "roi_rgb_sha256": "5b2d0a3d109f851d00272bfdbe829640fe3e85ddbc1066e92b25b4e0c74117f5",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "蓝色效果与潜在人物局部进入 ROI 左边界，不能补出完整身体；右侧人物可辨。",
+      "caption_observation": "左边界有截断的绿色文字组，右侧文字与黄色标签交叠。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "冻结 ROI 保持不变；左边界截断明确保留。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "roi_left_body_or_caption_truncation"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1813,
+      "stream_index": 1,
+      "pts": 36260,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60433.333333333336,
+      "frame_rgb_sha256": "84f21974b99fe50dea1cdd0b982c1a05e306e9028b47432b593a70e0a16c2e1c",
+      "roi_rgb_sha256": "ddb1787548d140dcaa39909e25dfb5d073f21f4febc61017340d199b9796858b",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "ROI 左边缘的效果/潜在人物局部被截断，黑帽人物已接近地面站立。",
+      "caption_observation": "左侧人物相关文字组被 ROI 截断；右侧仍有混合标签。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "冻结 ROI 保持不变；左边界截断明确保留。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "roi_left_body_or_caption_truncation"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-ground-poses",
+      "source_sequence": 1814,
+      "stream_index": 1,
+      "pts": 36280,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 60466.666666666664,
+      "frame_rgb_sha256": "0fb8535a978fb8408a8266983b94e815a55047112dbd0d6aa784f4282cd55c28",
+      "roi_rgb_sha256": "e98455cc4f91c19b94ef02d19efb8245893df3a98678a59a28dbdf84226f927c",
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "左边缘效果和潜在人物仍未完整进入 ROI；中央黑帽人物立姿可见。",
+      "caption_observation": "左侧绿色文字组截断，中央下方人物文字与右侧小形体标签相邻。",
+      "association_observation": "只有主体可辨认不等于已穷举整个 ROI 的类别和对应关系；受遮挡/未定目标资格的小形体及标签阻止完整声明。",
+      "boundary_observation": "冻结 ROI 保持不变；左边界截断明确保留。",
+      "unresolved_objects_not_assigned_background": [
+        "白色弯曲小形体的目标资格及其下方标签",
+        "橙色圆脸/头部小形体的目标资格及黄色标签",
+        "棕色或浅色小脸/小形体及其相邻标签；不据颜色、形状或随行关系认定宠物身份"
+      ],
+      "exclusion_reasons": [
+        "unresolved_small_shape_target_eligibility",
+        "unresolved_small_label_target_eligibility",
+        "blue_effect_body_occlusion",
+        "roi_left_body_or_caption_truncation"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2235,
+      "stream_index": 1,
+      "pts": 44700,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74500.0,
+      "frame_rgb_sha256": "f3bd91213bbbba63786160fcf4e38c872f902e745289c338b90e794a794097ef",
+      "roi_rgb_sha256": "71e4c5a03475ac462214b9cc1bb5dbfab8eeb098e8a5293128e4d62679994af1",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The upper humanoid head/headwear reaches beyond the fixed y=150 ROI boundary; no full body-reference readiness is claimed.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_head_or_headwear_cut_by_fixed_roi_top"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2236,
+      "stream_index": 1,
+      "pts": 44720,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74533.333333,
+      "frame_rgb_sha256": "3b7b9039ab14be253c008fbb25ebbba42355fb909a9815414270831b8f5f61c1",
+      "roi_rgb_sha256": "8e9498125c2ea13f990464680f7b048b3d03844c377504bd46531acede75b860",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The upper humanoid head/headwear reaches beyond the fixed y=150 ROI boundary; no full body-reference readiness is claimed.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_head_or_headwear_cut_by_fixed_roi_top"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2237,
+      "stream_index": 1,
+      "pts": 44740,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74566.666667,
+      "frame_rgb_sha256": "fe9a9ee536b41572cb89c2110aa433eb74aa7dc772a74b100e2b3cf58ff0be36",
+      "roi_rgb_sha256": "3c690f58fe7049ffed0cfd8d81a2576570f1019a58b5fdfcedcc1fd63330c675",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The upper humanoid head/headwear reaches beyond the fixed y=150 ROI boundary; no full body-reference readiness is claimed.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_head_or_headwear_cut_by_fixed_roi_top"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2238,
+      "stream_index": 1,
+      "pts": 44760,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74600.0,
+      "frame_rgb_sha256": "6677ea79d291c11750102520bc1099668a7f7516f5c071919e571e553fc0beb7",
+      "roi_rgb_sha256": "7848d51553932ba925b9a3d1eca9c5da8a5ca852fcb4749055ce82feb59c7684",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The upper humanoid head/headwear reaches beyond the fixed y=150 ROI boundary; no full body-reference readiness is claimed.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_head_or_headwear_cut_by_fixed_roi_top"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2239,
+      "stream_index": 1,
+      "pts": 44780,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74633.333333,
+      "frame_rgb_sha256": "650ebf956b2ae0944e08de616bf9336c2d6fdbcca18932b098cc486d48efbed1",
+      "roi_rgb_sha256": "2f21c6ed3e4dc15384e6911286fd24ce7e4b8e4a1e5f4224979bd217e166b192",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The yellow head is visible, but the green head-adjacent extent near the fixed ROI top is not confidently separable from headwear/effect pixels; conservatively excluded from complete body readiness.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_headwear_or_effect_extent_at_roi_top_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2240,
+      "stream_index": 1,
+      "pts": 44800,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74666.666667,
+      "frame_rgb_sha256": "48232c5e6a8ef5c132324c3f255f6e01df913db9afdc080389ce05e340a676be",
+      "roi_rgb_sha256": "d780e6eb6d036a9ee078d8b7c7d5b19716a69a0a5dd949d83e4433f59710fac8",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The yellow head is visible, but the green head-adjacent extent near the fixed ROI top is not confidently separable from headwear/effect pixels; conservatively excluded from complete body readiness.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_headwear_or_effect_extent_at_roi_top_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2241,
+      "stream_index": 1,
+      "pts": 44820,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74700.0,
+      "frame_rgb_sha256": "c3958d0e81a3400b23fbb5b686f01a0f2a87c1813c1e35382d21a8873f701960",
+      "roi_rgb_sha256": "c3f244f66083067595b29a6e1ffe49e4e85fedea17991e046aed584a32ea28ce",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The yellow head is visible, but the green head-adjacent extent near the fixed ROI top is not confidently separable from headwear/effect pixels; conservatively excluded from complete body readiness.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_headwear_or_effect_extent_at_roi_top_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2242,
+      "stream_index": 1,
+      "pts": 44840,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74733.333333,
+      "frame_rgb_sha256": "9d94cd9744a7f78b92c83ee1eaa0c517ca19514da424e5bcf8b2f6ed54a56da5",
+      "roi_rgb_sha256": "117c57153db68197b728146864237701cd226829034a50b2e7abe0f06a2f0e26",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The yellow head is visible, but the green head-adjacent extent near the fixed ROI top is not confidently separable from headwear/effect pixels; conservatively excluded from complete body readiness.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_headwear_or_effect_extent_at_roi_top_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2243,
+      "stream_index": 1,
+      "pts": 44860,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74766.666667,
+      "frame_rgb_sha256": "0e007f025ad6d370be5370241d9cea6b7dec4218624278f1095106706777bf95",
+      "roi_rgb_sha256": "7509aaf6479e80f501f0c4766dde18a2c7508cfc2bec3fe03f4faa892b370019",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The yellow head is visible, but the green head-adjacent extent near the fixed ROI top is not confidently separable from headwear/effect pixels; conservatively excluded from complete body readiness.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "upper_headwear_or_effect_extent_at_roi_top_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2244,
+      "stream_index": 1,
+      "pts": 44880,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74800.0,
+      "frame_rgb_sha256": "21e60d262b96661fc1087c987dfa4ad33dc588b7014fc6029293871f62edc204",
+      "roi_rgb_sha256": "89ceaa83da7698ca21a8780ef1032566fdeec6928a7d6a65f091b5f8f9e6e40c",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2245,
+      "stream_index": 1,
+      "pts": 44900,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74833.333333,
+      "frame_rgb_sha256": "013f67984ce54a52ba4da7dcadac371fe229f44bb309f091360112251728078d",
+      "roi_rgb_sha256": "795456188fd154ab096b826bdd9d0b18c66827f4ae28bb5750142f31e01618f8",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "At least part of the upper multi-line caption is obscured by the mouse pointer; the separated lower caption does not make the entire caption class complete.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2246,
+      "stream_index": 1,
+      "pts": 44920,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74866.666667,
+      "frame_rgb_sha256": "635bfce77c9eb37be602d4c1c475c682b3193147c957bffec8b07bc2f571f10f",
+      "roi_rgb_sha256": "c8b7a9598d5bc494660b71ec711277205dbcb178fbff52bf8b6819818309844d",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2247,
+      "stream_index": 1,
+      "pts": 44940,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74900.0,
+      "frame_rgb_sha256": "512e0b0951adbfec4a5ce6457d0e9de48b7d303665b2bc1b3e8157b8c7588a8f",
+      "roi_rgb_sha256": "4c0999e64a40f4dae4eaa69c52ffa6c6658c46f1f1bf577d7f40bc69f078b3b3",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2248,
+      "stream_index": 1,
+      "pts": 44960,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74933.333333,
+      "frame_rgb_sha256": "fdadb6ad11774d06e7c30ff99a1eb990a443ba209f8be8998713c8df792303a8",
+      "roi_rgb_sha256": "dd83806de4bfb48b2c363af7c7bc553e21f9d2c41f648682610a189b5d489586",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2249,
+      "stream_index": 1,
+      "pts": 44980,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 74966.666667,
+      "frame_rgb_sha256": "e04a7ff74cae5192747fc1ae8ca0108a468d2f7ddb50b66b9888282261f42f75",
+      "roi_rgb_sha256": "f12d68e88e4131e58dbb817195d04196ff38c4e64430e72a60748e50494f0653",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2250,
+      "stream_index": 1,
+      "pts": 45000,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75000.0,
+      "frame_rgb_sha256": "17036717a51bbad3e5fa01a869417f6ec531379ac9296a1d75e2b4d21a7b0b6b",
+      "roi_rgb_sha256": "e78a8cb76f4baae89f119b53ca76dc7e5415d871691b3dbfa7b08f1c1e4c9244",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2251,
+      "stream_index": 1,
+      "pts": 45020,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75033.333333,
+      "frame_rgb_sha256": "d82dc6d9ee44a187eda5e910e2d3381c3a6d0e47a1146f9b92544d52c87c5d7a",
+      "roi_rgb_sha256": "3c956df95faeaf6a3318c55abba62b7b7a0eb4c4b5acb97c494019d59575ca06",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": true,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Both attributable hanging humanoid bodies fit inside the fixed ROI with visible outer extents; the lower figure is in front of and occludes the upper caption, not vice versa. No further unresolved body candidate is present in the ROI.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": true
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2252,
+      "stream_index": 1,
+      "pts": 45040,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75066.666667,
+      "frame_rgb_sha256": "e73b71030b7580aae7c033a80633dac2e4efde8cbf557f198c67d35fc5ebb8e1",
+      "roi_rgb_sha256": "83cbce3fc486809abedeb17e6998928d5054b8abeed4820dbea309999a694233",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2253,
+      "stream_index": 1,
+      "pts": 45060,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75100.0,
+      "frame_rgb_sha256": "f5529f1b3562463aa2b81bb86f807dfcb01ca480cfdcf7c976e8facf55dd5628",
+      "roi_rgb_sha256": "6df37e2f948824a7f76669a46867a449468597cd60e8e965b7ca704c4ad73409",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The pointer and/or the lower humanoid head obscures the upper caption. Source 2250 specifically has the lower head across the upper bottom green text line.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "upper_caption_obscured_by_pointer_and_or_lower_head"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2254,
+      "stream_index": 1,
+      "pts": 45080,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75133.333333,
+      "frame_rgb_sha256": "362c3390984b3c1e7627a3a24bb78a1af3cdd2c1f4c2a8a0d4afa344cd1b68ba",
+      "roi_rgb_sha256": "ad2dee764e05354d13604060d407b96d65d9c79f49bd03367668adfa4f5afaf3",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2255,
+      "stream_index": 1,
+      "pts": 45100,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75166.666667,
+      "frame_rgb_sha256": "f6454d36df426c5aa0180284b5a9b0fd2b7be5a00836238ace547ba1636c6927",
+      "roi_rgb_sha256": "c6cf515b47c0e720ea134abef94ef0c2fbe495a3ea713abb9dabc52a4582a0fb",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2256,
+      "stream_index": 1,
+      "pts": 45120,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75200.0,
+      "frame_rgb_sha256": "1209957a4123884a22ddc2402ca6a0e0276c93e07345b6e88298ab450e557a53",
+      "roi_rgb_sha256": "ea3afa1d1f60767b14f94408bb89da0fd2b9537acd9b8bf8509a0542c8637bb9",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2257,
+      "stream_index": 1,
+      "pts": 45140,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75233.333333,
+      "frame_rgb_sha256": "f8a379fe2ac03f3ae14096fdb68d821f580042bbb5a240d4b50dcf5f842f70f3",
+      "roi_rgb_sha256": "70694215168f30820c92af7bb8124f4fb1319cbd15b33a3f796fad32bb1b8579",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2258,
+      "stream_index": 1,
+      "pts": 45160,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75266.666667,
+      "frame_rgb_sha256": "ba697603110e2874ab4df0071490ef131e54ba99b124f4ad9fc5647fb4729db0",
+      "roi_rgb_sha256": "8f0596ef94ec11bcf179593e264d1ef42e8457540f4ae1b65ffd9897d34a4f18",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2259,
+      "stream_index": 1,
+      "pts": 45180,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75300.0,
+      "frame_rgb_sha256": "9932b49205d470d7e717ea3a28b4c8ff7a82bd4b1e6d1acbfc708e89abe6b47c",
+      "roi_rgb_sha256": "3d93b9b00731f6008171cef2597cf21420414e57b90884c09ca040358f55cfbe",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2260,
+      "stream_index": 1,
+      "pts": 45200,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75333.333333,
+      "frame_rgb_sha256": "54ca40179d22c68a18748089fee62676f51c41dc32895905fbd1a5cbe4e62b51",
+      "roi_rgb_sha256": "a3e49521808a3ba69f2fef5f697a14c0a5f8e3ec65b7131aa8cf69861fa33eb7",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2261,
+      "stream_index": 1,
+      "pts": 45220,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75366.666667,
+      "frame_rgb_sha256": "b72d2282e1aa1879e13d4f23a4c8a17ffa4dfe764614c0a8522c797b10146c6a",
+      "roi_rgb_sha256": "13298268e5cd83e9e17f8a22cd3565d1be0f8847cf3a95c43140848e0c23d3bc",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2262,
+      "stream_index": 1,
+      "pts": 45240,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75400.0,
+      "frame_rgb_sha256": "4aa6ddb02d83c7f03927f14bd5a7a632acf1e8a49512d4a4adcba77bf8dc7f4d",
+      "roi_rgb_sha256": "b6be7c7a712d462f20eb4cb2916556e893707e09e49ba6c7cecc07f560283742",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2263,
+      "stream_index": 1,
+      "pts": 45260,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75433.333333,
+      "frame_rgb_sha256": "e70367afcda9ff6ad5fc28b51e88cee65f4cbdba0d1f0b59c3f742eccb2db434",
+      "roi_rgb_sha256": "46db41470c77427fba01e174f96916e9d9998cdd86bf2450c770d3e4e6b97c35",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_sequence": 2264,
+      "stream_index": 1,
+      "pts": 45280,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 75466.666667,
+      "frame_rgb_sha256": "f8c81fec0a3ffe51b679611cca9018addaa43ff50d52a1f23262fdcb9418002c",
+      "roi_rgb_sha256": "500a0ed76ff6e85c65537cb27b74ecb7447fca8a66fbd0e5fcfe04dae30cba3a",
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The pointer intersects the left/lower visible extent of the upper humanoid body. The two bodies subsequently converge, so a full body-reference readiness claim is withheld.",
+      "caption_observation": "The rising lower humanoid obscures the upper text group. Visible caption fragments cannot establish a complete caption group.",
+      "unresolved_objects_not_assigned_background": [],
+      "body_exclusion_reasons": [
+        "mouse_pointer_occludes_upper_humanoid_body"
+      ],
+      "caption_exclusion_reasons": [
+        "lower_humanoid_occludes_upper_caption"
+      ],
+      "association_exclusion_reasons": [
+        "caption_collection_incomplete"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2325,
+      "stream_index": 1,
+      "pts": 46500,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77500.0,
+      "frame_rgb_sha256": "6348e79f58e45e0cfba2095d06a1c10f47f60e9ca860d175173397d05d74e488",
+      "roi_rgb_sha256": "886daca0b0696a53c3f81d4d99c6c7965e2db637581af1166fe1238cd3115c4d",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging humanoid is clear. The right action area contains a dark-hatted green/orange figure, a blue/orange ground component, white/brown components, and large cyan/white graphics; visible extents and target membership cannot be exhausted.",
+      "caption_observation": "The hanging text group is clear, while the right action text is obscured by bright graphics and mixed with nearby groups.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "large_cyan_white_effect_occludes_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "large_cyan_white_effect_obscures_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2326,
+      "stream_index": 1,
+      "pts": 46520,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77533.333333,
+      "frame_rgb_sha256": "1c042ab8e2db84c367e0d4dfe88d743bae79ad2cea41629ddb457ca8ff975c25",
+      "roi_rgb_sha256": "ddc28b5e943265d5931166e65247be12c1df901196164fa18be85f583550640c",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging humanoid is clear. The right action area contains a dark-hatted green/orange figure, a blue/orange ground component, white/brown components, and large cyan/white graphics; visible extents and target membership cannot be exhausted.",
+      "caption_observation": "The hanging text group is clear, while the right action text is obscured by bright graphics and mixed with nearby groups.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "large_cyan_white_effect_occludes_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "large_cyan_white_effect_obscures_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2327,
+      "stream_index": 1,
+      "pts": 46540,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77566.666667,
+      "frame_rgb_sha256": "5e3a996e1f8e9579d09e6d7fd892829d5346863e1364e29a8be2388f6dd8d62a",
+      "roi_rgb_sha256": "b8ced3c1978b836f0b30e5b979160a26f6339ace18485acb6da20df24f2f5fde",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging humanoid is clear. The right action area contains a dark-hatted green/orange figure, a blue/orange ground component, white/brown components, and large cyan/white graphics; visible extents and target membership cannot be exhausted.",
+      "caption_observation": "The hanging text group is clear, while the right action text is obscured by bright graphics and mixed with nearby groups.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "large_cyan_white_effect_occludes_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "large_cyan_white_effect_obscures_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2328,
+      "stream_index": 1,
+      "pts": 46560,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77600.0,
+      "frame_rgb_sha256": "fe09e9b03dd3b17c8a5c604d791717cb7d3e6f950d3f517998538dd94bba0bd2",
+      "roi_rgb_sha256": "4c88886f708163b47ce1125c6a9e5756922ee337de2927a9d55a2ed5154adf9a",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging humanoid is clear. The right action area contains a dark-hatted green/orange figure, a blue/orange ground component, white/brown components, and large cyan/white graphics; visible extents and target membership cannot be exhausted.",
+      "caption_observation": "The hanging text group is clear, while the right action text is obscured by bright graphics and mixed with nearby groups.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "large_cyan_white_effect_occludes_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "large_cyan_white_effect_obscures_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2329,
+      "stream_index": 1,
+      "pts": 46580,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77633.333333,
+      "frame_rgb_sha256": "9cfa7bd28442f2769234c77159dc211be3f84f3816420cd451f436c3ada2ba2b",
+      "roi_rgb_sha256": "9f4a673d2e6e198dc4538cb81beaa5279a9c368127cba73eb21c19b736888eb7",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Cyan/white burst and green graphics overlap the action bodies/components. The distinct hanging humanoid does not establish whole-ROI body completeness.",
+      "caption_observation": "Damage numbers, skill graphics, and neighbouring groups obstruct the action caption collection.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "cyan_white_and_green_effects_occlude_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_and_skill_graphics_obscure_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2330,
+      "stream_index": 1,
+      "pts": 46600,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77666.666667,
+      "frame_rgb_sha256": "40d77c377a132086fa98512741edc1b9de85d47779300713a5980c63966d1383",
+      "roi_rgb_sha256": "218cc66f0f386e138168eb492a08478dab567ffb62c09356c37bdcab307f09b0",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Cyan/white burst and green graphics overlap the action bodies/components. The distinct hanging humanoid does not establish whole-ROI body completeness.",
+      "caption_observation": "Damage numbers, skill graphics, and neighbouring groups obstruct the action caption collection.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "cyan_white_and_green_effects_occlude_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_and_skill_graphics_obscure_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2331,
+      "stream_index": 1,
+      "pts": 46620,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77700.0,
+      "frame_rgb_sha256": "531a6cb0a7360ee8db02b7f4953f3a21ea6d12d2da494b79009661ccbce4e944",
+      "roi_rgb_sha256": "73800c19e63c7c6aafbba1452d1e63b8ecfbe056c21e6b738dbd2ca12e191884",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Cyan/white burst and green graphics overlap the action bodies/components. The distinct hanging humanoid does not establish whole-ROI body completeness.",
+      "caption_observation": "Damage numbers, skill graphics, and neighbouring groups obstruct the action caption collection.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "cyan_white_and_green_effects_occlude_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_and_skill_graphics_obscure_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2332,
+      "stream_index": 1,
+      "pts": 46640,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77733.333333,
+      "frame_rgb_sha256": "4ef1e50e75524686f0ae0afb9511fa60f634f0ec384baba993b07a3588b4b79b",
+      "roi_rgb_sha256": "fbaeda81e6f3cffc5a9498e248be8b6e560446f1252aa78784702e126cc99599",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Cyan/white burst and green graphics overlap the action bodies/components. The distinct hanging humanoid does not establish whole-ROI body completeness.",
+      "caption_observation": "Damage numbers, skill graphics, and neighbouring groups obstruct the action caption collection.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "cyan_white_and_green_effects_occlude_action_area"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_and_skill_graphics_obscure_action_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2333,
+      "stream_index": 1,
+      "pts": 46660,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77766.666667,
+      "frame_rgb_sha256": "9fcd22339aceba69597ad160188e18457baad07bb6126f21c9f061870de905b2",
+      "roi_rgb_sha256": "4d52432e4c83e1e0c0aaac60d0c57d790776f51510cf0fc27ce3117d1bf0bd56",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Green slash graphics and overlapping action figures/components prevent an exhaustive body-extent judgement. Small white/brown and blue/orange shapes stay unresolved.",
+      "caption_observation": "Purple damage digits and neighbouring text groups overlap the action captions; the separate hanging caption is insufficient for whole-ROI completeness.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "green_slash_and_damage_graphics_overlap_action_figures"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_obscure_action_caption"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2334,
+      "stream_index": 1,
+      "pts": 46680,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77800.0,
+      "frame_rgb_sha256": "cb486793559e1161f15795a8c138a91b3de2ea1d10fc46556985b34d91daa234",
+      "roi_rgb_sha256": "b056400ca6b793d7c10686acf2bc54181ec03617f5126d0e82cbc668873a9f9a",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Green slash graphics and overlapping action figures/components prevent an exhaustive body-extent judgement. Small white/brown and blue/orange shapes stay unresolved.",
+      "caption_observation": "Purple damage digits and neighbouring text groups overlap the action captions; the separate hanging caption is insufficient for whole-ROI completeness.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "green_slash_and_damage_graphics_overlap_action_figures"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_obscure_action_caption"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2335,
+      "stream_index": 1,
+      "pts": 46700,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77833.333333,
+      "frame_rgb_sha256": "59c7fd593e8f5bfae7768bd824a353e7bc51c7effdd73c0e9a86c36136416636",
+      "roi_rgb_sha256": "cf3becf844f472f8959e5c69f68884d4775657e64d342d20a30cadfb2b770a0b",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Green slash graphics and overlapping action figures/components prevent an exhaustive body-extent judgement. Small white/brown and blue/orange shapes stay unresolved.",
+      "caption_observation": "Purple damage digits and neighbouring text groups overlap the action captions; the separate hanging caption is insufficient for whole-ROI completeness.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "green_slash_and_damage_graphics_overlap_action_figures"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_obscure_action_caption"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2336,
+      "stream_index": 1,
+      "pts": 46720,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77866.666667,
+      "frame_rgb_sha256": "5ac9eaa9c718c4b7f00bce3403a9243f63537dbae2070cf8a859665fbd04fd37",
+      "roi_rgb_sha256": "be7db8c41b103f61d10958e3b70296f3fb6764413591b1c1495b12c12bbaece9",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Green slash graphics and overlapping action figures/components prevent an exhaustive body-extent judgement. Small white/brown and blue/orange shapes stay unresolved.",
+      "caption_observation": "Purple damage digits and neighbouring text groups overlap the action captions; the separate hanging caption is insufficient for whole-ROI completeness.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "green_slash_and_damage_graphics_overlap_action_figures"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_obscure_action_caption"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2337,
+      "stream_index": 1,
+      "pts": 46740,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77900.0,
+      "frame_rgb_sha256": "9d26561c55ad9d1e1e2ae5bfa81cde07716790d48feaf6f21990cf262272eed3",
+      "roi_rgb_sha256": "060e0a010ba3424b5343f428dc4c96f2c7df1e253bb2af28c580153a45a95758",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Some effects fade, but the dark-hatted green/orange figure remains crowded with blue/orange and brown/white components whose target qualification is unresolved.",
+      "caption_observation": "Action text remains mixed with damage numbers and foreground components. No complete caption collection is claimed.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "overlapping_action_figures_and_fading_effects"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_and_foreground_components_obscure_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2338,
+      "stream_index": 1,
+      "pts": 46760,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77933.333333,
+      "frame_rgb_sha256": "5d0e7dad56d1be59c27927791381a4f7f62af707b39fd17f676aa6fa4983d445",
+      "roi_rgb_sha256": "e738ca5f1dccd40b93ddac330a813abe1381703a6a80aac43546eaadd5fcd0b3",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Some effects fade, but the dark-hatted green/orange figure remains crowded with blue/orange and brown/white components whose target qualification is unresolved.",
+      "caption_observation": "Action text remains mixed with damage numbers and foreground components. No complete caption collection is claimed.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "overlapping_action_figures_and_fading_effects"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_and_foreground_components_obscure_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2339,
+      "stream_index": 1,
+      "pts": 46780,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 77966.666667,
+      "frame_rgb_sha256": "3c38b38431353fbd86fe7473bfc6540ea2bb92cb2bbb342c9c53ebc036b7c94f",
+      "roi_rgb_sha256": "999ec4a896c6c8dbe7c79b37b20a0faaf45fb9007cf535b63a07ff9e374e8bee",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Some effects fade, but the dark-hatted green/orange figure remains crowded with blue/orange and brown/white components whose target qualification is unresolved.",
+      "caption_observation": "Action text remains mixed with damage numbers and foreground components. No complete caption collection is claimed.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "overlapping_action_figures_and_fading_effects"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_and_foreground_components_obscure_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2340,
+      "stream_index": 1,
+      "pts": 46800,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78000.0,
+      "frame_rgb_sha256": "420b2951a25dcd3bf5337471a06891e916a7746ef46bd5c34a05321c29fcf0c6",
+      "roi_rgb_sha256": "0ac852e1a7e16343820034e43d650297906fd9750f1fe0afe3424a33c2763ebc",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "Some effects fade, but the dark-hatted green/orange figure remains crowded with blue/orange and brown/white components whose target qualification is unresolved.",
+      "caption_observation": "Action text remains mixed with damage numbers and foreground components. No complete caption collection is claimed.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "overlapping_action_figures_and_fading_effects"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "damage_digits_and_foreground_components_obscure_text"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2341,
+      "stream_index": 1,
+      "pts": 46820,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78033.333333,
+      "frame_rgb_sha256": "30bafa924e087f0e4a28c652bceb42c717353f09565565ea2b524fd5d35d11f1",
+      "roi_rgb_sha256": "dfa93039219e941e3b65c81621e1a36ae9aeb868eeb55a6b85824b0ec3e9a63a",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A dark-hatted green/orange figure is airborne above the ground cluster; the hanging humanoid is separate. Damage graphics and unresolved ground components still prevent complete body-class enumeration.",
+      "caption_observation": "The airborne caption is close to purple damage digits and overlaps ground components/text. The full class and all associations remain partial.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "airborne_body_extent_near_damage_graphics_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "airborne_caption_overlaps_ground_components"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2342,
+      "stream_index": 1,
+      "pts": 46840,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78066.666667,
+      "frame_rgb_sha256": "0e1c561734b23bb4117cbaa6334cf21c707390c404f0efad612d1ca17d8a460d",
+      "roi_rgb_sha256": "b09b8d2aa39258e1b9382db57c9ebb9024ec3636bec7ac6b787cd7b9d6698826",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A dark-hatted green/orange figure is airborne above the ground cluster; the hanging humanoid is separate. Damage graphics and unresolved ground components still prevent complete body-class enumeration.",
+      "caption_observation": "The airborne caption is close to purple damage digits and overlaps ground components/text. The full class and all associations remain partial.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "airborne_body_extent_near_damage_graphics_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "airborne_caption_overlaps_ground_components"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2343,
+      "stream_index": 1,
+      "pts": 46860,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78100.0,
+      "frame_rgb_sha256": "7d9ddac9d3eaa3958385c233c4aeddef8ab2c961c6c83aa3d79b5e4da52663c9",
+      "roi_rgb_sha256": "1056e76c8d6b0b78f639d519846e3391370768d44f7bfc81e7fcb79821ebff4a",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A dark-hatted green/orange figure is airborne above the ground cluster; the hanging humanoid is separate. Damage graphics and unresolved ground components still prevent complete body-class enumeration.",
+      "caption_observation": "The airborne caption is close to purple damage digits and overlaps ground components/text. The full class and all associations remain partial.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "airborne_body_extent_near_damage_graphics_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "airborne_caption_overlaps_ground_components"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2344,
+      "stream_index": 1,
+      "pts": 46880,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78133.333333,
+      "frame_rgb_sha256": "dc08da0916d4a33743b661f5f82b727202b786b7dc0f4ba92f8376aec0a99ff8",
+      "roi_rgb_sha256": "fb069c8a0553f2cce118dde5a1c923fab23d098e30e9eb1bb6a3e580488e2647",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A dark-hatted green/orange figure is airborne above the ground cluster; the hanging humanoid is separate. Damage graphics and unresolved ground components still prevent complete body-class enumeration.",
+      "caption_observation": "The airborne caption is close to purple damage digits and overlaps ground components/text. The full class and all associations remain partial.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "airborne_body_extent_near_damage_graphics_unresolved"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "airborne_caption_overlaps_ground_components"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2345,
+      "stream_index": 1,
+      "pts": 46900,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78166.666667,
+      "frame_rgb_sha256": "b2ba4ab8c05d0e23db25742a8732494988dc3383d2293f0197f0235676cab373",
+      "roi_rgb_sha256": "5382b406ee364d64dfe5d0e34ad7c6fa37d4abd36577a73b7d9bc2909157babc",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging and airborne main humanoids have clearer visible extents as effects fade. However, small white/brown and blue/orange components remain semantically unresolved, so they are neither omitted as background nor used to assert exhaustive body coverage.",
+      "caption_observation": "Action captions overlap ground components, bars, and neighbouring text; target membership of all groups is unresolved.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2346,
+      "stream_index": 1,
+      "pts": 46920,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78200.0,
+      "frame_rgb_sha256": "48807336d0603386c59a7b3c5272417eb8d4b950d7666cf451f3a1dbc5ba966b",
+      "roi_rgb_sha256": "a11149b25290bd93a697127f4965e097fae8f3d0fd9e93d7f51cc0839412ced6",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging and airborne main humanoids have clearer visible extents as effects fade. However, small white/brown and blue/orange components remain semantically unresolved, so they are neither omitted as background nor used to assert exhaustive body coverage.",
+      "caption_observation": "Action captions overlap ground components, bars, and neighbouring text; target membership of all groups is unresolved.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2347,
+      "stream_index": 1,
+      "pts": 46940,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78233.333333,
+      "frame_rgb_sha256": "ba0d065b096f44d29ead165a3202c941239fd00c94ee3c5ababed2e878e54e00",
+      "roi_rgb_sha256": "2f3bba5b3d15fc0520465205b946ca7b5de83abcfebdd9344849bb3423da4ef4",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging and airborne main humanoids have clearer visible extents as effects fade. However, small white/brown and blue/orange components remain semantically unresolved, so they are neither omitted as background nor used to assert exhaustive body coverage.",
+      "caption_observation": "Action captions overlap ground components, bars, and neighbouring text; target membership of all groups is unresolved.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2348,
+      "stream_index": 1,
+      "pts": 46960,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78266.666667,
+      "frame_rgb_sha256": "32e77c3e00398b17cf2e8af18dc62d61a7861ec85cd113541239257fd19a2a4b",
+      "roi_rgb_sha256": "e15a04daeb07e86414d0416f6732f08153ac8abbf27724aac4b8e5ba0381fe5f",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging and airborne main humanoids have clearer visible extents as effects fade. However, small white/brown and blue/orange components remain semantically unresolved, so they are neither omitted as background nor used to assert exhaustive body coverage.",
+      "caption_observation": "Action captions overlap ground components, bars, and neighbouring text; target membership of all groups is unresolved.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2349,
+      "stream_index": 1,
+      "pts": 46980,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78300.0,
+      "frame_rgb_sha256": "de7bad6e4ac6f2fdca10caec78898e207ed4f907cf5600b6481fc2c046ce6476",
+      "roi_rgb_sha256": "951e6a87e0de185b6224d50c018d2e3c793839aadd93e9d083f3902c4f1125b9",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging and airborne main humanoids have clearer visible extents as effects fade. However, small white/brown and blue/orange components remain semantically unresolved, so they are neither omitted as background nor used to assert exhaustive body coverage.",
+      "caption_observation": "Action captions overlap ground components, bars, and neighbouring text; target membership of all groups is unresolved.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2350,
+      "stream_index": 1,
+      "pts": 47000,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78333.333333,
+      "frame_rgb_sha256": "3de3259635d192e5d660bc1ecb55f53d4a3d93219a4604880fdd8f98f794230e",
+      "roi_rgb_sha256": "de7142663be49b12a29ccec55355cf59a107718d79fa8d280646c095b487a60e",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "The hanging and airborne main humanoids have clearer visible extents as effects fade. However, small white/brown and blue/orange components remain semantically unresolved, so they are neither omitted as background nor used to assert exhaustive body coverage.",
+      "caption_observation": "Action captions overlap ground components, bars, and neighbouring text; target membership of all groups is unresolved.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2351,
+      "stream_index": 1,
+      "pts": 47020,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78366.666667,
+      "frame_rgb_sha256": "59d83000a338140030db3d55f073427ec25f9e7d1d7eaf715c9327b855a6577f",
+      "roi_rgb_sha256": "bfc536adbcf0a82ea1100875062be9312bff3c9e6a5309b0d4faaac00b71c464",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A red attack arc and motion graphics surround the airborne figure; the hanging figure is clear, but the action/ground components remain unresolved.",
+      "caption_observation": "The main caption stack overlaps the ground cluster and neighbouring text; whole-ROI caption/association completeness is not established.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "red_attack_arc_and_body_motion_graphics"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "motion_and_ground_component_text_overlap"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2352,
+      "stream_index": 1,
+      "pts": 47040,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78400.0,
+      "frame_rgb_sha256": "17259edaec52560cf89a44ebb5590a42ffe73a2214a16a13ce1c4aaa2166c784",
+      "roi_rgb_sha256": "8605ced1c4b9ce8491043435d4b674b8379205bb9b3cc54b599f926f88121a0c",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A red attack arc and motion graphics surround the airborne figure; the hanging figure is clear, but the action/ground components remain unresolved.",
+      "caption_observation": "The main caption stack overlaps the ground cluster and neighbouring text; whole-ROI caption/association completeness is not established.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "red_attack_arc_and_body_motion_graphics"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "motion_and_ground_component_text_overlap"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2353,
+      "stream_index": 1,
+      "pts": 47060,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78433.333333,
+      "frame_rgb_sha256": "664f9bd66a5eadc240a35257e0c2eac4e7b9bd42b6bb8fa0236a49e9f77dde37",
+      "roi_rgb_sha256": "f59403926b4e63d7ddc1826441421c453a84375a07157e6ad56855b7e2f8d033",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A red attack arc and motion graphics surround the airborne figure; the hanging figure is clear, but the action/ground components remain unresolved.",
+      "caption_observation": "The main caption stack overlaps the ground cluster and neighbouring text; whole-ROI caption/association completeness is not established.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "red_attack_arc_and_body_motion_graphics"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "motion_and_ground_component_text_overlap"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_sequence": 2354,
+      "stream_index": 1,
+      "pts": 47080,
+      "time_base": [
+        1,
+        600
+      ],
+      "source_timestamp_ms": 78466.666667,
+      "frame_rgb_sha256": "e3f461661007999bc8d9160641b1c9b17b7ed712e20a7969ec77f7d821c2452a",
+      "roi_rgb_sha256": "cb70b9f06d3bf97ce1ebf1434a9a43b9736b9c0193764272cd45803bafb68bec",
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "reviewed_individually": true,
+      "body_reference_complete": false,
+      "caption_reference_complete": false,
+      "association_reference_complete": false,
+      "body_observation": "A red attack arc and motion graphics surround the airborne figure; the hanging figure is clear, but the action/ground components remain unresolved.",
+      "caption_observation": "The main caption stack overlaps the ground cluster and neighbouring text; whole-ROI caption/association completeness is not established.",
+      "unresolved_objects_not_assigned_background": [
+        "white_small_components",
+        "brown_or_light_round_components",
+        "blue_or_orange_ground_component",
+        "adjacent_caption_groups"
+      ],
+      "body_exclusion_reasons": [
+        "unresolved_target_membership_of_small_body_like_components",
+        "red_attack_arc_and_body_motion_graphics"
+      ],
+      "caption_exclusion_reasons": [
+        "unresolved_target_membership_of_neighbouring_text_groups",
+        "overlapping_action_area_captions",
+        "motion_and_ground_component_text_overlap"
+      ],
+      "association_exclusion_reasons": [
+        "body_and_caption_collections_not_exhaustively_resolved"
+      ],
+      "formal_annotation_present": false
+    }
+  ]
+}
