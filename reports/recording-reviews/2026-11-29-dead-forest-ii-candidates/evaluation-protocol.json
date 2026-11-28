@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "kind": "reviewed_region_candidate_development_protocol",
+  "frozen_before_real_training_utc": "2026-11-28T16:56:44.837127+00:00",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "scope": "one known recording; small temporal development splits; selected central region; partial positive evaluation references",
+  "candidate_count": 1,
+  "parameter_search_planned": false,
+  "post_result_reference_changes_allowed": false,
+  "import": {
+    "source_uri": "urn:maple:owner-recording:dead-forest-ii:2026-11-27",
+    "permission": "explicit_permission",
+    "license": "Owner-provided recording; local analysis permitted; raw pixels are private"
+  },
+  "windows": {
+    "training": {
+      "start_frame": 1980,
+      "max_frames": 211,
+      "session_id": "ac74e143f47e1a15de4dfe00d6e02a48f1d0480f53100a91f545ca4579630ad6"
+    },
+    "evaluation": {
+      "start_frame": 2220,
+      "max_frames": 85,
+      "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d"
+    }
+  },
+  "region": [
+    350,
+    105,
+    535,
+    340
+  ],
+  "training": {
+    "config": "configs/actor-candidates-yolo.yaml",
+    "config_sha256": "e10cfb61f42f0ed53b44d8076b55ce66e251c6ec94c7accf2de386b0875cc4ab",
+    "epochs": 200,
+    "image_size": 512,
+    "batch": 4,
+    "seed": 20261129,
+    "threads": 2,
+    "pretrained": false,
+    "optimizer": "AdamW",
+    "lr0": 0.001,
+    "warmup_epochs": 0,
+    "geometric_augmentation": false,
+    "color_augmentation": false,
+    "checkpoint": "best_validation_fitness_within_fixed_epoch_budget"
+  },
+  "reviewed_training_frames": [
+    1995,
+    2000,
+    2010,
+    2015,
+    2100
+  ],
+  "reviewed_validation_frames": [
+    2130
+  ],
+  "excluded_requested_frames": 24,
+  "candidate_confidence": 0.25,
+  "candidate_nms_iou": 0.45,
+  "candidate_iou": 0.5,
+  "pairing_config": {
+    "schema_version": 1,
+    "min_confidence": 0.25,
+    "min_vertical_gap": -2.0,
+    "max_vertical_gap": 32.0,
+    "max_horizontal_center_offset_ratio": 0.75
+  },
+  "existing_state_min_confidence": 0.5,
+  "existing_selector_min_confidence": 0.7,
+  "reference_scope": {
+    "evaluation_frames": 11,
+    "provided_player_objects": 3,
+    "provided_actor_caption_objects": 7,
+    "complete_player_frames": 0,
+    "complete_caption_frames": 0,
+    "complete_association_frames": 0,
+    "no_complete_scene_precision_or_recall_available": true
+  },
+  "legacy_reference_scope": "unchanged provisional visual extents and selection anchor; compatibility measurement, not newly confirmed pure-body foreground or identity truth",
+  "legacy_post_anchor_visible_denominator": 48,
+  "legacy_uncertain_frames": 25,
+  "historical_control": {
+    "commit": "30c82ab668b2e2f3fbe2440a0e8a3bd789b09ad5",
+    "post_anchor_selected_reference_matches": 0,
+    "visible_denominator": 48,
+    "reinferring_old_methods": false
+  },
+  "quality_policy": "Report all outputs, known-positive coverage, undefined complete metrics, and legacy compatibility separately. No deployment/identity/generalization promotion is possible from this development trial.",
+  "engineering_smoke_is_not_a_real_candidate": true,
+  "limitations": [
+    "Five training images and one checkpoint-selection image are a small development prototype.",
+    "Only the declared central region is observed; outside players are not evaluated.",
+    "Unreviewed or occluded objects are unknown, not background negatives.",
+    "Three player and seven caption references are provided positives, not exhaustive totals.",
+    "Body bounding rectangles are not segmentation masks; white-component semantics remain uncertain.",
+    "Caption proposals are not OCR names, and unique geometry is not identity.",
+    "Legacy uncertain identity intervals remain unchanged and no automatic reselection is added.",
+    "Any actual execution repair must preserve the failed attempt and be disclosed; no hidden threshold tuning."
+  ]
+}

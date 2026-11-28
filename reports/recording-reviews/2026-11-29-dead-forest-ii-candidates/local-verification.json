@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "kind": "recording_candidate_local_engineering_verification",
+  "verified_at_utc": "2026-11-28T17:08:04.257734+00:00",
+  "base_commit": "6ebc9a532912aa3188973eb0265e97722b28b67f",
+  "python": "3.12.14",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "implementation_matches_real_training_and_evaluation": true,
+  "frozen_inputs_unchanged": true,
+  "test_sets": [
+    {
+      "name": "full_regression",
+      "command": ".venv/bin/pytest -q",
+      "tests": 2383,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 10,
+      "passed": 2373,
+      "junit_sha256": "2ed8d722444cb54d8bc6a7057e3b10695e3cb4076ae10086fb5c7d0577546f6c",
+      "log_sha256": "94e58c04f6c4b46c88b80c2d09d55cb7e49cb816ebba0e65babcaff2be51df1a",
+      "skips": [
+        {
+          "test": "test_native_external_window_capture_focus_and_resume",
+          "reason": "native Windows desktop acceptance"
+        },
+        {
+          "test": "test_native_external_window_pixels_feed_player_visible_observation",
+          "reason": "native Windows desktop acceptance"
+        },
+        {
+          "test": "test_windows_first_use_replay",
+          "reason": "native Windows desktop acceptance"
+        },
+        {
+          "test": "test_player_can_export_their_own_trial",
+          "reason": "native Windows desktop acceptance"
+        },
+        {
+          "test": "test_native_recording_training_reads_actual_data_and_exports_two_class_model",
+          "reason": "opt-in native recording CPU training, ONNX export and inference smoke"
+        },
+        {
+          "test": "test_native_actual_head_dfl_anchor_coverage_and_offline_restoration[False]",
+          "reason": "opt-in native terrain model architecture audit"
+        },
+        {
+          "test": "test_native_actual_head_dfl_anchor_coverage_and_offline_restoration[True]",
+          "reason": "opt-in native terrain model architecture audit"
+        },
+        {
+          "test": "test_native_candidate_one_epoch_training_export_and_ort",
+          "reason": "opt-in real candidate CPU training/export smoke"
+        },
+        {
+          "test": "test_native_no_dfl_head_is_rejected_without_output",
+          "reason": "opt-in actual unsupported native head rejection"
+        },
+        {
+          "test": "test_real_cpu_training_export_and_adapter_inference",
+          "reason": "opt-in real CPU training/export smoke"
+        }
+      ]
+    },
+    {
+      "name": "native_training_order",
+      "command": "MAPLE_TRAINING_SMOKE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 MPLBACKEND=Agg .venv/bin/pytest tests/test_training.py tests/test_terrain_audit.py tests/test_recordings.py tests/test_ocr.py tests/test_recording_dataset.py -q",
+      "tests": 214,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 214,
+      "junit_sha256": "cab570914d3ad04243d70131c82bb5bf33091d68b61afbc4ab8878693f8ac21a",
+      "log_sha256": "4761e21be9644d91514260a84170b77b46f5cd8fdab9fb1fc65449630e4966af",
+      "skips": []
+    }
+  ],
+  "test_counts_overlap_do_not_add": true,
+  "ruff_format": {
+    "passed": true,
+    "files_checked": 252
+  },
+  "ruff_lint": {
+    "passed": true
+  },
+  "mypy": {
+    "passed": true,
+    "source_files": 72
+  },
+  "wheel": {
+    "built": true,
+    "isolated_install_smoke_passed": true,
+    "filename": "maple_vision_platform-0.10.0-py3-none-any.whl",
+    "sha256": "4d337bc1f6a7f922ddfb79d5737d3e7597dac6c21a61ee2a4394423a9c262019",
+    "build_log_sha256": "b63548c9c35cf905bf7efa54633edc9bef1b1734e4202ef9401d90762c5ec2a8",
+    "smoke_log_sha256": "2ea35aff004021e0b7103912ff34193741e09b7f47ae12c84816d5cfbbfa5f17"
+  },
+  "new_independent_test_files_sha256": {
+    "tests/test_recording_candidates.py": "f4e19ad4f49a944fb3c3fb1aea5cf2d8af387eb15eb04f20f20c5eec18512664",
+    "tests/test_recording_dataset.py": "d35a00585f8363d974f86776af115d3b9b5a3cbc6ea74d319d6ca4a1c07c3473",
+    "tests/test_recording_candidate_evaluation.py": "f4845f5ab042286200b4c0d23aad0bd9263f053d21538c5913efadc90107e255"
+  },
+  "real_video_candidate_training_attempts": 1,
+  "real_video_quality_improved": false,
+  "native_synthetic_training_is_engineering_only": true,
+  "remote_final_head_ci": "recorded_in_pull_request_after_publication"
+}

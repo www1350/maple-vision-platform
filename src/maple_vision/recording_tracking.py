@@ -89,7 +89,11 @@ def _identity(
         "DetectorOnlyPerception.observe" if detector_only else "PixelPerception.observe"
     )
     metadata["max_detections"] = config.max_detections
-    metadata["model_identity_bound"] = isinstance(implementation, OnnxDetector)
+    from .recording_candidates import RecordingRegionDetector
+
+    metadata["model_identity_bound"] = isinstance(
+        implementation, (OnnxDetector, RecordingRegionDetector)
+    )
     if isinstance(implementation, PixelPerception):
         metadata["map_markers"] = dict(implementation.map_markers)
     # Normalize tuples to their JSON representation before comparing fresh reports.

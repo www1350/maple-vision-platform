@@ -227,6 +227,16 @@ def _parser() -> argparse.ArgumentParser:
     actor_flow.add_argument("--subject", required=True)
     actor_flow.add_argument("--flow-config", type=Path)
     actor_flow.add_argument("--output", type=Path, required=True)
+    recording_dataset = recording_commands.add_parser(
+        "dataset", help="build reviewed real-recording body/caption training crops"
+    )
+    recording_dataset.add_argument("path", type=Path)
+    recording_dataset.add_argument("--labels", type=Path, required=True)
+    recording_dataset.add_argument("--output", type=Path, required=True)
+    recording_dataset_check = recording_commands.add_parser(
+        "check-dataset", help="verify recording crop provenance and independent labels"
+    )
+    recording_dataset_check.add_argument("path", type=Path)
     select_actor = recording_commands.add_parser(
         "select-actor", help="bind an explicitly reviewed player box to one source frame"
     )
@@ -433,6 +443,29 @@ def _parser() -> argparse.ArgumentParser:
     actor_score.add_argument("--model", type=Path)
     actor_score.add_argument("--manifest", type=Path)
     actor_score.add_argument("--actor-iou-threshold", type=float, default=0.5)
+    candidate_score = recording_commands.add_parser(
+        "benchmark-candidates", help="score body/caption candidates against complete region reviews"
+    )
+    candidate_score.add_argument("path", type=Path)
+    candidate_score.add_argument("replay", type=Path)
+    candidate_score.add_argument("--labels", type=Path, required=True)
+    candidate_score.add_argument("--output", type=Path, required=True)
+    candidate_score.add_argument("--model", type=Path, required=True)
+    candidate_score.add_argument("--manifest", type=Path, required=True)
+    candidate_score.add_argument("--iou-threshold", type=float, default=0.5)
+    for region_command in (
+        recording_track,
+        tracking_check,
+        movement_score,
+        actor_score,
+        candidate_score,
+    ):
+        region_command.add_argument(
+            "--detector-region",
+            type=int,
+            nargs=4,
+            help="reviewed original-image xyxy region; requires a recording candidate ONNX model",
+        )
     for cue_command in (recording_track, tracking_check, movement_score, actor_score):
         cue_command.add_argument(
             "--actor-cue",
@@ -456,6 +489,17 @@ def _parser() -> argparse.ArgumentParser:
     train.add_argument("--image-size", type=int, default=160)
     train.add_argument("--batch", type=int, default=8)
     train.add_argument("--seed", type=int, default=0)
+    recording_train = model_commands.add_parser(
+        "train-recording", help="train one bounded CPU attempt on reviewed recording crops"
+    )
+    recording_train.add_argument("dataset", type=Path)
+    recording_train.add_argument("--output", type=Path, required=True)
+    recording_train.add_argument("--config", type=Path, required=True)
+    recording_train.add_argument("--epochs", type=int, default=3)
+    recording_train.add_argument("--image-size", type=int, default=320)
+    recording_train.add_argument("--batch", type=int, default=8)
+    recording_train.add_argument("--seed", type=int, default=0)
+    recording_train.add_argument("--threads", type=int, default=2)
     export = model_commands.add_parser("export")
     export.add_argument("weights", type=Path)
     export.add_argument("--output", type=Path, required=True)
@@ -941,6 +985,14 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             subject=args.subject,
             config=flow_config,
         )
+    if args.command == "recording" and args.operation == "dataset":
+        from .recording_dataset import create_recording_dataset
+
+        return create_recording_dataset(args.path, args.labels, args.output)
+    if args.command == "recording" and args.operation == "check-dataset":
+        from .recording_dataset import validate_recording_dataset
+
+        return validate_recording_dataset(args.path)
     if args.command == "recording" and args.operation == "select-actor":
         from .actor_selection import ActorSelectionConfig
         from .catalog import strict_json
@@ -1070,6 +1122,7 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         "verify-tracking",
         "benchmark-movement",
         "benchmark-actor",
+        "benchmark-candidates",
     }:
         from .recordings import import_recording, validate_recording
 
@@ -1087,6 +1140,19 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             )
         return validate_recording(args.path)
     if args.command == "model":
+        if args.operation == "train-recording":
+            from .recording_training import train_recording_yolo
+
+            return train_recording_yolo(
+                args.dataset,
+                args.output,
+                args.config,
+                epochs=args.epochs,
+                image_size=args.image_size,
+                batch=args.batch,
+                seed=args.seed,
+                threads=args.threads,
+            )
         if args.operation == "audit-terrain":
             from .terrain_audit import audit_terrain_architecture
 
@@ -1128,6 +1194,14 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         detector: Detector | None = None
         cue_path = getattr(args, "actor_cue", None)
         flow_path = getattr(args, "actor_flow", None)
+        region = getattr(args, "detector_region", None)
+        if region is not None and (
+            not getattr(args, "model", None)
+            or not getattr(args, "manifest", None)
+            or cue_path is not None
+            or flow_path is not None
+        ):
+            raise ValueError("--detector-region requires only --model and --manifest")
         if flow_path is not None and (
             cue_path is not None
             or getattr(args, "model", None) is not None
@@ -1151,7 +1225,13 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         if getattr(args, "model", None) or getattr(args, "manifest", None):
             if not args.model or not args.manifest:
                 raise ValueError("--model and --manifest must be supplied together")
-            if args.command == "recording" and args.operation == "benchmark":
+            if region is not None:
+                from .recording_candidates import RecordingRegionDetector
+
+                detector = RecordingRegionDetector(
+                    args.path, args.model, args.manifest, region=tuple(region)
+                )
+            elif args.command == "recording" and args.operation == "benchmark":
                 detector = OnnxDetector(
                     args.model, args.manifest, confidence_threshold=args.confidence
                 )
@@ -1187,6 +1267,17 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
                 development_datasets=args.development_dataset,
             )
         if args.command == "recording":
+            if args.operation == "benchmark-candidates":
+                from .recording_candidate_evaluation import benchmark_recording_candidates
+
+                return benchmark_recording_candidates(
+                    args.path,
+                    args.replay,
+                    args.labels,
+                    args.output,
+                    detector=detector,
+                    iou_threshold=args.iou_threshold,
+                )
             if args.operation == "benchmark-actor":
                 from .recording_actor_evaluation import benchmark_actor_recording
 

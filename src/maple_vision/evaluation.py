@@ -31,6 +31,7 @@ from .dataset import (
 )
 from .map_pack import MapPack
 from .onnx_detector import OnnxDetector
+from .recording_candidates import RecordingRegionDetector
 from .scene import CLASS_NAMES, ImageFrame
 from .vision import Detector, PixelPerception
 
@@ -274,6 +275,19 @@ def _detector_metadata(detector: Detector, *, include_runtime: bool = False) -> 
                     "inference_runtime": detector.runtime_settings,
                 }
             )
+    elif isinstance(detector, RecordingRegionDetector):
+        metadata.update(
+            {
+                "scope": "authorized_recordings",
+                "method": "source_bound_region_onnx",
+                "model_sha256": detector.manifest.model_sha256,
+                "class_names": list(detector.manifest.class_names),
+                "region_identity_bound": True,
+                "region_identity": detector.identity_metadata,
+                "outside_region_observed": False,
+                "identity_verified": False,
+            }
+        )
     elif isinstance(detector, FrozenCueDetector):
         metadata.update(
             {
