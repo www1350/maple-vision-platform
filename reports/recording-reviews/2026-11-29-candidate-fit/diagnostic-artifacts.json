@@ -1,0 +1,8 @@
+{
+  "executed_script_sha256": "1e2572e5176f9d25a274206632c6a68e2b46f581b31db7545a6c95b871add4e1",
+  "diagnostic_report_sha256": "ea33fddfa5d9be1ccaa2ae6d20844a6f659d3d2cf679724a2fddf6c235d5107a",
+  "private_bundle_sha256": "5a01f7ddced2aa997a3b67818bb6f70c3aecfbc5b1e6800e2d0f0472973293a8",
+  "private_bundle_bytes": 20475826,
+  "public_report_is_exact_copy_of_executed_report": true,
+  "script_location_note": "The frozen script contains the exact historical workspace paths and is preserved unchanged in the private bundle, not presented as a portable public utility."
+}

@@ -1,0 +1,401 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "independent_visual_review:recording_data_review; original RGB only; no new model outputs",
+  "session_id": "78cb1de4de0f62ad6e9fd238978a58b83aaf8df7794f6ad9edb4f0c6e5f5a8c0",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "manifest_sha256": "83049081fd14ac6f840733396332b79ec765aae65b1d55611b2a4557d9ba44cb",
+  "region": [
+    425,
+    150,
+    505,
+    280
+  ],
+  "frames": [
+    {
+      "source_sequence": 2244,
+      "frame_rgb_sha256": "21e60d262b96661fc1087c987dfa4ad33dc588b7014fc6029293871f62edc204",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            153,
+            472,
+            185
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            212,
+            472,
+            243
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            243,
+            487,
+            269
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    },
+    {
+      "source_sequence": 2245,
+      "frame_rgb_sha256": "013f67984ce54a52ba4da7dcadac371fe229f44bb309f091360112251728078d",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            154,
+            472,
+            186
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            211,
+            472,
+            242
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            242,
+            487,
+            268
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    },
+    {
+      "source_sequence": 2246,
+      "frame_rgb_sha256": "635bfce77c9eb37be602d4c1c475c682b3193147c957bffec8b07bc2f571f10f",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            155,
+            472,
+            187
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            211,
+            472,
+            242
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            242,
+            487,
+            268
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    },
+    {
+      "source_sequence": 2247,
+      "frame_rgb_sha256": "512e0b0951adbfec4a5ce6457d0e9de48b7d303665b2bc1b3e8157b8c7588a8f",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            157,
+            472,
+            188
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            211,
+            472,
+            242
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            242,
+            487,
+            267
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    },
+    {
+      "source_sequence": 2248,
+      "frame_rgb_sha256": "fdadb6ad11774d06e7c30ff99a1eb990a443ba209f8be8998713c8df792303a8",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            158,
+            472,
+            190
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            211,
+            472,
+            241
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            241,
+            487,
+            267
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    },
+    {
+      "source_sequence": 2249,
+      "frame_rgb_sha256": "e04a7ff74cae5192747fc1ae8ca0108a468d2f7ddb50b66b9888282261f42f75",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            159,
+            472,
+            192
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            211,
+            472,
+            241
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            241,
+            487,
+            267
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    },
+    {
+      "source_sequence": 2250,
+      "frame_rgb_sha256": "17036717a51bbad3e5fa01a869417f6ec531379ac9296a1d75e2b4d21a7b0b6b",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            161,
+            472,
+            193
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            211,
+            472,
+            241
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            241,
+            487,
+            267
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    },
+    {
+      "source_sequence": 2251,
+      "frame_rgb_sha256": "d82dc6d9ee44a187eda5e910e2d3381c3a6d0e47a1146f9b92544d52c87c5d7a",
+      "split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            451,
+            162,
+            472,
+            194
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            451,
+            211,
+            472,
+            241
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            436,
+            241,
+            487,
+            267
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Independent original-RGB review of fixed ROI [425,150,505,280]. Both hanging humanoid bodies are enumerable; bounds cover attributed visible body/headwear, not HP bars, rope, pointer or external effects. The lower multi-line caption is visible and paired; the upper caption is obscured by pointer and/or the lower head, so actor_caption and association coverage remain partial. Split excluded freezes new development references without assigning them to training/validation/evaluation. This window is posthoc and overlaps an old partial reference; old labels remain unchanged. No OCR, ownership or cross-frame identity claim."
+    }
+  ]
+}

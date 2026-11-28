@@ -1,0 +1,1235 @@
+{
+  "schema_version": 1,
+  "kind": "fixed_original_pixel_screening_inventory",
+  "new_model_frame_predictions_read": false,
+  "full_frame_region": [
+    0,
+    0,
+    910,
+    512
+  ],
+  "sample_plan": {
+    "I": {
+      "source_start": 0,
+      "step": 90,
+      "regular_end": 2160,
+      "terminal_frame": 2196,
+      "count": 26
+    },
+    "II": {
+      "source_start": 0,
+      "step": 90,
+      "regular_end": 2970,
+      "terminal_frame": 3031,
+      "count": 35
+    }
+  },
+  "reviewed_frame_count": 61,
+  "confirmed_spatial_multi_human_sample_counts": {
+    "I": 14,
+    "II": 6
+  },
+  "count_interpretation": "Includes partial/occluded bodies or captions; this is not a count of complete labels or model detections. Initial screening did not assign exhaustive coverage.",
+  "rows": [
+    {
+      "source": "I",
+      "source_sequence": 0,
+      "pts": 0,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "946976881bcc8fa29483948c3b9bc4a54b658d6468ce32ef84358f78affaf27f",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "左侧黑帽人物的脸、躯干和衣饰可辨；上边界只剩人物文字/部分图形；右侧多个身体被绿色块状效果及其他图形遮住。",
+      "caption_observation": "左侧人物下方多行文字可见；上边界存在离体文字组，右侧多组文字相接，未建立全帧完整性。",
+      "limitations": [
+        "viewport_top_truncation",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 90,
+      "pts": 1800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "5424d0cf793c2176269d593e2d64a89ca61de49d3d6dcb52878565ed3ea9cbd4",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "左侧人物靠近传送光柱，白色形体贴近人物；右侧主要身体仍被绿色效果覆盖。",
+      "caption_observation": "左侧文字组下缘可见；右侧文字相邻/重叠，上方人物仍不完整。",
+      "limitations": [
+        "viewport_top_truncation",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_white_shapes"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 180,
+      "pts": 3600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "d8617c5d29d8b9280df37067d4c59f3500f32f74073adb3a63ee4ec3521c7828",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "左侧黑帽人物悬空/离地，身旁白色形体与其分开；右侧及上缘身体不可穷尽确认。",
+      "caption_observation": "左侧人物文字基本可见，右侧多组文字重叠，上缘有文字而身体截断。",
+      "limitations": [
+        "viewport_top_truncation",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 270,
+      "pts": 5400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "61e447c96f124509d0f2bf1afcfd755fbba08c2a7095e059ff20cc1a5c0e1fbc",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "中央黑帽人物可辨，旁边白色形体紧邻；顶部和右侧另有被边界或效果遮蔽的对象。",
+      "caption_observation": "中央文字与邻近小对象文字贴近；顶部文字存在但身体不完整。",
+      "limitations": [
+        "viewport_top_truncation",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_white_shapes"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 360,
+      "pts": 7200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "6a32b06deaef7f76a9827c042dc404ae1af734a57c449f96f833435721aa7b9b",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "中央人物被红色弧线局部覆盖；上部人物被视口顶边截断；右侧对象密集。",
+      "caption_observation": "中央多行文字可见但邻近黄色标签；上部、右侧存在相接文字。",
+      "limitations": [
+        "viewport_top_truncation",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_white_shapes"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 450,
+      "pts": 9000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "dfe989ce643788a4b55a9874d03e3a7e1d389a2c4ef99358b0250c61fbe03c68",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "右上竖直区域能区分上下两个人形轮廓；下方活动人物混在绿色效果、白色形体和其他对象中。",
+      "caption_observation": "右上两组多行文字可分开；下方文字拥挤，顶部还存在部分对象/文字。",
+      "limitations": [
+        "viewport_top_truncation",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 540,
+      "pts": 10800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "62195300973cdb32f130b3264c6e1f79d5879d0b56aab56a3cfdf36dab4eacf9",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "右上上下两个人形可辨；下方白色衣体的人形部分与状态面板重叠，地面人物与效果重叠。",
+      "caption_observation": "右上人物的文字组可分辨，但状态面板与邻近身体相交；地面文字仍密集。",
+      "limitations": [
+        "ui_body_overlap",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_white_shapes"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 630,
+      "pts": 12600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "e4c4ed4fb6260329458581a655fbe2b2ca45b0919e7e804ba3b60a09a5dc1e5c",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "上方棕色头部和红色头部/白色衣体的两个人形彼此分开，脸/头部、衣体、四肢末端可见；下方主体被蓝色/紫色效果遮挡。",
+      "caption_observation": "上方两个人形各自下方两行文字可分开；地面多组文字相邻，尚未完整复核。",
+      "limitations": [
+        "effect_body_occlusion_elsewhere",
+        "mixed_caption_overlap_elsewhere",
+        "unresolved_small_objects_elsewhere"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 720,
+      "pts": 14400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "575668a38beb06f9c1e4cd15d2563693b6897d160089eacc8eced51b07782d96",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "左上两个人形头部、白色衣体、四肢末端完整可见且分开；中下方另有黑帽人物，左下还有受绿色效果遮挡的对象。",
+      "caption_observation": "左上两组两行文字可分别看清完整外缘；中下方人物文字与小对象标签相邻。",
+      "limitations": [
+        "effect_body_occlusion_elsewhere",
+        "mixed_caption_overlap_elsewhere",
+        "unresolved_small_objects_elsewhere"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 810,
+      "pts": 16200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "06d5908a9f10b2275a3f7d4baf84165e16eda6c10e46215ebdd7ba44b8b4edc4",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "左上两个人形仍清楚分开；中部黑帽绿头饰人物空中姿态清楚；左下对象仍被绿色效果覆盖。",
+      "caption_observation": "左上两组文字各自分开；空中人物的文字向下延伸并靠近其他物体标签。",
+      "limitations": [
+        "effect_body_occlusion_elsewhere",
+        "mixed_caption_overlap_elsewhere",
+        "unresolved_small_objects_elsewhere"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 900,
+      "pts": 18000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "d800f7ecc3bbade61800ceb43d5cd11a23f798962aa02d59eaa2d3f7dfd5a3aa",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "左上两个人形仍可分辨且分开；地面人物与伤害数字、绿色效果及白色形体交叠。",
+      "caption_observation": "左上两组文字较清楚；地面文字/标签相接，不能从筛查宣告完整。",
+      "limitations": [
+        "effect_body_occlusion_elsewhere",
+        "mixed_caption_overlap_elsewhere",
+        "unresolved_small_objects_elsewhere"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 990,
+      "pts": 19800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "74765c2b0d4bc7f91ad508352a7ac104e067297e7e1136639a26525faaaf5f69",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "左上两个垂直人形可辨，但上方头部受小地图 UI 覆盖；桥面人物身体受攻击图形/数字遮挡。",
+      "caption_observation": "左上文字与上下身体靠近；桥面及地面存在拥挤标签。",
+      "limitations": [
+        "ui_body_overlap",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1080,
+      "pts": 21600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "e28b2c28cbcdaa2db2e5b04c94c34bb932ff40db1edabe6bf820e8f35b26f1fd",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "桥面人物头部可辨，身体下半被桥栏/其他形体和效果遮挡；右侧主体被绿色及蓝色效果覆盖。",
+      "caption_observation": "桥面人物文字投影在桥面/桥下，右侧多行文字堆叠，分组完整性未建立。",
+      "limitations": [
+        "terrain_body_occlusion",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1170,
+      "pts": 23400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "bed7a88927d8425cfdff2ee8bb15c2024d19c4cc6728347ed2b8cd0cc3eeaf8e",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "桥右黑帽人物与更右侧红粉头部人物可以分开辨认；多个身体仍与绿色/金色/蓝色效果相交。",
+      "caption_observation": "两处人物下方均有文字，但文字与邻近形体标签挤在一起。",
+      "limitations": [
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_white_shapes"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1260,
+      "pts": 25200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "fef1513f915d634f0d982fe17a21749c190fb50ab5cd2dde410ee5e25e6787db",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "左下深色帽/橙色衣体人物与中部黑帽人物可分别辨认；中部另一人形受红弧和绿色效果遮挡。",
+      "caption_observation": "左下及中部文字组可见但与白色/橙色小对象标签相接。",
+      "limitations": [
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1350,
+      "pts": 27000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "06e367a20453c8f1153d4128765129719b4bec3e98bacb0efbf81cd3c7f7b74f",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "中部黑帽人物可辨；右方人形大部分受绿色效果和伤害数字遮挡，左边界另有局部对象。",
+      "caption_observation": "中部多行文字部分可见；右侧文字贴近传送光柱和多个标签。",
+      "limitations": [
+        "viewport_left_truncation",
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1440,
+      "pts": 28800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "0e48b11fc2c424600ebff993e6282fe9f23725edd8e055aff588512c20d52c77",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "红粉头部人物与右侧黑帽绿头饰人物彼此分开；红粉人物旁白色形体贴近身体边缘；左侧另有边界/效果遮挡对象。",
+      "caption_observation": "两个人物文字都可见，但红粉人物文字与白色形体标签及右侧小对象标签相邻。",
+      "limitations": [
+        "viewport_left_truncation",
+        "mixed_caption_overlap",
+        "unresolved_white_shapes"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1530,
+      "pts": 30600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "e3772042c231e70f3c775a74eaf23f9c45570f72f2ad8e8635cab335929f0b91",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "中间绳上绿头部/白色衣体的人形清楚；其下方有文字和被遮挡形体，不能据此补出第二个身体；左缘对象被截断/覆盖。",
+      "caption_observation": "悬绳人物三层文字较清楚，但最下层与另一组文字靠近。",
+      "limitations": [
+        "viewport_left_truncation",
+        "hidden_body_not_inferred",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1620,
+      "pts": 32400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "de6d79b460bdbd45d91c462fd124d8d23d8cac54dbf52c458131d82385230802",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "中部黑帽人物可辨，旁边另一些形体被数字、白色效果及绿色图形遮挡。",
+      "caption_observation": "人物下方文字与白色形体标签、绿色文字组相接；不能补出被挡人物。",
+      "limitations": [
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "hidden_body_not_inferred",
+        "unresolved_white_shapes"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1710,
+      "pts": 34200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "fd29ad28512a1eaba10582ef46d23d2f6f1a652566d7c5a695ec36f56082ed49",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "左中黑帽人物较清楚，右侧第二人物位置被蓝色效果和其他形体遮住。",
+      "caption_observation": "主人物文字可见，右侧文字与白色形体标签、绿色文字组相接。",
+      "limitations": [
+        "effect_body_occlusion",
+        "mixed_caption_overlap",
+        "hidden_body_not_inferred",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1800,
+      "pts": 36000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "1dd0e9eb09a448a2e62868bcbb2decbecdc2bd710b455dd741473e65fe37c60f",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "空中的黑帽绿头饰人物与地面的红粉头部/深色衣体人物分开，两个身体外缘较清楚；周围小形体需独立判类。",
+      "caption_observation": "空中人物至少下方一层文字受到紫色 15 伤害字覆盖；地面人物文字与邻近黄色标签接近。",
+      "limitations": [
+        "damage_caption_occlusion",
+        "mixed_caption_proximity",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1890,
+      "pts": 37800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "2832bd4dfbdbe1a7db71f31a70cea977bf8363a07473fa3fc610901aa6eeda60",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "上平台红粉头部人物与下方悬绳白色衣体人物分开；上方人物有红色心/弧形效果覆盖局部。",
+      "caption_observation": "下方悬绳人物多行文字分开可见；上方人物文字与橙色小对象标签相邻。",
+      "limitations": [
+        "effect_body_occlusion",
+        "mixed_caption_proximity",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 1980,
+      "pts": 39600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "5bf81c964e089cd3be784f74e61d3a65af86ce73d0ae2915545878d3392303af",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "上平台红粉人物与下方黑帽人物可分别辨认；下方人物/身体边缘被伤害数字和绿色效果遮挡。",
+      "caption_observation": "上平台文字可见；下方文字与多个对象的标签及伤害字重叠。",
+      "limitations": [
+        "effect_body_occlusion",
+        "damage_caption_occlusion",
+        "mixed_caption_overlap",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 2070,
+      "pts": 41400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "96f287ca0bb6af88ef2a6453903d4a4e9e207f51c039d62c7fe7721b7b6c61fd",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "中部悬绳白色衣体人物清楚；上平台人物大部分被绿色块状效果覆盖；左下也有遮挡对象。",
+      "caption_observation": "悬绳人物多行文字清楚；上平台文字与周边小对象标签相接。",
+      "limitations": [
+        "effect_body_occlusion_elsewhere",
+        "mixed_caption_overlap_elsewhere",
+        "hidden_body_not_inferred",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 2160,
+      "pts": 43200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "6c4aeb8cc06776a44fd8ede4829cf5fa40afa28a05ddfed66e41f9940a516d11",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "body_observation": "中部悬绳白色衣体人物清楚；上平台人物与绿色效果、MISS/伤害数字交叠；右下有靠近 UI 的局部对象。",
+      "caption_observation": "悬绳文字清楚；上平台文字被效果及邻近标签干扰。",
+      "limitations": [
+        "effect_body_occlusion",
+        "damage_caption_occlusion",
+        "viewport_or_ui_bottom_truncation",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "I",
+      "source_sequence": 2196,
+      "pts": 43920,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "2f170e26135089eac067d2a8be55e97d4dd03df9fe3e4233b4e8921ec75dd802",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "body_observation": "上平台红粉人物和悬绳白色衣体人物分开且主体可见；上方头部局部有紫色数字，右下对象在 UI 附近被截断。",
+      "caption_observation": "悬绳人物三层文字外缘清楚；上平台文字与邻近小对象标签接近。",
+      "limitations": [
+        "damage_body_occlusion",
+        "viewport_or_ui_bottom_truncation",
+        "mixed_caption_proximity",
+        "unresolved_small_objects"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 0,
+      "pts": 0,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "7d4a3c1e67e1ac08827e7c3e8af59895fa61235203cab2488492c555c42079bf",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "Lower green/orange figure, a separate rectangular brown/green figure at left, and cropped upper-platform components are visible. The rectangular figure and small white/orange objects remain semantically unresolved.",
+      "limitations": [
+        "upper_boundary",
+        "unknown_figure",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 90,
+      "pts": 1800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "f8181862627e22009f8bcdb223675970e7f83943e6dc6eb0fa3ebc3d0f10d04a",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "Lower action area and rectangular left figure carry damage/effect overlays; upper-platform figures are cut by the game viewport.",
+      "limitations": [
+        "upper_boundary",
+        "damage_effect",
+        "unknown_figure"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 180,
+      "pts": 3600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "76c15a036ba6a935691e4b8b1f2aa33c98be1b1af10da9c73c438ae1e77af5d8",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange humanoid is visible near white/orange small objects; the left rectangular object is near the left game edge and upper figures are cropped.",
+      "limitations": [
+        "upper_boundary",
+        "left_boundary",
+        "unknown_figure",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 270,
+      "pts": 5400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "f987fdb2cf2c127debb53399d4ba1ca6fe65b91653d93a34c0a0edf59bf797e5",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange humanoid is evident; nearby white/orange objects and damage flashes complicate caption separation, while upper figures are cropped.",
+      "limitations": [
+        "upper_boundary",
+        "damage_effect",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 360,
+      "pts": 7200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "adb5e12242c36843a71754eec5a5361c094d313e573f3b097d448cd4f4e59160",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange humanoid is evident near the portal and adjacent white/orange shapes. A second separate human is not established from this sample.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 450,
+      "pts": 9000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "e15a4cb6033c5aba7554dbb16de413e1e3add0fbec37d63bab33f71f68f3f4c7",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "The lower action group contains overlapping dark, white and orange components; this sample does not establish two separate humanoid bodies.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "body_overlap",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 540,
+      "pts": 10800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "1adbb8f12b3eef89d13bb817e2ca4f02ba19cd31286e09ff1c86c22fa1020c77",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "An airborne green/orange figure is close to large damage numbers; nearby components and captions overlap.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "damage_effect",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 630,
+      "pts": 12600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "82adb1c6656e6c7b89dedd9060f85197468d1fea54511c346c83874491023b58",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange figure is evident with adjacent white/orange objects. A fragmentary upper text group remains at the top edge.",
+      "limitations": [
+        "upper_boundary",
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 720,
+      "pts": 14400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "44ffeb4af6370f7cb53afc3ce0c35d2daa6f6d88a8020c25360036d2750ed5f9",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "The lower figure overlaps nearby objects and effects; the crowded upper-platform group is cut by the viewport top.",
+      "limitations": [
+        "upper_boundary",
+        "body_overlap",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 810,
+      "pts": 16200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "200808b34b7781b1605e5deb2515beec47bf0eefb52a4e95cdc102c66ca5e16e",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange figure and an airborne white small object are visible; the upper-platform body/text group remains cropped.",
+      "limitations": [
+        "upper_boundary",
+        "unknown_white_component",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 900,
+      "pts": 18000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "14b6a8c54f6352b5ee86b64af8a41a79729bf4ee5ff29e28ee17345486a3e675",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "The lower green/orange body is adjacent to white/orange small objects; upper figures are cut at the game boundary.",
+      "limitations": [
+        "upper_boundary",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 990,
+      "pts": 19800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "b99ea18311b09f9e385d463a08f564a8dcd2f0b838c2446113582facdbbca780",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "Attack effects and adjacent white/orange components overlap the lower action group; an upper-left text/body fragment is cropped.",
+      "limitations": [
+        "upper_boundary",
+        "damage_effect",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1080,
+      "pts": 21600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "8cf6c475bbb2f0de39d50e283591119a05b9ecabff3d5eef43c0d80c06fced20",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "A green/orange humanoid in a vertical airborne/rope-adjacent pose is distinct from lower small objects; upper-left body/text remains clipped.",
+      "limitations": [
+        "upper_boundary",
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1170,
+      "pts": 23400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "59267285e6041b77b5946cef8885cd1553d5c2b79bff199188f711ed970580ad",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "The lower green/orange figure is visible, while the rectangular left figure is obscured by bright effects and the viewport edge; upper components are clipped.",
+      "limitations": [
+        "upper_boundary",
+        "left_boundary",
+        "damage_effect",
+        "unknown_figure"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1260,
+      "pts": 25200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "e6d4147498dd8f37a82d861dd6891cb0a6d8b93747223ee28ad852338c500924",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "A lower green/orange body is visible to the right of a white object; left rectangular and upper-platform groups remain ambiguous or cropped.",
+      "limitations": [
+        "upper_boundary",
+        "unknown_figure",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1350,
+      "pts": 27000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "826fefea02861dc7b775d897d9b91b23bff1bdee6d53074b6379925df203ea06",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "A lower green/orange humanoid is adjacent to white and green effect components. Upper-platform components are cut by the viewport.",
+      "limitations": [
+        "upper_boundary",
+        "damage_effect",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1440,
+      "pts": 28800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "2d7362ac77c7a6ee4b6f839133ac5249b035126df22f116580cea2d4da7f0666",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "visual_observation": "A white/yellow humanoid hangs on the left rope with a visible multi-line caption; a spatially separate green/orange body is in an attack pose below. The latter body/equipment extent and neighbouring labels are affected by action graphics; upper figures are cropped.",
+      "limitations": [
+        "upper_boundary",
+        "damage_effect",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1530,
+      "pts": 30600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "267118fb290d00c1a48138e949a9ec1a178065254651f7a2860ce39b39943045",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "visual_observation": "A white/yellow hanging humanoid at the far left and a lower green/orange humanoid are spatially separate. The minimap hides part of the hanging body and text.",
+      "limitations": [
+        "minimap_occlusion",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1620,
+      "pts": 32400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "0b9868b2dbee0ca87df44e9679e7063cbfbaec80f109ec7be65f5b3bb57eb2ad",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "A dark-hatted green/orange airborne figure is evident near damage effects; upper-platform text/body fragments are clipped.",
+      "limitations": [
+        "upper_boundary",
+        "damage_effect",
+        "no_clear_second_humanoid"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1710,
+      "pts": 34200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "edb15de35134fdd148c2309e401be2f5193f43a52611e550858de4c7623f934b",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange figure is visible near white/orange objects and a portal; a small upper text fragment is cropped.",
+      "limitations": [
+        "upper_boundary",
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1800,
+      "pts": 36000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "2e7a81bd78623ec43345dd0e53482a10e196098f75f863e49043a28975780603",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange figure is adjacent to a white component and portal; caption separation and a second humanoid are not established.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "caption_neighbours",
+        "portal_effect"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1890,
+      "pts": 37800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "328aed65c0dc8caf644a97eb6661d2cf8790d42d36f9110eb700f0cc7d2e62d7",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "The main green/orange figure is at the right of the game area with nearby white/orange objects and lower text; no second separate humanoid is established.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 1980,
+      "pts": 39600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "aeea18f5e2cadbe7f75a5bf853c0a24c661d775a8bfef0eab05dd29c61385ec2",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "The airborne main figure is covered by a bright cyan/white effect, preventing a confident body-extent judgement; lower object labels remain adjacent.",
+      "limitations": [
+        "body_effect_occlusion",
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2070,
+      "pts": 41400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "87b850def9881526d1c6f34bc3ca9e25521bc5d8b29bfd29d14982ec4e1ffa11",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One green/orange body is visible beside white/orange objects and a tree; the nearby caption group is mixed with other text/effects.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "caption_neighbours",
+        "damage_effect"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2160,
+      "pts": 43200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "29fd7c8affc0033ba7a8068a5bc64394fb271af67415e4bbb9ef80f0562b9d21",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "visual_observation": "A white/yellow hanging humanoid and a lower airborne green/orange humanoid are clearly separated. The left rectangular brown figure and small objects remain unresolved, and upper body/caption fragments are cropped.",
+      "limitations": [
+        "upper_boundary",
+        "unknown_figure",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2250,
+      "pts": 45000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "17036717a51bbad3e5fa01a869417f6ec531379ac9296a1d75e2b4d21a7b0b6b",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "visual_observation": "Two white/yellow humanoid bodies are vertically separated on one rope. In proposed ROI [425,150,505,280], both visible bodies fit, but the lower head overlaps the bottom green text line of the upper caption. Outside that ROI, upper figures are effect/overlay occluded and the lower-left rectangular object remains unresolved.",
+      "limitations": [
+        "upper_caption_occluded_by_lower_head",
+        "outside_roi_unknowns",
+        "development_overlap_with_frozen_reference"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2340,
+      "pts": 46800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "420b2951a25dcd3bf5337471a06891e916a7746ef46bd5c34a05321c29fcf0c6",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "visual_observation": "A white/yellow hanging humanoid and a green/orange action humanoid are spatially separated. The hanging body/text group is clear at this anchor; the action body and its caption neighbour brown/white components and effects. Visible subjects are away from the viewport top.",
+      "limitations": [
+        "action_body_effects",
+        "caption_neighbours",
+        "unknown_small_components"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2430,
+      "pts": 48600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "c5f963f78b612ccf1ef68ccfcbcf875d25f0936ad05ab2f5692f3a2a0e03a9ae",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "uncertain",
+      "visual_observation": "A white/yellow hanging figure is partially hidden by the minimap at left. A lower dark/green action figure overlaps a white object; upper body/caption components are crowded. Additional distinct humanoid count is not resolved.",
+      "limitations": [
+        "minimap_occlusion",
+        "body_overlap",
+        "caption_neighbours",
+        "unknown_upper_components"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2520,
+      "pts": 50400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "6d7503d4ebe809d6088fe169336d61cf80a10833b385ac3804742b6c9fb6bf37",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "confirmed",
+      "visual_observation": "A white/yellow hanging humanoid and lower green/orange action humanoid are separated. The upper-platform group is heavily effect-occluded, and lower white/orange objects touch the main body/caption area.",
+      "limitations": [
+        "upper_body_effect_occlusion",
+        "body_overlap",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2610,
+      "pts": 52200,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "13f3cbeedea199d76dad00cd9aa04e9b130194fd99fe57989cab3694a8b43e11",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange figure is visible near white/orange objects; upper-left body/text components are clipped near the minimap and game boundary.",
+      "limitations": [
+        "upper_boundary",
+        "minimap_occlusion",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2700,
+      "pts": 54000,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "589b5980f2ab666f870869431bc5f5d741b925ba8bee718031816f79eb3543bb",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange action figure is surrounded by a red arc and white/orange small objects; no second separate humanoid is established.",
+      "limitations": [
+        "damage_effect",
+        "body_overlap",
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2790,
+      "pts": 55800,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "d955023ea1172e2d2774e3a30d112686e297ef74bb1d2606895ade0e72486521",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange humanoid is next to separate white/orange objects; a second human and fully separated caption set are not established.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2880,
+      "pts": 57600,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "223fcd0901fcce825457266ddbfc44a833bbdac0bc9e6eac0cfc3ec8e76037ad",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "The lower green/orange figure is close to zombie-like figures and white/orange objects; body/caption neighbours complicate completeness and no second human is established.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "caption_neighbours",
+        "body_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 2970,
+      "pts": 59400,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "361deef61253335e870c4e797fc8100bd3a66aa9c2b7ed42c7489a007f06e642",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "A lower green/orange humanoid is visible. The rectangular brown/green object at the far left is partly cut by the game viewport and effects; its semantics remain unresolved.",
+      "limitations": [
+        "left_boundary",
+        "unknown_figure",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    },
+    {
+      "source": "II",
+      "source_sequence": 3031,
+      "pts": 60620,
+      "time_base": [
+        1,
+        600
+      ],
+      "frame_rgb_sha256": "58eba733a0eea36a15bc93d91d27cbcd3205863802c87420151096ef3c66e995",
+      "full_frame_viewed": true,
+      "two_or_more_spatially_separate_human_forms": "not_confirmed",
+      "visual_observation": "One lower green/orange figure is visible with nearby white/orange objects and mixed text. No second separate human is established in this sample.",
+      "limitations": [
+        "no_clear_second_humanoid",
+        "caption_neighbours"
+      ],
+      "formal_completeness_established_by_initial_screen": false
+    }
+  ]
+}

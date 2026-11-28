@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "kind": "recording_candidate_fit_local_verification",
+  "recorded_at_utc": "2026-11-28T19:43:56.458652+00:00",
+  "full_suite": {
+    "tests": 2396,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 12,
+    "passed": 2384,
+    "wall_seconds": 266.778
+  },
+  "native_suite_final": {
+    "tests": 227,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 227,
+    "wall_seconds": 10.331
+  },
+  "native_suite_before_observer_fix": {
+    "tests": 227,
+    "failures": 2,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 225,
+    "wall_seconds": 9.173
+  },
+  "observer_fix": {
+    "scope": "test_instrumentation_only",
+    "problem": "After an earlier native optimizer construction, replacing AdamW.step without preserving its hooked metadata caused the next construction to double-wrap and dispatch the production post-hook twice. EMA and AdamW stayed at one; production correctly rejected the mismatch.",
+    "repair": "functools.wraps preserves original metadata. Actual AdamW calls, state.step, parameter changes, and all exact update-count assertions remain unchanged. Full native sequence rerun passed.",
+    "original_failed_logs_retained": true
+  },
+  "full_suite_scope_note": "The full default suite skips native-only cases. Its production source was unchanged; the final native suite separately verified the test-observer metadata correction.",
+  "ruff_format": {
+    "passed": true,
+    "log_sha256": "22728b34ab6ca369e20e152bfcadbfb2cab8ee18e689e24b26a7823fc7c5b1ee"
+  },
+  "ruff_check": {
+    "passed": true,
+    "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+  },
+  "mypy": {
+    "passed": true,
+    "log_sha256": "047be720f71ff6f55001ba8201472e4dca22eaa7f8ee244cbd28450c7224622f"
+  },
+  "wheel": {
+    "passed": true,
+    "sha256": "5bd0849bf4ed35dc54b48f892f0a63c9090a4245aebb6036926330019a23504e",
+    "wall_seconds": 42.351,
+    "scope": "isolated_installed_runtime; training_and_accuracy_are_separate_gates"
+  },
+  "logs_sha256": {
+    "pytest-full.log": "4d0949de1a33da6e66081bd22dfc62193363eb0ae5222e6e9feb20abba12a84e",
+    "pytest-full.xml": "c3f3006781dcad3c406d0e561f9c86b05287efb4057f851beb1ead58ba36f42f",
+    "pytest-native.log": "6f5d1d492b029287f48c6538129bf8e67ab3df0711435e73fe56f1d23a53787e",
+    "pytest-native.xml": "1ed2ce600570b2fd5155ba67f5734604345d829361a3de1bfae98cf41bd6fbf2",
+    "pytest-native-before-observer-fix.log": "344a41f990dc3da3ca8b8fb9f0a7063e3a41e28f76daf38dcb6d261af310a291",
+    "pytest-native-before-observer-fix.xml": "fa99f5d5cc2ce838dd9bbc63c9f1579c8c69b7fea29f452b7c6da3a7b94aef50",
+    "ruff-format.log": "22728b34ab6ca369e20e152bfcadbfb2cab8ee18e689e24b26a7823fc7c5b1ee",
+    "ruff-check.log": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "mypy.log": "047be720f71ff6f55001ba8201472e4dca22eaa7f8ee244cbd28450c7224622f",
+    "wheel-build.log": "c4b77e4133fdf45dcd9f318cf32e10416422214a5bb844e7d75cd3c1f7193591",
+    "wheel-smoke.log": "f349d40556c06e70de1115cea308346d20c9dc8b56ea4b8dea7774c3c82ad266",
+    "recording-contract-tests.log": "535429ca0430a2d8d3ebd57104c70bf8659be5a47508a296b486b61e53bf3e17",
+    "native-update-budget-tests.log": "f9ca07afa0d24fd4c271667e03d3a811e52fb557f87998155fdf221baf0a5d88",
+    "update-budget-train.log": "360aba6e9e44352d3f2625099adb906ebae9ccbf7819f4be82520fb865b342bf",
+    "update-budget-evaluation.log": "6ded8abc7c7bfd26c7f602099d71fef88250feedb1f4bf01e6963ba97374a6cf",
+    "ruff-format-final.log": "d155c06380b499611095faab8468f2f9644bac07b83f891746876dd09785a0e5",
+    "ruff-check-final.log": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "ruff-format-before-reference-format-fix.log": "38742ee9029a9b2e4f75061dc0ab14565c72b28681ab81f5eb2444d81b7e0874",
+    "ruff-check-before-reference-format-fix.log": "8e45a255bc153e4aa9e1aada1318237a2b57bf99d2c9863ea36c0b029c00455c"
+  },
+  "published_evidence_sha256": {
+    "update-budget-training.json": "a810c68ff072004b521489b5a83537308a8b4dc42d21377cf45ed505dffb23b2",
+    "update-budget-training-receipt.json": "8fb03f8c11621e30ed004eae410f3ba23337a853883e5fe2ffe294a14c4e093e",
+    "update-budget-model-manifest.json": "64d4a6b2f51e23a32f947acc9fd7efc2fe1067997fc07e176ea6adfcef15b9af",
+    "update-budget-model-export.json": "931ece6a73a83644f069986f497a9ae4f18363961ed6a2228b6940cf4529c833",
+    "update-budget-training-curve.csv": "adae8026ef51797a4df41fc01e6cbf71008cdd7e9d5c28c30596f5543230a494",
+    "update-budget-fit-diagnostics.json": "a3f3b14c5801be9eeebfdd7afe382200dadac0a1d5fec3565a0b8a653e079020",
+    "update-budget-candidate-benchmark.json": "44af4c85e3261c26232a16a86a9f1c2861562ff9ae80b0b89bd9ceb0a50e6883",
+    "update-budget-legacy-actor-benchmark.json": "8f3d68f0894d11f544ded3daab3768f1af8ca4a7e26345bb2d9011798e7274b6",
+    "update-budget-tracking-report.json": "9ce1a7da743676f59d35024a2e10b92a093570914440b7786243632b5bdf9d4a",
+    "update-budget-summary.json": "e9cf1717b4d19d51fd916ae7c3f201da6fd4c93249b59d07a95a5fc643d2504e"
+  },
+  "final_head_remote_ci": "recorded_in_pull_request_after_all_files_are_committed",
+  "counts_overlap_and_must_not_be_added": true,
+  "real_model_accuracy_not_established_by_engineering_checks": true,
+  "final_repository_static_checks": {
+    "ruff_format": true,
+    "ruff_check": true,
+    "python_files": 257,
+    "includes_new_reference_reproduction_helper": true,
+    "production_source_unchanged_since_native_and_full_checks": true,
+    "reference_helper_format_only_repair": "Initial helper formatting/import checks failed and were repaired before final reference freeze; initial lint logs are retained."
+  }
+}

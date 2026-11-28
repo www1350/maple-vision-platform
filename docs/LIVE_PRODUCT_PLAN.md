@@ -58,9 +58,11 @@ detector-only 帧中的高置信度框现在会作为只读假设进入时序状
 
 在这之后，已有录像新增了[身体与文字组候选链路](RECORDING_CANDIDATES.md)：独立标注人物可见身体 `player` 和人物下方可见文字组 `actor_caption`，从绑定的原始 RGB 及固定区域生成、复核真实 YOLO 数据集，再进行有限 CPU 训练和 ONNX 导出。训练使用私有输入快照，保留 best/last checkpoint 与失败记录；区域检测返回原图坐标并绑定来源及模型身份。相互唯一的身体/文字组几何关系独立记录，不等于姓名 OCR、确认所有权或自动恢复跨遮挡身份。候选 0.25、状态 0.5、选人 0.7 的门槛继续分开，配对配置不改变原候选检测指标。
 
-本轮已经在现有死亡之林Ⅱ原片上完成唯一一次冻结预算：5 张 train、1 张 val，CPU 2 线程、200 epochs、512 像素、batch 4、seed 20261129；val 只用于这次训练内部的 checkpoint 选择。评测使用另一个时间窗口的连续 85 帧，逐帧跟踪及独立候选、旧选人评测均完整重新推理。最终 **85 帧全部没有达到 0.25 门槛的候选**，多玩家候选帧与几何配对提议均为 0；已提供身体参考覆盖 **0/3**、文字组参考覆盖 **0/7**，旧参考的视觉范围重叠和选人匹配均为 **0/48**。本次选择在 2231 锚点因 `unusable_current_belief` 直接失效，25 帧 uncertain 没有改写。训练、导出及评测工程链路已经运行，人物检测质量仍失败；没有第二次真实训练或阈值调整。[冻结协议、真实结果与失败记录](../reports/recording-reviews/2026-11-29-dead-forest-ii-candidates/README.md)
+此前 PR #92 已在现有死亡之林Ⅱ原片上完成唯一一次冻结预算：5 张 train、1 张 val，CPU 2 线程、200 epochs、512 像素、batch 4、seed 20261129；val 只用于这次训练内部的 checkpoint 选择。评测使用另一个时间窗口的连续 85 帧，逐帧跟踪及独立候选、旧选人评测均完整重新推理。最终 **85 帧全部没有达到 0.25 门槛的候选**，多玩家候选帧与几何配对提议均为 0；已提供身体参考覆盖 **0/3**、文字组参考覆盖 **0/7**，旧参考的视觉范围重叠和选人匹配均为 **0/48**。该次选择在 2231 锚点因 `unusable_current_belief` 直接失效，25 帧 uncertain 没有改写。训练、导出及评测工程链路已经运行，人物检测质量仍失败；该登记预算内没有第二次真实训练或阈值调整。[冻结协议、真实结果与失败记录](../reports/recording-reviews/2026-11-29-dead-forest-ii-candidates/README.md)
 
 这里的观察范围固定为 `[350,105,535,340]`，只覆盖原画面局部。11 帧新参考均为 partial，明确提供的 3 个身体和 7 个文字组不代表区域内所有对象；完整检测与配对 precision/recall 没有可评分分母，报告保持 `null`。旧身份参考继续按其临时可见范围解释，没有升级为新的纯身体前景真值。训练和评测都来自同一已知录像，样本小、相邻内容相关，结果不能当成全屏多人检测、独立会话泛化或真实任务成功率；历史外观线索和光流失败记录继续保留。
+
+后续[固定诊断及更新预算对照](../reports/recording-reviews/2026-11-29-candidate-fit/README.md)已完成。原六张图的同 tensor PyTorch／ONNX 输出一致，但训练 loader 与实际入口的缩放宽度相差一个像素，原训练图的检出随输入路径明显变化；原验证图在所有诊断路径下仍漏检。训练入口现显式记录 nominal batch size，并实测 optimizer、EMA、AdamW 更新计数。另立协议只把 nbs 从 64 改为 4，保持原数据、200 epochs、拓扑、阈值及实际预处理；新一轮实测 400 次更新，实际 ONNX 入口对训练图的匹配从 3/10 提高到 10/10，但验证图仍 0/2，原 85 帧开发窗口仍为零检出。原 25 次更新是由源码推算，未补写成历史实测。这个对照未解决真实连续定位，也未启用新模型；下一步结合输入处理合同与[现有Ⅰ、Ⅱ原片的新多人标注](../reports/recording-reviews/2026-11-29-multiplayer-references/README.md)继续开发，新标注没有参与本次对照。
 
 五项长期复用资产是游戏知识库、素材索引、数据集工厂、模拟器、独立验证平台。模拟器真值只供独立评测，视觉决策只能看到当前输入源能观察到的信息。新增地图主要新增地图包与样本，新增职业主要新增能力包、角色键位和对应测试。[运行合同](https://github.com/www1350/maple-vision-platform/blob/main/docs/TASK_RUNTIME.md) · [职业包](https://github.com/www1350/maple-vision-platform/blob/main/docs/CLASS_PACKAGES.md) · [任务配置](https://github.com/www1350/maple-vision-platform/blob/main/docs/MISSION_PROGRAMS.md)
 

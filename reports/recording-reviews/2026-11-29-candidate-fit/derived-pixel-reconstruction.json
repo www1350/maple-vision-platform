@@ -1,0 +1,39 @@
+{
+  "kind": "postprocess_of_frozen_input_tensors",
+  "additional_model_forwards": 0,
+  "diagnostic_report_sha256": "ea33fddfa5d9be1ccaa2ae6d20844a6f659d3d2cf679724a2fddf6c235d5107a",
+  "prepared_tensors_sha256": "9e61c7214c304952d8963942a40b444d5c70c1a75cc75b5cb9b68b392d2378e5",
+  "algorithm": "cv2.imread BGR; INTER_LINEAR resize to (404,512); copyMakeBorder with recorded pad to actual tensor dimensions; BGR->RGB; float32/255",
+  "checks": [
+    {
+      "source_sequence": 1995,
+      "exact_array_equal": true,
+      "max_abs_difference": 0.0
+    },
+    {
+      "source_sequence": 2000,
+      "exact_array_equal": true,
+      "max_abs_difference": 0.0
+    },
+    {
+      "source_sequence": 2010,
+      "exact_array_equal": true,
+      "max_abs_difference": 0.0
+    },
+    {
+      "source_sequence": 2015,
+      "exact_array_equal": true,
+      "max_abs_difference": 0.0
+    },
+    {
+      "source_sequence": 2100,
+      "exact_array_equal": true,
+      "max_abs_difference": 0.0
+    },
+    {
+      "source_sequence": 2130,
+      "exact_array_equal": true,
+      "max_abs_difference": 0.0
+    }
+  ]
+}

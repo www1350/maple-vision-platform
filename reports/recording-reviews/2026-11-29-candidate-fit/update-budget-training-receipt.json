@@ -1,0 +1,2067 @@
+{
+  "schema_version": 1,
+  "kind": "recording_update_budget_training_receipt",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "inputs_sha256": {
+    "candidate-labels.json": "8cfef78127a850cfa4e687a11ddc730332b91300648ef6d0b89d383544967617",
+    "evaluation-protocol.json": "d3ac1c7e3f9c7df0889932a7dc7fe55691b4005123904d5bb2935df91c4128ba",
+    "evaluation-source-manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "legacy-actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "legacy-actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358",
+    "preparation-record.json": "3b17847cb889e19a62b388b2854982655425d51ea76495807345af6f4ee458f3",
+    "training-annotations.json": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+    "training-source-manifest.json": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+    "reference-freeze.json": "9a59ae07b0b065ab6cc06c3415d1efd7799cabbc09973ce42f5ce08dcc0c0ec5",
+    "update-budget-protocol.json": "46ee13e1b436c506bca4816b3023c387b8ccf54d92c94848f32ac487da262611"
+  },
+  "implementation_files_sha256": {
+    "scripts/verify_recording_update_budget_case.py": "2f262100bd0230e594c1666d50532259375267d18ee9a367b65d4a8d9a1ada9b",
+    "src/maple_vision/__init__.py": "276f358410629a82864f3cd0c3245c1a2b5152215fcd826d014b10161c48a419",
+    "src/maple_vision/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+    "src/maple_vision/actor_cue.py": "f89d46f0968654620489b65ab6ba92034d29961b9e7bd41bb960575b0cae6fff",
+    "src/maple_vision/actor_flow.py": "6cadae52d024aa67190f7687bbfb44eda087bdf14971834ad4d8c752983be390",
+    "src/maple_vision/actor_selection.py": "eaf3d88b553dd5143fabee8a70f83bbfbd73078c835c1e102404cbf48a28b7dd",
+    "src/maple_vision/agent.py": "93736112453a4b509a845a499b43a0d59b69eee9dcd19dc4fd2c601bd80bb191",
+    "src/maple_vision/animation_pack.py": "538fd3a262682643801736fe3e82c66536b4b08942039d7105ecab70c9d4e5aa",
+    "src/maple_vision/asset_index.py": "d37702cc5b093d9a517991999f8a37e3be06c0137bfad1cec4e81c5cf1d07396",
+    "src/maple_vision/asset_registry.py": "d0ab7941f40199f82bef30d93569b8996392d243b30237c1f465c5b7de7249d3",
+    "src/maple_vision/catalog.py": "e122cca88b5cc5590d833169a4d073d3979107d440962f9a59f754a40d728c55",
+    "src/maple_vision/catalog_domains.py": "d7ff63fbbdf58eea2019d7ac734465cc51ca57325f3e7c14ae12b43ae6bc207a",
+    "src/maple_vision/class_package.py": "17137439372b1ac1fcaac3af9f6a95671fc8b1ddfbea7bdd0e44130ba9b0f0b2",
+    "src/maple_vision/cli.py": "7b74f242a63744fa7ca572dc6df76761dfee978fddacc01fba53f057c5df400d",
+    "src/maple_vision/config.py": "7a08f2f08744a1322481c2a98b9acc08b7de61e9b6b04c1f2e68019286030f08",
+    "src/maple_vision/contracts.py": "7eadc65a9159acfd34d9f8b66a943d6f32032a25c3b2305a7f719b50e3fb152e",
+    "src/maple_vision/dataset.py": "53fe15a472625e0279a4654bc530b42596d62560eaceb6629e7fcd770670ba6e",
+    "src/maple_vision/desktop_observation.py": "c9305ee3db94bc0bc19eed4873b1ffdaca2b808c3cf46b25a413fc5a0f368204",
+    "src/maple_vision/desktop_observation_check.py": "0ad631172b6f05429578f81364c768afe662e6b084b53d0b7f28633f5a99d735",
+    "src/maple_vision/desktop_window.py": "504b96a7389743c2a4deba507562d490c3a0a6f5007f37953e7687de936efffb",
+    "src/maple_vision/desktop_window_check.py": "23e187fb9119be11ce225da08f0ff94cdb1ee455bcf13e4bb90576d677fa4a3c",
+    "src/maple_vision/evaluation.py": "4b51b0af4dd7204ba307750de524cf589ce3a01c7aa83b9380986bb5732c3dda",
+    "src/maple_vision/failure_bundle.py": "2cd9f6501b172729a97b0371a76468be9babb9d3233fdf83494e59866aac5a98",
+    "src/maple_vision/input_bindings.py": "f9279f0e0a4a0241ad6488adfd5081b70b3a61fbe8c2b59f0c29cd5fcc0551a5",
+    "src/maple_vision/knowledge.py": "296a16756d0d989288cff39b76d9dfef54238dfc7234c3c27454d845d4f1e41b",
+    "src/maple_vision/knowledge_sync.py": "8eb46955771de6db7b5270a2af53421b3097480734be464b601079e240490b45",
+    "src/maple_vision/lab.py": "810d71f770e5c15fc3622a41362ee8078ce319c6134a28f3e04fc9fb686979d0",
+    "src/maple_vision/local_files.py": "23fddda5dae8c1d923312dcff3fe3a24e521ed936c80b6b449231fb9aa00038a",
+    "src/maple_vision/map_pack.py": "a1be19513a6268c44c7287fe93e35b2d1593ede6121291fa00e9c3a1edfedf28",
+    "src/maple_vision/mission_program.py": "65168f470415b910c71c32d318a6641d450ae60efd3ebfd0eed679db2079c286",
+    "src/maple_vision/mission_verification.py": "2c06d057fbb946aba9992a078303e0f28b6d2e0ef08cf12f7429987c27054bd4",
+    "src/maple_vision/movement_hypotheses.py": "e4e73b3ab1255e0b0a5c576ec0a99359e478ba5f84ab745e6da9fce7de73c57c",
+    "src/maple_vision/navigation_graph.py": "ce79522d7b83c0ff8256217b4264850601a5ee5c924b1f1fd3a578f472445c19",
+    "src/maple_vision/ocr.py": "c0a4f3fcc136c43f4392afb364db36aa590dba2ebc518a20fa73999df8d0f0d2",
+    "src/maple_vision/onnx_detector.py": "73e0311f16828cb3494651dbf06ebe579fb989a93139abfdc64e5fcf2ad8ffa2",
+    "src/maple_vision/owned_evidence.py": "dc925483939b5bf7debe2a6de8b6c5d7b5f4dd1b09030de290fcdd031c4c7254",
+    "src/maple_vision/owned_key_image.py": "fcd0d41b561a59816603f2b344c0a890b896e5206e79043a44414526e19a1630",
+    "src/maple_vision/owned_live_route.py": "9ea040b182429d2aa7ab94b213c1bbe8fc3615a705456d099476fc1d7081f693",
+    "src/maple_vision/owned_route_execution.py": "00e008cb433e2932fc8132230c177e4b58082ae4a162563a62557afd466609f5",
+    "src/maple_vision/owned_route_playback.py": "9f959c067ddff232ad2a31dced0a0712935004a8da3197791ed2a3c651aef872",
+    "src/maple_vision/owned_session.py": "11ed5b0c56aca019fab6c0478732c5afb4f1bdc62fe480fb1d54288a04949831",
+    "src/maple_vision/owned_window.py": "f4aabc79ecb8cb4a19181e1318de629f7834e3b360f88da2a469d9f23691dd30",
+    "src/maple_vision/pipeline.py": "51e2efa87efabec1c5c667db14344197618e9f94b41d2c5c226ec920c9e00a10",
+    "src/maple_vision/ports.py": "bd42bbc78bb8e2cba65322d83b99b3f26b34359332e01ee3a394811ac9a2a349",
+    "src/maple_vision/profiles.py": "e47ed593ea600bf596fbc53311e8ecb45be56c3425831bcb5e747438e5141377",
+    "src/maple_vision/recording_actor_evaluation.py": "7082ddfa0ea549e209e979f30f76dbe783456a7c866bb3999c510bb32150c4f6",
+    "src/maple_vision/recording_candidate_evaluation.py": "93a06825513697c2badeda124f5e2a804eb269cb9489382e45ab44c097a387ae",
+    "src/maple_vision/recording_candidates.py": "b9330c119c1be0ccfcb4adaef7241c5cc91b2173d645d0278276e2198df439db",
+    "src/maple_vision/recording_dataset.py": "f226247a01021afb025f295ab8ba1a6552aedd2bd175e64038db0ea384cf4b20",
+    "src/maple_vision/recording_evaluation.py": "e03b2591475899c3a556541b5985d40a229a0ad182b2b60c0c7481cee2a4cf4a",
+    "src/maple_vision/recording_movement_evaluation.py": "61af12430730e9c99a0d3fdd836ca4b7420b07d315662c47672000b6c4a93761",
+    "src/maple_vision/recording_tracking.py": "2ede2df51d1745171dbd8112246b048c22f46a26a0d29ddf3a8117829e3b6dfa",
+    "src/maple_vision/recording_training.py": "2c74916481c009dcb8b4c2bcdf8d3ea293baefe4a3d6bd41ad34b777b20e48bf",
+    "src/maple_vision/recordings.py": "4c7f48249c308e60ce2f92130bc962c1a11e25d88988dd791c2e59dfb7bec025",
+    "src/maple_vision/runtime_evidence.py": "53897cd1133b113b46f8674d9f8a6322e22b71d537975125e1b2608ad0835c88",
+    "src/maple_vision/runtime_pipeline.py": "09dd4386987a1c0c65e24dd609dcb0805169bb8631252c6ff5f34ac4596f426f",
+    "src/maple_vision/scene.py": "0d7a6cf6f67e736f48a4cedd1b41e67a901a2f841469b8f181f404ef12cd0644",
+    "src/maple_vision/scene_animation.py": "474fcb1ae2f98d5082d1c403697c95178b3f383d18ef1d49de4c1c6b5c307302",
+    "src/maple_vision/sim_types.py": "720747f205d34d9097a40fb474b5f590dcd54c2f8c562de6d130203df511218d",
+    "src/maple_vision/simulation.py": "f09a61ad5911b64f99500ab297bb335d5ea591849e4770a727c30fe49a3de240",
+    "src/maple_vision/sources.py": "3ba91a6425cb801babde034e59e009b8bf1b27cd71e135c6eb6f5c4efeb7e3e9",
+    "src/maple_vision/sprite_pack.py": "181c262cc71d28959fe6c4bc998d2884073471dce0675c3ac4b9b13dfba3c631",
+    "src/maple_vision/state_estimation.py": "d341e549e1d09b1ce45f537deb4a1b4f5f2bc8232240a535477212e48ab8b0a0",
+    "src/maple_vision/task_runtime.py": "7d4c855a31fdd23653776cb74990ed4a2a1b6b0fecfc06be96b0df74f6d4fa23",
+    "src/maple_vision/telemetry.py": "e440078c53264e4b1d582cba5c656f094c11b333ab32b59625a5a092803b1243",
+    "src/maple_vision/terrain_audit.py": "2e353f6a33b33a6876da91494163e278f3714eb1490c4576dfe3e269f1e3dc86",
+    "src/maple_vision/terrain_metrics.py": "5fc9c0878638630343eec453f4c844a72c96981261001bd6dc165c26ec2e2b06",
+    "src/maple_vision/training.py": "f3f1121fac9e60d6cc0d047df088469300d0c3d430939008df2efbab9532fb84",
+    "src/maple_vision/trial_evidence.py": "736643108980bf476831d7523b5acb94ce72a280336e292f907b6fe7a9d47431",
+    "src/maple_vision/validation_resources.py": "390c0ff84d98f329761c23b98aa8196b53b2440f2d981546a43fecf7910deb86",
+    "src/maple_vision/vision.py": "341e395563bbf3b671f49a2388c0a5e195f7d1fdb6a3ba5bb5db0bbe0a3b2d24",
+    "src/maple_vision/workbench.py": "6e189d601d3bf0f16f61695c9cc1b427d2a2587cc02eeb56aafd56b327a83434",
+    "src/maple_vision/workbench_api.py": "73c6bd242f014ca60e0ee480d885a477c4eaecb562889a5c745100e9e26fbf62"
+  },
+  "files_sha256": {
+    "dataset/manifest.json": "3b0b80ce03df5a1e526e18849f0be24d32c23432351970ee115e578d84aa74b3",
+    "evaluation-recording/manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "model/export.json": "931ece6a73a83644f069986f497a9ae4f18363961ed6a2228b6940cf4529c833",
+    "model/manifest.json": "64d4a6b2f51e23a32f947acc9fd7efc2fe1067997fc07e176ea6adfcef15b9af",
+    "model/model.onnx": "faeec064aa98a9d8f58b560a5c32e024de302ed4a7b3ce66c8ef8b6276e1e773",
+    "training-recording/manifest.json": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+    "training/run/weights/best.pt": "29520b0973d763dd85928715287f0d4dc284e50c74e12ab38a8c5ec928a63759",
+    "training/run/weights/last.pt": "eec57ecc402214ff499a0da3deddd1f9bc82e26d4b5ba7efbef7591db93cbf1a",
+    "training/training.json": "a810c68ff072004b521489b5a83537308a8b4dc42d21377cf45ed505dffb23b2"
+  },
+  "dataset": {
+    "schema_version": 1,
+    "validated": true,
+    "scope": "authorized_recordings",
+    "split_unit": "temporal_windows_development",
+    "classes": [
+      "player",
+      "actor_caption"
+    ],
+    "frames": 6,
+    "split_frames": {
+      "train": 5,
+      "val": 1
+    },
+    "class_counts": {
+      "train": {
+        "player": 5,
+        "actor_caption": 5
+      },
+      "val": {
+        "player": 1,
+        "actor_caption": 1
+      }
+    },
+    "region": [
+      350,
+      105,
+      535,
+      340
+    ],
+    "session_id": "ac74e143f47e1a15de4dfe00d6e02a48f1d0480f53100a91f545ca4579630ad6",
+    "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+    "annotations_sha256": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+    "manifest_sha256": "3b0b80ce03df5a1e526e18849f0be24d32c23432351970ee115e578d84aa74b3",
+    "source_manifest_sha256": "eb01a3e9decac30cd33efe2a5d82d8a2e8dddb12f73109920d90bed81313fe97",
+    "omitted_frames": [
+      {
+        "source_sequence": 1980,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 1985,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 1990,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2005,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2020,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2025,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2030,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2035,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2040,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2045,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2050,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2055,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2060,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2065,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2070,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2075,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2080,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2085,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2090,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2095,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2145,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2160,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2175,
+        "split": "excluded"
+      },
+      {
+        "source_sequence": 2190,
+        "split": "excluded"
+      }
+    ],
+    "omitted_pixels_materialized": false,
+    "independent_session_evaluation": false,
+    "output": "/workspace/scratch/c872debfd59b/maple-vision-platform/../research-work/update-budget-run/dataset"
+  },
+  "selected_checkpoint": "best_validation_fitness_within_fixed_budget",
+  "model_sha256": "faeec064aa98a9d8f58b560a5c32e024de302ed4a7b3ce66c8ef8b6276e1e773",
+  "real_candidate_training_attempts": 1,
+  "training_progress": {
+    "schema_version": 1,
+    "measurement": "torch_optimizer_step_post_hook",
+    "complete": true,
+    "nominal_batch_size": 4,
+    "configured_batch_size": 4,
+    "loader_batch_size": 4,
+    "train_images": 5,
+    "batches_per_epoch": 2,
+    "accumulate": 1,
+    "microbatches_started": 400,
+    "microbatches_completed": 400,
+    "optimizer_steps": 400,
+    "ema_updates": 400,
+    "adamw_step_min": 400,
+    "adamw_step_max": 400,
+    "adamw_parameters_with_state": 71,
+    "epochs_completed": 200,
+    "epochs": [
+      {
+        "epoch": 1,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 2,
+        "ema_updates_total": 2,
+        "accumulate": 1
+      },
+      {
+        "epoch": 2,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 4,
+        "ema_updates_total": 4,
+        "accumulate": 1
+      },
+      {
+        "epoch": 3,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 6,
+        "ema_updates_total": 6,
+        "accumulate": 1
+      },
+      {
+        "epoch": 4,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 8,
+        "ema_updates_total": 8,
+        "accumulate": 1
+      },
+      {
+        "epoch": 5,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 10,
+        "ema_updates_total": 10,
+        "accumulate": 1
+      },
+      {
+        "epoch": 6,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 12,
+        "ema_updates_total": 12,
+        "accumulate": 1
+      },
+      {
+        "epoch": 7,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 14,
+        "ema_updates_total": 14,
+        "accumulate": 1
+      },
+      {
+        "epoch": 8,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 16,
+        "ema_updates_total": 16,
+        "accumulate": 1
+      },
+      {
+        "epoch": 9,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 18,
+        "ema_updates_total": 18,
+        "accumulate": 1
+      },
+      {
+        "epoch": 10,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 20,
+        "ema_updates_total": 20,
+        "accumulate": 1
+      },
+      {
+        "epoch": 11,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 22,
+        "ema_updates_total": 22,
+        "accumulate": 1
+      },
+      {
+        "epoch": 12,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 24,
+        "ema_updates_total": 24,
+        "accumulate": 1
+      },
+      {
+        "epoch": 13,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 26,
+        "ema_updates_total": 26,
+        "accumulate": 1
+      },
+      {
+        "epoch": 14,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 28,
+        "ema_updates_total": 28,
+        "accumulate": 1
+      },
+      {
+        "epoch": 15,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 30,
+        "ema_updates_total": 30,
+        "accumulate": 1
+      },
+      {
+        "epoch": 16,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 32,
+        "ema_updates_total": 32,
+        "accumulate": 1
+      },
+      {
+        "epoch": 17,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 34,
+        "ema_updates_total": 34,
+        "accumulate": 1
+      },
+      {
+        "epoch": 18,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 36,
+        "ema_updates_total": 36,
+        "accumulate": 1
+      },
+      {
+        "epoch": 19,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 38,
+        "ema_updates_total": 38,
+        "accumulate": 1
+      },
+      {
+        "epoch": 20,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 40,
+        "ema_updates_total": 40,
+        "accumulate": 1
+      },
+      {
+        "epoch": 21,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 42,
+        "ema_updates_total": 42,
+        "accumulate": 1
+      },
+      {
+        "epoch": 22,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 44,
+        "ema_updates_total": 44,
+        "accumulate": 1
+      },
+      {
+        "epoch": 23,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 46,
+        "ema_updates_total": 46,
+        "accumulate": 1
+      },
+      {
+        "epoch": 24,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 48,
+        "ema_updates_total": 48,
+        "accumulate": 1
+      },
+      {
+        "epoch": 25,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 50,
+        "ema_updates_total": 50,
+        "accumulate": 1
+      },
+      {
+        "epoch": 26,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 52,
+        "ema_updates_total": 52,
+        "accumulate": 1
+      },
+      {
+        "epoch": 27,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 54,
+        "ema_updates_total": 54,
+        "accumulate": 1
+      },
+      {
+        "epoch": 28,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 56,
+        "ema_updates_total": 56,
+        "accumulate": 1
+      },
+      {
+        "epoch": 29,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 58,
+        "ema_updates_total": 58,
+        "accumulate": 1
+      },
+      {
+        "epoch": 30,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 60,
+        "ema_updates_total": 60,
+        "accumulate": 1
+      },
+      {
+        "epoch": 31,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 62,
+        "ema_updates_total": 62,
+        "accumulate": 1
+      },
+      {
+        "epoch": 32,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 64,
+        "ema_updates_total": 64,
+        "accumulate": 1
+      },
+      {
+        "epoch": 33,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 66,
+        "ema_updates_total": 66,
+        "accumulate": 1
+      },
+      {
+        "epoch": 34,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 68,
+        "ema_updates_total": 68,
+        "accumulate": 1
+      },
+      {
+        "epoch": 35,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 70,
+        "ema_updates_total": 70,
+        "accumulate": 1
+      },
+      {
+        "epoch": 36,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 72,
+        "ema_updates_total": 72,
+        "accumulate": 1
+      },
+      {
+        "epoch": 37,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 74,
+        "ema_updates_total": 74,
+        "accumulate": 1
+      },
+      {
+        "epoch": 38,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 76,
+        "ema_updates_total": 76,
+        "accumulate": 1
+      },
+      {
+        "epoch": 39,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 78,
+        "ema_updates_total": 78,
+        "accumulate": 1
+      },
+      {
+        "epoch": 40,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 80,
+        "ema_updates_total": 80,
+        "accumulate": 1
+      },
+      {
+        "epoch": 41,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 82,
+        "ema_updates_total": 82,
+        "accumulate": 1
+      },
+      {
+        "epoch": 42,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 84,
+        "ema_updates_total": 84,
+        "accumulate": 1
+      },
+      {
+        "epoch": 43,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 86,
+        "ema_updates_total": 86,
+        "accumulate": 1
+      },
+      {
+        "epoch": 44,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 88,
+        "ema_updates_total": 88,
+        "accumulate": 1
+      },
+      {
+        "epoch": 45,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 90,
+        "ema_updates_total": 90,
+        "accumulate": 1
+      },
+      {
+        "epoch": 46,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 92,
+        "ema_updates_total": 92,
+        "accumulate": 1
+      },
+      {
+        "epoch": 47,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 94,
+        "ema_updates_total": 94,
+        "accumulate": 1
+      },
+      {
+        "epoch": 48,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 96,
+        "ema_updates_total": 96,
+        "accumulate": 1
+      },
+      {
+        "epoch": 49,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 98,
+        "ema_updates_total": 98,
+        "accumulate": 1
+      },
+      {
+        "epoch": 50,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 100,
+        "ema_updates_total": 100,
+        "accumulate": 1
+      },
+      {
+        "epoch": 51,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 102,
+        "ema_updates_total": 102,
+        "accumulate": 1
+      },
+      {
+        "epoch": 52,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 104,
+        "ema_updates_total": 104,
+        "accumulate": 1
+      },
+      {
+        "epoch": 53,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 106,
+        "ema_updates_total": 106,
+        "accumulate": 1
+      },
+      {
+        "epoch": 54,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 108,
+        "ema_updates_total": 108,
+        "accumulate": 1
+      },
+      {
+        "epoch": 55,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 110,
+        "ema_updates_total": 110,
+        "accumulate": 1
+      },
+      {
+        "epoch": 56,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 112,
+        "ema_updates_total": 112,
+        "accumulate": 1
+      },
+      {
+        "epoch": 57,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 114,
+        "ema_updates_total": 114,
+        "accumulate": 1
+      },
+      {
+        "epoch": 58,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 116,
+        "ema_updates_total": 116,
+        "accumulate": 1
+      },
+      {
+        "epoch": 59,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 118,
+        "ema_updates_total": 118,
+        "accumulate": 1
+      },
+      {
+        "epoch": 60,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 120,
+        "ema_updates_total": 120,
+        "accumulate": 1
+      },
+      {
+        "epoch": 61,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 122,
+        "ema_updates_total": 122,
+        "accumulate": 1
+      },
+      {
+        "epoch": 62,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 124,
+        "ema_updates_total": 124,
+        "accumulate": 1
+      },
+      {
+        "epoch": 63,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 126,
+        "ema_updates_total": 126,
+        "accumulate": 1
+      },
+      {
+        "epoch": 64,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 128,
+        "ema_updates_total": 128,
+        "accumulate": 1
+      },
+      {
+        "epoch": 65,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 130,
+        "ema_updates_total": 130,
+        "accumulate": 1
+      },
+      {
+        "epoch": 66,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 132,
+        "ema_updates_total": 132,
+        "accumulate": 1
+      },
+      {
+        "epoch": 67,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 134,
+        "ema_updates_total": 134,
+        "accumulate": 1
+      },
+      {
+        "epoch": 68,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 136,
+        "ema_updates_total": 136,
+        "accumulate": 1
+      },
+      {
+        "epoch": 69,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 138,
+        "ema_updates_total": 138,
+        "accumulate": 1
+      },
+      {
+        "epoch": 70,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 140,
+        "ema_updates_total": 140,
+        "accumulate": 1
+      },
+      {
+        "epoch": 71,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 142,
+        "ema_updates_total": 142,
+        "accumulate": 1
+      },
+      {
+        "epoch": 72,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 144,
+        "ema_updates_total": 144,
+        "accumulate": 1
+      },
+      {
+        "epoch": 73,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 146,
+        "ema_updates_total": 146,
+        "accumulate": 1
+      },
+      {
+        "epoch": 74,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 148,
+        "ema_updates_total": 148,
+        "accumulate": 1
+      },
+      {
+        "epoch": 75,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 150,
+        "ema_updates_total": 150,
+        "accumulate": 1
+      },
+      {
+        "epoch": 76,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 152,
+        "ema_updates_total": 152,
+        "accumulate": 1
+      },
+      {
+        "epoch": 77,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 154,
+        "ema_updates_total": 154,
+        "accumulate": 1
+      },
+      {
+        "epoch": 78,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 156,
+        "ema_updates_total": 156,
+        "accumulate": 1
+      },
+      {
+        "epoch": 79,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 158,
+        "ema_updates_total": 158,
+        "accumulate": 1
+      },
+      {
+        "epoch": 80,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 160,
+        "ema_updates_total": 160,
+        "accumulate": 1
+      },
+      {
+        "epoch": 81,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 162,
+        "ema_updates_total": 162,
+        "accumulate": 1
+      },
+      {
+        "epoch": 82,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 164,
+        "ema_updates_total": 164,
+        "accumulate": 1
+      },
+      {
+        "epoch": 83,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 166,
+        "ema_updates_total": 166,
+        "accumulate": 1
+      },
+      {
+        "epoch": 84,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 168,
+        "ema_updates_total": 168,
+        "accumulate": 1
+      },
+      {
+        "epoch": 85,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 170,
+        "ema_updates_total": 170,
+        "accumulate": 1
+      },
+      {
+        "epoch": 86,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 172,
+        "ema_updates_total": 172,
+        "accumulate": 1
+      },
+      {
+        "epoch": 87,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 174,
+        "ema_updates_total": 174,
+        "accumulate": 1
+      },
+      {
+        "epoch": 88,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 176,
+        "ema_updates_total": 176,
+        "accumulate": 1
+      },
+      {
+        "epoch": 89,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 178,
+        "ema_updates_total": 178,
+        "accumulate": 1
+      },
+      {
+        "epoch": 90,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 180,
+        "ema_updates_total": 180,
+        "accumulate": 1
+      },
+      {
+        "epoch": 91,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 182,
+        "ema_updates_total": 182,
+        "accumulate": 1
+      },
+      {
+        "epoch": 92,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 184,
+        "ema_updates_total": 184,
+        "accumulate": 1
+      },
+      {
+        "epoch": 93,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 186,
+        "ema_updates_total": 186,
+        "accumulate": 1
+      },
+      {
+        "epoch": 94,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 188,
+        "ema_updates_total": 188,
+        "accumulate": 1
+      },
+      {
+        "epoch": 95,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 190,
+        "ema_updates_total": 190,
+        "accumulate": 1
+      },
+      {
+        "epoch": 96,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 192,
+        "ema_updates_total": 192,
+        "accumulate": 1
+      },
+      {
+        "epoch": 97,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 194,
+        "ema_updates_total": 194,
+        "accumulate": 1
+      },
+      {
+        "epoch": 98,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 196,
+        "ema_updates_total": 196,
+        "accumulate": 1
+      },
+      {
+        "epoch": 99,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 198,
+        "ema_updates_total": 198,
+        "accumulate": 1
+      },
+      {
+        "epoch": 100,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 200,
+        "ema_updates_total": 200,
+        "accumulate": 1
+      },
+      {
+        "epoch": 101,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 202,
+        "ema_updates_total": 202,
+        "accumulate": 1
+      },
+      {
+        "epoch": 102,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 204,
+        "ema_updates_total": 204,
+        "accumulate": 1
+      },
+      {
+        "epoch": 103,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 206,
+        "ema_updates_total": 206,
+        "accumulate": 1
+      },
+      {
+        "epoch": 104,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 208,
+        "ema_updates_total": 208,
+        "accumulate": 1
+      },
+      {
+        "epoch": 105,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 210,
+        "ema_updates_total": 210,
+        "accumulate": 1
+      },
+      {
+        "epoch": 106,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 212,
+        "ema_updates_total": 212,
+        "accumulate": 1
+      },
+      {
+        "epoch": 107,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 214,
+        "ema_updates_total": 214,
+        "accumulate": 1
+      },
+      {
+        "epoch": 108,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 216,
+        "ema_updates_total": 216,
+        "accumulate": 1
+      },
+      {
+        "epoch": 109,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 218,
+        "ema_updates_total": 218,
+        "accumulate": 1
+      },
+      {
+        "epoch": 110,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 220,
+        "ema_updates_total": 220,
+        "accumulate": 1
+      },
+      {
+        "epoch": 111,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 222,
+        "ema_updates_total": 222,
+        "accumulate": 1
+      },
+      {
+        "epoch": 112,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 224,
+        "ema_updates_total": 224,
+        "accumulate": 1
+      },
+      {
+        "epoch": 113,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 226,
+        "ema_updates_total": 226,
+        "accumulate": 1
+      },
+      {
+        "epoch": 114,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 228,
+        "ema_updates_total": 228,
+        "accumulate": 1
+      },
+      {
+        "epoch": 115,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 230,
+        "ema_updates_total": 230,
+        "accumulate": 1
+      },
+      {
+        "epoch": 116,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 232,
+        "ema_updates_total": 232,
+        "accumulate": 1
+      },
+      {
+        "epoch": 117,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 234,
+        "ema_updates_total": 234,
+        "accumulate": 1
+      },
+      {
+        "epoch": 118,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 236,
+        "ema_updates_total": 236,
+        "accumulate": 1
+      },
+      {
+        "epoch": 119,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 238,
+        "ema_updates_total": 238,
+        "accumulate": 1
+      },
+      {
+        "epoch": 120,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 240,
+        "ema_updates_total": 240,
+        "accumulate": 1
+      },
+      {
+        "epoch": 121,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 242,
+        "ema_updates_total": 242,
+        "accumulate": 1
+      },
+      {
+        "epoch": 122,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 244,
+        "ema_updates_total": 244,
+        "accumulate": 1
+      },
+      {
+        "epoch": 123,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 246,
+        "ema_updates_total": 246,
+        "accumulate": 1
+      },
+      {
+        "epoch": 124,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 248,
+        "ema_updates_total": 248,
+        "accumulate": 1
+      },
+      {
+        "epoch": 125,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 250,
+        "ema_updates_total": 250,
+        "accumulate": 1
+      },
+      {
+        "epoch": 126,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 252,
+        "ema_updates_total": 252,
+        "accumulate": 1
+      },
+      {
+        "epoch": 127,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 254,
+        "ema_updates_total": 254,
+        "accumulate": 1
+      },
+      {
+        "epoch": 128,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 256,
+        "ema_updates_total": 256,
+        "accumulate": 1
+      },
+      {
+        "epoch": 129,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 258,
+        "ema_updates_total": 258,
+        "accumulate": 1
+      },
+      {
+        "epoch": 130,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 260,
+        "ema_updates_total": 260,
+        "accumulate": 1
+      },
+      {
+        "epoch": 131,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 262,
+        "ema_updates_total": 262,
+        "accumulate": 1
+      },
+      {
+        "epoch": 132,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 264,
+        "ema_updates_total": 264,
+        "accumulate": 1
+      },
+      {
+        "epoch": 133,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 266,
+        "ema_updates_total": 266,
+        "accumulate": 1
+      },
+      {
+        "epoch": 134,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 268,
+        "ema_updates_total": 268,
+        "accumulate": 1
+      },
+      {
+        "epoch": 135,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 270,
+        "ema_updates_total": 270,
+        "accumulate": 1
+      },
+      {
+        "epoch": 136,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 272,
+        "ema_updates_total": 272,
+        "accumulate": 1
+      },
+      {
+        "epoch": 137,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 274,
+        "ema_updates_total": 274,
+        "accumulate": 1
+      },
+      {
+        "epoch": 138,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 276,
+        "ema_updates_total": 276,
+        "accumulate": 1
+      },
+      {
+        "epoch": 139,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 278,
+        "ema_updates_total": 278,
+        "accumulate": 1
+      },
+      {
+        "epoch": 140,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 280,
+        "ema_updates_total": 280,
+        "accumulate": 1
+      },
+      {
+        "epoch": 141,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 282,
+        "ema_updates_total": 282,
+        "accumulate": 1
+      },
+      {
+        "epoch": 142,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 284,
+        "ema_updates_total": 284,
+        "accumulate": 1
+      },
+      {
+        "epoch": 143,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 286,
+        "ema_updates_total": 286,
+        "accumulate": 1
+      },
+      {
+        "epoch": 144,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 288,
+        "ema_updates_total": 288,
+        "accumulate": 1
+      },
+      {
+        "epoch": 145,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 290,
+        "ema_updates_total": 290,
+        "accumulate": 1
+      },
+      {
+        "epoch": 146,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 292,
+        "ema_updates_total": 292,
+        "accumulate": 1
+      },
+      {
+        "epoch": 147,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 294,
+        "ema_updates_total": 294,
+        "accumulate": 1
+      },
+      {
+        "epoch": 148,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 296,
+        "ema_updates_total": 296,
+        "accumulate": 1
+      },
+      {
+        "epoch": 149,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 298,
+        "ema_updates_total": 298,
+        "accumulate": 1
+      },
+      {
+        "epoch": 150,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 300,
+        "ema_updates_total": 300,
+        "accumulate": 1
+      },
+      {
+        "epoch": 151,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 302,
+        "ema_updates_total": 302,
+        "accumulate": 1
+      },
+      {
+        "epoch": 152,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 304,
+        "ema_updates_total": 304,
+        "accumulate": 1
+      },
+      {
+        "epoch": 153,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 306,
+        "ema_updates_total": 306,
+        "accumulate": 1
+      },
+      {
+        "epoch": 154,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 308,
+        "ema_updates_total": 308,
+        "accumulate": 1
+      },
+      {
+        "epoch": 155,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 310,
+        "ema_updates_total": 310,
+        "accumulate": 1
+      },
+      {
+        "epoch": 156,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 312,
+        "ema_updates_total": 312,
+        "accumulate": 1
+      },
+      {
+        "epoch": 157,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 314,
+        "ema_updates_total": 314,
+        "accumulate": 1
+      },
+      {
+        "epoch": 158,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 316,
+        "ema_updates_total": 316,
+        "accumulate": 1
+      },
+      {
+        "epoch": 159,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 318,
+        "ema_updates_total": 318,
+        "accumulate": 1
+      },
+      {
+        "epoch": 160,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 320,
+        "ema_updates_total": 320,
+        "accumulate": 1
+      },
+      {
+        "epoch": 161,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 322,
+        "ema_updates_total": 322,
+        "accumulate": 1
+      },
+      {
+        "epoch": 162,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 324,
+        "ema_updates_total": 324,
+        "accumulate": 1
+      },
+      {
+        "epoch": 163,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 326,
+        "ema_updates_total": 326,
+        "accumulate": 1
+      },
+      {
+        "epoch": 164,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 328,
+        "ema_updates_total": 328,
+        "accumulate": 1
+      },
+      {
+        "epoch": 165,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 330,
+        "ema_updates_total": 330,
+        "accumulate": 1
+      },
+      {
+        "epoch": 166,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 332,
+        "ema_updates_total": 332,
+        "accumulate": 1
+      },
+      {
+        "epoch": 167,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 334,
+        "ema_updates_total": 334,
+        "accumulate": 1
+      },
+      {
+        "epoch": 168,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 336,
+        "ema_updates_total": 336,
+        "accumulate": 1
+      },
+      {
+        "epoch": 169,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 338,
+        "ema_updates_total": 338,
+        "accumulate": 1
+      },
+      {
+        "epoch": 170,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 340,
+        "ema_updates_total": 340,
+        "accumulate": 1
+      },
+      {
+        "epoch": 171,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 342,
+        "ema_updates_total": 342,
+        "accumulate": 1
+      },
+      {
+        "epoch": 172,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 344,
+        "ema_updates_total": 344,
+        "accumulate": 1
+      },
+      {
+        "epoch": 173,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 346,
+        "ema_updates_total": 346,
+        "accumulate": 1
+      },
+      {
+        "epoch": 174,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 348,
+        "ema_updates_total": 348,
+        "accumulate": 1
+      },
+      {
+        "epoch": 175,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 350,
+        "ema_updates_total": 350,
+        "accumulate": 1
+      },
+      {
+        "epoch": 176,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 352,
+        "ema_updates_total": 352,
+        "accumulate": 1
+      },
+      {
+        "epoch": 177,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 354,
+        "ema_updates_total": 354,
+        "accumulate": 1
+      },
+      {
+        "epoch": 178,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 356,
+        "ema_updates_total": 356,
+        "accumulate": 1
+      },
+      {
+        "epoch": 179,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 358,
+        "ema_updates_total": 358,
+        "accumulate": 1
+      },
+      {
+        "epoch": 180,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 360,
+        "ema_updates_total": 360,
+        "accumulate": 1
+      },
+      {
+        "epoch": 181,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 362,
+        "ema_updates_total": 362,
+        "accumulate": 1
+      },
+      {
+        "epoch": 182,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 364,
+        "ema_updates_total": 364,
+        "accumulate": 1
+      },
+      {
+        "epoch": 183,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 366,
+        "ema_updates_total": 366,
+        "accumulate": 1
+      },
+      {
+        "epoch": 184,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 368,
+        "ema_updates_total": 368,
+        "accumulate": 1
+      },
+      {
+        "epoch": 185,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 370,
+        "ema_updates_total": 370,
+        "accumulate": 1
+      },
+      {
+        "epoch": 186,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 372,
+        "ema_updates_total": 372,
+        "accumulate": 1
+      },
+      {
+        "epoch": 187,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 374,
+        "ema_updates_total": 374,
+        "accumulate": 1
+      },
+      {
+        "epoch": 188,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 376,
+        "ema_updates_total": 376,
+        "accumulate": 1
+      },
+      {
+        "epoch": 189,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 378,
+        "ema_updates_total": 378,
+        "accumulate": 1
+      },
+      {
+        "epoch": 190,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 380,
+        "ema_updates_total": 380,
+        "accumulate": 1
+      },
+      {
+        "epoch": 191,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 382,
+        "ema_updates_total": 382,
+        "accumulate": 1
+      },
+      {
+        "epoch": 192,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 384,
+        "ema_updates_total": 384,
+        "accumulate": 1
+      },
+      {
+        "epoch": 193,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 386,
+        "ema_updates_total": 386,
+        "accumulate": 1
+      },
+      {
+        "epoch": 194,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 388,
+        "ema_updates_total": 388,
+        "accumulate": 1
+      },
+      {
+        "epoch": 195,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 390,
+        "ema_updates_total": 390,
+        "accumulate": 1
+      },
+      {
+        "epoch": 196,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 392,
+        "ema_updates_total": 392,
+        "accumulate": 1
+      },
+      {
+        "epoch": 197,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 394,
+        "ema_updates_total": 394,
+        "accumulate": 1
+      },
+      {
+        "epoch": 198,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 396,
+        "ema_updates_total": 396,
+        "accumulate": 1
+      },
+      {
+        "epoch": 199,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 398,
+        "ema_updates_total": 398,
+        "accumulate": 1
+      },
+      {
+        "epoch": 200,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "ema_updates": 2,
+        "optimizer_steps_total": 400,
+        "ema_updates_total": 400,
+        "accumulate": 1
+      }
+    ]
+  },
+  "registered_change": "nominal_batch_size_64_to_4",
+  "quality_acceptance_claimed": false,
+  "original_pixels_private": true
+}

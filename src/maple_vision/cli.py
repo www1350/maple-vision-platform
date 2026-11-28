@@ -498,6 +498,12 @@ def _parser() -> argparse.ArgumentParser:
     recording_train.add_argument("--epochs", type=int, default=3)
     recording_train.add_argument("--image-size", type=int, default=320)
     recording_train.add_argument("--batch", type=int, default=8)
+    recording_train.add_argument(
+        "--nominal-batch-size",
+        type=int,
+        default=64,
+        help="gradient accumulation target (default: 64; use batch size for each-batch updates)",
+    )
     recording_train.add_argument("--seed", type=int, default=0)
     recording_train.add_argument("--threads", type=int, default=2)
     export = model_commands.add_parser("export")
@@ -1152,6 +1158,7 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
                 batch=args.batch,
                 seed=args.seed,
                 threads=args.threads,
+                nominal_batch_size=args.nominal_batch_size,
             )
         if args.operation == "audit-terrain":
             from .terrain_audit import audit_terrain_architecture

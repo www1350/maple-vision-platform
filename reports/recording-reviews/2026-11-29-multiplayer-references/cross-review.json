@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "kind": "independent_reference_spot_review",
+  "created_at_utc": "2026-11-28T19:47:00.032683+00:00",
+  "reviewer": "recording_data_review",
+  "source_i_annotation_sha256": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a",
+  "source_ii_annotation_sha256": "aa87cd19a6bb34cb3a4005b6d32b936c5cd62551993b6486becc9ca87bdc5e89",
+  "new_model_frame_predictions_read": false,
+  "visual_and_bbox_reviews_completed_before_parent_aggregate_trial_summary": true,
+  "parent_aggregate_trial_summary_received_after_annotation_freezes": true,
+  "labels_changed_after_aggregate_summary": false,
+  "review_scope": "Independent original-ROI, raw boundary and final-overlay spot checks for source-I first/middle/last annotated frames; this does not replace the primary reviewer's 30-frame review. Source-II author reviewed all eight annotated frames independently.",
+  "source_i_spot_checks": [
+    {
+      "source_sequence": 705,
+      "frame_rgb_sha256": "761c2d2ddb3fd782a0969ff8ca8639e4e187c7c4e921171ddb74fba208cdcf4a",
+      "original_fixed_roi_viewed": true,
+      "raw_caption_hair_boundary_viewed": true,
+      "final_bbox_overlay_viewed": true,
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            370,
+            118,
+            398,
+            149
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            372,
+            162,
+            395,
+            187
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            359,
+            149,
+            407,
+            162
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            359,
+            187,
+            407,
+            202
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "result": "no_observed_annotation_issue",
+      "boundary_finding": "Upper caption ends at y=162 exclusive; visible lower hair starts at y=162. The caption box does not include the lower hair. Both bodies and both captions stay inside the fixed ROI."
+    },
+    {
+      "source_sequence": 720,
+      "frame_rgb_sha256": "575668a38beb06f9c1e4cd15d2563693b6897d160089eacc8eced51b07782d96",
+      "original_fixed_roi_viewed": true,
+      "raw_caption_hair_boundary_viewed": true,
+      "final_bbox_overlay_viewed": true,
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            368,
+            118,
+            396,
+            149
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            369,
+            162,
+            394,
+            187
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            357,
+            149,
+            405,
+            162
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            357,
+            187,
+            405,
+            202
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "result": "no_observed_annotation_issue",
+      "boundary_finding": "Upper caption ends at y=162 exclusive; visible lower hair starts at y=162. The caption box does not include the lower hair. Both bodies and both captions stay inside the fixed ROI."
+    },
+    {
+      "source_sequence": 734,
+      "frame_rgb_sha256": "46e490aec6778ede4efca03eee66cb76c847de86cae351fea297e59f5ee20e82",
+      "original_fixed_roi_viewed": true,
+      "raw_caption_hair_boundary_viewed": true,
+      "final_bbox_overlay_viewed": true,
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            368,
+            118,
+            395,
+            149
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            369,
+            162,
+            393,
+            187
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            357,
+            149,
+            404,
+            162
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            357,
+            187,
+            404,
+            202
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "result": "no_observed_annotation_issue",
+      "boundary_finding": "Upper caption ends at y=162 exclusive; visible lower hair starts at y=162. The caption box does not include the lower hair. Both bodies and both captions stay inside the fixed ROI."
+    }
+  ],
+  "structural_checks": {
+    "source_i_strict_validator": "passed",
+    "source_ii_strict_validator": "passed",
+    "source_i_frames": 30,
+    "source_ii_frames": 8,
+    "all_new_split_values": "excluded",
+    "source_i_upper_caption_y2_all_30": 162,
+    "source_i_lower_body_y1_all_30": 162
+  },
+  "no_changes_requested": true
+}

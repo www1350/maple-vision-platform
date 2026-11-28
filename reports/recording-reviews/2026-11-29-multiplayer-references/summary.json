@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "kind": "new_frozen_multiplayer_development_references",
+  "created_at_utc": "2026-11-28T19:47:00.046496+00:00",
+  "sources": [
+    {
+      "source": "I",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_uri": "urn:owner-provided:death-forest-1:2026-11-25",
+      "source_frame_count": 2197,
+      "width": 910,
+      "height": 512
+    },
+    {
+      "source": "II",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_uri": "urn:maple:owner-recording:dead-forest-ii:2026-11-27",
+      "source_frame_count": 3032,
+      "width": 910,
+      "height": 512
+    }
+  ],
+  "sampling": {
+    "initial_full_frame_samples": 61,
+    "fixed_roi_detail_reviews": 120,
+    "overlap_anchor_frames": [
+      {
+        "source": "I",
+        "source_sequence": 720
+      },
+      {
+        "source": "I",
+        "source_sequence": 1800
+      },
+      {
+        "source": "II",
+        "source_sequence": 2250
+      },
+      {
+        "source": "II",
+        "source_sequence": 2340
+      }
+    ],
+    "distinct_source_frame_ids_across_both_stages": 177,
+    "clarification": "61 full-frame screens plus 120 fixed-ROI detail rows share four anchors; 181 review rows are 177 distinct source-frame IDs, not 181 independent images/scenes."
+  },
+  "windows": [
+    {
+      "source": "I",
+      "window_id": "upper-rope-two-person",
+      "source_start": 705,
+      "source_end_inclusive": 734,
+      "frame_count": 30,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "raw_roi_rgb_unique_hash_count": 30,
+      "body_complete_frames": 30,
+      "caption_complete_frames": 30,
+      "association_complete_frames": 30,
+      "formal_annotation_source_sequences": [
+        705,
+        706,
+        707,
+        708,
+        709,
+        710,
+        711,
+        712,
+        713,
+        714,
+        715,
+        716,
+        717,
+        718,
+        719,
+        720,
+        721,
+        722,
+        723,
+        724,
+        725,
+        726,
+        727,
+        728,
+        729,
+        730,
+        731,
+        732,
+        733,
+        734
+      ]
+    },
+    {
+      "source": "I",
+      "window_id": "airborne-and-standing",
+      "source_start": 1785,
+      "source_end_inclusive": 1814,
+      "frame_count": 30,
+      "region": [
+        350,
+        190,
+        610,
+        355
+      ],
+      "raw_roi_rgb_unique_hash_count": 30,
+      "body_complete_frames": 0,
+      "caption_complete_frames": 0,
+      "association_complete_frames": 0,
+      "formal_annotation_source_sequences": []
+    },
+    {
+      "source": "II",
+      "window_id": "rope-two-person",
+      "source_start": 2235,
+      "source_end_inclusive": 2264,
+      "frame_count": 30,
+      "region": [
+        425,
+        150,
+        505,
+        280
+      ],
+      "raw_roi_rgb_unique_hash_count": 30,
+      "body_complete_frames": 8,
+      "caption_complete_frames": 0,
+      "association_complete_frames": 0,
+      "formal_annotation_source_sequences": [
+        2244,
+        2245,
+        2246,
+        2247,
+        2248,
+        2249,
+        2250,
+        2251
+      ]
+    },
+    {
+      "source": "II",
+      "window_id": "rope-and-action-area",
+      "source_start": 2325,
+      "source_end_inclusive": 2354,
+      "frame_count": 30,
+      "region": [
+        260,
+        190,
+        620,
+        355
+      ],
+      "raw_roi_rgb_unique_hash_count": 30,
+      "body_complete_frames": 0,
+      "caption_complete_frames": 0,
+      "association_complete_frames": 0,
+      "formal_annotation_source_sequences": []
+    }
+  ],
+  "annotation_counts": {
+    "formal_annotation_frames": 38,
+    "player_boxes": 76,
+    "actor_caption_boxes": 68,
+    "bbox_total": 144,
+    "within_frame_associations": 68,
+    "body_complete_frames": 38,
+    "caption_complete_frames": 30,
+    "association_complete_frames": 30,
+    "split_counts": {
+      "excluded": 38,
+      "train": 0,
+      "val": 0,
+      "evaluation": 0
+    }
+  },
+  "reference_bindings": {
+    "I": {
+      "annotation_file": "source-i-annotations.json",
+      "annotation_sha256": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a",
+      "source_manifest_file": "source-i-source-manifest.json",
+      "source_manifest_file_sha256": "6d9fbc773bcdcc47fb9814ea0b37641e5fd32da5e85eb8366aa2317bac81ab96",
+      "source_manifest_canonical_sha256": "5dbfb65df7eeb9ef167adc45a3d7ee9f32d8645f0a0f340042544bb9d10f76e4",
+      "session_id": "2b7d7340c7750f621a024b837dc4616c3a67838c9d4f9414adc5ab3e49b9dd65"
+    },
+    "II": {
+      "annotation_file": "source-ii-annotations.json",
+      "annotation_sha256": "aa87cd19a6bb34cb3a4005b6d32b936c5cd62551993b6486becc9ca87bdc5e89",
+      "source_manifest_file": "source-ii-source-manifest.json",
+      "source_manifest_file_sha256": "fb980d7f7e70ce36e23c0191b03080741df093e7cf9a8c97dbfc06be24576482",
+      "source_manifest_canonical_sha256": "83049081fd14ac6f840733396332b79ec765aae65b1d55611b2a4557d9ba44cb",
+      "session_id": "78cb1de4de0f62ad6e9fd238978a58b83aaf8df7794f6ad9edb4f0c6e5f5a8c0"
+    }
+  },
+  "source_ii_previous_reference_overlap": {
+    "detail_window_overlap_frames": [
+      2240,
+      2250,
+      2260
+    ],
+    "new_annotation_overlap_frames": [
+      2250
+    ],
+    "interpretation": "Posthoc development reference; old annotations and prior experiment scoring remain frozen."
+  },
+  "independence_and_use": [
+    "Fixed sampling and window/ROI selection preceded inspection of additional window frames; no window or ROI was changed to remove failures.",
+    "No new model per-frame predictions were inspected; both annotation files and visual cross-checks were frozen before the parent shared aggregate trial results.",
+    "All new annotations are split=excluded: unassigned development references, not current training/validation/evaluation inputs.",
+    "The current 5+1 experiment and its scoring are not changed by these new references.",
+    "Thirty consecutive frames with different RGB hashes are still near-neighbour frames of the same source, not thirty independent scenes or sessions.",
+    "Future datasets must group by source and temporal/near-duplicate scene and prevent exact RGB leakage across splits.",
+    "Complete coverage applies only to the fixed ROI, visible bodies/text and declared class; it is not full-screen model performance, OCR, ownership or persistent identity.",
+    "Raw source pixels, enlarged sheets, personal-name transcriptions and Library identifiers are not included in this report."
+  ],
+  "review_findings": [
+    "A full two-person body/caption/association reference is feasible on source I frames 705-734 in its fixed ROI.",
+    "Source II frames 2244-2251 support complete two-body coverage plus a visible lower caption/pair; the upper caption remains occluded and coverage partial.",
+    "The other inspected dynamic windows remain partial/excluded because unknown shapes/text groups, effects, damage text and/or boundary cuts cannot be exhaustively resolved."
+  ]
+}

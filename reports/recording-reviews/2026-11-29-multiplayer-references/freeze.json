@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "kind": "multiplayer_reference_report_freeze",
+  "created_at_utc": "2026-11-28T19:52:11.551767+00:00",
+  "file_sha256": {
+    "README.md": "4c71ae9a61423db9de21ace8f9fb60ed37ed97f419729ca74fb546edd7e4a15d",
+    "cross-review.json": "688a06cb095008eed4b2068385224b526427be19620828e044edc7715b3bdf3c",
+    "detail-review.json": "7391ac0fc9d6035febfcaa1760c224293f5f6c188ab1391185302440fde86bf3",
+    "reproduce_references.py": "9145eab9fd1a2fc138e13a3c58839aea77ab17fde77ca155d0f4b4be5b8f3e08",
+    "screening-review.json": "03339acdcc1db7fe40bea78acca74b97b6b6ec516da4c626f1d7fa532b98c94c",
+    "source-i-annotations.json": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a",
+    "source-i-source-manifest.json": "6d9fbc773bcdcc47fb9814ea0b37641e5fd32da5e85eb8366aa2317bac81ab96",
+    "source-ii-annotations.json": "aa87cd19a6bb34cb3a4005b6d32b936c5cd62551993b6486becc9ca87bdc5e89",
+    "source-ii-source-manifest.json": "fb980d7f7e70ce36e23c0191b03080741df093e7cf9a8c97dbfc06be24576482",
+    "summary.json": "ed3911274b6c9759fa26893f28bf2676421817cbbc9dfbf9c1bfc3da6b87b66e",
+    "validation.json": "82f7ece0dbdc82b10cb85e86e786c28c91714f5121c15659a385f18410a846f7"
+  },
+  "source_i_annotation_sha256": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a",
+  "source_ii_annotation_sha256": "aa87cd19a6bb34cb3a4005b6d32b936c5cd62551993b6486becc9ca87bdc5e89",
+  "all_new_annotation_uses": "excluded/unassigned",
+  "original_pixels_in_report": false,
+  "supersedes_report_freeze_sha256": "04a9c4606b57c2289bd84ebe70ce50b76510aa30e1b69f4cb994c7439e5d3cc1",
+  "revision_reason": "Only reproduction helper import order, formatting and line wrapping changed after lint review; annotation and source-manifest bytes are unchanged.",
+  "reproduction_helper_checks": {
+    "ruff_check": "passed",
+    "ruff_format_check": "passed",
+    "existing_recording_source_bound_validation": "passed for both source I and source II"
+  }
+}
