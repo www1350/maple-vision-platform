@@ -1,0 +1,36 @@
+{
+  "source_name": "Desktop 2026.11.27 - 00.29.27.02.mp4",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "source_bytes": 62898077,
+  "whole_video_decoded_frames": 3032,
+  "recovered_continuous_source_range": [
+    2220,
+    2304
+  ],
+  "recovered_frames": 85,
+  "prior_frame_checks": [
+    {
+      "source_sequence": 2228,
+      "rgb_sha256": "17168bad45b3203fd9696f59e1c0d79bc740c0a10eda8675103e3ca60711f437",
+      "matches_prior_manifest": true
+    },
+    {
+      "source_sequence": 2231,
+      "rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+      "matches_prior_manifest": true
+    },
+    {
+      "source_sequence": 2294,
+      "rgb_sha256": "c04c67bdd72eaa7aeb1ecbe407c011b21bc0add5610158f3a50551ee6a3d13ae",
+      "matches_prior_manifest": true
+    },
+    {
+      "source_sequence": 2295,
+      "rgb_sha256": "e1062a07a3fdfba3bb18c03300920ac3c1b496defe71f3a3c5625dd60ab0e55c",
+      "matches_prior_manifest": true
+    }
+  ],
+  "full_import_manifest_created": false,
+  "identity_labels_created": false,
+  "model_accuracy_claimed": false
+}

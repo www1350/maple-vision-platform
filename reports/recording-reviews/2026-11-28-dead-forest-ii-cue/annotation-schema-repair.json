@@ -1,0 +1,113 @@
+{
+  "actor_boxes_changed": false,
+  "changed_json_paths": [
+    "$.subject",
+    "$.frames[76].review.note",
+    "$.frames[77].review.note",
+    "$.frames[78].review.note",
+    "$.frames[79].review.note",
+    "$.frames[80].review.note",
+    "$.frames[81].review.note",
+    "$.frames[82].review.note",
+    "$.frames[83].review.note",
+    "$.frames[84].review.note"
+  ],
+  "changes": [
+    {
+      "json_path": "$.subject",
+      "new": "Target A: blue-note, short-name and gray-plate visual correspondence; ownership not asserted",
+      "new_length": 92,
+      "old": "Provisional visual target A: blue-note cue, short name and gray long plate; initially below player-B on the rope. This reference does not assert account or character ownership.",
+      "old_length": 176
+    },
+    {
+      "json_path": "$.frames[76].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2296
+    },
+    {
+      "json_path": "$.frames[77].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2297
+    },
+    {
+      "json_path": "$.frames[78].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2298
+    },
+    {
+      "json_path": "$.frames[79].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2299
+    },
+    {
+      "json_path": "$.frames[80].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2300
+    },
+    {
+      "json_path": "$.frames[81].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2301
+    },
+    {
+      "json_path": "$.frames[82].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2302
+    },
+    {
+      "json_path": "$.frames[83].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2303
+    },
+    {
+      "json_path": "$.frames[84].review.note",
+      "new": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "new_length": 509,
+      "old": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are separately identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+      "old_length": 520,
+      "source_sequence": 2304
+    }
+  ],
+  "created_at_utc": "2026-11-28T12:12:07.329012+00:00",
+  "frame_identities_changed": false,
+  "kind": "text_only_actor_reference_schema_repair",
+  "new_file": "actor-labels-reviewed-v2.json",
+  "new_sha256": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+  "old_file": "actor-labels-reviewed.json",
+  "old_sha256": "c39af0f38135e5b226fa80fbf92aa4dfb139a182ee0b56ffe0c303e59ef97655",
+  "original_annotation_audit_sha256": "6409784f8aab6a7b5fe4568d5e1c7a9c1843c542b29b161f1088d43435e48d3b",
+  "original_frozen_file_unchanged": true,
+  "other_actor_ids_or_boxes_changed": false,
+  "predictions_or_scoring_results_seen_by_reviewer": false,
+  "reason": "Formal validation rejected subject length>128; a subject-only validation then rejected9 note lengths520>512. Parent authorized shortening only these10 text fields before scoring. No visual decision, coordinate or uncertain interval changed.",
+  "schema_version": 1,
+  "substantive_visual_annotations_changed": false,
+  "uncertain_interval_changed": false,
+  "validation": "recording_actor_evaluation._labels(new_bytes, recordings._validated_manifest(recording-2220-2304)) passed",
+  "visibility_changed": false
+}

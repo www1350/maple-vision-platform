@@ -1,0 +1,38 @@
+{
+  "actor_bbox": [
+    451,
+    222,
+    474,
+    252
+  ],
+  "body_relationship": "In this calibration frame the cue center is(463,274.5), while the independently frozen main-body center is(462.5,237). Body center minus cue center is(-0.5,-37.5). This is a single-frame geometric relationship, not a constant offset for all jumping, climbing and walking poses. Avatar silhouette/core box and overlapping name/effect layers change with action.",
+  "candidate_count": 1,
+  "coordinate_space": "original910x512 half-open XYXY",
+  "created_at_utc": "2026-11-28T12:24:32.832298+00:00",
+  "cue_bbox": [
+    440,
+    271,
+    486,
+    278
+  ],
+  "cue_crop_rgb_sha256": "073579eeeeb73a37d91166b952568b5c2f0b9311aae0b4f9b87b053179e73f58",
+  "cue_description": "A gray long plate directly below the target blue-note/short-name group. Crop includes gray interior, faint light glyphs and orange/red end decorations, plus its narrow blue/gray lower border. The text is not transcribed.",
+  "exclusions": "Blue note and short white name above row271; pet bodies and orange/white pet labels; monster below row278; white effect beyond x486.",
+  "frozen_labels_sha256": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+  "identity_inference_validated": false,
+  "kind": "single_semantic_calibration_proposal",
+  "opacity_limit": "RGB inspection identifies the visible plate region, but does not prove original UI alpha or long-term photometric stability.",
+  "ownership_claimed": false,
+  "pixels_reviewed": [
+    2220,
+    2228,
+    2231
+  ],
+  "reference_labels_modified": false,
+  "schema_version": 1,
+  "selection_method": "Direct semantic visual inspection of the three specified original frames and one magnified coordinate-grid crop of2231. No NCC, thresholds, candidate search, detector outputs or metrics viewed.",
+  "source_frame_rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+  "source_sequence": 2231,
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "why_this_frame": "At2231 the plate is visibly separated from the purple damage text above, detached pet/monster below and white effect at the right. At2220 much of the lower plate area is overlapped by pet/name elements;2228 has nearby pet/name overlap."
+}

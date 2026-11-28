@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "frozen_cue_failure_diagnosis",
+  "method": "unchanged frozen RGB per-channel NCC; full-frame response and existing IoU0.5 peak grouping; existing tracking output counts",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "cue_specification_file_sha256": "8b3f6e27c0426be27374dfeb152a161cea84c4b702f93541d5c20111bfd14633",
+  "template_rgb_sha256": "073579eeeeb73a37d91166b952568b5c2f0b9311aae0b4f9b87b053179e73f58",
+  "algorithm_version": "frozen-rgb-cue-ncc-v1",
+  "frame_size": [
+    910,
+    512
+  ],
+  "cue_bbox": [
+    440,
+    271,
+    486,
+    278
+  ],
+  "config": {
+    "min_score": 0.9,
+    "peak_margin": 0.05,
+    "min_texture_std": 3.0
+  },
+  "calibration": {
+    "source_sequence": 2231,
+    "rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+    "best_xy": [
+      440,
+      271
+    ],
+    "best_score": 1.0,
+    "second_score": 0.6250417439470949,
+    "margin": 0.3749582560529051,
+    "template_texture_std": 47.407326294270284
+  },
+  "first_post_anchor": {
+    "source_sequence": 2232,
+    "rgb_sha256": "650bc74744039730bdbe0e06fafe53c28c79af214e3234a83e44e77e7452ae13",
+    "best_xy": [
+      571,
+      163
+    ],
+    "best_score": 0.6509176882787645,
+    "second_xy": [
+      824,
+      192
+    ],
+    "second_score": 0.6255796231346569,
+    "margin": 0.025338065144107635,
+    "third_xy": [
+      440,
+      270
+    ],
+    "third_score": 0.6254082100531629,
+    "third_patch_texture_std": 38.53166635895633,
+    "score_at_calibration_xy": 0.5461575220845664,
+    "passes_min_score": false,
+    "passes_margin": false
+  },
+  "existing_tracking": {
+    "total_frames": 85,
+    "pre_anchor_frames": 11,
+    "anchor_frames": 1,
+    "post_anchor_frames": 73,
+    "nonempty_detection_frames": 1,
+    "nonempty_post_anchor_detection_frames": 0,
+    "detected_source_sequences": [
+      2231
+    ],
+    "selected_source_sequences": [
+      2231
+    ],
+    "first_invalidated_source_sequence": 2232,
+    "first_invalidated_reason": "unusable_current_belief"
+  },
+  "new_roi_or_parameter_sweep": false,
+  "algorithm_changed": false
+}

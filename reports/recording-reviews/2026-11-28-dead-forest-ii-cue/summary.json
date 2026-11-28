@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "kind": "source_conditioned_actor_cue_case",
+  "scope": "one_previously_viewed_recording_segment; not a blind or cross-session test",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "session_id": "a1bc9682525b67c182ca3192ffad059d0b474a35b76e4116467b679df6363b2d",
+  "input_sha256": {
+    "protocol": "42134a926c82b811066690a578ca8c01d6c1cb14f1140dd2af4a1e19ec3f7a47",
+    "labels": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "reference_freeze": "d4dcf25d06f561c62e97a3b103a310317bf2ec5f540a9ccffbc0ccbd2351e52c",
+    "source_manifest": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe"
+  },
+  "cue_sha256": "185d37803d90664e0816c4d69b60733e018dc1570762fb77cd526fa3b3f1c356",
+  "calibration_frames": [
+    2220
+  ],
+  "results": {
+    "synthetic_palette": {
+      "all_frame_metrics": {
+        "visible_target_frames": 60,
+        "correct_target_frames": 0,
+        "selected_visible_target_frames": 0,
+        "target_recall": 0.0,
+        "visible_selection_coverage": 0.0,
+        "not_visible_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 0,
+        "selection_coverage": 0.0,
+        "correct_abstention_not_visible_frames": 0
+      },
+      "all_frame_outcomes": {
+        "correct_target": 0,
+        "wrong_other_actor": 0,
+        "localization_mismatch": 0,
+        "ambiguous_reference_match": 0,
+        "missed_visible_target": 60,
+        "correct_abstention_not_visible": 0,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "reference_uncertain": 25
+      },
+      "post_anchor": {
+        "frames": 84,
+        "visible_target_frames": 59,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 59,
+          "reference_uncertain": 25
+        }
+      },
+      "continuity": {
+        "eligible_adjacent_identity_pairs": 0,
+        "reference_identity_changes": 0,
+        "longest_correct_target_run_frames": 0,
+        "longest_correct_target_interval": null,
+        "correct_target_intervals": []
+      },
+      "benchmark_sha256": "4bc52fce1931460696a32a98869923aa6ed64d4398f6f88c15e42bf1a6de9fea",
+      "tracking_report_sha256": "bde4e907a7955424bead1458196c2895114649abba9057feac1af28f9ca6c52f",
+      "tracks_sha256": "f8fd1c6aee95f49dd7939ccf91926098397a1e321060812540169cee696439b4",
+      "preview_sha256": "46463c6fd1f276ba99cd993c682bc5941d4cedd7b7c1c94e8ff4692e0e6c959b"
+    },
+    "supplied_synthetic_lifecycle_onnx": {
+      "all_frame_metrics": {
+        "visible_target_frames": 60,
+        "correct_target_frames": 0,
+        "selected_visible_target_frames": 0,
+        "target_recall": 0.0,
+        "visible_selection_coverage": 0.0,
+        "not_visible_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 0,
+        "selection_coverage": 0.0,
+        "correct_abstention_not_visible_frames": 0
+      },
+      "all_frame_outcomes": {
+        "correct_target": 0,
+        "wrong_other_actor": 0,
+        "localization_mismatch": 0,
+        "ambiguous_reference_match": 0,
+        "missed_visible_target": 60,
+        "correct_abstention_not_visible": 0,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "reference_uncertain": 25
+      },
+      "post_anchor": {
+        "frames": 84,
+        "visible_target_frames": 59,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 59,
+          "reference_uncertain": 25
+        }
+      },
+      "continuity": {
+        "eligible_adjacent_identity_pairs": 0,
+        "reference_identity_changes": 0,
+        "longest_correct_target_run_frames": 0,
+        "longest_correct_target_interval": null,
+        "correct_target_intervals": []
+      },
+      "benchmark_sha256": "1df31d8fcfa8988d35a60d1951eea2c96bd979af6bc44ae1afbfe7bf2d8e3fd4",
+      "tracking_report_sha256": "f8e7a4732bf492dcdc1df1aa8c866f3993db6a18e5b3fddf3a17ca50cef7ce6d",
+      "tracks_sha256": "2a0f3dfec5001d7464328d83dddcf42793c0ff98bc7797cd95ac7c43c7cc1e8d",
+      "preview_sha256": "77e78b3afd9fa8587301b2c502ff7d269cfca3c1c3c0fea2c668daad9347081c"
+    },
+    "frozen_rgb_cue": {
+      "all_frame_metrics": {
+        "visible_target_frames": 60,
+        "correct_target_frames": 1,
+        "selected_visible_target_frames": 1,
+        "target_recall": 0.016666666666666666,
+        "visible_selection_coverage": 0.016666666666666666,
+        "not_visible_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 1,
+        "selection_coverage": 0.016666666666666666,
+        "correct_abstention_not_visible_frames": 0
+      },
+      "all_frame_outcomes": {
+        "correct_target": 1,
+        "wrong_other_actor": 0,
+        "localization_mismatch": 0,
+        "ambiguous_reference_match": 0,
+        "missed_visible_target": 59,
+        "correct_abstention_not_visible": 0,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "reference_uncertain": 25
+      },
+      "post_anchor": {
+        "frames": 84,
+        "visible_target_frames": 59,
+        "correct_target_frames": 0,
+        "target_recall": 0.0,
+        "outcome_counts": {
+          "missed_visible_target": 59,
+          "reference_uncertain": 25
+        }
+      },
+      "continuity": {
+        "eligible_adjacent_identity_pairs": 0,
+        "reference_identity_changes": 0,
+        "longest_correct_target_run_frames": 1,
+        "longest_correct_target_interval": {
+          "start_sequence": 0,
+          "end_sequence": 0,
+          "start_source_sequence": 2220,
+          "end_source_sequence": 2220,
+          "start_source_timestamp_ms": 74000,
+          "end_source_timestamp_ms": 74000,
+          "frames": 1
+        },
+        "correct_target_intervals": [
+          {
+            "start_sequence": 0,
+            "end_sequence": 0,
+            "start_source_sequence": 2220,
+            "end_source_sequence": 2220,
+            "start_source_timestamp_ms": 74000,
+            "end_source_timestamp_ms": 74000,
+            "frames": 1
+          }
+        ]
+      },
+      "benchmark_sha256": "3b418cd200319a84cede5c54be00747c095c162bbee479df7c77e3e5f1f058b0",
+      "tracking_report_sha256": "57e4d6f19baa12889a728b3c3156f58bb28c77eabe6c957bb01320886c93a7aa",
+      "tracks_sha256": "be674113950d19aab653db1a63c58727270489598256dae92e8679f19d09a069",
+      "preview_sha256": "da23c46a2e573770dd9912bf3a2a183c0ef3532ce581b4af97e6bea34a02ca8c"
+    }
+  },
+  "implementation_files_sha256": {
+    "actor_cue.py": "f89d46f0968654620489b65ab6ba92034d29961b9e7bd41bb960575b0cae6fff",
+    "actor_selection.py": "eaf3d88b553dd5143fabee8a70f83bbfbd73078c835c1e102404cbf48a28b7dd",
+    "evaluation.py": "8250eedd364ec5d7f3b0f7383f69a1ce7824e66f542f571fe8e30f734bfbc406",
+    "recording_tracking.py": "453dbd80bb290c7906b1c53c9f0039dfb1bf4f839817b1e4b898ada296adaf44",
+    "recording_actor_evaluation.py": "7082ddfa0ea549e209e979f30f76dbe783456a7c866bb3999c510bb32150c4f6",
+    "recordings.py": "4c7f48249c308e60ce2f92130bc962c1a11e25d88988dd791c2e59dfb7bec025",
+    "state_estimation.py": "d341e549e1d09b1ce45f537deb4a1b4f5f2bc8232240a535477212e48ab8b0a0"
+  },
+  "identity_on_uncertain_frames_established": false,
+  "automatic_reidentification_implemented": false,
+  "held_out_session_evaluated": false,
+  "action_execution": "none",
+  "limitations": [
+    "The source segment has already been visually inspected; no claim of blind test or unbiased model selection.",
+    "Anchor frame is calibration and reported separately from subsequent frames.",
+    "Frozen cue similarity is not a calibrated identity probability.",
+    "Source cue visibility can support a position hypothesis; body shape, occluded identity and automatic recovery remain separate."
+  ]
+}

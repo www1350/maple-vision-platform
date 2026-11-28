@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "initial_cue_failure_diagnosis",
+  "scope": "diagnosis of the already recorded initial failure, not another candidate trial",
+  "initial_cue_bbox": [
+    442,
+    286,
+    474,
+    295
+  ],
+  "initial_anchor_source_sequence": 2220,
+  "source_frames_examined": [
+    2220,
+    2221,
+    2222,
+    2223,
+    2224,
+    2225,
+    2231,
+    2300
+  ],
+  "finding": "The crop combines the white glyph/blue effect, pet edges and snow/gray background. Components move relative to each other, so one RGB translation does not preserve the patch.",
+  "first_post_anchor_best_score": 0.592475945516415,
+  "first_post_anchor_second_score": 0.5900631826987313,
+  "first_post_anchor_margin": 0.0024127628176837668,
+  "required_min_score": 0.9,
+  "required_peak_margin": 0.05,
+  "search_is_full_frame": true,
+  "failure_precedes_tracking_or_crossing": "No detection is emitted at the first subsequent frame; selector invalidation follows the missing current observation.",
+  "parameters_changed": false,
+  "new_crops_scored_during_diagnosis": false,
+  "conclusion": "Do not relax thresholds to accept these wrong-location peaks. Preserve the failure and register at most one semantically isolated calibration revision.",
+  "evidence": [
+    "initial-cue-first-six-scores.json",
+    "initial-cue-later-scores.json"
+  ]
+}
