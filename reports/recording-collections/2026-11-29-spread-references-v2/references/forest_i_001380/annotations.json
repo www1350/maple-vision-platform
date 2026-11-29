@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "assistant-source-i-spread-pixel-review-2026-11-29",
+  "session_id": "e7f6e6ee28f1e3fa11f0a90dfd02b27509a1c040bbac95ebdf87b60975cbe57e",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "744c87ffe080bb0da1d7558359e30d2d9bd3db4e172cfb6b3924ae416699936f",
+  "region": [
+    400,
+    225,
+    585,
+    335
+  ],
+  "frames": [
+    {
+      "source_sequence": 1380,
+      "frame_rgb_sha256": "63ced33a48dd87080ca6997c88965264c86448f912cfd848dcf51ca29f711b73",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "player-1380-green",
+          "class_id": "player",
+          "bbox": [
+            481,
+            266,
+            502,
+            294
+          ]
+        },
+        {
+          "object_id": "caption-1380-green",
+          "class_id": "actor_caption",
+          "bbox": [
+            466,
+            294,
+            514,
+            321
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "player-1380-green",
+          "caption_id": "caption-1380-green"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "整图、完整ROI、坐标网格及1376/1378/1382/1384邻帧实际查看。1个可辨绿帽人物，框定头帽、脸、衣身和可见肢体；后方暗圆和右侧粉红攻击轨迹没有计入身体核心或另一人。姓名组第一行在y294附近开始，第二行白字及灰条继续向下到约y321；不把首行当腿。白圆背组件自身浅底名牌和橙黄伴随物金底名牌分开；玩家文字外接框可能包含其相邻/覆盖像素，不能按名牌邻接错误合组。ROI内左缘怪物、右侧怪物、掉落及HP条都逐项扫描，未见额外可辨玩家。两类完整与一组空间对应为新首次复核提案，仍excluded等待第二复核/assignment，无OCR、模型或新留出声明。"
+    }
+  ]
+}

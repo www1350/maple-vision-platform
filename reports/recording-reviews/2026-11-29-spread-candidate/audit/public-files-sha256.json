@@ -1,0 +1,26 @@
+{
+  "files": {
+    "README.md": {
+      "bytes": 4503,
+      "sha256": "b2d24b52dac7b5e205d18a92f645f860bd293d856d982531214c7c1825724420"
+    },
+    "RESULT.md": {
+      "bytes": 4522,
+      "sha256": "792dde5e14c41f9b21f165f3b9b49b63dcb1d2addccc63ab4d4000c742bce80f"
+    },
+    "audit_spread_candidate_result.py": {
+      "bytes": 40417,
+      "sha256": "d094ba95d6f6806875ccfa8728ab71a4dc551f59ef21b92e443b52ceddf6a189"
+    },
+    "result-audit.json": {
+      "bytes": 34949,
+      "sha256": "df752ae27fd844fbacde3862b0796a621411ed45712345f363c57bef3a48e77a"
+    },
+    "stored_metric_helpers.py": {
+      "bytes": 39267,
+      "sha256": "435110e9664fc733d9b20b5f7a84fb70f6cec1378feb2c59404064f892d09c5b"
+    }
+  },
+  "kind": "public_saved_result_audit_files",
+  "schema_version": 1
+}

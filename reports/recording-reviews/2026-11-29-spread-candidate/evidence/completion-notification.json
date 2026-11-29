@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "kind": "root_spread_result_completion_notification",
+  "notified_at": "2026-11-29T06:52:41.108753+00:00",
+  "run_status": "completed",
+  "completed_at": "2026-11-29T06:51:16.818343+00:00",
+  "protocol_sha256": "fcf5ffa9388442972861a40ca459ecceb62db744a04d012f5fac494762469056",
+  "summary_sha256": "e0b7b375de534a8e12c7fbb162fcae396d1ec76db23c4140fbc1317099bdf427",
+  "frozen_commit": "61f629e9ed49ef734cdf3e13878353dbdd23d3ae",
+  "model_sha256": "0b6bc334f9a8e72193215765d4cf543d6a997b1759a8d2603aebad1bfeb5d8e6",
+  "development_screening_passed": false,
+  "post_export_real_frame_detect_calls": 895,
+  "new_model_training_closed": true,
+  "retry_authorized": false
+}

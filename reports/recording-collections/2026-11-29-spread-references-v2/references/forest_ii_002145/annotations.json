@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "1620c2be4348570265db18acbc9fa4ae2dfacfefcf605a914d2959d06d04ced8",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "manifest_sha256": "954111b74f141aec9a4dff9ea827989450693e9683dd3941b7d4106216306d70",
+  "reviewer": "acceptance_audit manual original-RGB reviewer; source-II spread revision 2",
+  "region": [
+    300,
+    100,
+    620,
+    345
+  ],
+  "frames": [
+    {
+      "source_sequence": 2145,
+      "frame_rgb_sha256": "807d3001dbcf31ddc8276209904e76a66f28045d4b8117eddf492e5c4211a28e",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p_left",
+          "class_id": "player",
+          "bbox": [
+            334,
+            247,
+            355,
+            274
+          ]
+        },
+        {
+          "object_id": "p_green",
+          "class_id": "player",
+          "bbox": [
+            387,
+            245,
+            408,
+            274
+          ]
+        },
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            335,
+            116,
+            357,
+            141
+          ]
+        },
+        {
+          "object_id": "c_left",
+          "class_id": "actor_caption",
+          "bbox": [
+            324,
+            277,
+            374,
+            304
+          ]
+        },
+        {
+          "object_id": "c_green",
+          "class_id": "actor_caption",
+          "bbox": [
+            375,
+            277,
+            422,
+            304
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            325,
+            141,
+            370,
+            168
+          ]
+        },
+        {
+          "object_id": "c_top",
+          "class_id": "actor_caption",
+          "bbox": [
+            348,
+            104,
+            397,
+            121
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_left",
+          "caption_id": "c_left"
+        },
+        {
+          "player_id": "p_green",
+          "caption_id": "c_green"
+        },
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Second manual pixel pass: all recognizable current visible player bodies and actor-caption groups in the expanded ROI are recorded. The upright white/yellow rope figure is a player, distinct from the round-backed white pet. Green body ends at y274; its first name row starts at y277. The visible top caption has no currently visible body and remains unpaired. Beige pet plates, detached dark circle, damage and speech are not target objects. Pairs are local references, not identities. Excluded only; same original source-II development-validation preparation."
+    }
+  ]
+}

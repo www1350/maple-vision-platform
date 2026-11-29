@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "assistant-actor-ui-review-source-i-pixels-2026-11-29",
+  "session_id": "e134df661430e6df6cdcb27abb47794d205bbacb5b84711d920079446cac07ef",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "f70806fef3b26fc149d55e5b6fe17b3cb805cac17a13f6ea1797e203ee590d61",
+  "region": [
+    315,
+    160,
+    500,
+    260
+  ],
+  "frames": [
+    {
+      "source_sequence": 1920,
+      "frame_rgb_sha256": "d1f792b9c240a49c7bbeced090ad917ddff8f72d3f49cd95ecb11738e19103b2",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "player-1920-center",
+          "class_id": "player",
+          "bbox": [
+            398,
+            200,
+            414,
+            225
+          ]
+        },
+        {
+          "object_id": "caption-1920-center",
+          "class_id": "actor_caption",
+          "bbox": [
+            388,
+            225,
+            432,
+            243
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "player-1920-center",
+          "caption_id": "caption-1920-center"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "新ROI逐区查看及1916/1918/1922/1924邻帧辅助解释。中央人形为1个可辨人物。玩家文字组由中央白底姓名区和下方绿色长条的可见部分组成；左红底名牌及右金底名牌属于伴随小精灵，未各自标为actor_caption。玩家文字外接框可能覆盖名牌重叠像素，不代表将其算作另一玩家文字或恢复被遮挡字形。粉绿、黄帽及左端灰蓝/米白组件未当作玩家身体。首次看到红/白/金相邻条时曾怀疑合组；比较分离的1444及父代理独立视觉解释后撤销该合组推断。两类在此ROI内首次复核完整；新参考仍excluded，待根代理第二复核及独立assignment，不声称OCR、身份持续性或留出。"
+    }
+  ]
+}

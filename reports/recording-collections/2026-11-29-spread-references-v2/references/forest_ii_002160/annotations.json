@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "d502214578fa1446a99ad9f0378b4b8aefb747d243e0254f3de738d362e02849",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "manifest_sha256": "637cacd4eeb2b63d3763992034d24a5d2d457ec13b752db78455961c0fb8eed2",
+  "reviewer": "acceptance_audit manual original-RGB reviewer; source-II spread revision 2",
+  "region": [
+    300,
+    100,
+    620,
+    345
+  ],
+  "frames": [
+    {
+      "source_sequence": 2160,
+      "frame_rgb_sha256": "29fd7c8affc0033ba7a8068a5bc64394fb271af67415e4bbb9ef80f0562b9d21",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p_left",
+          "class_id": "player",
+          "bbox": [
+            339,
+            256,
+            361,
+            284
+          ]
+        },
+        {
+          "object_id": "p_green",
+          "class_id": "player",
+          "bbox": [
+            381,
+            211,
+            402,
+            240
+          ]
+        },
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            377,
+            124,
+            399,
+            151
+          ]
+        },
+        {
+          "object_id": "p_top_visible",
+          "class_id": "player",
+          "bbox": [
+            417,
+            102,
+            426,
+            112
+          ]
+        },
+        {
+          "object_id": "c_left",
+          "class_id": "actor_caption",
+          "bbox": [
+            329,
+            285,
+            379,
+            313
+          ]
+        },
+        {
+          "object_id": "c_green",
+          "class_id": "actor_caption",
+          "bbox": [
+            368,
+            242,
+            418,
+            269
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            366,
+            151,
+            412,
+            178
+          ]
+        },
+        {
+          "object_id": "c_top",
+          "class_id": "actor_caption",
+          "bbox": [
+            398,
+            115,
+            446,
+            132
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_left",
+          "caption_id": "c_left"
+        },
+        {
+          "player_id": "p_green",
+          "caption_id": "c_green"
+        },
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_top_visible",
+          "caption_id": "c_top"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "Second manual pixel pass covers all recognizable current visible bodies and text groups, including the top-edge visible body fragment and the upright white/yellow rope player. Green body now ends at y240, before the first black/white name row at y242; the first draft's y242 body end is superseded. Cyan effect and beige pet plates do not enlarge target extents or require OCR. Four current spatial pairs are reviewed, without ownership or persistent identity claims. All frames remain excluded within the same original source-II development-validation preparation."
+    }
+  ]
+}

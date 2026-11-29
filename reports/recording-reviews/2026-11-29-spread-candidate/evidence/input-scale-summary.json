@@ -1,0 +1,1000 @@
+{
+  "schema_version": 1,
+  "kind": "frozen_input_scale_descriptive_summary",
+  "created_at": "2026-11-29T06:47:53.891579+00:00",
+  "canonical_manifest_sha256": "218d23b0bc5f4779ce5b13f8f610973b8459648f2816260bf0261ca9946dee7d",
+  "collection_manifest_sha256": "6979015820a29041dcdd14d30485429967adb3753721ba0b27e44c90eceb17d0",
+  "groups": {
+    "train/player": {
+      "source_pixels_width": {
+        "count": 21,
+        "minimum": 16,
+        "median": 22,
+        "maximum": 28
+      },
+      "source_pixels_height": {
+        "count": 21,
+        "minimum": 15,
+        "median": 27,
+        "maximum": 31
+      },
+      "canonical_pixels_width": {
+        "count": 21,
+        "minimum": 44.28108108108108,
+        "median": 58.11891891891892,
+        "maximum": 102.43333333333334
+      },
+      "canonical_pixels_height": {
+        "count": 21,
+        "minimum": 38.363636363636374,
+        "median": 74.66086956521741,
+        "maximum": 113.37142857142857
+      }
+    },
+    "forest_i_multiplayer/player": {
+      "source_pixels_width": {
+        "count": 6,
+        "minimum": 23,
+        "median": 26.0,
+        "maximum": 28
+      },
+      "source_pixels_height": {
+        "count": 6,
+        "minimum": 25,
+        "median": 28.0,
+        "maximum": 31
+      },
+      "canonical_pixels_width": {
+        "count": 6,
+        "minimum": 84.14166666666662,
+        "median": 95.11666666666666,
+        "maximum": 102.43333333333334
+      },
+      "canonical_pixels_height": {
+        "count": 6,
+        "minimum": 91.42857142857144,
+        "median": 102.4,
+        "maximum": 113.37142857142857
+      }
+    },
+    "train/actor_caption": {
+      "source_pixels_width": {
+        "count": 21,
+        "minimum": 41,
+        "median": 48,
+        "maximum": 50
+      },
+      "source_pixels_height": {
+        "count": 21,
+        "minimum": 13,
+        "median": 18,
+        "maximum": 29
+      },
+      "canonical_pixels_width": {
+        "count": 21,
+        "minimum": 104.95999999999998,
+        "median": 132.84324324324325,
+        "maximum": 175.60000000000002
+      },
+      "canonical_pixels_height": {
+        "count": 21,
+        "minimum": 40.91428571428571,
+        "median": 54.85714285714283,
+        "maximum": 80.32999999999998
+      }
+    },
+    "forest_i_multiplayer/actor_caption": {
+      "source_pixels_width": {
+        "count": 6,
+        "minimum": 47,
+        "median": 48.0,
+        "maximum": 48
+      },
+      "source_pixels_height": {
+        "count": 6,
+        "minimum": 13,
+        "median": 14.0,
+        "maximum": 15
+      },
+      "canonical_pixels_width": {
+        "count": 6,
+        "minimum": 171.94166666666666,
+        "median": 175.6,
+        "maximum": 175.60000000000002
+      },
+      "canonical_pixels_height": {
+        "count": 6,
+        "minimum": 47.542857142857144,
+        "median": 51.19999999999999,
+        "maximum": 54.85714285714283
+      }
+    },
+    "val/player": {
+      "source_pixels_width": {
+        "count": 20,
+        "minimum": 9,
+        "median": 21.0,
+        "maximum": 23
+      },
+      "source_pixels_height": {
+        "count": 20,
+        "minimum": 10,
+        "median": 28.0,
+        "maximum": 34
+      },
+      "canonical_pixels_width": {
+        "count": 20,
+        "minimum": 14.400000000000006,
+        "median": 35.2,
+        "maximum": 43.56756756756758
+      },
+      "canonical_pixels_height": {
+        "count": 20,
+        "minimum": 16.0,
+        "median": 45.599999999999994,
+        "maximum": 74.07659574468084
+      }
+    },
+    "forest_ii_complete/player": {
+      "source_pixels_width": {
+        "count": 6,
+        "minimum": 16,
+        "median": 17.5,
+        "maximum": 20
+      },
+      "source_pixels_height": {
+        "count": 6,
+        "minimum": 25,
+        "median": 29.5,
+        "maximum": 34
+      },
+      "canonical_pixels_width": {
+        "count": 6,
+        "minimum": 34.854054054054075,
+        "median": 38.121621621621614,
+        "maximum": 43.56756756756758
+      },
+      "canonical_pixels_height": {
+        "count": 6,
+        "minimum": 54.468085106382944,
+        "median": 64.27234042553192,
+        "maximum": 74.07659574468084
+      }
+    },
+    "val/actor_caption": {
+      "source_pixels_width": {
+        "count": 22,
+        "minimum": 30,
+        "median": 48.0,
+        "maximum": 51
+      },
+      "source_pixels_height": {
+        "count": 22,
+        "minimum": 15,
+        "median": 26.5,
+        "maximum": 29
+      },
+      "canonical_pixels_width": {
+        "count": 22,
+        "minimum": 48.000000000000014,
+        "median": 77.60000000000001,
+        "maximum": 111.09729729729725
+      },
+      "canonical_pixels_height": {
+        "count": 22,
+        "minimum": 24.0,
+        "median": 43.200000000000024,
+        "maximum": 58.825531914893645
+      }
+    },
+    "forest_ii_complete/actor_caption": {
+      "source_pixels_width": {
+        "count": 6,
+        "minimum": 46,
+        "median": 48.0,
+        "maximum": 51
+      },
+      "source_pixels_height": {
+        "count": 6,
+        "minimum": 23,
+        "median": 25.5,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 6,
+        "minimum": 100.2054054054054,
+        "median": 104.56216216216214,
+        "maximum": 111.09729729729725
+      },
+      "canonical_pixels_height": {
+        "count": 6,
+        "minimum": 50.110638297872356,
+        "median": 55.55744680851063,
+        "maximum": 58.825531914893645
+      }
+    },
+    "forest_i_000120/player": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 22,
+        "median": 22,
+        "maximum": 22
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 27,
+        "median": 27,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 54.946341463414655,
+        "median": 54.946341463414655,
+        "maximum": 54.946341463414655
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 67.5,
+        "median": 67.5,
+        "maximum": 67.5
+      }
+    },
+    "forest_i_000120/actor_caption": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 50,
+        "median": 50,
+        "maximum": 50
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 28,
+        "median": 28,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 124.87804878048783,
+        "median": 124.87804878048783,
+        "maximum": 124.87804878048783
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 70.0,
+        "median": 70.0,
+        "maximum": 70.0
+      }
+    },
+    "forest_i_000300/player": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 22,
+        "median": 22,
+        "maximum": 22
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 27,
+        "median": 27,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 54.94634146341464,
+        "median": 54.94634146341464,
+        "maximum": 54.94634146341464
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 67.5,
+        "median": 67.5,
+        "maximum": 67.5
+      }
+    },
+    "forest_i_000300/actor_caption": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 49,
+        "median": 49,
+        "maximum": 49
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 28,
+        "median": 28,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 122.38048780487804,
+        "median": 122.38048780487804,
+        "maximum": 122.38048780487804
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 70.0,
+        "median": 70.0,
+        "maximum": 70.0
+      }
+    },
+    "forest_i_000360/player": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 19,
+        "median": 19,
+        "maximum": 19
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 24,
+        "median": 24,
+        "maximum": 24
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 51.19999999999999,
+        "median": 51.19999999999999,
+        "maximum": 51.19999999999999
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 64.69565217391303,
+        "median": 64.69565217391303,
+        "maximum": 64.69565217391303
+      }
+    },
+    "forest_i_000360/actor_caption": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 46,
+        "median": 46,
+        "maximum": 46
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 27,
+        "median": 27,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 123.95789473684209,
+        "median": 123.95789473684209,
+        "maximum": 123.95789473684209
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 72.78260869565219,
+        "median": 72.78260869565219,
+        "maximum": 72.78260869565219
+      }
+    },
+    "forest_i_000780/player": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 18,
+        "median": 18,
+        "maximum": 18
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 25,
+        "median": 25,
+        "maximum": 25
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 44.95609756097559,
+        "median": 44.95609756097559,
+        "maximum": 44.95609756097559
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 62.5,
+        "median": 62.5,
+        "maximum": 62.5
+      }
+    },
+    "forest_i_000780/actor_caption": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 48,
+        "median": 48,
+        "maximum": 48
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 28,
+        "median": 28,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 119.88292682926829,
+        "median": 119.88292682926829,
+        "maximum": 119.88292682926829
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 70.0,
+        "median": 70.0,
+        "maximum": 70.0
+      }
+    },
+    "forest_i_000900/player": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 23,
+        "median": 25.5,
+        "maximum": 28
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 23,
+        "median": 25.5,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 58.879999999999995,
+        "median": 65.28,
+        "maximum": 71.68
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 58.81428571428569,
+        "median": 65.20714285714283,
+        "maximum": 71.59999999999997
+      }
+    },
+    "forest_i_000900/actor_caption": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 47,
+        "median": 47.0,
+        "maximum": 47
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 16,
+        "median": 16.5,
+        "maximum": 17
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 120.32,
+        "median": 120.32,
+        "maximum": 120.32
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 40.91428571428571,
+        "median": 42.19285714285715,
+        "maximum": 43.47142857142859
+      }
+    },
+    "forest_i_001560/player": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 20,
+        "median": 21.5,
+        "maximum": 23
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 15,
+        "median": 21.0,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 51.20000000000002,
+        "median": 55.04000000000002,
+        "maximum": 58.880000000000024
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 38.363636363636374,
+        "median": 53.70909090909092,
+        "maximum": 69.05454545454546
+      }
+    },
+    "forest_i_001560/actor_caption": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 41,
+        "median": 44.5,
+        "maximum": 48
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 16,
+        "median": 22.0,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 104.95999999999998,
+        "median": 113.91999999999999,
+        "maximum": 122.88
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 40.921212121212136,
+        "median": 56.26666666666668,
+        "maximum": 71.61212121212122
+      }
+    },
+    "forest_i_001380/player": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 21,
+        "median": 21,
+        "maximum": 21
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 28,
+        "median": 28,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 58.11891891891892,
+        "median": 58.11891891891892,
+        "maximum": 58.11891891891892
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 77.38181818181818,
+        "median": 77.38181818181818,
+        "maximum": 77.38181818181818
+      }
+    },
+    "forest_i_001380/actor_caption": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 48,
+        "median": 48,
+        "maximum": 48
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 27,
+        "median": 27,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 132.84324324324325,
+        "median": 132.84324324324325,
+        "maximum": 132.84324324324325
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 74.61818181818182,
+        "median": 74.61818181818182,
+        "maximum": 74.61818181818182
+      }
+    },
+    "forest_i_001444/player": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 18,
+        "median": 20.0,
+        "maximum": 22
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 26,
+        "median": 28.5,
+        "maximum": 31
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 49.81621621621622,
+        "median": 55.35135135135138,
+        "maximum": 60.88648648648655
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 72.01999999999998,
+        "median": 78.94499999999996,
+        "maximum": 85.86999999999995
+      }
+    },
+    "forest_i_001444/actor_caption": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 48,
+        "median": 48.5,
+        "maximum": 49
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 19,
+        "median": 23.5,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 132.84324324324325,
+        "median": 134.22702702702702,
+        "maximum": 135.61081081081082
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 52.629999999999995,
+        "median": 65.095,
+        "maximum": 77.56
+      }
+    },
+    "forest_i_001500/player": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 16,
+        "median": 16,
+        "maximum": 16
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 29,
+        "median": 29,
+        "maximum": 29
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 44.28108108108108,
+        "median": 44.28108108108108,
+        "maximum": 44.28108108108108
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 80.33000000000001,
+        "median": 80.33000000000001,
+        "maximum": 80.33000000000001
+      }
+    },
+    "forest_i_001500/actor_caption": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 49,
+        "median": 49,
+        "maximum": 49
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 29,
+        "median": 29,
+        "maximum": 29
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 135.61081081081082,
+        "median": 135.61081081081082,
+        "maximum": 135.61081081081082
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 80.32999999999998,
+        "median": 80.32999999999998,
+        "maximum": 80.32999999999998
+      }
+    },
+    "forest_i_001800/player": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 19,
+        "median": 19.0,
+        "maximum": 19
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 27,
+        "median": 28.5,
+        "maximum": 30
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 52.58378378378376,
+        "median": 52.58378378378376,
+        "maximum": 52.58378378378376
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 74.66086956521741,
+        "median": 78.80869565217392,
+        "maximum": 82.95652173913044
+      }
+    },
+    "forest_i_001800/actor_caption": {
+      "source_pixels_width": {
+        "count": 2,
+        "minimum": 42,
+        "median": 45.0,
+        "maximum": 48
+      },
+      "source_pixels_height": {
+        "count": 2,
+        "minimum": 17,
+        "median": 22.0,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 2,
+        "minimum": 116.23783783783784,
+        "median": 124.54054054054055,
+        "maximum": 132.84324324324325
+      },
+      "canonical_pixels_height": {
+        "count": 2,
+        "minimum": 47.00869565217391,
+        "median": 60.834782608695676,
+        "maximum": 74.66086956521744
+      }
+    },
+    "forest_i_001920/player": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 16,
+        "median": 16,
+        "maximum": 16
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 25,
+        "median": 25,
+        "maximum": 25
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 44.28108108108111,
+        "median": 44.28108108108111,
+        "maximum": 44.28108108108111
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 69.25,
+        "median": 69.25,
+        "maximum": 69.25
+      }
+    },
+    "forest_i_001920/actor_caption": {
+      "source_pixels_width": {
+        "count": 1,
+        "minimum": 44,
+        "median": 44,
+        "maximum": 44
+      },
+      "source_pixels_height": {
+        "count": 1,
+        "minimum": 18,
+        "median": 18,
+        "maximum": 18
+      },
+      "canonical_pixels_width": {
+        "count": 1,
+        "minimum": 121.77297297297295,
+        "median": 121.77297297297295,
+        "maximum": 121.77297297297295
+      },
+      "canonical_pixels_height": {
+        "count": 1,
+        "minimum": 49.85999999999996,
+        "median": 49.85999999999996,
+        "maximum": 49.85999999999996
+      }
+    },
+    "forest_ii_002145/player": {
+      "source_pixels_width": {
+        "count": 3,
+        "minimum": 21,
+        "median": 21,
+        "maximum": 22
+      },
+      "source_pixels_height": {
+        "count": 3,
+        "minimum": 25,
+        "median": 27,
+        "maximum": 29
+      },
+      "canonical_pixels_width": {
+        "count": 3,
+        "minimum": 33.599999999999994,
+        "median": 33.599999999999994,
+        "maximum": 35.2
+      },
+      "canonical_pixels_height": {
+        "count": 3,
+        "minimum": 40.000000000000014,
+        "median": 43.19999999999999,
+        "maximum": 46.400000000000034
+      }
+    },
+    "forest_ii_002145/actor_caption": {
+      "source_pixels_width": {
+        "count": 4,
+        "minimum": 45,
+        "median": 48.0,
+        "maximum": 50
+      },
+      "source_pixels_height": {
+        "count": 4,
+        "minimum": 17,
+        "median": 27.0,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 4,
+        "minimum": 72.0,
+        "median": 76.80000000000001,
+        "maximum": 80.0
+      },
+      "canonical_pixels_height": {
+        "count": 4,
+        "minimum": 27.19999999999999,
+        "median": 43.200000000000024,
+        "maximum": 43.200000000000045
+      }
+    },
+    "forest_ii_002160/player": {
+      "source_pixels_width": {
+        "count": 4,
+        "minimum": 9,
+        "median": 21.5,
+        "maximum": 22
+      },
+      "source_pixels_height": {
+        "count": 4,
+        "minimum": 10,
+        "median": 27.5,
+        "maximum": 29
+      },
+      "canonical_pixels_width": {
+        "count": 4,
+        "minimum": 14.400000000000006,
+        "median": 34.40000000000001,
+        "maximum": 35.2
+      },
+      "canonical_pixels_height": {
+        "count": 4,
+        "minimum": 16.0,
+        "median": 44.000000000000014,
+        "maximum": 46.39999999999998
+      }
+    },
+    "forest_ii_002160/actor_caption": {
+      "source_pixels_width": {
+        "count": 4,
+        "minimum": 46,
+        "median": 49.0,
+        "maximum": 50
+      },
+      "source_pixels_height": {
+        "count": 4,
+        "minimum": 17,
+        "median": 27.0,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 4,
+        "minimum": 73.60000000000001,
+        "median": 78.4,
+        "maximum": 80.0
+      },
+      "canonical_pixels_height": {
+        "count": 4,
+        "minimum": 27.200000000000003,
+        "median": 43.19999999999999,
+        "maximum": 44.80000000000001
+      }
+    },
+    "forest_ii_002175/player": {
+      "source_pixels_width": {
+        "count": 4,
+        "minimum": 14,
+        "median": 22.0,
+        "maximum": 23
+      },
+      "source_pixels_height": {
+        "count": 4,
+        "minimum": 16,
+        "median": 27.0,
+        "maximum": 28
+      },
+      "canonical_pixels_width": {
+        "count": 4,
+        "minimum": 22.400000000000034,
+        "median": 35.19999999999999,
+        "maximum": 36.79999999999998
+      },
+      "canonical_pixels_height": {
+        "count": 4,
+        "minimum": 25.599999999999994,
+        "median": 43.20000000000001,
+        "maximum": 44.80000000000001
+      }
+    },
+    "forest_ii_002175/actor_caption": {
+      "source_pixels_width": {
+        "count": 4,
+        "minimum": 30,
+        "median": 47.5,
+        "maximum": 48
+      },
+      "source_pixels_height": {
+        "count": 4,
+        "minimum": 15,
+        "median": 26.0,
+        "maximum": 27
+      },
+      "canonical_pixels_width": {
+        "count": 4,
+        "minimum": 48.000000000000014,
+        "median": 76.0,
+        "maximum": 76.80000000000001
+      },
+      "canonical_pixels_height": {
+        "count": 4,
+        "minimum": 24.0,
+        "median": 41.599999999999966,
+        "maximum": 43.19999999999999
+      }
+    },
+    "forest_ii_002190/player": {
+      "source_pixels_width": {
+        "count": 3,
+        "minimum": 20,
+        "median": 22,
+        "maximum": 23
+      },
+      "source_pixels_height": {
+        "count": 3,
+        "minimum": 26,
+        "median": 29,
+        "maximum": 31
+      },
+      "canonical_pixels_width": {
+        "count": 3,
+        "minimum": 32.0,
+        "median": 35.19999999999999,
+        "maximum": 36.79999999999998
+      },
+      "canonical_pixels_height": {
+        "count": 3,
+        "minimum": 41.60000000000002,
+        "median": 46.400000000000034,
+        "maximum": 49.60000000000002
+      }
+    },
+    "forest_ii_002190/actor_caption": {
+      "source_pixels_width": {
+        "count": 4,
+        "minimum": 45,
+        "median": 48.0,
+        "maximum": 50
+      },
+      "source_pixels_height": {
+        "count": 4,
+        "minimum": 16,
+        "median": 27.0,
+        "maximum": 29
+      },
+      "canonical_pixels_width": {
+        "count": 4,
+        "minimum": 71.99999999999997,
+        "median": 76.80000000000001,
+        "maximum": 80.0
+      },
+      "canonical_pixels_height": {
+        "count": 4,
+        "minimum": 25.60000000000001,
+        "median": 43.199999999999974,
+        "maximum": 46.39999999999998
+      }
+    }
+  },
+  "measurement": "geometry of existing frozen labels only; no model predictions or new scores",
+  "causal_claim": false,
+  "training_inputs_modified": false
+}

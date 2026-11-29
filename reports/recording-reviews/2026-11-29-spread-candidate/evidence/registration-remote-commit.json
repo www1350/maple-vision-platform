@@ -1,0 +1,35 @@
+{
+  "sha": "61f629e9ed49ef734cdf3e13878353dbdd23d3ae",
+  "node_id": "C_kwDOV50l0doAKDYxZjYyOWU5ZWQ0OWVmNzM0Y2RmM2UxMzg3ODM1M2RiZGQyM2QzYWU",
+  "url": "https://api.github.com/repos/www1350/maple-vision-platform/git/commits/61f629e9ed49ef734cdf3e13878353dbdd23d3ae",
+  "html_url": "https://github.com/www1350/maple-vision-platform/commit/61f629e9ed49ef734cdf3e13878353dbdd23d3ae",
+  "author": {
+    "name": "王文伟",
+    "email": "454945044@qq.com",
+    "date": "2026-11-29T06:33:11Z"
+  },
+  "committer": {
+    "name": "王文伟",
+    "email": "454945044@qq.com",
+    "date": "2026-11-29T06:33:11Z"
+  },
+  "tree": {
+    "sha": "85e18cfcfdb4d87e6416c0783b2850ac897b0e5a",
+    "url": "https://api.github.com/repos/www1350/maple-vision-platform/git/trees/85e18cfcfdb4d87e6416c0783b2850ac897b0e5a"
+  },
+  "message": "Register spread recording references and one fixed development candidate",
+  "parents": [
+    {
+      "sha": "7da2c9fe1fe5488f9e087be7d3e9133f7568c217",
+      "url": "https://api.github.com/repos/www1350/maple-vision-platform/git/commits/7da2c9fe1fe5488f9e087be7d3e9133f7568c217",
+      "html_url": "https://github.com/www1350/maple-vision-platform/commit/7da2c9fe1fe5488f9e087be7d3e9133f7568c217"
+    }
+  ],
+  "verification": {
+    "verified": false,
+    "reason": "unsigned",
+    "signature": null,
+    "payload": null,
+    "verified_at": null
+  }
+}

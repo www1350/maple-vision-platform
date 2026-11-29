@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "assistant-source-i-pixel-review-v2-1444-body-caption-boundary",
+  "session_id": "83362920f615810fad0d5ecbe35867af5b5dd9c9b5d414347a3037f541a319f7",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "6d61980a0d2503df42e47b3352229131e91ed860cb044d2752dec8ab8dabe577",
+  "region": [
+    455,
+    255,
+    640,
+    355
+  ],
+  "frames": [
+    {
+      "source_sequence": 1444,
+      "frame_rgb_sha256": "4723ff38990157ce333176aeb61749ec5482233e46fe3e117264195a892e6f3f",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "player-1444-left",
+          "class_id": "player",
+          "bbox": [
+            493,
+            276,
+            511,
+            307
+          ]
+        },
+        {
+          "object_id": "caption-1444-left",
+          "class_id": "actor_caption",
+          "bbox": [
+            484,
+            306,
+            533,
+            325
+          ]
+        },
+        {
+          "object_id": "player-1444-right",
+          "class_id": "player",
+          "bbox": [
+            584,
+            293,
+            606,
+            319
+          ]
+        },
+        {
+          "object_id": "caption-1444-right",
+          "class_id": "actor_caption",
+          "bbox": [
+            572,
+            320,
+            620,
+            348
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "player-1444-left",
+          "caption_id": "caption-1444-left"
+        },
+        {
+          "player_id": "player-1444-right",
+          "caption_id": "caption-1444-right"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "查看原图、整个ROI、坐标网格和1440/1442/1446/1448邻帧。左红黑衣与右绿帽各有可辨面部、衣身及可见肢体；只框当前可见部分。左文字为白底姓名与绿色下一行，白羊状伴随物名牌可遮住其部分像素但不取消组覆盖。右文字为身体下白色字样及更下方灰色横条；红底/金底伴随物名牌不作为该组边界依据。中间白圆背、两处低矮黄帽及左粉绿伴随物均逐项检查，与两个人形分开。右侧人物帽顶受紫色数字覆盖，不补隐藏轮廓；其左侧暗色圆斑未作为第二人形或身体延展。该帧为两类完整的首次复核提案，根代理仍需独立核对边界与两组对应；split保持excluded，未做跨帧身份或OCR判断。 V2修订：父代理指出边界风险后，独立实际查看1440/1442/1444/1446/1448未叠框像素及16倍坐标网格。确认右人物青绿衣摆止于约y318，y320–327的浅字是黑底姓名首行的可见残段，左部被红底伴随名牌遮挡。故右身体底从330改为319，右文字顶从330改为320，覆盖首行、第二行白字和灰条；不补被遮字形。原v1完整保留，本修订仍excluded且需根代理第二复核。"
+    }
+  ]
+}

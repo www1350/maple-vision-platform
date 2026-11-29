@@ -1,0 +1,624 @@
+{
+  "schema_version": 1,
+  "kind": "spread_reference_freeze_review",
+  "review_completed_at_utc": "2026-11-29T06:28:52.592070+00:00",
+  "reviewer": "root-and-independent-pixel-reviewers-20261129",
+  "original_review_files_modified": false,
+  "new_candidate_predictions_used": false,
+  "new_candidate_training_runs_at_review": 0,
+  "references": [
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-reviews/2026-11-29-multiplayer-references/source-i-annotations.json",
+        "sha256": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a"
+      },
+      "source_manifest": {
+        "path": "reports/recording-reviews/2026-11-29-multiplayer-references/source-i-source-manifest.json",
+        "sha256": "6d9fbc773bcdcc47fb9814ea0b37641e5fd32da5e85eb8366aa2317bac81ab96"
+      },
+      "selected_sequences": [
+        705,
+        720,
+        734
+      ],
+      "split": "train",
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "frame_count": 30,
+      "selected_object_counts": {
+        "player": 6,
+        "actor_caption": 6
+      },
+      "complete_pair_frames": 3,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 6,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "annotations": {
+        "path": "reports/recording-reviews/2026-11-29-dead-forest-ii-candidates/training-annotations.json",
+        "sha256": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356"
+      },
+      "source_manifest": {
+        "path": "reports/recording-reviews/2026-11-29-dead-forest-ii-candidates/training-source-manifest.json",
+        "sha256": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59"
+      },
+      "selected_sequences": [
+        1995,
+        2000,
+        2010,
+        2015,
+        2100,
+        2130
+      ],
+      "split": "val",
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "frame_count": 211,
+      "selected_object_counts": {
+        "player": 6,
+        "actor_caption": 6
+      },
+      "complete_pair_frames": 6,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 6,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_000120",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000120/annotations.json",
+        "sha256": "35118e550ee6ef7e92eeba75a0b80655b50de3bfd59fce9a05398f7b22c15476"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000120/source-manifest.json",
+        "sha256": "e604961217cf5e5975eb2dfd35c3ad026df862df0cdcc655a071599dfb62625f"
+      },
+      "selected_sequences": [
+        120
+      ],
+      "split": "train",
+      "region": [
+        225,
+        215,
+        430,
+        345
+      ],
+      "frame_count": 5,
+      "selected_object_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 1,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_000300",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000300/annotations.json",
+        "sha256": "185ced3d1cd9b0e6c14848f4d66e28c2ab639e874b18fd57887b9d11d2df6e84"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000300/source-manifest.json",
+        "sha256": "3d608adbc6d944dda26214d0901d3633d9d62794e6002ff529423d1d333d340a"
+      },
+      "selected_sequences": [
+        300
+      ],
+      "split": "train",
+      "region": [
+        380,
+        205,
+        585,
+        335
+      ],
+      "frame_count": 5,
+      "selected_object_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 1,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_000360",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000360/annotations.json",
+        "sha256": "672f3b1ea54682f086816003df49079fca3e439c5aeea7cf2b1aff5248c7bb0e"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000360/source-manifest.json",
+        "sha256": "6dfb778dc874c195284271e0dc0f32dd9998da599f5e91b3482239d3fe852b05"
+      },
+      "selected_sequences": [
+        360
+      ],
+      "split": "train",
+      "region": [
+        330,
+        225,
+        520,
+        340
+      ],
+      "frame_count": 5,
+      "selected_object_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 1,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_000780",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000780/annotations.json",
+        "sha256": "ce790a2617198dad76b35618f490060d39ab5a8ca9b786d779cb53e829b81fa2"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000780/source-manifest.json",
+        "sha256": "9430d4eb632480f47d2926624c95484f682570ea304890ccc5b54f1cef17af79"
+      },
+      "selected_sequences": [
+        780
+      ],
+      "split": "train",
+      "region": [
+        380,
+        210,
+        585,
+        340
+      ],
+      "frame_count": 5,
+      "selected_object_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 1,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_000900",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000900/annotations.json",
+        "sha256": "a815be62047d675b9bcb02e8bc01458ec49bf77d43eacc41f88f748a88c0377f"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000900/source-manifest.json",
+        "sha256": "beac2fa1c2a5e242e992f031cd2a8e50c74742a71562badaf5d13480c8444b6d"
+      },
+      "selected_sequences": [
+        900
+      ],
+      "split": "train",
+      "region": [
+        300,
+        105,
+        500,
+        245
+      ],
+      "frame_count": 5,
+      "selected_object_counts": {
+        "player": 2,
+        "actor_caption": 2
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 2,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_001560",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001560/annotations.json",
+        "sha256": "6b512e3a59cc6b191d65e17b9c1de2bf7211f31ad067beecab6b77c3a3c5e78d"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001560/source-manifest.json",
+        "sha256": "f97ec6eb2b3a0ea079a5c0e72cdcaa014b3e3a65e4a56ad472172c084cca7ddb"
+      },
+      "selected_sequences": [
+        1560
+      ],
+      "split": "train",
+      "region": [
+        375,
+        160,
+        575,
+        325
+      ],
+      "frame_count": 5,
+      "selected_object_counts": {
+        "player": 2,
+        "actor_caption": 2
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 2,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_001380",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001380/annotations.json",
+        "sha256": "7057860ce1aad7bcb7790e56a0d94a45a9f31aaa7dee8e2ee404e9c67d1b58b0"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001380/source-manifest.json",
+        "sha256": "259252d76297b07f610a2ca2d555b27dfaf43e08aa3d701fd920f746dd775ba9"
+      },
+      "selected_sequences": [
+        1380
+      ],
+      "split": "train",
+      "region": [
+        400,
+        225,
+        585,
+        335
+      ],
+      "frame_count": 9,
+      "selected_object_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 1,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_001444",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001444/annotations.json",
+        "sha256": "90b5879c40d069c06664e69bf57bb9b3a5770682a39da06bed3a7dda3063f50b"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001444/source-manifest.json",
+        "sha256": "f856091bb2c5e6867b07eb87ca434ec593444475fa9d2a6d5e7fd5052045ac15"
+      },
+      "selected_sequences": [
+        1444
+      ],
+      "split": "train",
+      "region": [
+        455,
+        255,
+        640,
+        355
+      ],
+      "frame_count": 9,
+      "selected_object_counts": {
+        "player": 2,
+        "actor_caption": 2
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 2,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_001500",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001500/annotations.json",
+        "sha256": "5eee24e3fdbaa347949f9e83d8793f974e114f8d6f58000eab1dc493078f8f24"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001500/source-manifest.json",
+        "sha256": "06db67b1f91f1f9b9c45bb21098b1876e17222d63db7eb517ab14610ffd5c983"
+      },
+      "selected_sequences": [
+        1500
+      ],
+      "split": "train",
+      "region": [
+        465,
+        220,
+        650,
+        320
+      ],
+      "frame_count": 9,
+      "selected_object_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 1,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_001800",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001800/annotations.json",
+        "sha256": "5723c6dcd37391ae0bca028b1f0040c258ea283589288ef0257b91643fd41616"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001800/source-manifest.json",
+        "sha256": "b8c46ac7952c0c5325cee5e8e6874c6d76ea1c9a8ffb5cb7f6ccc071c2b36abf"
+      },
+      "selected_sequences": [
+        1800
+      ],
+      "split": "train",
+      "region": [
+        365,
+        220,
+        550,
+        335
+      ],
+      "frame_count": 9,
+      "selected_object_counts": {
+        "player": 2,
+        "actor_caption": 2
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 2,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_001920",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001920/annotations.json",
+        "sha256": "7a0190423225fcda720ef9d4fa3affee4d340ae89a36d11ff8b86797d3ef9262"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001920/source-manifest.json",
+        "sha256": "fb27915d399b93956334ad482df819cb17987b431f1f1ae2dc0c1ad01f7fa1ce"
+      },
+      "selected_sequences": [
+        1920
+      ],
+      "split": "train",
+      "region": [
+        315,
+        160,
+        500,
+        260
+      ],
+      "frame_count": 9,
+      "selected_object_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 1,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_i_000480",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000480/annotations.json",
+        "sha256": "5c75d7684be7998ed7067cc6abd15e7198cdb9e4b96f3af63c0ce5bb5cff2901"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_000480/source-manifest.json",
+        "sha256": "697bb8b20ae190a2fb2a9c4b928d2f1f242db1cec2395021039c11f06673ba99"
+      },
+      "selected_sequences": [],
+      "split": "train",
+      "region": [
+        395,
+        210,
+        580,
+        340
+      ],
+      "frame_count": 9,
+      "selected_object_counts": {},
+      "complete_pair_frames": 0,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 0,
+      "decision": "partial_reference_omitted"
+    },
+    {
+      "reference_id": "forest_i_001200",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001200/annotations.json",
+        "sha256": "83dadfbba5b8f77ea74654cede751b4287bb480663bdd11b6d4b24854ea37d77"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_i_001200/source-manifest.json",
+        "sha256": "a8963f426e54a788fe8911f03ba81f1168133f37ca93a023b473eb6cb1faa68e"
+      },
+      "selected_sequences": [],
+      "split": "train",
+      "region": [
+        375,
+        215,
+        560,
+        340
+      ],
+      "frame_count": 9,
+      "selected_object_counts": {},
+      "complete_pair_frames": 0,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 0,
+      "decision": "partial_reference_omitted"
+    },
+    {
+      "reference_id": "forest_ii_002145",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002145/annotations.json",
+        "sha256": "f9470955e77cc07e9827b454f99f32720ff763c0acd15dda5687128200d5e7e5"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002145/source-manifest.json",
+        "sha256": "49ead9bdac0148a1e556a175d7cbdf6df1d8673b5b903b262d18e03919cc2b05"
+      },
+      "selected_sequences": [
+        2145
+      ],
+      "split": "val",
+      "region": [
+        300,
+        100,
+        620,
+        345
+      ],
+      "frame_count": 1,
+      "selected_object_counts": {
+        "player": 3,
+        "actor_caption": 4
+      },
+      "complete_pair_frames": 0,
+      "partial_pair_frames": 1,
+      "complete_reference_pairs": 0,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_ii_002160",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002160/annotations.json",
+        "sha256": "4b669dedc67db33bd3b5f37cf9401be8ec8893cb72c854b5c096c92517b45bf0"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002160/source-manifest.json",
+        "sha256": "89eb4cfe28e0250aab3a9eecfe8cc76330c0489e8faee94b861de9c21e8d321d"
+      },
+      "selected_sequences": [
+        2160
+      ],
+      "split": "val",
+      "region": [
+        300,
+        100,
+        620,
+        345
+      ],
+      "frame_count": 1,
+      "selected_object_counts": {
+        "player": 4,
+        "actor_caption": 4
+      },
+      "complete_pair_frames": 1,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 4,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_ii_002175",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002175/annotations.json",
+        "sha256": "6a1d35a75b822354bb1c6f5ec562582b876ac8c59d17ac2efd3d69867c9e37af"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002175/source-manifest.json",
+        "sha256": "3bec2b79ecb8abf96847c09855667f5f22aa00c02be27500c59573de921f2fc5"
+      },
+      "selected_sequences": [
+        2175
+      ],
+      "split": "val",
+      "region": [
+        300,
+        100,
+        620,
+        345
+      ],
+      "frame_count": 1,
+      "selected_object_counts": {
+        "player": 4,
+        "actor_caption": 4
+      },
+      "complete_pair_frames": 0,
+      "partial_pair_frames": 1,
+      "complete_reference_pairs": 0,
+      "decision": "accepted_for_new_assignment"
+    },
+    {
+      "reference_id": "forest_ii_002190",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "annotations": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002190/annotations.json",
+        "sha256": "58897de073ef4628f09d9f2ff99aa222b3a66d55ce9e1ef981c7d75eaef93ae5"
+      },
+      "source_manifest": {
+        "path": "reports/recording-collections/2026-11-29-spread-references-v2/references/forest_ii_002190/source-manifest.json",
+        "sha256": "135d38e6f1ad68ee8facfc5f70ec29e2bf9d102417eab51068e870294c0d954a"
+      },
+      "selected_sequences": [
+        2190
+      ],
+      "split": "val",
+      "region": [
+        300,
+        100,
+        620,
+        345
+      ],
+      "frame_count": 1,
+      "selected_object_counts": {
+        "player": 3,
+        "actor_caption": 4
+      },
+      "complete_pair_frames": 0,
+      "partial_pair_frames": 1,
+      "complete_reference_pairs": 0,
+      "decision": "accepted_for_new_assignment"
+    }
+  ],
+  "selection_rationale": [
+    "The previous 30-frame I training window covered less than one second and concentrated on two white climbing characters.",
+    "Keep three of those original views and add eleven independently rechecked I targets from source frame 120 through 1920.",
+    "Retain two unresolved I targets (480,1200) in the inventory with empty selections; never label their unknown regions as negatives.",
+    "Retain the six old II references unchanged and add four wider-ROI multi-player references, all in II development validation."
+  ],
+  "second_review_decisions": [
+    "The 1444 right-body/caption revision separates the visible name row from legs; v1 is retained privately and not selected.",
+    "I900 upper body xmax391 includes the independently identified visible headwear edge.",
+    "I780 ROI starts at x380 after a pre-training review of neighbouring caption/pet-plate boundary; object boxes are unchanged.",
+    "II2160 and II2175 top-edge boxes include only current visible core fragments; no offscreen anatomy is inferred.",
+    "II2175 contains two independently visible overlapping text groups; the lower body-caption pair assignments remain unknown.",
+    "II2190 top platform contains pets and a blue effect; only the currently visible player caption is annotated there, with no invented body."
+  ],
+  "coverage_semantics": [
+    "Complete class coverage means all recognizable instances in the selected ROI were reviewed, not that all glyphs are readable or unoccluded.",
+    "Bodies cover recognizable visible player core; pets, long effects and hidden anatomy are not substituted for a body.",
+    "Caption boxes are visible text groups, not OCR results or identity ownership.",
+    "Detection precision/recall applies to every selected complete-class reference; pair precision/recall only uses complete association frames.",
+    "Partial associations and null precision are preserved, never counted as successful pairs."
+  ],
+  "boundaries": {
+    "independent_session_evaluation": false,
+    "identity_acceptance": false,
+    "live_client_execution": false,
+    "full_scene_accuracy": false
+  }
+}

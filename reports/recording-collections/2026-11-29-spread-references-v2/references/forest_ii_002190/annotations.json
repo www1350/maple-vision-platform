@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "c6b7128cd002c71119e4bfc4ef93091e8ad9cf66c1800817a4bfbee17e575ddb",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "manifest_sha256": "3f40019ea393a14199429d677f7c7d30ac21e61895915f46b431f8b6ab11df5d",
+  "reviewer": "acceptance_audit manual original-RGB reviewer; source-II spread revision 2",
+  "region": [
+    300,
+    100,
+    620,
+    345
+  ],
+  "frames": [
+    {
+      "source_sequence": 2190,
+      "frame_rgb_sha256": "3230520767a9d66949db0d2f4b097b496cb271a59e8c1ef88a8e79bcc7990215",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p_left",
+          "class_id": "player",
+          "bbox": [
+            348,
+            275,
+            368,
+            304
+          ]
+        },
+        {
+          "object_id": "p_green",
+          "class_id": "player",
+          "bbox": [
+            432,
+            226,
+            454,
+            257
+          ]
+        },
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            452,
+            140,
+            475,
+            166
+          ]
+        },
+        {
+          "object_id": "c_left",
+          "class_id": "actor_caption",
+          "bbox": [
+            334,
+            304,
+            382,
+            333
+          ]
+        },
+        {
+          "object_id": "c_green",
+          "class_id": "actor_caption",
+          "bbox": [
+            420,
+            257,
+            468,
+            285
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            442,
+            166,
+            487,
+            192
+          ]
+        },
+        {
+          "object_id": "c_top",
+          "class_id": "actor_caption",
+          "bbox": [
+            553,
+            142,
+            603,
+            158
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_left",
+          "caption_id": "c_left"
+        },
+        {
+          "player_id": "p_green",
+          "caption_id": "c_green"
+        },
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Second manual pixel pass records all recognizable current visible bodies and text groups. Green body ends near y257, before visible first-row letters from y259; the caption also contains its lower row and gray strip. The upright white/yellow rope figure is included. A visible top caption beneath the blue effect is retained without inventing its fully hidden body or an association. Monster/pet overlaps do not require readable OCR. Only earlier 2186/2188 context was used. Excluded only under the original source-II hash."
+    }
+  ]
+}

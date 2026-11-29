@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "0ab59afc50a43184c8c8b09b91fba804e874b2630c18748986d930bc493f68ed",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "manifest_sha256": "750f50c67f548d3ebae010f06bc1266f64da3636bdb205734409dc0bef8f1b57",
+  "reviewer": "acceptance_audit manual original-RGB reviewer; source-II spread revision 2",
+  "region": [
+    300,
+    100,
+    620,
+    345
+  ],
+  "frames": [
+    {
+      "source_sequence": 2175,
+      "frame_rgb_sha256": "e474dfd5c790a6d0a7599c8ebfb606ba04502cd519b612005ca2b7cc8e63b54d",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p_left",
+          "class_id": "player",
+          "bbox": [
+            368,
+            263,
+            391,
+            291
+          ]
+        },
+        {
+          "object_id": "p_green",
+          "class_id": "player",
+          "bbox": [
+            387,
+            263,
+            408,
+            291
+          ]
+        },
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            436,
+            132,
+            459,
+            158
+          ]
+        },
+        {
+          "object_id": "p_top_visible",
+          "class_id": "player",
+          "bbox": [
+            500,
+            102,
+            514,
+            118
+          ]
+        },
+        {
+          "object_id": "c_left_visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            357,
+            294,
+            387,
+            320
+          ]
+        },
+        {
+          "object_id": "c_right_visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            372,
+            294,
+            420,
+            320
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            425,
+            158,
+            472,
+            185
+          ]
+        },
+        {
+          "object_id": "c_top",
+          "class_id": "actor_caption",
+          "bbox": [
+            488,
+            120,
+            536,
+            135
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_top_visible",
+          "caption_id": "c_top"
+        }
+      ],
+      "association_coverage": "partial",
+      "note": "Second manual pixel pass records four recognizable current visible body extents and four text groups. The lower captions can be separated by their currently visible left blue strip versus right gray strip and visible glyph fragments; neither hidden span is reconstructed. Their body-caption assignments remain unconfirmed, so lower pairs are omitted and association coverage stays partial. The white/yellow rope player and top-edge visible fragment are included. Excluded only, same original source-II development-validation preparation; no training allocation."
+    }
+  ]
+}
