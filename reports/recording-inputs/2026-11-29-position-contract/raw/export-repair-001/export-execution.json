@@ -1,0 +1,18 @@
+{
+  "command": [
+    "/workspace/scratch/a180d14071a7/maple-vision-platform/.venv/bin/python",
+    "/workspace/scratch/c872debfd59b/maple-position-inputs/scripts/verify_recording_canvas_position_fixture.py",
+    "export",
+    "--output",
+    "/workspace/scratch/c872debfd59b/collection-work/canvas-position-v1/export-repair-001"
+  ],
+  "completed_at": "2026-11-29T14:59:23.237922+00:00",
+  "cwd": "/workspace/scratch/c872debfd59b/maple-position-inputs",
+  "duration_seconds": 4.804874,
+  "exit_code": 0,
+  "log_sha256": "b2b4f5e6f62effcb853d77ff2095601c36711560b4c6cc1ecc75b076abb5c9c3",
+  "phase": "export-repair-001",
+  "pid": 6,
+  "started_at": "2026-11-29T14:59:18.432136+00:00",
+  "verifier_sha256": "9b8e173ae62716ec1a90529656323357317f7772b18f31e9023d257e81d5f4bf"
+}

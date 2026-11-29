@@ -252,6 +252,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     canvas_inputs.add_argument("collection", type=Path)
     canvas_inputs.add_argument("--output", type=Path, required=True)
+    canvas_inputs.add_argument(
+        "--input-contract",
+        choices=("project_canvas320_v1", "project_canvas320_position_v1"),
+        default="project_canvas320_v1",
+        help="explicit finite positions keep the original base loader and centered validation",
+    )
     canvas_check = recording_commands.add_parser(
         "check-canvas-inputs", help="rebuild and verify every fixed source-canvas pixel and target"
     )
@@ -524,7 +530,7 @@ def _parser() -> argparse.ArgumentParser:
         )
         region_command.add_argument(
             "--input-contract",
-            choices=("project_pil_v1", "project_canvas320_v1"),
+            choices=("project_pil_v1", "project_canvas320_v1", "project_canvas320_position_v1"),
             default="project_pil_v1",
             help=(
                 "canvas320 requires --detector-region and an explicit recording-model.json envelope"
@@ -585,7 +591,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     collection_train.add_argument(
         "--input-contract",
-        choices=("project_pil_v1", "project_canvas320_v1"),
+        choices=("project_pil_v1", "project_canvas320_v1", "project_canvas320_position_v1"),
         default="project_pil_v1",
         help="collection image pipeline; canvas320 requires --image-size 512",
     )
@@ -1102,7 +1108,11 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
     if args.command == "recording" and args.operation == "materialize-canvas-inputs":
         from .recording_canvas_inputs import materialize_collection_canvas_inputs
 
-        return materialize_collection_canvas_inputs(args.collection, args.output)
+        if args.input_contract == "project_canvas320_v1":
+            return materialize_collection_canvas_inputs(args.collection, args.output)
+        return materialize_collection_canvas_inputs(
+            args.collection, args.output, input_contract=args.input_contract
+        )
     if args.command == "recording" and args.operation == "check-canvas-inputs":
         from .recording_canvas_inputs import validate_collection_canvas_inputs
 
@@ -1355,10 +1365,11 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         flow_path = getattr(args, "actor_flow", None)
         region = getattr(args, "detector_region", None)
         input_contract = getattr(args, "input_contract", "project_pil_v1")
-        if input_contract == "project_canvas320_v1" and region is None:
-            raise ValueError(
-                "project_canvas320_v1 requires --detector-region and its model envelope"
-            )
+        if (
+            input_contract in {"project_canvas320_v1", "project_canvas320_position_v1"}
+            and region is None
+        ):
+            raise ValueError(f"{input_contract} requires --detector-region and its model envelope")
         if region is not None and (
             not getattr(args, "model", None)
             or not getattr(args, "manifest", None)
@@ -1390,12 +1401,18 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             if not args.model or not args.manifest:
                 raise ValueError("--model and --manifest must be supplied together")
             if region is not None:
-                if input_contract == "project_canvas320_v1":
-                    from .recording_canvas_detector import RecordingCanvasDetector
-
-                    detector = RecordingCanvasDetector(
-                        args.path, args.model, args.manifest, region=tuple(region)
+                if input_contract in {"project_canvas320_v1", "project_canvas320_position_v1"}:
+                    from .recording_canvas_detector import (
+                        RecordingCanvasDetector,
+                        RecordingPositionCanvasDetector,
                     )
+
+                    adapter = (
+                        RecordingPositionCanvasDetector
+                        if input_contract == "project_canvas320_position_v1"
+                        else RecordingCanvasDetector
+                    )
+                    detector = adapter(args.path, args.model, args.manifest, region=tuple(region))
                 else:
                     from .recording_candidates import RecordingRegionDetector
 

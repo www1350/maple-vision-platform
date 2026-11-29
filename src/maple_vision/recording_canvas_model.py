@@ -41,8 +41,10 @@ from .recording_dataset import (
 from .recording_source_canvas import (
     MODEL_INPUT_SIZE,
     PROJECT_CANVAS_CONTRACT,
+    PROJECT_CANVAS_POSITION_CONTRACT,
     canvas_geometry,
     canvas_input_spec,
+    position_canvas_input_spec,
 )
 from .training import _new_output, _validate_model_config, export_yolo
 
@@ -169,8 +171,8 @@ def _object(value: object, label: str) -> dict[str, Any]:
     return value
 
 
-def _version(value: dict[str, Any], label: str) -> None:
-    if type(value.get("schema_version")) is not int or value["schema_version"] != 1:
+def _version(value: dict[str, Any], label: str, expected: int = 1) -> None:
+    if type(value.get("schema_version")) is not int or value["schema_version"] != expected:
         raise ValueError(f"unsupported canvas model {label} version")
 
 
@@ -318,12 +320,25 @@ def _sample(sample: dict[str, Any], references: dict[str, Any], groups: dict[str
 
 def _derived(value: object) -> dict[str, Any]:
     derived = _object(value, "derived input receipt")
-    if set(derived) != _DERIVED_FIELDS | _RECEIPT_FIELDS:
+    position = derived.get("contract") == PROJECT_CANVAS_POSITION_CONTRACT
+    extra = (
+        {
+            "base_samples",
+            "variants",
+            "base_loader_order",
+            "base_loader_order_sha256",
+            "variant_statistics",
+        }
+        if position
+        else set()
+    )
+    if set(derived) != _DERIVED_FIELDS | _RECEIPT_FIELDS | extra:
         raise ValueError("canvas model derived receipt has missing or unknown fields")
-    _version(derived, "derived input")
+    _version(derived, "derived input", 2 if position else 1)
     if (
         derived["kind"] != "recording_collection_canvas_inputs"
-        or derived["contract"] != PROJECT_CANVAS_CONTRACT
+        or derived["contract"]
+        != (PROJECT_CANVAS_POSITION_CONTRACT if position else PROJECT_CANVAS_CONTRACT)
         or derived["scope"] != "development"
         or derived["split_unit"] != "source_groups_development"
         or derived["validated"] is not True
@@ -331,7 +346,11 @@ def _derived(value: object) -> dict[str, Any]:
         or derived["independent_session_evaluation"] is not False
     ):
         raise ValueError("canvas model needs a validated collection canvas receipt")
-    _same(derived["input_spec"], canvas_input_spec(), "derived input specification")
+    _same(
+        derived["input_spec"],
+        position_canvas_input_spec() if position else canvas_input_spec(),
+        "derived input specification",
+    )
     _same(derived["image_size"], 512, "derived image size")
     _same(derived["classes"], list(RECORDING_DETECTION_CLASSES), "derived classes")
     for key in (
@@ -348,7 +367,7 @@ def _derived(value: object) -> dict[str, Any]:
     for digest in implementations.values():
         _hash(digest, "canvas model derived implementation")
     _versions(derived["dependencies"], "derived dependencies")
-    manifest_bytes = _encoded({key: derived[key] for key in _DERIVED_FIELDS})
+    manifest_bytes = _encoded({key: derived[key] for key in _DERIVED_FIELDS | extra})
     if (
         len(manifest_bytes) > MAX_ANNOTATION_BYTES
         or _sha(manifest_bytes) != derived["manifest_sha256"]
@@ -432,10 +451,18 @@ def _derived(value: object) -> dict[str, Any]:
         },
         "derived class counts",
     )
+    if position:
+        from .recording_canvas_position_model import validate_position_derived
+
+        validate_position_derived(derived)
     return derived
 
 
 def _pipeline(value: object, derived: dict[str, Any], epochs: int) -> dict[str, Any]:
+    if derived["contract"] == PROJECT_CANVAS_POSITION_CONTRACT:
+        from .recording_canvas_position_model import validate_position_pipeline
+
+        return validate_position_pipeline(value, derived, epochs)
     pipeline = _object(value, "input pipeline")
     _version(pipeline, "input pipeline")
     required_values = {
@@ -598,11 +625,15 @@ def _training_report(value: object) -> tuple[dict[str, Any], dict[str, Any]]:
         raise ValueError("canvas model best checkpoint identity differs")
     _hash(report.get("model_config_sha256"), "trained model configuration")
     settings = _object(report.get("settings"), "training settings")
-    if settings.get("input_contract") != PROJECT_CANVAS_CONTRACT:
+    if settings.get("input_contract") not in {
+        PROJECT_CANVAS_CONTRACT,
+        PROJECT_CANVAS_POSITION_CONTRACT,
+    }:
         raise ValueError("canvas model training used a different input contract")
     _same(settings.get("image_size"), 512, "training input size")
     epochs = _integer(settings.get("epochs"), "canvas training epochs", 1, 200)
     derived = _derived(report.get("derived_inputs"))
+    _same(settings["input_contract"], derived["contract"], "training input contract")
     dataset = _object(report.get("dataset"), "source collection receipt")
     _version(dataset, "source collection receipt")
     if (
@@ -637,6 +668,10 @@ def _training_report(value: object) -> tuple[dict[str, Any], dict[str, Any]]:
         progress["microbatches_completed"],
         "native preprocessing and training batch counts",
     )
+    if derived["contract"] == PROJECT_CANVAS_POSITION_CONTRACT:
+        from .recording_canvas_position_model import validate_position_progress
+
+        validate_position_progress(pipeline, progress, settings, derived)
     return derived, pipeline
 
 
@@ -686,12 +721,13 @@ def load_canvas_model(model: Path, manifest: Path) -> dict[str, Any]:
     envelope = _document(raw_manifest, "canvas model envelope")
     if set(envelope) != _ENVELOPE_FIELDS:
         raise ValueError("canvas model envelope has missing or unknown fields")
-    _version(envelope, "envelope")
+    position = envelope.get("contract") == PROJECT_CANVAS_POSITION_CONTRACT
+    _version(envelope, "envelope", 2 if position else 1)
     expected = {
         "kind": "recording_canvas_model",
         "scope": "authorized_recordings",
-        "contract": PROJECT_CANVAS_CONTRACT,
-        "input_spec": canvas_input_spec(),
+        "contract": PROJECT_CANVAS_POSITION_CONTRACT if position else PROJECT_CANVAS_CONTRACT,
+        "input_spec": position_canvas_input_spec() if position else canvas_input_spec(),
         "model": "model.onnx",
         "onnx_manifest": "onnx-manifest.json",
         "training_report": "training.json",
@@ -739,6 +775,7 @@ def load_canvas_model(model: Path, manifest: Path) -> dict[str, Any]:
     )
     training = documents["training.json"]
     derived, pipeline = _training_report(training)
+    _same(envelope["contract"], derived["contract"], "envelope input contract")
     bindings = {
         "weights_sha256": training["weights_sha256"],
         "derived_manifest_sha256": derived["manifest_sha256"],
@@ -808,6 +845,7 @@ def export_canvas_yolo(training: Path, output: Path) -> dict[str, Any]:
     raw_training, report = _checked_training(training)
     derived = report["derived_inputs"]
     pipeline = report["input_pipeline"]
+    position = derived["contract"] == PROJECT_CANVAS_POSITION_CONTRACT
     with _new_output(destination) as (staging, published):
         core = staging / "core"
         export_yolo(
@@ -831,11 +869,11 @@ def export_canvas_yolo(training: Path, output: Path) -> dict[str, Any]:
         core.rmdir()
         _write(staging / "training.json", raw_training)
         envelope = {
-            "schema_version": 1,
+            "schema_version": 2 if position else 1,
             "kind": "recording_canvas_model",
             "scope": "authorized_recordings",
-            "contract": PROJECT_CANVAS_CONTRACT,
-            "input_spec": canvas_input_spec(),
+            "contract": derived["contract"],
+            "input_spec": position_canvas_input_spec() if position else canvas_input_spec(),
             "model": "model.onnx",
             "model_sha256": _sha(
                 _read(staging / "model.onnx", MAX_CANVAS_MODEL_BYTES, "exported model")

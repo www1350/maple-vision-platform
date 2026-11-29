@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from dataclasses import asdict
 from pathlib import Path
-from tempfile import mkdtemp
+from tempfile import TemporaryDirectory, mkdtemp
 from threading import Lock
 from typing import Any, NoReturn
 from unittest.mock import patch
@@ -471,7 +471,12 @@ def export_yolo(
         ) from exc
     with _new_output(output) as (staging, destination):
         shutil.copyfile(weights, staging / "model.pt")
-        with _offline_runtime(staging) as (_, ultralytics):
+        # A cold Ultralytics import writes its initial settings under this runtime
+        # directory. Keep those process-local files outside the deployment package.
+        with (
+            TemporaryDirectory(prefix="maple-export-runtime-") as runtime_directory,
+            _offline_runtime(Path(runtime_directory)) as (_, ultralytics),
+        ):
             model = ultralytics.YOLO(str(staging / "model.pt"), task="detect", verbose=False)
             if model.task != "detect":
                 raise ValueError("only detection checkpoints can be exported")

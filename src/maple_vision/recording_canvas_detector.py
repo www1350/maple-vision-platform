@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -30,14 +30,20 @@ from .recording_candidates import (
 from .recording_canvas_model import load_canvas_model
 from .recording_source_canvas import (
     PROJECT_CANVAS_CONTRACT,
+    PROJECT_CANVAS_POSITION_CONTRACT,
     CanvasGeometry,
+    PositionCanvasGeometry,
     canvas_geometry,
     canvas_input_spec,
     canvas_tensor,
+    position_canvas_geometry,
+    position_canvas_input_spec,
+    position_canvas_tensor,
 )
 from .scene import ImageFrame
 
 CANVAS_REGION_ALGORITHM = "recording-region-canvas320-onnx-v1"
+POSITION_CANVAS_REGION_ALGORITHM = "recording-region-canvas320-position-onnx-v1"
 
 
 def decode_canvas(
@@ -52,6 +58,49 @@ def decode_canvas(
     """Decode raw output into ROI-local coordinates, clipping before suppression."""
     if not isinstance(manifest, ModelManifest) or type(geometry) is not CanvasGeometry:
         raise ValueError("canvas decode requires an explicit model manifest and canvas geometry")
+    return _decode_geometry(
+        output,
+        manifest,
+        geometry,
+        confidence_threshold=confidence_threshold,
+        iou_threshold=iou_threshold,
+        max_detections=max_detections,
+    )
+
+
+def decode_position_canvas(
+    output: NDArray[Any],
+    manifest: ModelManifest,
+    geometry: PositionCanvasGeometry,
+    *,
+    confidence_threshold: float = 0.25,
+    iou_threshold: float = 0.45,
+    max_detections: int = 300,
+) -> tuple[Detection, ...]:
+    """Decode explicit position geometry without relaxing the legacy type gate."""
+    if not isinstance(manifest, ModelManifest) or type(geometry) is not PositionCanvasGeometry:
+        raise ValueError(
+            "position decode requires an explicit model manifest and position geometry"
+        )
+    return _decode_geometry(
+        output,
+        manifest,
+        geometry,
+        confidence_threshold=confidence_threshold,
+        iou_threshold=iou_threshold,
+        max_detections=max_detections,
+    )
+
+
+def _decode_geometry(
+    output: NDArray[Any],
+    manifest: ModelManifest,
+    geometry: CanvasGeometry | PositionCanvasGeometry,
+    *,
+    confidence_threshold: float,
+    iou_threshold: float,
+    max_detections: int,
+) -> tuple[Detection, ...]:
     manifest.__post_init__()
     geometry.__post_init__()
     if (
@@ -89,7 +138,8 @@ def decode_canvas(
 class RecordingCanvasDetector(RecordingRegionDetector):
     """Bind one complete source window, explicit model contract and observed ROI."""
 
-    _canvas_geometry: CanvasGeometry
+    _uses_positions: ClassVar[bool] = False
+    _canvas_geometry: CanvasGeometry | PositionCanvasGeometry
     _geometry_json: str
 
     def __init__(
@@ -107,8 +157,19 @@ class RecordingCanvasDetector(RecordingRegionDetector):
         recording, model, manifest = Path(recording), Path(model), Path(manifest)
         source, raw = _snapshot(recording)
         region = _region(region, source["width"], source["height"])
-        geometry = canvas_geometry(region[2] - region[0], region[3] - region[1])
+        geometry: CanvasGeometry | PositionCanvasGeometry
+        if self._uses_positions:
+            geometry = position_canvas_geometry(
+                region[2] - region[0], region[3] - region[1], "center"
+            )
+        else:
+            geometry = canvas_geometry(region[2] - region[0], region[3] - region[1])
         envelope = load_canvas_model(model, manifest)
+        contract = (
+            PROJECT_CANVAS_POSITION_CONTRACT if self._uses_positions else PROJECT_CANVAS_CONTRACT
+        )
+        if envelope.get("contract") != contract:
+            raise ValueError("canvas detector adapter differs from the explicit model contract")
         envelope_hash = hashlib.sha256(
             read_regular(manifest, 64 * 1024, "recording model contract")
         ).hexdigest()
@@ -131,13 +192,17 @@ class RecordingCanvasDetector(RecordingRegionDetector):
             )
         model_identity = _model_identity(detector)
         identity = {
-            "schema_version": 1,
-            "algorithm_version": CANVAS_REGION_ALGORITHM,
+            "schema_version": 2 if self._uses_positions else 1,
+            "algorithm_version": POSITION_CANVAS_REGION_ALGORITHM
+            if self._uses_positions
+            else CANVAS_REGION_ALGORITHM,
             "source": _source(source),
             "region": list(region),
             "model": model_identity,
-            "input_contract": PROJECT_CANVAS_CONTRACT,
-            "input_spec": canvas_input_spec(),
+            "input_contract": contract,
+            "input_spec": position_canvas_input_spec()
+            if self._uses_positions
+            else canvas_input_spec(),
             "canvas_transform": geometry.to_dict(),
             "recording_model_contract": envelope,
             "recording_model_contract_sha256": envelope_hash,
@@ -193,7 +258,11 @@ class RecordingCanvasDetector(RecordingRegionDetector):
             bottom - top,
             frame.to_image().crop(self._region).tobytes(),
         )
-        tensor, geometry = canvas_tensor(crop)
+        geometry: CanvasGeometry | PositionCanvasGeometry
+        if self._uses_positions:
+            tensor, geometry = position_canvas_tensor(crop, "center")
+        else:
+            tensor, geometry = canvas_tensor(crop)
         if geometry != self._canvas_geometry:
             raise ValueError("canvas frame geometry differs from its model identity")
         # Deliberately bypass detect(): it would perform the legacy crop-fit
@@ -201,13 +270,22 @@ class RecordingCanvasDetector(RecordingRegionDetector):
         outputs = self._detector._session.run(None, {self._detector._input_name: tensor})
         if len(outputs) != 1:
             raise ValueError("canvas inference requires exactly one raw output")
-        predictions = decode_canvas(
-            np.asarray(outputs[0]),
-            self._detector.manifest,
-            geometry,
-            confidence_threshold=self._detector.confidence_threshold,
-            iou_threshold=self._detector.iou_threshold,
-        )
+        if isinstance(geometry, PositionCanvasGeometry):
+            predictions = decode_position_canvas(
+                np.asarray(outputs[0]),
+                self._detector.manifest,
+                geometry,
+                confidence_threshold=self._detector.confidence_threshold,
+                iou_threshold=self._detector.iou_threshold,
+            )
+        else:
+            predictions = decode_canvas(
+                np.asarray(outputs[0]),
+                self._detector.manifest,
+                geometry,
+                confidence_threshold=self._detector.confidence_threshold,
+                iou_threshold=self._detector.iou_threshold,
+            )
         if len(predictions) > MAX_CANDIDATES:
             raise ValueError("canvas candidate count exceeds the recording observation budget")
         self._check_model()
@@ -224,3 +302,9 @@ class RecordingCanvasDetector(RecordingRegionDetector):
             )
             for item in predictions
         )
+
+
+class RecordingPositionCanvasDetector(RecordingCanvasDetector):
+    """Explicit position-trained model adapter; deployment uses center once."""
+
+    _uses_positions: ClassVar[bool] = True

@@ -1,0 +1,11 @@
+{
+  "actual_optimizer_updates_this_attempt": 10,
+  "all_source_files_unchanged": true,
+  "files": 83,
+  "native_verification_sha256": "472960af84259e254c7816465beac1b77174ad4bfa960e7b02c8f9c795696331",
+  "passed": true,
+  "source_inventory_sha256": "820bffd5678546180cf3b18d972a59e0ce62e2584473bd76914fe4f53a460854",
+  "total_local_optimizer_updates": 20,
+  "total_local_training_invocations_including_failed_finalization": 2,
+  "training_invocations_this_attempt": 1
+}
