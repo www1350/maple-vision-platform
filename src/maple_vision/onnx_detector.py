@@ -86,8 +86,10 @@ class Letterbox:
     original_height: int
 
 
-def preprocess(frame: ImageFrame, width: int, height: int) -> tuple[NDArray[np.float32], Letterbox]:
-    """RGB -> padded float32 NCHW. Track actual rounded resize scales for inversion."""
+def _letterbox_rgb(
+    frame: ImageFrame, width: int, height: int
+) -> tuple[NDArray[np.uint8], Letterbox]:
+    """The project's unchanged PIL resize/pad pixels, shared with recording training."""
     scale = min(width / frame.width, height / frame.height)
     resized_width = max(1, round(frame.width * scale))
     resized_height = max(1, round(frame.height * scale))
@@ -96,7 +98,6 @@ def preprocess(frame: ImageFrame, width: int, height: int) -> tuple[NDArray[np.f
     resized = original.resize((resized_width, resized_height), Image.Resampling.BILINEAR)
     padded = Image.new("RGB", (width, height), (114, 114, 114))
     padded.paste(resized, (pad_x, pad_y))
-    tensor = np.asarray(padded, dtype=np.float32).transpose(2, 0, 1)[None] / np.float32(255)
     transform = Letterbox(
         resized_width / frame.width,
         resized_height / frame.height,
@@ -105,6 +106,13 @@ def preprocess(frame: ImageFrame, width: int, height: int) -> tuple[NDArray[np.f
         frame.width,
         frame.height,
     )
+    return np.ascontiguousarray(np.asarray(padded, dtype=np.uint8)), transform
+
+
+def preprocess(frame: ImageFrame, width: int, height: int) -> tuple[NDArray[np.float32], Letterbox]:
+    """RGB -> padded float32 NCHW. Track actual rounded resize scales for inversion."""
+    pixels, transform = _letterbox_rgb(frame, width, height)
+    tensor = pixels.astype(np.float32).transpose(2, 0, 1)[None] / np.float32(255)
     return np.ascontiguousarray(tensor), transform
 
 

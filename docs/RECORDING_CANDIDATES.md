@@ -130,7 +130,7 @@ maple-vision model export artifacts/recording-candidate-training/run/weights/bes
   --image-size 640 --scope authorized_recordings
 ```
 
-训练从随机初始化开始，使用 CPU、`workers=0`、`pretrained=False`、固定种子和私有数据快照。默认几何及颜色增强关闭，使用 AdamW、学习率 0.001；训练期间依据 val 选择 best checkpoint，同时保留 last checkpoint。验证成绩用于这一次训练内部的 checkpoint 选择，不能再称为留出成绩。
+训练从随机初始化开始，使用 CPU、`workers=0`、`pretrained=False`、固定种子和私有数据快照。几何及颜色增强参数固定为零，使用 AdamW、学习率 0.001；默认 native 路径仍可能构造训练库的变换与框过滤算子，这些参数及历史报告的 augmentation 字段不表示不存在该管线。训练期间依据 val 选择 best checkpoint，同时保留 last checkpoint。验证成绩用于这一次训练内部的 checkpoint 选择，不能再称为留出成绩。
 
 预算范围为 1–200 epochs、64–1280 且为 32 倍数的输入边长、1–64 batch 和 1–8 个 PyTorch 线程，另有 batch×输入面积上限。`nominal_batch_size` / `--nominal-batch-size` 为 1–1024 的整数且不得小于 batch，默认 64 与既有训练行为一致。它显式传给训练库的 `nbs`，影响梯度累积；取值等于 batch 时，每个完成的训练批次都可更新参数。轮数本身不能说明实际发生了多少次参数更新。
 
@@ -141,6 +141,8 @@ maple-vision model export artifacts/recording-candidate-training/run/weights/bes
 程序另记录实际线程数、依赖版本、数据/annotation/配置哈希及 best/last 权重哈希；结束时重新验证源数据、私有快照和配置。临时的库运行设置由既有 offline guard 恢复。
 
 一旦开始了一个输出目录，中途失败会保留输入快照、部分训练 run 和 `training-failure.json`。已存在的路径不能覆盖重跑；修复后的新尝试需使用新目录并保留前次记录。训练完成和 ONNX 导出通过只说明工程步骤完成，实际候选质量由独立参考评测。
+
+训练入口另有显式 `input_contract="project_pil_v1"` / `--input-contract project_pil_v1`，将训练、每轮验证和最终 best 验证的实际图像输入对齐到平台 PIL 路径，保留原始快照并生成单独的派生图像和标签。默认 `native` 保留已有行为。该模式、坐标合同、实际输入观察与质量边界见[录像输入合同](RECORDING_INPUT_CONTRACT.md)；本项工程未重跑已冻结的真实候选。
 
 ## 固定区域推理与原图坐标
 

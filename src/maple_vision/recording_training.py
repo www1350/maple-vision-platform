@@ -336,8 +336,11 @@ def train_recording_yolo(
     seed: int = 0,
     threads: int = 2,
     nominal_batch_size: int = 64,
+    input_contract: str = "native",
 ) -> dict[str, object]:
     """Train one fixed CPU attempt; never download weights or erase a failed run."""
+    if not isinstance(input_contract, str) or input_contract not in {"native", "project_pil_v1"}:
+        raise ValueError("input_contract must be native or project_pil_v1")
     epochs = _integer(epochs, "epochs", 1, 200)
     image_size = _image_size(image_size)
     batch = _integer(batch, "batch", 1, 64)
@@ -365,6 +368,7 @@ def train_recording_yolo(
         "image_size": image_size,
         "batch": batch,
         "nominal_batch_size": nominal_batch_size,
+        "input_contract": input_contract,
         "seed": seed,
         "device": "cpu",
         "cpu_threads": threads,
@@ -384,11 +388,20 @@ def train_recording_yolo(
         epochs,
         cast(dict[str, int], original_summary["split_frames"])["train"],
     )
+    model: Any = None
+    derived_receipt: dict[str, Any] | None = None
+    input_receipt: dict[str, Any] | None = None
     try:
         snapshot, dataset_summary = _input_snapshot(dataset, destination)
         if dataset_summary != original_summary:
             raise ValueError("recording dataset changed before private training snapshot")
-        data = _training_yaml(snapshot, destination)
+        training_inputs = snapshot
+        if input_contract == "project_pil_v1":
+            from .recording_input_contract import materialize_project_inputs
+
+            training_inputs = destination / "project_inputs"
+            derived_receipt = materialize_project_inputs(snapshot, training_inputs, image_size)
+        data = _training_yaml(training_inputs, destination)
         copied_config = destination / "model.yaml"
         _write(copied_config, raw_config)
         _validate_model_config(copied_config)
@@ -400,6 +413,24 @@ def train_recording_yolo(
             effective_threads = torch.get_num_threads()
             if effective_threads != threads:
                 raise ValueError("PyTorch did not apply the requested bounded CPU thread count")
+            trainer_options: dict[str, Any] = {}
+            if derived_receipt is not None:
+                from .recording_input_runtime import build_project_input_trainer
+
+                trainer_options["trainer"] = build_project_input_trainer(
+                    training_inputs, derived_receipt
+                )
+                trainer_options.update(
+                    channels_last=False,
+                    multi_scale=0.0,
+                    rect=False,
+                    augment=False,
+                    quantize=None,
+                    tile=False,
+                    single_cls=False,
+                    classes=None,
+                    fraction=1.0,
+                )
             model = ultralytics.YOLO(str(copied_config), task="detect", verbose=False)
             try:
                 progress.attach(model)
@@ -442,17 +473,36 @@ def train_recording_yolo(
                     hsv_s=0,
                     hsv_v=0,
                     erasing=0,
+                    **trainer_options,
                 )
                 training_progress = progress.completed_receipt(model.trainer)
+                if derived_receipt is not None:
+                    input_receipt = model.trainer.input_contract_receipt()
+                    if (
+                        not isinstance(input_receipt, dict)
+                        or input_receipt.get("complete") is not True
+                    ):
+                        raise ValueError(
+                            "recording input pipeline has no complete observed receipt"
+                        )
                 metrics = _metrics(getattr(result, "results_dict", {}))
             finally:
                 progress.close()
-        # Ultralytics writes label caches even with cache=False; only its private
-        # snapshot cache files are removed before strict dataset revalidation.
-        for cached in (snapshot / "labels").rglob("*.cache"):
-            if cached.is_symlink() or not cached.is_file():
-                raise ValueError("training produced an unexpected label cache entry")
-            cached.unlink()
+        if derived_receipt is not None:
+            from .recording_input_contract import (
+                cleanup_project_input_caches,
+                validate_project_inputs,
+            )
+
+            cleanup_project_input_caches(training_inputs)
+            if validate_project_inputs(snapshot, training_inputs) != derived_receipt:
+                raise ValueError("project recording inputs changed during training")
+        else:
+            # Native mode preserves its historical snapshot/cache behavior.
+            for cached in (snapshot / "labels").rglob("*.cache"):
+                if cached.is_symlink() or not cached.is_file():
+                    raise ValueError("training produced an unexpected label cache entry")
+                cached.unlink()
         if validate_recording_dataset(snapshot) != dataset_summary:
             raise ValueError("private recording inputs changed during training")
         if validate_recording_dataset(dataset) != original_summary:
@@ -495,6 +545,9 @@ def train_recording_yolo(
                 "training completion does not establish real-video detection or task accuracy",
             ],
         }
+        if derived_receipt is not None:
+            report["derived_inputs"] = derived_receipt
+            report["input_pipeline"] = input_receipt
         _write(destination / "training.json", _encoded(report))
         return {
             **report,
@@ -503,6 +556,18 @@ def train_recording_yolo(
             "last_weights": str(last),
         }
     except BaseException as exc:
+        if derived_receipt is not None:
+            failure_observer = getattr(
+                getattr(model, "trainer", None), "failure_input_contract_receipt", None
+            )
+            if callable(failure_observer):
+                try:
+                    input_receipt = {**failure_observer(), "complete": False}
+                except Exception as observer_error:
+                    input_receipt = {
+                        "complete": False,
+                        "measurement_error": str(observer_error)[:2048],
+                    }
         failure: dict[str, Any] = {
             "schema_version": 1,
             "status": "failed",
@@ -516,6 +581,9 @@ def train_recording_yolo(
             "wall_seconds": round(time.perf_counter() - started, 6),
             "partial_run_preserved": True,
         }
+        if derived_receipt is not None:
+            failure["derived_inputs"] = derived_receipt
+            failure["input_pipeline"] = input_receipt
         failure_path = destination / "training-failure.json"
         if not failure_path.exists() and not failure_path.is_symlink():
             _write(failure_path, _encoded(failure))
