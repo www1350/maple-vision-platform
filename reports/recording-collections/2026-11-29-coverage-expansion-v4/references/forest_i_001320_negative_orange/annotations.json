@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+  "session_id": "a02808dc7d70c513c17aa5fa017307bcff58f9a6d0b0a4416fd7f756716c28de",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "3a5270f2055e145a8a3a0bdec1e938ba8ce1e8759d01b69398184229076896e1",
+  "region": [
+    190,
+    275,
+    240,
+    330
+  ],
+  "frames": [
+    {
+      "source_sequence": 1320,
+      "frame_rgb_sha256": "0a4f83a78b5b8eea28e112dff89ea6a82030d762bf2f0b15ad8624c373a412ee",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "首审未见可辨人体或人物 caption；主要人物位于原图远右方。金色小型对象牌没有被当作人物姓名，未从身体旁裁出残留人物文字。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "kind": "manual_recording_reference_draft_not_production_annotation",
+  "draft_version": 1,
+  "draft_id": "i-1080-bridge-visible-only",
+  "created_at_utc": "2026-11-29T09:42:46.059110+00:00",
+  "reviewer": "actor_ui_review",
+  "status": "first_review_pending_independent_second_review",
+  "is_final_ground_truth": false,
+  "is_production_annotation": false,
+  "dataset_eligible": false,
+  "source_session_binding_pending_second_review": true,
+  "coordinate_convention": "original RGB integer xyxy; right and bottom exclusive",
+  "source": {
+    "original_mp4_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+    "video_stream_index": 1,
+    "source_sequence": 1080,
+    "pts": 21600,
+    "time_base": "1/600",
+    "source_timestamp_ms": 36000.0,
+    "rgb_sha256": "e28b2c28cbcdaa2db2e5b04c94c34bb932ff40db1edabe6bf820e8f35b26f1fd",
+    "png_relative_to_v4_root": "frames/source-001080.png",
+    "png_sha256": "cb35502a0d95926eaaad0ab92c97f591a54b2a5ad674f046d6c35611f1ed39e8",
+    "width": 910,
+    "height": 512
+  },
+  "region": [
+    450,
+    248,
+    510,
+    286
+  ],
+  "roi_width": 60,
+  "roi_height": 38,
+  "frame": {
+    "source_sequence": 1080,
+    "frame_rgb_sha256": "e28b2c28cbcdaa2db2e5b04c94c34bb932ff40db1edabe6bf820e8f35b26f1fd",
+    "split": "excluded",
+    "complete_classes": [],
+    "objects": [
+      {
+        "object_id": "body-visible-fragment",
+        "class_id": "player",
+        "bbox": [
+          472,
+          267,
+          489,
+          285
+        ]
+      }
+    ],
+    "associations": [],
+    "association_coverage": "partial",
+    "note": "选定 ROI 的下边界为 y=286（不含），桥后下身不补。人物文字可见片段在更低位置，完全不在本 ROI；没有把该帧整幅图当成无文字。白色圆背对象、树形对象和数字是本 ROI 的非人物上下文。"
+  },
+  "negative_roi_proposal": false,
+  "first_reviewer_absence_proposal_not_final_complete_classes": [],
+  "whole_roi_visual_review_required": true,
+  "reason_for_view_zh": "专门保留桥栏上方的小段可见头/帽、脸及上身，加入前景遮挡下的可见片段。",
+  "unknowns_zh": [
+    "隐藏身体、完整姿态、桥后人物文字和配对均 unknown。",
+    "帽沿被数字遮挡的边界只按可见像素拟定，需第二复核。",
+    "此视图不是完整身体重建，也不是整帧完整人物/文字参考。"
+  ],
+  "unknown_review_regions_not_training_objects": [],
+  "actually_viewed_adjacent_frames_for_explanation_only": [
+    {
+      "source_sequence": 1078,
+      "pts": 21560,
+      "time_base": "1/600",
+      "rgb_sha256": "d38a0226d56a14c6b920903a25e21264c5b4df1c16e514253d4749ff6fcf754c",
+      "file": "context-frames/source-001078.png",
+      "png_sha256": "951d5d8424afa9bc2ea24e29415074770da2be3726d7907a401c8f3fadfcdd86"
+    },
+    {
+      "source_sequence": 1082,
+      "pts": 21640,
+      "time_base": "1/600",
+      "rgb_sha256": "3742ab76edd07686f0afc371fa39faf3b58664f6d346170f789e52412590e5a8",
+      "file": "context-frames/source-001082.png",
+      "png_sha256": "0ffb65a802f9b01c375babb1872104d753416632cc2c73b2279be7238c4cdb85"
+    }
+  ],
+  "adjacent_hidden_pixels_added_to_anchor_boxes": false,
+  "identity_verified": false,
+  "ocr_performed": false,
+  "model_predictions_used": false
+}

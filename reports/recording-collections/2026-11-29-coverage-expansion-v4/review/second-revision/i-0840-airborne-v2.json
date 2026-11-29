@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "kind": "manual_recording_reference_draft_not_production_annotation",
+  "draft_version": 2,
+  "draft_id": "i-0840-airborne",
+  "created_at_utc": "2026-11-29T09:57:13.591465+00:00",
+  "reviewer": "actor_ui_review",
+  "status": "revised_original_pixel_review_pending_final_independent_view",
+  "is_final_ground_truth": false,
+  "is_production_annotation": false,
+  "dataset_eligible": false,
+  "source_session_binding_pending_second_review": true,
+  "coordinate_convention": "original RGB integer xyxy; right and bottom exclusive",
+  "source": {
+    "original_mp4_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+    "video_stream_index": 1,
+    "source_sequence": 840,
+    "pts": 16800,
+    "time_base": "1/600",
+    "source_timestamp_ms": 28000.0,
+    "rgb_sha256": "bae29a8cd8cc16efc758700f70264ce4a4c23153553afb022f73ef0da04b52fd",
+    "png_relative_to_v4_root": "frames/source-000840.png",
+    "png_sha256": "7bd04f91500c5600836a5fdeca5501cdb333d9731fc0a41bd24079622f7e6759",
+    "width": 910,
+    "height": 512
+  },
+  "region": [
+    410,
+    225,
+    505,
+    315
+  ],
+  "roi_width": 95,
+  "roi_height": 90,
+  "frame": {
+    "source_sequence": 840,
+    "frame_rgb_sha256": "bae29a8cd8cc16efc758700f70264ce4a4c23153553afb022f73ef0da04b52fd",
+    "split": "excluded",
+    "complete_classes": [],
+    "objects": [
+      {
+        "object_id": "body-visible",
+        "class_id": "player",
+        "bbox": [
+          432,
+          239,
+          455,
+          261
+        ]
+      },
+      {
+        "object_id": "caption-visible",
+        "class_id": "actor_caption",
+        "bbox": [
+          431,
+          263,
+          477,
+          287
+        ]
+      }
+    ],
+    "associations": [],
+    "association_coverage": "partial",
+    "note": "范围缩为 [410,225,505,315]，不含另一攀绳者 caption 的右端。body 和 caption 原框不变；不并入橙弧、大暗圆、绿光及更低的伴随对象文字牌。"
+  },
+  "negative_roi_proposal": false,
+  "first_reviewer_absence_proposal_not_final_complete_classes": [],
+  "whole_roi_visual_review_required": true,
+  "reason_for_view_zh": "绿/暗色可见核心呈横向悬空姿态，衣身和可见肢体与下方文字有间隔。",
+  "unknowns_zh": [
+    "姓名、所有权、持续身份和身体/文字确定配对仍 unknown。",
+    "首版仍保持 partial/excluded 原字节，不能把本次更窄 ROI 的判断回写给首版。"
+  ],
+  "unknown_review_regions_not_training_objects": [],
+  "actually_viewed_adjacent_frames_for_explanation_only": [
+    {
+      "source_sequence": 838,
+      "pts": 16760,
+      "time_base": "1/600",
+      "rgb_sha256": "833e4448359ea0d71f71ecdd6a4ae4ee9e1fa01b11972a1bbeb02bbd1b2c3456",
+      "file": "context-frames/source-000838.png",
+      "png_sha256": "237dd765d1c716b54792a295d8028da11af1f436dd1bbc602b0de2501064af33"
+    }
+  ],
+  "adjacent_hidden_pixels_added_to_anchor_boxes": false,
+  "identity_verified": false,
+  "ocr_performed": false,
+  "model_predictions_used": false,
+  "revision_of": {
+    "file_relative_to_manual_drafts": "first-draft/drafts/i-0840-airborne.json",
+    "sha256": "7b5667022cc361baf43737948807a88d727d12c0a9b50e9105b6aab4dc2c8f68"
+  },
+  "previous_unknowns_preserved_in_first_version": true,
+  "independent_source_session_binding_not_yet_created": true,
+  "revision_reason_zh": "独立重看原帧及左上上下文后确认：首版 ROI 左上带入左侧浅色攀绳者另一文字组的右端，不能原样宣称 actor_caption 完整。新 ROI 排除这段文字；整块新 ROI 已重新查看，只保留原 1 个可辨身体和 1 个人物文字组，以及两处非人形小型对象/其牌。原两个对象框保持。"
+}

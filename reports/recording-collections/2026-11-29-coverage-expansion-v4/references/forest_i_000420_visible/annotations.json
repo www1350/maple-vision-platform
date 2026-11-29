@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+  "session_id": "109d18cc6068d5955dce9ea8c516883dcc888daa209ad4e89e586dbebf893e31",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "98211f081542ce5a963260c3eab62834aa0502908e637f291821a9d62149f70d",
+  "region": [
+    440,
+    250,
+    554,
+    345
+  ],
+  "frames": [
+    {
+      "source_sequence": 420,
+      "frame_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible",
+          "class_id": "player",
+          "bbox": [
+            516,
+            284,
+            535,
+            313
+          ]
+        },
+        {
+          "object_id": "caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            500,
+            315,
+            551,
+            341
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "身体框仅覆盖可辨核心，不把左后方大暗圆外观并入；人物文字候选不包含左侧金色牌或白色伴随物牌。右侧另一小型组件不在选定 ROI 内。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+    }
+  ]
+}

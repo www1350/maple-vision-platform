@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+  "session_id": "3bfb594461645b7c7cbdc5895febff10b615aad0fc71b342f105d45ae7b0c4a8",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "9e34d103a2d6f125c63abbdd957557fd9ec8cbdea98b27fd4e4e9c36b890a9e3",
+  "region": [
+    285,
+    105,
+    430,
+    245
+  ],
+  "frames": [
+    {
+      "source_sequence": 960,
+      "frame_rgb_sha256": "c3a58b87fbfd3d447c9cb694045db9de6138eecb9262927b6452a4b3c138947f",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "upper-body-core",
+          "class_id": "player",
+          "bbox": [
+            296,
+            130,
+            325,
+            159
+          ]
+        },
+        {
+          "object_id": "upper-caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            291,
+            158,
+            336,
+            175
+          ]
+        },
+        {
+          "object_id": "lower-body-visible",
+          "class_id": "player",
+          "bbox": [
+            305,
+            187,
+            327,
+            215
+          ]
+        },
+        {
+          "object_id": "lower-caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            292,
+            216,
+            337,
+            232
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "上 body [296,130,325,159]、下 body [305,187,327,215] 包含头帽侧相连红色部分。仍不按绿色发光包络扩框；不补小地图遮掉的像素。ROI 和两个 caption 框保持首版。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+    }
+  ]
+}

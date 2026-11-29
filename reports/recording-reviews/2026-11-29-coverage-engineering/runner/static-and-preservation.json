@@ -1,0 +1,47 @@
+{
+  "kind": "coverage_runner_static_and_preservation",
+  "checks": [
+    {
+      "command": [
+        "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/ruff",
+        "check",
+        "scripts/verify_recording_coverage_case.py",
+        "tests/test_recording_coverage_case.py"
+      ],
+      "exit_code": 0,
+      "stdout": "All checks passed!\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/ruff",
+        "format",
+        "--check",
+        "scripts/verify_recording_coverage_case.py",
+        "tests/test_recording_coverage_case.py"
+      ],
+      "exit_code": 0,
+      "stdout": "2 files already formatted\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "closed_runner_hashes": {
+    "verify_recording_canvas_case.py": "2d7ad4132aa79e51a8de1fb80ee70f037605d115a7d1c06a2d1a36e25f80400f",
+    "verify_recording_collection_case.py": "cefe9286abd5debfdd209d5998be49e671daef0d7d023a65e08ef1e175c315f8"
+  },
+  "negative_native_proof_inventory_sha256": "049b1c6ca445bd779266a9288c542ec771e7ab57991d25996103807b0f4f6dd2",
+  "negative_native_proof_members_rehashed_unchanged": 286,
+  "native_training_rerun": false,
+  "real_v4_protocol_created": false,
+  "real_v4_candidate_output_created": false
+}

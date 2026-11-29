@@ -1,0 +1,48 @@
+{
+  "kind": "negative_native_ci_registration_after_local_acceptance",
+  "baseline_commit": "02be17fa1507d7cedaed0af35c82111dcf1a932b",
+  "workflow": ".github/workflows/ci.yml",
+  "workflow_before_sha256": "db5b623db84cd4513254426643674a75695d950108ba42a1df3299321b983f6a",
+  "workflow_after_sha256": "ef02bf4832ed286e20b0524facc8d6f69d79cc2f70b271674204b9719684762b",
+  "native_test_added_once_to_existing_explicit_list": true,
+  "other_workflow_bytes_unchanged": true,
+  "executed_test_and_source_snapshot_unchanged": true,
+  "local_native_test_rerun": false,
+  "ci_executed_by_this_task": false,
+  "separate_local_acceptance_sha256": "e8e6c3233d7588c359e9f476e4333fc1d7183b0f7346974cfc74014d8141a537",
+  "checks": [
+    {
+      "command": [
+        "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/ruff",
+        "check",
+        "tests/test_recording_canvas_negative_runtime.py",
+        "tests/test_recording_collection_input.py"
+      ],
+      "exit_code": 0,
+      "stdout": "All checks passed!\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/ruff",
+        "format",
+        "--check",
+        "tests/test_recording_canvas_negative_runtime.py",
+        "tests/test_recording_collection_input.py"
+      ],
+      "exit_code": 0,
+      "stdout": "2 files already formatted\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}

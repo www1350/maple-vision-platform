@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "kind": "manual_recording_reference_draft_not_production_annotation",
+  "draft_version": 1,
+  "draft_id": "i-0420-visible",
+  "created_at_utc": "2026-11-29T09:42:46.059110+00:00",
+  "reviewer": "actor_ui_review",
+  "status": "first_review_pending_independent_second_review",
+  "is_final_ground_truth": false,
+  "is_production_annotation": false,
+  "dataset_eligible": false,
+  "source_session_binding_pending_second_review": true,
+  "coordinate_convention": "original RGB integer xyxy; right and bottom exclusive",
+  "source": {
+    "original_mp4_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+    "video_stream_index": 1,
+    "source_sequence": 420,
+    "pts": 8400,
+    "time_base": "1/600",
+    "source_timestamp_ms": 14000.0,
+    "rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+    "png_relative_to_v4_root": "frames/source-000420.png",
+    "png_sha256": "3ebfc57fe2615ee5f503a66a3a409b92db874b09c565861a9326247f41a220e2",
+    "width": 910,
+    "height": 512
+  },
+  "region": [
+    440,
+    250,
+    554,
+    345
+  ],
+  "roi_width": 114,
+  "roi_height": 95,
+  "frame": {
+    "source_sequence": 420,
+    "frame_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+    "split": "excluded",
+    "complete_classes": [],
+    "objects": [
+      {
+        "object_id": "body-visible",
+        "class_id": "player",
+        "bbox": [
+          516,
+          284,
+          535,
+          313
+        ]
+      },
+      {
+        "object_id": "caption-visible",
+        "class_id": "actor_caption",
+        "bbox": [
+          500,
+          315,
+          551,
+          341
+        ]
+      }
+    ],
+    "associations": [],
+    "association_coverage": "partial",
+    "note": "身体框仅覆盖可辨核心，不把左后方大暗圆外观并入；人物文字候选不包含左侧金色牌或白色伴随物牌。右侧另一小型组件不在选定 ROI 内。"
+  },
+  "negative_roi_proposal": false,
+  "first_reviewer_absence_proposal_not_final_complete_classes": [],
+  "whole_roi_visual_review_required": true,
+  "reason_for_view_zh": "竖向可见头/帽、脸、衣身和肢体，下方三层文字较分离。保留左侧白色圆背及橙色伴随外观和其各自文字作为上下文。",
+  "unknowns_zh": [
+    "所有权、跨帧身份、姓名内容和身体/文字确定配对均 unknown。",
+    "帽沿和可见脚部外沿仍须第二复核逐像素确认；此处是首版整数框。"
+  ],
+  "unknown_review_regions_not_training_objects": [],
+  "actually_viewed_adjacent_frames_for_explanation_only": [
+    {
+      "source_sequence": 418,
+      "pts": 8360,
+      "time_base": "1/600",
+      "rgb_sha256": "d7998530fc73322059e28787ee1c47af1929aac7103272f755092f2d38fcf0b7",
+      "file": "context-frames/source-000418.png",
+      "png_sha256": "a3ed23c7353298bed6510149533e819acec4f3c0d7b863423d98f615fa175fc8"
+    }
+  ],
+  "adjacent_hidden_pixels_added_to_anchor_boxes": false,
+  "identity_verified": false,
+  "ocr_performed": false,
+  "model_predictions_used": false
+}

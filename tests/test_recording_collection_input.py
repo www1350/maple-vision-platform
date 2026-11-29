@@ -51,7 +51,7 @@ def _oracle(array, region):
     return np.asarray(image), (width, height, pad_x, pad_y)
 
 
-def _make_collection(tmp_path, *, regions=None, arrays=None, selected=None):
+def _make_collection(tmp_path, *, regions=None, arrays=None, selected=None, empty_samples=()):
     """Use two independently authored sources with deliberately repeated seq 0."""
     from maple_vision.recording_collection import create_recording_collection
 
@@ -115,8 +115,10 @@ def _make_collection(tmp_path, *, regions=None, arrays=None, selected=None):
                     "frame_rgb_sha256": item["rgb_sha256"],
                     "split": "excluded",
                     "complete_classes": CLASSES,
-                    "objects": boxes,
-                    "associations": [{"player_id": "p", "caption_id": "c"}],
+                    "objects": [] if (index, sequence) in empty_samples else boxes,
+                    "associations": []
+                    if (index, sequence) in empty_samples
+                    else [{"player_id": "p", "caption_id": "c"}],
                     "association_coverage": "complete",
                     "note": "Original reference remains excluded; assignment is separate",
                 }
@@ -170,7 +172,7 @@ def _make_collection(tmp_path, *, regions=None, arrays=None, selected=None):
             }
             sample_id = _sha(canonical_json(identity).encode())
             expected[sample_id] = _oracle(source_arrays[sequence], region)
-            objects[sample_id] = boxes
+            objects[sample_id] = [] if (index, sequence) in empty_samples else boxes
     assignment = {
         "schema_version": 1,
         "kind": "recording_collection_assignment",

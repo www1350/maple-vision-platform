@@ -1,0 +1,347 @@
+{
+  "schema_version": 1,
+  "kind": "completed_two_reviewer_roi_annotation_review",
+  "recorded_at_utc": "2026-11-29T09:58:38.794710+00:00",
+  "reviewers": [
+    "actor_ui_review",
+    "root"
+  ],
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "input_first_review_sha256": "bc0b6fd1a51d2e728471e3ac43b45d6a6fdd10158bb8c3be9685aceb2195dfd4",
+  "root_before_revision_notes_sha256": "a43ca77a9a9ebef388acb0e812c63d21f6073b7879e3ef882ba06150c777f5f1",
+  "two_revision_receipt_sha256": "13c906c3c67d2924f9f040703466f36aaee67aa42406e5a2770a7d3d3b18f4e5",
+  "approved_views": [
+    {
+      "draft_id": "i-0420-visible",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-0420-visible.json",
+      "approved_draft_sha256": "eb7df0f46c1fd33d10e83c1b9afaf29a42467e00e08782dc5182f881e7d9a576",
+      "source_sequence": 420,
+      "source_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+      "region": [
+        440,
+        250,
+        554,
+        345
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible",
+          "class_id": "player",
+          "bbox": [
+            516,
+            284,
+            535,
+            313
+          ]
+        },
+        {
+          "object_id": "caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            500,
+            315,
+            551,
+            341
+          ]
+        }
+      ],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    },
+    {
+      "draft_id": "i-0840-airborne",
+      "approved_draft_path": "manual-drafts/second-revision/drafts/i-0840-airborne-v2.json",
+      "approved_draft_sha256": "f188216d931829248804be9c97bee41fec3953e1098b9a4f12916d9b67be0307",
+      "source_sequence": 840,
+      "source_rgb_sha256": "bae29a8cd8cc16efc758700f70264ce4a4c23153553afb022f73ef0da04b52fd",
+      "region": [
+        410,
+        225,
+        505,
+        315
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible",
+          "class_id": "player",
+          "bbox": [
+            432,
+            239,
+            455,
+            261
+          ]
+        },
+        {
+          "object_id": "caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            431,
+            263,
+            477,
+            287
+          ]
+        }
+      ],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    },
+    {
+      "draft_id": "i-0960-platform",
+      "approved_draft_path": "manual-drafts/second-revision/drafts/i-0960-platform-v2.json",
+      "approved_draft_sha256": "c6aec1fbf945c4dd682a44210b723edc7f2c1c5a59b744007df0c206d0d91ac7",
+      "source_sequence": 960,
+      "source_rgb_sha256": "c3a58b87fbfd3d447c9cb694045db9de6138eecb9262927b6452a4b3c138947f",
+      "region": [
+        285,
+        105,
+        430,
+        245
+      ],
+      "objects": [
+        {
+          "object_id": "upper-body-core",
+          "class_id": "player",
+          "bbox": [
+            296,
+            130,
+            325,
+            159
+          ]
+        },
+        {
+          "object_id": "upper-caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            291,
+            158,
+            336,
+            175
+          ]
+        },
+        {
+          "object_id": "lower-body-visible",
+          "class_id": "player",
+          "bbox": [
+            305,
+            187,
+            327,
+            215
+          ]
+        },
+        {
+          "object_id": "lower-caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            292,
+            216,
+            337,
+            232
+          ]
+        }
+      ],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    },
+    {
+      "draft_id": "i-1080-bridge-visible-only",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-1080-bridge-visible-only.json",
+      "approved_draft_sha256": "f6bfcb26a0f902736130bfcfac08214b0c7dbcecce59bb551c3034106c484391",
+      "source_sequence": 1080,
+      "source_rgb_sha256": "e28b2c28cbcdaa2db2e5b04c94c34bb932ff40db1edabe6bf820e8f35b26f1fd",
+      "region": [
+        450,
+        248,
+        510,
+        286
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible-fragment",
+          "class_id": "player",
+          "bbox": [
+            472,
+            267,
+            489,
+            285
+          ]
+        }
+      ],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    },
+    {
+      "draft_id": "i-1980-vertical-visible-only",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-1980-vertical-visible-only.json",
+      "approved_draft_sha256": "048a17d97dedc56e472cb06d865866a6928c1ebaa35ed59079ac3d4282f8567a",
+      "source_sequence": 1980,
+      "source_rgb_sha256": "5bf81c964e089cd3be784f74e61d3a65af86ce73d0ae2915545878d3392303af",
+      "region": [
+        475,
+        230,
+        513,
+        273
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible",
+          "class_id": "player",
+          "bbox": [
+            491,
+            248,
+            509,
+            272
+          ]
+        }
+      ],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    },
+    {
+      "draft_id": "i-0420-negative-white",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-0420-negative-white.json",
+      "approved_draft_sha256": "a06f44d46666625e6aaf4b9a94d1335e09f2fd1fcac08fe1c65db643e212384d",
+      "source_sequence": 420,
+      "source_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+      "region": [
+        435,
+        258,
+        481,
+        308
+      ],
+      "objects": [],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    },
+    {
+      "draft_id": "i-1320-negative-orange",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-1320-negative-orange.json",
+      "approved_draft_sha256": "571d8091c4d7fb3ac61a87c67edce5a8ef5b23e0ddbf89012b420bb63f9c8ef4",
+      "source_sequence": 1320,
+      "source_rgb_sha256": "0a4f83a78b5b8eea28e112dff89ea6a82030d762bf2f0b15ad8624c373a412ee",
+      "region": [
+        190,
+        275,
+        240,
+        330
+      ],
+      "objects": [],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    },
+    {
+      "draft_id": "i-0660-negative-tree",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-0660-negative-tree.json",
+      "approved_draft_sha256": "0c52cb75dbe7f071d4b906af8d6d30a6d3c1d5b2203e1a3a884e1b5aefc6f2dc",
+      "source_sequence": 660,
+      "source_rgb_sha256": "169be15cfb892658af6477101443106387035e4576dd1f6fa74e53b9ebf638ff",
+      "region": [
+        535,
+        185,
+        625,
+        270
+      ],
+      "objects": [],
+      "approved_complete_classes_for_this_roi_only": [
+        "player",
+        "actor_caption"
+      ],
+      "approved_split": "train",
+      "associations": [],
+      "association_coverage": "partial",
+      "whole_roi_original_pixels_actually_reviewed_by_root": true
+    }
+  ],
+  "counts": {
+    "views": 8,
+    "physical_frames": 7,
+    "positive_roi_views": 5,
+    "negative_roi_views": 3,
+    "objects": {
+      "player": 6,
+      "actor_caption": 4
+    },
+    "complete_pair_frames": 0,
+    "partial_pair_frames": 8,
+    "asserted_pairs": 0
+  },
+  "revised_views_finally_seen": [
+    {
+      "path": "manual-drafts/second-revision/views/i-0840-airborne-v2-roi-original-8x.png",
+      "sha256": "5f347f807c65f4e6b4ef8128b06caff7bdfcb98bacd87330807ad8a31982785f"
+    },
+    {
+      "path": "manual-drafts/second-revision/views/i-0840-airborne-v2-DRAFT-overlay-8x.png",
+      "sha256": "cd9caa839d8c7cab110578f94762c7444b88ca26320a777c5d8d08534541e80d"
+    },
+    {
+      "path": "manual-drafts/second-revision/views/i-0840-airborne-v2-DRAFT-roi-context.png",
+      "sha256": "92c862e31faf0a0c0df3116f80b974686a3d37c38bfa047860e46e6c5f920842"
+    },
+    {
+      "path": "manual-drafts/second-revision/views/i-0960-platform-v2-roi-original-8x.png",
+      "sha256": "4246c22b825b69e0e16b770f4b44c39c85e46886215fa5c732e86323f24b0bd8"
+    },
+    {
+      "path": "manual-drafts/second-revision/views/i-0960-platform-v2-DRAFT-overlay-8x.png",
+      "sha256": "c51b9871c88ff41eb32d6a0d1dd427401f53065c8189d4a6863299bd14795a09"
+    },
+    {
+      "path": "manual-drafts/second-revision/views/i-0960-platform-v2-DRAFT-roi-context.png",
+      "sha256": "c074153115d0ce086175a90445e93091282de72025629bec4f3b9647205580eb"
+    }
+  ],
+  "approved_for_source_bound_production_annotations": true,
+  "source_session_bindings_must_still_match_original_rgb_pts_and_sha": true,
+  "production_annotations_created_by_this_review": false,
+  "deferred_1260_unchanged": true,
+  "limitations": [
+    "Completeness covers each explicit ROI only; no whole-frame or full-scene completeness.",
+    "All new associations remain unknown/partial; no OCR, ownership or continuous identity claim.",
+    "Visible body extent only; hidden pixels were not reconstructed. Manual boxes can have small pixel boundary uncertainty.",
+    "Two old partial references remain omitted; the unchanged source-II development validation stays excluded from all new training additions.",
+    "The recordings were already exposed during development; this is not an independent holdout."
+  ],
+  "model_predictions_used_for_annotations": false
+}

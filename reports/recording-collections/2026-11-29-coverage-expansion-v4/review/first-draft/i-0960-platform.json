@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "kind": "manual_recording_reference_draft_not_production_annotation",
+  "draft_version": 1,
+  "draft_id": "i-0960-platform",
+  "created_at_utc": "2026-11-29T09:42:46.059110+00:00",
+  "reviewer": "actor_ui_review",
+  "status": "first_review_pending_independent_second_review",
+  "is_final_ground_truth": false,
+  "is_production_annotation": false,
+  "dataset_eligible": false,
+  "source_session_binding_pending_second_review": true,
+  "coordinate_convention": "original RGB integer xyxy; right and bottom exclusive",
+  "source": {
+    "original_mp4_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+    "video_stream_index": 1,
+    "source_sequence": 960,
+    "pts": 19200,
+    "time_base": "1/600",
+    "source_timestamp_ms": 32000.0,
+    "rgb_sha256": "c3a58b87fbfd3d447c9cb694045db9de6138eecb9262927b6452a4b3c138947f",
+    "png_relative_to_v4_root": "frames/source-000960.png",
+    "png_sha256": "354e997008c845776135b9915e567ecfc9cab586f498c52c639bd5c82bcdaf4c",
+    "width": 910,
+    "height": 512
+  },
+  "region": [
+    285,
+    105,
+    430,
+    245
+  ],
+  "roi_width": 145,
+  "roi_height": 140,
+  "frame": {
+    "source_sequence": 960,
+    "frame_rgb_sha256": "c3a58b87fbfd3d447c9cb694045db9de6138eecb9262927b6452a4b3c138947f",
+    "split": "excluded",
+    "complete_classes": [],
+    "objects": [
+      {
+        "object_id": "upper-body-core",
+        "class_id": "player",
+        "bbox": [
+          301,
+          130,
+          325,
+          159
+        ]
+      },
+      {
+        "object_id": "upper-caption-visible",
+        "class_id": "actor_caption",
+        "bbox": [
+          291,
+          158,
+          336,
+          175
+        ]
+      },
+      {
+        "object_id": "lower-body-visible",
+        "class_id": "player",
+        "bbox": [
+          305,
+          187,
+          325,
+          215
+        ]
+      },
+      {
+        "object_id": "lower-caption-visible",
+        "class_id": "actor_caption",
+        "bbox": [
+          292,
+          216,
+          337,
+          232
+        ]
+      }
+    ],
+    "associations": [],
+    "association_coverage": "partial",
+    "note": "上层框不按绿色发光包络扩张。左侧红色附件语义未清，未凭它增加身体极值；小地图遮掉的像素不补。下层按当前帧实际可见帽、脸、衣身、手脚取框。"
+  },
+  "negative_roi_proposal": false,
+  "first_reviewer_absence_proposal_not_final_complete_classes": [],
+  "whole_roi_visual_review_required": true,
+  "reason_for_view_zh": "上层棕色帽部与可见躯干/下肢呈平台站姿，区别于旧正面攀绳视角；下层浅色绳上身体和文字仍可见。右侧白色圆背对象及其牌不属于两个人物文字组。",
+  "unknowns_zh": [
+    "上层左侧红色部分可能为附件/效果/身体相连组件，必须由第二复核解释，不能因本草案存在就声明 body 类完整。",
+    "上层 body/caption 有 1 像素高度交叠候选；绿光、脚缘、第一行文字的边界需要独立精审。",
+    "两处外观不自动证明两个持续身份；配对、姓名、所有权均 unknown。"
+  ],
+  "unknown_review_regions_not_training_objects": [
+    {
+      "region": [
+        296,
+        136,
+        305,
+        148
+      ],
+      "reason_zh": "左侧红色相连组件，未作为单独身体或扩大身体框的依据。"
+    }
+  ],
+  "actually_viewed_adjacent_frames_for_explanation_only": [
+    {
+      "source_sequence": 956,
+      "pts": 19120,
+      "time_base": "1/600",
+      "rgb_sha256": "dd0f05e6fb47d66ed9a29b73d07a07c3991aca5418f995565be9de6e6fb7e83f",
+      "file": "context-frames/source-000956.png",
+      "png_sha256": "e5d321398ecf7aa57023911d561264921bbe5e08783165c15af71c6ba14516c1"
+    },
+    {
+      "source_sequence": 964,
+      "pts": 19280,
+      "time_base": "1/600",
+      "rgb_sha256": "9af726355d0edd6918e78d2798391f3e03f9fdca4e6e265fc34c37cfc3be024c",
+      "file": "context-frames/source-000964.png",
+      "png_sha256": "d3bc76ea67efce2ece2a9e28bca8e2a2e6b29b080a918f1d5d80217bfaa79487"
+    }
+  ],
+  "adjacent_hidden_pixels_added_to_anchor_boxes": false,
+  "identity_verified": false,
+  "ocr_performed": false,
+  "model_predictions_used": false
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+  "session_id": "c7383add942641ac2762dbaf3444f6bc122bd1a50be7b426a552c991c01cbc03",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "bae0f3a4917321609778aeb9fafb1e1c581a2b9569caedd752c346779e0ce57e",
+  "region": [
+    475,
+    230,
+    513,
+    273
+  ],
+  "frames": [
+    {
+      "source_sequence": 1980,
+      "frame_rgb_sha256": "5bf81c964e089cd3be784f74e61d3a65af86ce73d0ae2915545878d3392303af",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible",
+          "class_id": "player",
+          "bbox": [
+            491,
+            248,
+            509,
+            272
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "只框当前帧可见帽/头、脸、衣身和肢体；不并入上方绿光、横向红光、右侧数字。ROI 下边界 y=273，不含下方两组易混文字或长条；因此本视图没有 caption 对象，不是断言全帧无 caption。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+    }
+  ]
+}

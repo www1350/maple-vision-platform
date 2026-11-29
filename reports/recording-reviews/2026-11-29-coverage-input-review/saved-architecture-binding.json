@@ -1,0 +1,37 @@
+{
+  "architecture_audit_sha256": "a6f3f8eed1fe2b8addec124a48f797231725dbaff56ce38c0bcc30fc555e4b17",
+  "auditor_script_sha256": "2c3c51c9c366f6a0d92c58d3f8f5b2ad6948c5766757434b739bb63530badc70",
+  "checks_passed": 2581,
+  "completed_at": "2026-11-29T10:17:48.455593+00:00",
+  "input_audit_sha256": "44279854ecfed382e196d8087ae7ed94bae34a1811203045a46e257f5a76f21a",
+  "kind": "independent_saved_zero_architecture_binding_review",
+  "limitations": [
+    "This reads existing zero-input architecture evidence; it does not repeat native execution.",
+    "Witness geometry and target binding establish representability only, not learned accuracy or positive assignment.",
+    "Saved anchor counts and mask digests are not reconstructed in this bounded binding review.",
+    "The source-group development validation is not an independent holdout."
+  ],
+  "maximum_native_corner_error_pixels": 2.4414062522737368e-05,
+  "model_constructors_in_this_review": 0,
+  "model_forwards_in_this_review": 0,
+  "passed": true,
+  "read_files_sha256": {
+    "architecture-audit.json": "a6f3f8eed1fe2b8addec124a48f797231725dbaff56ce38c0bcc30fc555e4b17",
+    "collection/assignment.json": "32f4bfde22035221f0f33ee4cea52260c51de930ed23d73b9922c25993e4a9a6",
+    "collection/manifest.json": "fe53cfa710bb51d7c363b89b422ad323a16ac90e45a16ae5469599fb5f871d4f",
+    "input-audit.json": "44279854ecfed382e196d8087ae7ed94bae34a1811203045a46e257f5a76f21a",
+    "project-inputs/manifest.json": "39fd6d6b794869fe2e4e42f4b832de5421214e177594db6d660b92697e78b773"
+  },
+  "saved_witnesses_independently_checked": 188,
+  "schema_version": 1,
+  "split_class_counts": {
+    "train/actor_caption": 25,
+    "train/player": 27,
+    "val/actor_caption": 22,
+    "val/player": 20
+  },
+  "targets_compared": 94,
+  "targets_with_saved_valid_geometry_witness": 94,
+  "training_steps_in_this_review": 0,
+  "views": 32
+}

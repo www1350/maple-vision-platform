@@ -1,0 +1,250 @@
+{
+  "kind": "root_independent_second_visual_review_before_revision",
+  "reviewer": "root",
+  "recorded_at_utc": "2026-11-29T09:52:46.962709+00:00",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "prior_independent_provisional_observations_sha256": "2c858b1875b4ebd4064ef8f9315e49a66355c795db47576fb004aeb3c9702d65",
+  "items": [
+    {
+      "draft_id": "i-0420-visible",
+      "original_region": [
+        440,
+        250,
+        554,
+        345
+      ],
+      "decision": "roi_semantics_and_existing_boxes_accepted_pending_source_session_binding",
+      "reason_zh": "已实际看完整ROI原像素及整帧位置；不补隐藏像素，不认定姓名/所有权/持续身份；association_coverage维持partial。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-0420-visible.json",
+          "sha256": "eb7df0f46c1fd33d10e83c1b9afaf29a42467e00e08782dc5182f881e7d9a576"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0420-visible-roi-original-8x.png",
+          "sha256": "bc7b4c8c95137074f60087b03f91f2e61d1cf4340396b58b5673b68a1bdfa8e7"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0420-visible-DRAFT-roi-context.png",
+          "sha256": "fab1db2809b1519435e022d9ac855c5ff9e504ece4ee054da5b9879fb38458bd"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0420-visible-DRAFT-overlay-8x.png",
+          "sha256": "999a994781fbc060a613135713156863acf5c21c8e4e0bc304efb3b6204caa56"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-0840-airborne",
+      "original_region": [
+        390,
+        210,
+        520,
+        335
+      ],
+      "decision": "original_roi_rejected_revised_roi_pending_first_reviewer",
+      "reason_zh": "原ROI左上包含另一攀绳人物caption右端，不能作为完整两类标签。新[410,225,505,315]已独立查看全ROI，保留原1body+1caption，排除该残片，等待首审者复核修订。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-0840-airborne.json",
+          "sha256": "7b5667022cc361baf43737948807a88d727d12c0a9b50e9105b6aab4dc2c8f68"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0840-airborne-roi-original-8x.png",
+          "sha256": "9c36dc14631017559cfcc135a1aaa86ffafce55b9ca3707d0c949865e304e7e9"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0840-airborne-DRAFT-roi-context.png",
+          "sha256": "4e132101c77be813b4c0e72ffca254d6d3f9b569b2b262270540ed30a75d059e"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0840-airborne-DRAFT-overlay-8x.png",
+          "sha256": "15022ca4abf0a28fbf3f934a18555fb072f52f672f473a43461ba1eb49ff5d4b"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-0960-platform",
+      "original_region": [
+        285,
+        105,
+        430,
+        245
+      ],
+      "decision": "body_boundaries_pending_second_revision",
+      "reason_zh": "上层左侧红色部分呈随头帽附着形态，下层右侧红色也超原框。建议上[296,130,325,159]、下[305,187,327,215]，尚待首审者对原像素及邻帧解释，不强行升为完整标签。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-0960-platform.json",
+          "sha256": "cb884e7b01c07d71922d4d8e9e118914498cddcf3978ba6d4d7bba565743a822"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0960-platform-roi-original-8x.png",
+          "sha256": "4246c22b825b69e0e16b770f4b44c39c85e46886215fa5c732e86323f24b0bd8"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0960-platform-DRAFT-roi-context.png",
+          "sha256": "e5f90f243c2f415a482277df7f0aaaffd919ba652cbe77fa3af83965e77277ec"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0960-platform-DRAFT-overlay-8x.png",
+          "sha256": "48bac36f1b5258ac9d569c3129df21e26623f687e97e7c10da04a23b471db166"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-1080-bridge-visible-only",
+      "original_region": [
+        450,
+        248,
+        510,
+        286
+      ],
+      "decision": "roi_semantics_and_existing_boxes_accepted_pending_source_session_binding",
+      "reason_zh": "已实际看完整ROI原像素及整帧位置；不补隐藏像素，不认定姓名/所有权/持续身份；association_coverage维持partial。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-1080-bridge-visible-only.json",
+          "sha256": "f6bfcb26a0f902736130bfcfac08214b0c7dbcecce59bb551c3034106c484391"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1080-bridge-visible-only-roi-original-8x.png",
+          "sha256": "9b9911b4c91e718c55037850c83d6635062c756475b0b3d09f0e9e79893576c4"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1080-bridge-visible-only-DRAFT-roi-context.png",
+          "sha256": "807f26b8508214ab84ddf023cb3841661a15b9a3ddbec07df02ccd3a8dd3bd4e"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1080-bridge-visible-only-DRAFT-overlay-8x.png",
+          "sha256": "5ff900a3331757b693d3d2485ca1423b310b8a715a181835275bab88e71a2c92"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-1980-vertical-visible-only",
+      "original_region": [
+        475,
+        230,
+        513,
+        273
+      ],
+      "decision": "roi_semantics_and_existing_boxes_accepted_pending_source_session_binding",
+      "reason_zh": "已实际看完整ROI原像素及整帧位置；不补隐藏像素，不认定姓名/所有权/持续身份；association_coverage维持partial。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-1980-vertical-visible-only.json",
+          "sha256": "048a17d97dedc56e472cb06d865866a6928c1ebaa35ed59079ac3d4282f8567a"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1980-vertical-visible-only-roi-original-8x.png",
+          "sha256": "cd54c992e734e469170c919f5b33c32cca84725f51d4f7df595a585180330910"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1980-vertical-visible-only-DRAFT-roi-context.png",
+          "sha256": "fd483c3a978cba3ab8dbfc6e40e79122824c8ab557c644a4cac466f3a54e0feb"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1980-vertical-visible-only-DRAFT-overlay-8x.png",
+          "sha256": "e1ab965bb53788fb2151215968097c1a03808ef3f58876decb0e8535b1c3138c"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-0420-negative-white",
+      "original_region": [
+        435,
+        258,
+        481,
+        308
+      ],
+      "decision": "roi_semantics_and_existing_boxes_accepted_pending_source_session_binding",
+      "reason_zh": "已实际看完整ROI无框像素及原帧上下文；该局部ROI未见可辨人物身体或人物文字；小型非人形对象/树形对象及其牌不属于两目标类。物种/名字/所有权不判断。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-0420-negative-white.json",
+          "sha256": "a06f44d46666625e6aaf4b9a94d1335e09f2fd1fcac08fe1c65db643e212384d"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0420-negative-white-roi-original-8x.png",
+          "sha256": "d2617cef2520d770bf13514e3d2e28c7c069dd0b2de67b7bc664ff30f87a452e"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0420-negative-white-DRAFT-roi-context.png",
+          "sha256": "728c71e830ed0bebe2234f7f7074309042179e3ada496265908a654651abc14b"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-0660-negative-tree",
+      "original_region": [
+        535,
+        185,
+        625,
+        270
+      ],
+      "decision": "roi_semantics_and_existing_boxes_accepted_pending_source_session_binding",
+      "reason_zh": "已实际看完整ROI无框像素及原帧上下文；该局部ROI未见可辨人物身体或人物文字；小型非人形对象/树形对象及其牌不属于两目标类。物种/名字/所有权不判断。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-0660-negative-tree.json",
+          "sha256": "0c52cb75dbe7f071d4b906af8d6d30a6d3c1d5b2203e1a3a884e1b5aefc6f2dc"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0660-negative-tree-roi-original-8x.png",
+          "sha256": "cb32fff596f6456bd148f523adc994230ba022c135faa7b0a5a9d64d6bb39bad"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-0660-negative-tree-DRAFT-roi-context.png",
+          "sha256": "36cacd44d41f724b937bacc9440e8f02edb5ed83c90990aec8715d632bb72854"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-1320-negative-orange",
+      "original_region": [
+        190,
+        275,
+        240,
+        330
+      ],
+      "decision": "roi_semantics_and_existing_boxes_accepted_pending_source_session_binding",
+      "reason_zh": "已实际看完整ROI无框像素及原帧上下文；该局部ROI未见可辨人物身体或人物文字；小型非人形对象/树形对象及其牌不属于两目标类。物种/名字/所有权不判断。",
+      "files_read_or_actually_viewed": [
+        {
+          "path": "manual-drafts/first-draft/drafts/i-1320-negative-orange.json",
+          "sha256": "571d8091c4d7fb3ac61a87c67edce5a8ef5b23e0ddbf89012b420bb63f9c8ef4"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1320-negative-orange-roi-original-8x.png",
+          "sha256": "bcbc3f83fcff9a87f1f119ded315eadd69ed1d7cc3aff0dafe07288d8ddebb2e"
+        },
+        {
+          "path": "manual-drafts/first-draft/views/i-1320-negative-orange-DRAFT-roi-context.png",
+          "sha256": "a16951ae68885580db14c410147b94e64b4fbb3615fda0b4e199fa817842786a"
+        }
+      ]
+    }
+  ],
+  "additional_original_pixel_views_actually_seen": [
+    {
+      "path": "root-review/second-review-views/840-proposed-tight-roi.png",
+      "sha256": "5f347f807c65f4e6b4ef8128b06caff7bdfcb98bacd87330807ad8a31982785f"
+    },
+    {
+      "path": "root-review/second-review-views/840-upper-left-caption-check.png",
+      "sha256": "3b3d59158eb47c8564be71da23db002f657a6ed4edd150b3592f3ed2dcd73e18"
+    },
+    {
+      "path": "root-review/second-review-views/960-lower-body-detail.png",
+      "sha256": "b6ae954054bca3985acf2fe4b26c44a99e81e7df414305975c0213dcc4ff22b2"
+    },
+    {
+      "path": "root-review/second-review-views/960-upper-body-detail.png",
+      "sha256": "8a6c0ba3d9454d1a1fab1a17f25135d1d82b7f4df0bb996c5c7bd01edad20e8f"
+    }
+  ],
+  "production_annotations_created": false,
+  "model_predictions_used": false,
+  "deferred_1260_unchanged": true
+}

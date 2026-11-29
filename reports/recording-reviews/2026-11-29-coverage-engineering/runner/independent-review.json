@@ -1,0 +1,129 @@
+{
+  "actual_v4_inputs_audited": false,
+  "actual_v4_protocol_created_or_frozen_by_reviewer": false,
+  "created_at_utc": "2026-11-29T10:04:42.439896+00:00",
+  "independent_test_execution": {
+    "counts": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 61
+    },
+    "exit_code": 0,
+    "junit_file": "contract-tests.xml",
+    "junit_sha256": "34e9d5923ea88b403c0774247c0089b80a8636949f75840cdb2c38a484592eaa",
+    "native_empty_roi_training_test_executed": false,
+    "pytest_reported_seconds": 2.58,
+    "real_model_loads_or_training_or_inference": 0,
+    "real_video_or_saved_candidate_scoring_calls": 0,
+    "repository_bytecode_and_pytest_cache_writes_disabled": true,
+    "selection": "only this pure contract module",
+    "temporary_fixtures_outside_repository": true,
+    "test_file": "tests/test_recording_coverage_case.py"
+  },
+  "kind": "independent_coverage_candidate_runner_review",
+  "limitations": [
+    "This is source/contract acceptance, not acceptance of the not-yet-notified real v4 collection, architecture run, protocol or model.",
+    "The 61 tests use labelled pure fixtures and mocks; they are not real-video training or recognition results and are separate from the native one-epoch background test.",
+    "Review evidence is hash-bound, not machine proof of human semantic review. Root actual final-ROI review remains the factual approval source; the runner never completes pending draft classes.",
+    "Both original videos are already exposed development sources; no independent holdout or model promotion is established."
+  ],
+  "remaining_concrete_blockers": [],
+  "repository_or_frozen_experiments_modified_by_reviewer": false,
+  "resolved_finding": {
+    "identified_by": "root review of real old collection",
+    "initial_problem": "Selected and complete metadata-reference inventories were incorrectly required equal, rejecting the two legitimate omitted references.",
+    "resolution": "Explicit SHA-bound omission retention and exact selected-plus-omitted inventory, with seven mutation refusal probes and alias/reserved-name probes.",
+    "status": "resolved in reviewed stable snapshot"
+  },
+  "review_passed": true,
+  "review_scope": "new v4 runner and pure contract tests; bounded reads of reused validation/training-counter helpers",
+  "reviewed_boundaries": [
+    {
+      "finding": "All 17 old selected references are compared field-for-field except collection-dependent projection hash; five II refs keep 10 views, 20 player/22 caption targets and seven complete/three partial pair frames with ten reference pairs. Original source hashes bind whole I/train and II/val.",
+      "lines": [
+        207,
+        319,
+        667
+      ],
+      "source": "scripts/verify_recording_coverage_case.py",
+      "subject": "old selected references and unchanged II validation"
+    },
+    {
+      "finding": "Frozen assignment and original metadata identify forest_i_000480 and forest_i_001200. Complete reference/specification, empty selection, omission reason, omitted-frame state and original annotation/source-manifest SHA must remain unchanged. Selected union these exact two entries equals full manifest; unknown omitted aliases are rejected.",
+      "lines": [
+        375,
+        435,
+        502
+      ],
+      "source": "scripts/verify_recording_coverage_case.py",
+      "subject": "exact two old omitted references"
+    },
+    {
+      "finding": "Only original source I/train can be added. Duplicate reference IDs, selected source-frame-ROI aliases and reserved legacy names fail. Production collection validation additionally checks shared source geometry/PTS/pixel identity and ROI aliases.",
+      "lines": [
+        207,
+        464
+      ],
+      "source": "scripts/verify_recording_coverage_case.py",
+      "subject": "new source-I reference aliases and counts"
+    },
+    {
+      "finding": "Counts are derived from selected original annotation frames, both complete classes required. Empty/body-only/caption-only/both categories and complete/partial pairing are retained. Per-reference saved denominators are checked; train diagnostic null metrics remain null and are not validation-gate successes.",
+      "lines": [
+        157,
+        910
+      ],
+      "source": "scripts/verify_recording_coverage_case.py",
+      "subject": "empty and body-only views"
+    },
+    {
+      "finding": "Budget is 200*ceil(actual_train_views/4), and saved microbatch/optimizer/EMA/AdamW counts plus three native input stages are checked using strict reused validation. Stage count is 2*selected_refs+3 and each track/benchmark stage covers the entire bound source window, not merely selected frames.",
+      "lines": [
+        207,
+        877,
+        935
+      ],
+      "source": "scripts/verify_recording_coverage_case.py",
+      "subject": "dynamic fixed-epoch training and full-window calls"
+    },
+    {
+      "finding": "Original manifest/candidate labels/actor labels/selection SHA and 85-frame source2220 window are retained. Anchor2231 and post-anchor48 visible/25 uncertain are explicit checks; frozen actor-label bytes preserve the full60 visible/25 uncertain denominator as well.",
+      "lines": [
+        566,
+        1122
+      ],
+      "source": "scripts/verify_recording_coverage_case.py",
+      "subject": "legacy full window and post-anchor denominator"
+    },
+    {
+      "finding": "Protocol binds current implementation, native/runtime identity, actual review files, architecture evidence, inputs and hashes. Register/check do not train. Explicit run requires protocol SHA and sole absent destination; failure persists the attempt and refusal to reuse output prevents automatic retry. Final input recheck and prepared/trained file hashes guard mutation.",
+      "lines": [
+        599,
+        667,
+        778,
+        828,
+        935,
+        1267
+      ],
+      "source": "scripts/verify_recording_coverage_case.py",
+      "subject": "registration and one attempt"
+    }
+  ],
+  "schema_version": 1,
+  "source_snapshot": {
+    "base_commit": "02be17fa1507d7cedaed0af35c82111dcf1a932b",
+    "base_tree": "c7e763928407c1412660a0ad9bcecb6d2624cf70",
+    "new_runner_and_contract_tests_uncommitted_at_review": true,
+    "repository_basename": "maple-coverage-data",
+    "runner_and_test_hashes_equal_author_stable_snapshot_and_unchanged_after_test": true,
+    "sha256": {
+      "scripts/verify_recording_canvas_case.py": "2d7ad4132aa79e51a8de1fb80ee70f037605d115a7d1c06a2d1a36e25f80400f",
+      "scripts/verify_recording_collection_case.py": "cefe9286abd5debfdd209d5998be49e671daef0d7d023a65e08ef1e175c315f8",
+      "scripts/verify_recording_coverage_case.py": "819741c0c142cd13da4208208a60ec7f3886d0c69a575a9c7640fd64866be314",
+      "src/maple_vision/recording_candidate_evaluation.py": "93a06825513697c2badeda124f5e2a804eb269cb9489382e45ab44c097a387ae",
+      "src/maple_vision/recording_collection.py": "2952754221e2737e36e9beefa355e48283410196164b9a205a3c4fb9e43cf203",
+      "tests/test_recording_coverage_case.py": "11c7f4d77736456a0e2d5bbe49af0dcfb16ef6a817a0b8e248ce780c623e9014"
+    }
+  }
+}
