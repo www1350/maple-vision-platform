@@ -1,3 +1,15 @@
 # Preserve the retrieved plan's UTF-8/LF byte identity on every checkout platform.
 MASTER_SPEC.md text eol=lf
 docs/source-plan/* text eol=lf
+
+# Recording protocols bind full source and evidence bytes. Preserve their
+# registered LF form even when core.autocrlf is enabled on Windows.
+src/maple_vision/*.py text eol=lf
+scripts/*.py text eol=lf
+reports/recording-collections/**/*.json text eol=lf
+reports/recording-collections/**/*.yaml text eol=lf
+reports/recording-reviews/**/*.json text eol=lf
+reports/recording-reviews/**/*.csv text eol=lf
+reports/recording-reviews/**/*.py text eol=lf
+reports/recording-reviews/**/*.md text eol=lf
+reports/recording-inputs/**/*.json text eol=lf

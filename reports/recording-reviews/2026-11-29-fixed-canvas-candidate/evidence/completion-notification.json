@@ -1,0 +1,11 @@
+{
+  "kind": "root_canvas_candidate_completion_notification",
+  "run_status": "completed",
+  "protocol_sha256": "6cf09476f4281c6090c807441361868531e3b8d067e29eda50a4affe5e70f725",
+  "frozen_commit": "b1a5bbe8ccc504756d7f3ac976460e86b3c0d259",
+  "summary_sha256": "7668d982d569966132627d432da593a72cce5fec847dec147e812e7d8cdef689",
+  "completed_at": "2026-11-29T09:04:35.982468+00:00",
+  "new_model_training_closed": true,
+  "execution_receipt_sha256": "e0c3e675fbfee7f247e7e6529a644f74552f3331269de5ea0679938c0cf25817",
+  "recorded_at_utc": "2026-11-29T09:05:52.871562+00:00"
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "frozen_canvas_candidate_process_completion",
+  "completed_at_utc": "2026-11-29T09:04:38.058748+00:00",
+  "exit_code": 0,
+  "launch_receipt_sha256": "39e741f73749e28c1e49c1a4bb1c5450c42ca75116ba94f9a77b31bffb594951",
+  "log_sha256": "ef1b52aecadb19ee930ecabda2aea67985c7c5b9d6304fc75733cb8d0ce8af9a",
+  "source_commit_unchanged": true,
+  "source_tree_unchanged": true,
+  "working_tree_clean": true,
+  "implementation_files_unchanged": true,
+  "protocol_unchanged": true,
+  "summary_sha256": "7668d982d569966132627d432da593a72cce5fec847dec147e812e7d8cdef689",
+  "failure_receipt_sha256": null,
+  "automatic_retry_permitted": false
+}

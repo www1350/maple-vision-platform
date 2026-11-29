@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "kind": "canvas_contract_engineering_public_summary",
+  "contract": "project_canvas320_v1",
+  "release_version": "0.11.0",
+  "private_receipt_sha256": "2a1c43970a4321ed108654688d96f57b567f625e046457e71c1e7be6844e8ba5",
+  "public_summary_is_raw_receipt": false,
+  "baseline_commit": "e548d1a73b58eb51b049e0ea253e9eeb54ef372d",
+  "epochs": 1,
+  "optimizer_steps": 1,
+  "sources": 2,
+  "native_started_at": "2026-11-29T08:03:48.421760+00:00",
+  "native_log_completed_at": "2026-11-29T08:04:02.760074+00:00",
+  "native_exit_code": 0,
+  "native_result": "1 passed, 2 upstream deprecation warnings, 13.25 seconds",
+  "native_training_invocations": 1,
+  "export_operations": 1,
+  "tracking_frames": 6,
+  "reinferred_frames": 6,
+  "actual_uint8_counts": {
+    "epoch_validation": 1,
+    "final_validation": 1,
+    "train": 2
+  },
+  "actual_network_counts": {
+    "epoch_validation": 1,
+    "final_validation": 1,
+    "train": 2
+  },
+  "actual_target_counts": {
+    "epoch_validation": 1,
+    "final_validation": 1,
+    "train": 2
+  },
+  "actual_onnx_calls": {
+    "export": 1,
+    "reinference": 6,
+    "tracking": 6
+  },
+  "training_target_measurement": "native_forward_batch_dictionary",
+  "validation_target_measurement": "native_metric_batch",
+  "rebinding_negative_cases": 9,
+  "new_tests_collected": 95,
+  "new_cli_routing_tests": 12,
+  "new_tests_execution_basis": "94 non-native tests individually passed across targeted runs plus 1 full opt-in native node; no second native run",
+  "production_repairs_needed": false,
+  "source_sha256": {
+    "src/maple_vision/cli.py": "1cd11b226826fcd160c9f6a86fe3f4f0ce50f77ddbaff3d6d9d2e208b1a3c6b8",
+    "src/maple_vision/onnx_detector.py": "266f48f071d01cc2106fe87b4e84c35e4592d5f279a1b84565f006a482cd5953",
+    "src/maple_vision/recording_canvas_detector.py": "ef47c233bed326fb2259bde93b20d30b54892331c0adc23509c199a834b3fb3c",
+    "src/maple_vision/recording_canvas_inputs.py": "196acc4d34867a0a118b64c189c762753555cb6def2832bf819088260e47b274",
+    "src/maple_vision/recording_canvas_model.py": "a05b7957a76cb6243133b0c46d244194c947b631e45da4ff2b875b5c1fd554c8",
+    "src/maple_vision/recording_canvas_runtime.py": "c0a4d52f1f731efe699495da32e749b45fbf482849eaf9e5b9e6d397831ce311",
+    "src/maple_vision/recording_input_contract.py": "8dfcdf6d0afa12119a4db1c6628a75242007a2eb670c4fc4da257577716a0943",
+    "src/maple_vision/recording_input_runtime.py": "61d0c5670cb40c7cc69dd5c02567a5553dd09ac8908cd4bd8c39096a207b1f64",
+    "src/maple_vision/recording_source_canvas.py": "be23449e691dca69c7752cc745f1d1b6cbf0ce22b57228fcb1f3008b4d5cd0bd",
+    "src/maple_vision/recording_training.py": "caedfd7d4a233e2ed42aea9b7d42f019bd88b654c597907540eec197be94f57d",
+    "tests/test_recording_canvas_detector.py": "6dbc66520d1f3610414f3fa645670fff1d31f31ec194ed78614665e034a71622",
+    "tests/test_recording_canvas_inputs.py": "97b6e2d195a692e66fd1e3db80919aec06e44b6548d357a8582209c4ce4db684",
+    "tests/test_recording_canvas_runtime.py": "3d29d1e38651d20706a196db77cc39465f6d8491097846c3a22eed1426d40ea3",
+    "tests/test_recording_collection_input.py": "6cb5fcfea6eeadc66d3f667048c1c42656d8f33ef67fa3f5d18bcc4fed11355f",
+    "tests/test_recording_source_canvas.py": "ab835a3c1741272504467146b7fc7af842a6e810315e752371e333b773d7c308"
+  },
+  "test_files_sha256": {
+    "test_recording_canvas_cli.py": "1cc489aff3b3ef359cb8a16027589c26b53a67011c78e22ee82daeba240c8c1e",
+    "test_recording_canvas_detector.py": "6dbc66520d1f3610414f3fa645670fff1d31f31ec194ed78614665e034a71622",
+    "test_recording_canvas_inputs.py": "97b6e2d195a692e66fd1e3db80919aec06e44b6548d357a8582209c4ce4db684",
+    "test_recording_canvas_runtime.py": "3d29d1e38651d20706a196db77cc39465f6d8491097846c3a22eed1426d40ea3",
+    "test_recording_source_canvas.py": "ab835a3c1741272504467146b7fc7af842a6e810315e752371e333b773d7c308"
+  },
+  "source_unchanged_since_native_start": {
+    "src/maple_vision/cli.py": true,
+    "src/maple_vision/onnx_detector.py": true,
+    "src/maple_vision/recording_canvas_detector.py": true,
+    "src/maple_vision/recording_canvas_inputs.py": true,
+    "src/maple_vision/recording_canvas_model.py": true,
+    "src/maple_vision/recording_canvas_runtime.py": true,
+    "src/maple_vision/recording_input_contract.py": true,
+    "src/maple_vision/recording_input_runtime.py": true,
+    "src/maple_vision/recording_source_canvas.py": true,
+    "src/maple_vision/recording_training.py": true,
+    "tests/test_recording_canvas_detector.py": true,
+    "tests/test_recording_canvas_inputs.py": true,
+    "tests/test_recording_canvas_runtime.py": true,
+    "tests/test_recording_collection_input.py": true,
+    "tests/test_recording_source_canvas.py": true
+  },
+  "test_harness_adjustments": [
+    {
+      "correction": "new test exception expectation only; corrected node passed",
+      "error": "create-only expected ValueError but correct existing contract raises FileExistsError",
+      "run_result": "53 passed, 1 failed"
+    },
+    {
+      "correction": "new test checks malformed-row filtering together with preserved valid row; passed",
+      "error": "two new test rows assumed NaN/Inf raises; unchanged decoder discards malformed rows",
+      "run_result": "28 passed, 2 failed, 1 skipped"
+    },
+    {
+      "correction": "patched actual class __init__ methods, preserving class identity; all 12 CLI routes passed; production unchanged",
+      "error": "new CLI test targeted OnnxDetector as a CLI module attribute, but CLI imports it locally",
+      "run_result": "CLI 5 passed, 7 failed before execution"
+    }
+  ],
+  "real_recordings_used": false,
+  "real_recording_model_calls": 0,
+  "real_recording_training_or_scoring": false,
+  "old_results_or_private_delivery_modified": false,
+  "quality_improvement_claimed": false,
+  "shared_environment_install_modified": false,
+  "source_snapshot_note": "Native execution used exact uncommitted source bytes recorded below on the e548 baseline. The release-version metadata and research runner were added afterwards; the 15 captured source files still match.",
+  "evidence_files": {
+    "attempt-start.json": {
+      "bytes": 3068,
+      "sha256": "580f52226ee28dfb634475af065a31b78a24480d9d3d80cad0ad0da98ebe65e2"
+    },
+    "pytest.log": {
+      "bytes": 1848,
+      "sha256": "a8fee3f683a5a6bc5b47154778f11a4574c07ec6483efd8d6b5b62c8466b110d"
+    },
+    "pytest/test_native_canvas_train_and_b0/canvas-model/model.onnx": {
+      "bytes": 1089735,
+      "sha256": "cfe3e63b5ed616cb376c41d5ab62e5f9c30e0eee54a58834c07f5b56fffe7a32"
+    },
+    "pytest/test_native_canvas_train_and_b0/canvas-model/recording-model.json": {
+      "bytes": 2132,
+      "sha256": "9fcf648c7e0660174e7a7349bb1a67ff4dedf7203a0db05e23b06ccd5ff90659"
+    },
+    "pytest/test_native_canvas_train_and_b0/native-observations.json": {
+      "bytes": 1943,
+      "sha256": "d251772cc9a3a81dcf2e8cf5df5a8e4468d308a3819b02f404fbf722a5b53b99"
+    },
+    "pytest/test_native_canvas_train_and_b0/native-training-witness.json": {
+      "bytes": 521,
+      "sha256": "1b2809d05b293818ed764df8d8938a39cc983cffc76260bc410ff4337e396a49"
+    },
+    "pytest/test_native_canvas_train_and_b0/post-training-witness.json": {
+      "bytes": 22540,
+      "sha256": "44f0054700dc1746fc6fd6a02b005dbbb18068f1d5ab4318a5c27e7d4b2f1de6"
+    },
+    "pytest/test_native_canvas_train_and_b0/training/training.json": {
+      "bytes": 26745,
+      "sha256": "16a93afa6be81d10807ec6dc6f1794fdb248156a036cf6417fac503c0e9e5ba4"
+    }
+  },
+  "final_head_ci": "recorded_in_corresponding_pull_request",
+  "independent_holdout": false,
+  "real_client_execution": false
+}

@@ -2,7 +2,9 @@
 
 `model train-recording` 新增显式选项 `--input-contract project_pil_v1`，用于让训练、每轮验证和最终 best checkpoint 验证使用与平台 ONNX 入口一致的 RGB 图像和 float32 数值。默认 `native` 保留既有训练路径。该选项仅作用于真实录像数据训练入口，不更改合成训练入口或既有模型 manifest。
 
-后续多来源入口 `model train-recording-collection` 固定使用同一像素合同，另以 `recording_collection_project_inputs` 记录每个来源、ROI 和独立 assignment。原本 excluded 的完整参考只有经过明确分配才进入集合；原始 split 保留。[集合与用途合同](RECORDING_COLLECTIONS.md)
+后续多来源入口 `model train-recording-collection` 默认使用同一像素合同，另以 `recording_collection_project_inputs` 记录每个来源、ROI 和独立 assignment。原本 excluded 的完整参考只有经过明确分配才进入集合；原始 split 保留。[集合与用途合同](RECORDING_COLLECTIONS.md)
+
+集合入口另外支持显式 [`project_canvas320_v1`](RECORDING_CANVAS_CONTRACT.md)：原 ROI 按 1:1 放入 320 画布，再一次 resize 到 512。它使用独立的材料化、原生输入见证和模型 envelope，默认仍是本文的 `project_pil_v1`。旧派生格式及其参与哈希的源码未改，新的工程合同也不追改旧实验结果。
 
 这项工程来自 [PR #93 的固定诊断](../reports/recording-reviews/2026-11-29-candidate-fit/README.md)：185×235 的原 ROI 在平台入口中缩放到 403×512，原训练库 loader 缩放到 404×512，验证还使用了不同的矩形补边。在原六张图上，训练图输出明显受输入路径影响；验证图在所有已登记路径下仍漏检。输入一致性消除的是一个已知差异，不能独立证明真实检测精度达标。
 
