@@ -60,6 +60,13 @@ jobs:
         run: python -m ruff check .
       - name: Types
         run: python -m mypy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Saved-result JavaScript syntax and playback races
+        run: |
+          node --check src/maple_vision/resources/workbench/app.js
+          node scripts/verify_recording_result_playback.mjs
       - name: Native Windows desktop acceptance in isolated processes
         if: runner.os == 'Windows'
         shell: pwsh

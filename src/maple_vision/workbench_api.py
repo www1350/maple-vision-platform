@@ -27,6 +27,7 @@ from .recording_evaluation import (
     _verify_event_report,
     _verify_recording_window_report,
 )
+from .recording_result_viewer import RecordingResults
 from .recording_tracking import _source_identity, build_recording_actor_selection
 from .recordings import _load_frame, _validated_manifest
 from .sim_types import SimAction
@@ -44,6 +45,10 @@ MAX_WORKBENCH_COVERAGE_REPORTS = 64
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class RecordingResultReloadInput(StrictModel):
+    """The only readable directory comes from the server's fixed workspace."""
 
 
 class SceneInput(StrictModel):
@@ -427,6 +432,7 @@ def create_app(
         manager = Workbench(root, examples)
         app.state.manager = manager
         app.state.recordings = _recording_catalog(recordings, recording_events)
+        app.state.recording_results = RecordingResults(Path(root) / "recording-results")
         app.state.recording_coverages = _recording_coverages(
             app.state.recordings, recording_coverages
         )
@@ -450,6 +456,10 @@ def create_app(
 
     def manager() -> Workbench:
         service: Workbench = api.state.manager
+        return service
+
+    def recording_results() -> RecordingResults:
+        service: RecordingResults = api.state.recording_results
         return service
 
     def recording(identity: str) -> dict[str, Any]:
@@ -581,6 +591,36 @@ def create_app(
                 ),
             )
         ]
+
+    @api.get("/api/recording-results")
+    def saved_recording_results() -> dict[str, Any]:
+        return recording_results().catalog()
+
+    @api.post("/api/recording-results/reload")
+    def reload_recording_results(config: RecordingResultReloadInput) -> dict[str, Any]:
+        return recording_results().reload()
+
+    @api.get("/api/recording-results/{identity}")
+    def saved_recording_result(identity: RecordingIdentifier) -> dict[str, Any]:
+        return recording_results().detail(identity)
+
+    @api.get("/api/recording-results/{identity}/frames/{sequence}")
+    def saved_recording_result_frame(
+        identity: RecordingIdentifier,
+        sequence: Annotated[int, Field(ge=0, le=4999)],
+    ) -> dict[str, Any]:
+        return recording_results().frame(identity, sequence)
+
+    @api.get("/api/recording-results/{identity}/frames/{sequence}/image")
+    def saved_recording_result_image(
+        identity: RecordingIdentifier,
+        sequence: Annotated[int, Field(ge=0, le=4999)],
+    ) -> Response:
+        return Response(recording_results().image(identity, sequence), media_type="image/png")
+
+    @api.get("/api/recording-results/{identity}/preview")
+    def saved_recording_result_preview(identity: RecordingIdentifier) -> Response:
+        return Response(recording_results().preview(identity), media_type="image/gif")
 
     @api.get("/api/recording-coverages")
     def recording_coverage_reports() -> list[dict[str, Any]]:

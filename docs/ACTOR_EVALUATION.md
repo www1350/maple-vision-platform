@@ -18,7 +18,7 @@ python -m maple_vision recording benchmark-actor artifacts/window-1200 artifacts
 
 生成标签模板后，需要填写 `domain`、`reviewer`、`subject` 及实际审核帧的 `review`，再运行最后的评分命令。`domain` 为 `authored_fixture` 或 `game_recording`。推理与复验使用同一模型及 manifest；省略模型只使用项目颜色基线，适合工程用例，不代表已有国服检测模型。可在跟踪时另外加 `--movement`，身份评分的结果不依赖运动状态。
 
-工作台目前提供图形选人和导出；录像跟踪及身份评测仍由上述 CLI 执行。页面没有启动真实录像推理的按钮，也没有把现有合成模型变成真实域模型。
+工作台提供图形选人和导出，也能在正常安装入口的「真实录像复核 → 已有分析结果」查看已经生成的原图/轨迹叠加、目标失效、独立身份评分和逐帧漏检。把完整结果包放入页面显示的 `recording-results` 目录并重新读取即可，具体清单见 [已有结果查看器](RECORDING_RESULT_VIEWER.md)。录像跟踪与身份评测的生成仍由上述 CLI 执行；查看器不重新运行模型或评分，保存报告里的原重推理记录与本次文件绑定检查分开显示。
 
 ## 逐帧标签
 
