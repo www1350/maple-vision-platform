@@ -1,0 +1,187 @@
+{
+  "boundaries": {
+    "actual_task_aligned_positive_assignment": false,
+    "actual_training_stage_verification": false,
+    "independent_holdout": false,
+    "model_quality_or_identity_acceptance": false,
+    "new_semantic_annotation_review": false,
+    "onnx_or_nms_verification": false,
+    "partial_association_counted_as_complete": false,
+    "quality_improvement_claimed": false,
+    "scope_note": "Geometric eligibility and four-side support do not establish learned accuracy. I/II remain previously exposed development sources. Saved zero-forward events are source-bound observations from the prior audit, not new executions in this independent review."
+  },
+  "created_at": "2026-11-29T08:39:37.719930+00:00",
+  "execution_receipt_gap": {
+    "blocking": false,
+    "explanation": "The outer execution wrapper queried the wrong manifest filename and did not preserve a valid before/after manifest SHA. The primary architecture report, the bound script's complete before/after validation and this independent input audit bind the actual manifest instead. No historical hash was fabricated and the model audit was not rerun.",
+    "historical_receipt_modified": false,
+    "original_outer_after_canonical_manifest": "field_absent",
+    "original_outer_before_canonical_manifest": null
+  },
+  "frozen_on_creation": true,
+  "input_audit": {
+    "association_view_counts": {
+      "train": {
+        "complete": 14
+      },
+      "val": {
+        "complete": 7,
+        "partial": 3
+      }
+    },
+    "checks_passed": 6802,
+    "class_counts": {
+      "train": {
+        "actor_caption": 21,
+        "player": 21
+      },
+      "val": {
+        "actor_caption": 22,
+        "player": 20
+      }
+    },
+    "direct_original_mp4_files_hashed": 2,
+    "direct_video_prefix_frames_decoded": 4112,
+    "direct_video_selected_rgb_and_pts_equal": 24,
+    "historical_selected_splits": {
+      "excluded": 18,
+      "train": 5,
+      "val": 1
+    },
+    "independent_oracle": "Pillow, original integer annotations, Fraction; direct PyAV source decoding; no production helper",
+    "known_pair_counts_by_coverage": {
+      "train": {
+        "complete": 21
+      },
+      "val": {
+        "complete": 10,
+        "partial": 8
+      }
+    },
+    "maximum_observed_absolute_errors": {
+      "canonical_bbox": 5.684341886080802e-14,
+      "inverse_source_bbox": 2.842170943040401e-14,
+      "label_values": 1.1102230246251565e-16,
+      "normalized_xywh": 1.1102230246251565e-16
+    },
+    "object_rows": 84,
+    "omitted_rows_unchanged": 53,
+    "passed": true,
+    "png_exact_file_bytes_equal": 24,
+    "png_exact_pixels_equal": 24,
+    "references_preserved": 19,
+    "selected_references": 17,
+    "split_views": {
+      "train": 14,
+      "val": 10
+    },
+    "views": 24
+  },
+  "kind": "independent_canvas_input_and_saved_architecture_review",
+  "local_evidence_sha256": {
+    "README.zh-CN.md": "8d44011d9ef000a782a32d99405dab9c2e19f6dc1c4e7b5c7d1c9bddffb4acbf",
+    "architecture-review.json": "97bdc7cf57c5cf4efab110b2e6e3d389c75c251cd15dbb1c8ce6c629965dfc75",
+    "architecture-review.log": "d711833edef12b1da3ba872d0596f37c16cbc4ec7aeaaed6418abe0b633f1f4c",
+    "audit_inputs.py": "585d8b5f0fd23c62031eaf9b2b4c416bf103c2c6decc1e395e14db48b3ee9046",
+    "audit_saved_architecture.py": "8a9158a70d3116e2bf3a09519f1a2f1dbbe8e776622ccec0f03e3d7a8fc2ddf2",
+    "finalize_review.py": "b372165148083627ddad42f6dc009a2b1c6b60b9f0c7d031c4434e7d222d02e6",
+    "input-audit.json": "36bee76ce364938daf94d92627bd513bc6feeebdb4c33058f6a265ce4250ff8f",
+    "input-audit.log": "9ed2284f290fdd2a5ab3763061b9ea15ffcdd2ba55a5d4d204d54e049c9dd9a8"
+  },
+  "passed": true,
+  "provenance": {
+    "architecture_execution_receipt_sha256": "25ab47130b8894836792f61c0e5b4581eed0dbf93d9306e1fe47b24e65d85aae",
+    "architecture_log_sha256": "3a9ab2dd4d4016daf9834a35ecc3ab1ac857c7b986221aa5ca40c70b080d5b2f",
+    "architecture_report_sha256": "0c14f736011d13f956a97664e46a47fa130a1d4d7109a2c2e06eb2478a1b01ed",
+    "assignment_sha256": "be29ffd9ab08ce111f002fcbe981085f946d4d4ec24df147aab1099ad7d2ed11",
+    "canonical_input_manifest_sha256": "bddc3478217db07c7893edb195e316d0bc2ce1f39f7f0ef09b6fc5edae8e5e3f",
+    "canonical_input_receipt_sha256": "55e1435a3ba3cab6df14d9d00fd5bde944122df43a7703bd6af3d41b54e49d40",
+    "input_audit_sha256": "36bee76ce364938daf94d92627bd513bc6feeebdb4c33058f6a265ce4250ff8f",
+    "materialization_proof_sha256": "5b735a2cd1c8d0567e230d083ba92c494e14656025deede6e85d41cdfde8c086",
+    "model_config_sha256": "2b8c45852f44104669ad0ccc8a163f64a6787b787f51f30d960bee2710759819",
+    "original_protocol_sha256": "fcf5ffa9388442972861a40ca459ecceb62db744a04d012f5fac494762469056",
+    "saved_architecture_review_sha256": "97bdc7cf57c5cf4efab110b2e6e3d389c75c251cd15dbb1c8ce6c629965dfc75",
+    "source_collection_manifest_sha256": "6979015820a29041dcdd14d30485429967adb3753721ba0b27e44c90eceb17d0"
+  },
+  "saved_architecture_review": {
+    "by_split_and_class": {
+      "train/actor_caption": {
+        "all_have_training_unclipped_anchor": true,
+        "maximum_unclipped_anchors": 186,
+        "minimum_unclipped_anchors": 73,
+        "objects": 21,
+        "with_candidate_anchor": 21,
+        "with_training_unclipped_anchor": 21
+      },
+      "train/player": {
+        "all_have_training_unclipped_anchor": true,
+        "maximum_unclipped_anchors": 179,
+        "minimum_unclipped_anchors": 69,
+        "objects": 21,
+        "with_candidate_anchor": 21,
+        "with_training_unclipped_anchor": 21
+      },
+      "val/actor_caption": {
+        "all_have_training_unclipped_anchor": true,
+        "maximum_unclipped_anchors": 186,
+        "minimum_unclipped_anchors": 90,
+        "objects": 22,
+        "with_candidate_anchor": 22,
+        "with_training_unclipped_anchor": 22
+      },
+      "val/player": {
+        "all_have_training_unclipped_anchor": true,
+        "maximum_unclipped_anchors": 147,
+        "minimum_unclipped_anchors": 16,
+        "objects": 20,
+        "with_candidate_anchor": 20,
+        "with_training_unclipped_anchor": 20
+      }
+    },
+    "candidate_masks_and_unclamped_distance_hashes_exact_match": true,
+    "checks_passed": 1961,
+    "grid_anchor_count": 20480,
+    "independent_oracle": "NumPy scalar float32 target arithmetic and enumerated row/column grids from input-audit original-annotation targets; no native or production geometry calls",
+    "maximum_native_vs_canonical_corner_difference_pixels": 2.4414062522737368e-05,
+    "native_source_files_verified_without_import": 9,
+    "objects": 84,
+    "overall": {
+      "all_have_training_unclipped_anchor": true,
+      "maximum_unclipped_anchors": 186,
+      "minimum_unclipped_anchors": 16,
+      "objects": 84,
+      "with_candidate_anchor": 84,
+      "with_training_unclipped_anchor": 84
+    },
+    "passed": true,
+    "project_implementation_files_verified": 7,
+    "saved_observations": {
+      "model_constructors": 1,
+      "native_bbox2dist_calls": 168,
+      "native_candidate_geometry_calls": 84,
+      "native_formatting_calls": 24,
+      "native_loss_preprocess_calls": 24,
+      "real_image_model_forwards": 0,
+      "training_attempts": 0,
+      "zero_tensor_forwards": 2
+    },
+    "target_float32_pipeline_exact_match": true,
+    "views": 24
+  },
+  "schema_version": 1,
+  "scope": "independent_actual_input_pixels_labels_source_identity_and_saved_zero_tensor_architecture",
+  "self_hash_policy": "This receipt does not contain its own hash; its exact SHA is reported externally and can be bound by the subsequent protocol. All later review work must use a new file.",
+  "this_review_execution": {
+    "all_existing_inputs_unchanged": true,
+    "existing_experiment_files_modified": false,
+    "export_calls": 0,
+    "forbidden_import_attempts": [],
+    "native_model_constructors": 0,
+    "native_model_forwards": 0,
+    "optimizer_steps": 0,
+    "project_helper_calls": 0,
+    "scoring_calls": 0,
+    "source_files_modified": false,
+    "training_attempts": 0
+  }
+}

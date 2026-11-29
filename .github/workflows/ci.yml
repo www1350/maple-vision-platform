@@ -164,7 +164,7 @@ jobs:
         run: python -c "from pathlib import Path; Path('artifacts').mkdir(exist_ok=True)"
       - name: Train, export, infer, decode local video, and run local OCR
         run: >-
-          python -m pytest tests/test_training.py tests/test_terrain_audit.py tests/test_recordings.py tests/test_ocr.py tests/test_recording_dataset.py tests/test_recording_input_contract.py tests/test_recording_input_runtime.py tests/test_recording_collection.py tests/test_recording_collection_input.py tests/test_recording_reference_projection.py tests/test_recording_collection_cli.py tests/test_recording_collection_case.py -q
+          python -m pytest tests/test_training.py tests/test_terrain_audit.py tests/test_recordings.py tests/test_ocr.py tests/test_recording_dataset.py tests/test_recording_input_contract.py tests/test_recording_input_runtime.py tests/test_recording_collection.py tests/test_recording_collection_input.py tests/test_recording_reference_projection.py tests/test_recording_collection_cli.py tests/test_recording_collection_case.py tests/test_recording_canvas_runtime.py -q
           --basetemp=artifacts/training-smoke
           --junitxml=artifacts/pytest-training.xml
       - name: Training smoke evidence

@@ -105,7 +105,7 @@ maple-vision model train-recording-collection research/collection \
 这是入口示例；真实候选的配置、数据分组、预算和指标应先登记，每个输出目录对应一次新尝试。
 不使用此命令覆盖、续训或重跑已关闭实验。
 
-集合训练固定采用 [project_pil_v1](RECORDING_INPUT_CONTRACT.md)。源集合先完整复制并再次
+集合训练默认采用 [project_pil_v1](RECORDING_INPUT_CONTRACT.md)。源集合先完整复制并再次
 校验到私有 `input_snapshot`，派生的 `project_inputs` 与它并列。
 `recording_collection_project_inputs` 明确绑定 collection manifest、assignment、references、
 source groups，以及每个样本完整的 source/reference/session/ROI/sample ID。
@@ -119,6 +119,11 @@ source groups，以及每个样本完整的 source/reference/session/ROI/sample 
 计数、固定 epoch 预算、最终 checkpoint 哈希、成功或失败记录。失败时保留私有快照和已经
 产生的产物。成功前再次检查输入、配置、规范像素、完整观察回执及最终验证。
 旧 `train-recording` 的 native 默认值及原 schema 保持兼容。
+
+需要固定原图像素尺度时，显式选择 `--input-contract project_canvas320_v1 --image-size 512`。
+该新路线仅接受宽高均不超过 320 的审核 ROI，使用独立 manifest、三个实际原生输入阶段
+见证和严格模型合同；旧默认及历史实验保持原样。完整 API、导出、源绑定跟踪和边界见
+[固定原图画布合同](RECORDING_CANVAS_CONTRACT.md)。
 
 ## 5. 明确投影后再评分
 

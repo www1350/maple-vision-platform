@@ -1,0 +1,88 @@
+{
+  "architecture_instances_created": 0,
+  "baseline_commit": "e548d1a73b58eb51b049e0ea253e9eeb54ef372d",
+  "checks_only_simulate_17_references_24_views_895_calls": true,
+  "completed_at": "2026-11-29T08:21:14.346268+00:00",
+  "diff_check": "passed",
+  "evidence_files": {
+    "README.zh-CN.md": {
+      "bytes": 4264,
+      "sha256": "fe50f961f66bd815a8232c7190b6f2dbf2f3d8597b56d50aeb4e2b343c23aeca"
+    },
+    "probe_saved_receipt.py": {
+      "bytes": 6563,
+      "sha256": "f449dd25bf604abcf4c7f65c1a947fbf809981e5d8ad0649731877114c72dbf1"
+    },
+    "pure-contract-tests-01.log": {
+      "bytes": 99,
+      "sha256": "7842725d4cbf6e56cd8b6dbc81e257dad9c64690c758aff852b2ddcdc28af0ce"
+    },
+    "saved-receipt-probe.json": {
+      "bytes": 3448,
+      "sha256": "6fd134321c7167b8d5509d735090b0c5c3333ef27a2ab6c84b6d45b7eafac55d"
+    }
+  },
+  "export_calls": 0,
+  "fixes_verified": [
+    "exact nine native source hashes bind reused architecture audit",
+    "strict boolean and numeric protocol/progress fields",
+    "complete saved per-sample and epoch evidence is required before fixed budget checks",
+    "saved training.json used instead of API convenience paths"
+  ],
+  "format_check": "passed",
+  "historical_sources": {
+    "reports/recording-collections/2026-11-29-spread-references-v2/candidate-protocol.json": {
+      "sha256": "fcf5ffa9388442972861a40ca459ecceb62db744a04d012f5fac494762469056",
+      "unchanged_from_baseline": true
+    },
+    "scripts/verify_recording_collection_case.py": {
+      "sha256": "cefe9286abd5debfdd209d5998be49e671daef0d7d023a65e08ef1e175c315f8",
+      "unchanged_from_baseline": true
+    },
+    "scripts/verify_recording_spread_case.py": {
+      "sha256": "0dfa62b0ed0dc1579c1357d923e22ed74ed402ecc6647292ea36dc50d36e5b91",
+      "unchanged_from_baseline": true
+    }
+  },
+  "implementation_sha256": {
+    "scripts/audit_recording_canvas_architecture.py": "0d087fb94d1433d5278c163fe714019ffdc1cab9aaa9ad8af2627f42dc943d6f",
+    "scripts/verify_recording_canvas_case.py": "2d7ad4132aa79e51a8de1fb80ee70f037605d115a7d1c06a2d1a36e25f80400f",
+    "src/maple_vision/recording_canvas_model.py": "a05b7957a76cb6243133b0c46d244194c947b631e45da4ff2b875b5c1fd554c8",
+    "tests/test_recording_canvas_case.py": "69392bf3d55bd5c1bb0270dcc30eb32c01d765fc7497fcf31ee0718fd7a0aeb8"
+  },
+  "kind": "fixed_canvas_runner_review_public_summary",
+  "lint": "passed",
+  "native_inference_calls": 0,
+  "native_model_constructors": 0,
+  "passed": true,
+  "prior_experiment_delivery_files_modified": false,
+  "production_changed_by_reviewer": false,
+  "pytest": {
+    "command": "python -m pytest tests/test_recording_canvas_case.py -q --tb=short",
+    "duration_seconds": 0.77,
+    "failed": 0,
+    "fixture_scope": "simulated registration and integrity receipts; Python raw-output stub only",
+    "passed": 61,
+    "skipped": 0
+  },
+  "quality_improvement_claimed": false,
+  "read_only_saved_report_probe": {
+    "actual_model_calls": 0,
+    "negative_rejections": 10,
+    "positive_validation": true,
+    "saved_report_sha256": "16a93afa6be81d10807ec6dc6f1794fdb248156a036cf6417fac503c0e9e5ba4",
+    "unchanged": true
+  },
+  "real_new_protocol_created": false,
+  "real_new_protocol_preflight_executed": false,
+  "remaining_blockers": [],
+  "schema_version": 1,
+  "scoring_calls": 0,
+  "shared_venv_changed": false,
+  "test_files_added": [
+    "tests/test_recording_canvas_case.py"
+  ],
+  "training_calls": 0,
+  "public_summary_is_raw_receipt": false,
+  "private_receipt_sha256": "d9370e76068c4c6365dd728091b72fef8bceebba328acbaf9bda72b04228f8ab"
+}

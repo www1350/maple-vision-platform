@@ -247,6 +247,16 @@ def _parser() -> argparse.ArgumentParser:
         "check-collection", help="verify original sources, assignments and collected image views"
     )
     collection_check.add_argument("path", type=Path)
+    canvas_inputs = recording_commands.add_parser(
+        "materialize-canvas-inputs", help="derive fixed source-pixel 320-canvas collection inputs"
+    )
+    canvas_inputs.add_argument("collection", type=Path)
+    canvas_inputs.add_argument("--output", type=Path, required=True)
+    canvas_check = recording_commands.add_parser(
+        "check-canvas-inputs", help="rebuild and verify every fixed source-canvas pixel and target"
+    )
+    canvas_check.add_argument("collection", type=Path)
+    canvas_check.add_argument("derived", type=Path)
     reference_projection = recording_commands.add_parser(
         "project-reference", help="derive explicit scoring labels without changing original reviews"
     )
@@ -507,6 +517,14 @@ def _parser() -> argparse.ArgumentParser:
             nargs=4,
             help="reviewed original-image xyxy region; requires a recording candidate ONNX model",
         )
+        region_command.add_argument(
+            "--input-contract",
+            choices=("project_pil_v1", "project_canvas320_v1"),
+            default="project_pil_v1",
+            help=(
+                "canvas320 requires --detector-region and an explicit recording-model.json envelope"
+            ),
+        )
     for cue_command in (recording_track, tracking_check, movement_score, actor_score):
         cue_command.add_argument(
             "--actor-cue",
@@ -535,7 +553,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     collection_train = model_commands.add_parser(
         "train-recording-collection",
-        help="train a source-group recording collection with project_pil_v1 inputs",
+        help="train a source-group recording collection with an explicit project input contract",
     )
     for recording_training_command in (recording_train, collection_train):
         recording_training_command.add_argument("dataset", type=Path)
@@ -560,6 +578,17 @@ def _parser() -> argparse.ArgumentParser:
         default="native",
         help="recording train/validation image pipeline (default: native)",
     )
+    collection_train.add_argument(
+        "--input-contract",
+        choices=("project_pil_v1", "project_canvas320_v1"),
+        default="project_pil_v1",
+        help="collection image pipeline; canvas320 requires --image-size 512",
+    )
+    canvas_export = model_commands.add_parser(
+        "export-recording-canvas", help="export verified canvas training with its model contract"
+    )
+    canvas_export.add_argument("training", type=Path)
+    canvas_export.add_argument("--output", type=Path, required=True)
     export = model_commands.add_parser("export")
     export.add_argument("weights", type=Path)
     export.add_argument("--output", type=Path, required=True)
@@ -1065,6 +1094,14 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         from .recording_collection import validate_recording_collection
 
         return validate_recording_collection(args.path)
+    if args.command == "recording" and args.operation == "materialize-canvas-inputs":
+        from .recording_canvas_inputs import materialize_collection_canvas_inputs
+
+        return materialize_collection_canvas_inputs(args.collection, args.output)
+    if args.command == "recording" and args.operation == "check-canvas-inputs":
+        from .recording_canvas_inputs import validate_collection_canvas_inputs
+
+        return validate_collection_canvas_inputs(args.collection, args.derived)
     if args.command == "recording" and args.operation == "project-reference":
         from .recording_reference_projection import create_recording_reference_projection
 
@@ -1223,9 +1260,18 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             )
         return validate_recording(args.path)
     if args.command == "model":
+        if args.operation == "export-recording-canvas":
+            from .recording_canvas_model import export_canvas_yolo
+
+            return export_canvas_yolo(args.training, args.output)
         if args.operation == "train-recording-collection":
             from .recording_training import train_recording_collection_yolo
 
+            contract_options: dict[str, Any] = (
+                {"input_contract": args.input_contract}
+                if args.input_contract != "project_pil_v1"
+                else {}
+            )
             return train_recording_collection_yolo(
                 args.dataset,
                 args.output,
@@ -1236,6 +1282,7 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
                 seed=args.seed,
                 threads=args.threads,
                 nominal_batch_size=args.nominal_batch_size,
+                **contract_options,
             )
         if args.operation == "train-recording":
             from .recording_training import train_recording_yolo
@@ -1294,6 +1341,11 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         cue_path = getattr(args, "actor_cue", None)
         flow_path = getattr(args, "actor_flow", None)
         region = getattr(args, "detector_region", None)
+        input_contract = getattr(args, "input_contract", "project_pil_v1")
+        if input_contract == "project_canvas320_v1" and region is None:
+            raise ValueError(
+                "project_canvas320_v1 requires --detector-region and its model envelope"
+            )
         if region is not None and (
             not getattr(args, "model", None)
             or not getattr(args, "manifest", None)
@@ -1325,11 +1377,18 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             if not args.model or not args.manifest:
                 raise ValueError("--model and --manifest must be supplied together")
             if region is not None:
-                from .recording_candidates import RecordingRegionDetector
+                if input_contract == "project_canvas320_v1":
+                    from .recording_canvas_detector import RecordingCanvasDetector
 
-                detector = RecordingRegionDetector(
-                    args.path, args.model, args.manifest, region=tuple(region)
-                )
+                    detector = RecordingCanvasDetector(
+                        args.path, args.model, args.manifest, region=tuple(region)
+                    )
+                else:
+                    from .recording_candidates import RecordingRegionDetector
+
+                    detector = RecordingRegionDetector(
+                        args.path, args.model, args.manifest, region=tuple(region)
+                    )
             elif args.command == "recording" and args.operation == "benchmark":
                 detector = OnnxDetector(
                     args.model, args.manifest, confidence_threshold=args.confidence

@@ -1,0 +1,16 @@
+{
+  "kind": "actual_canvas_preflight_execution_with_native_import_guard",
+  "started_at_utc": "2026-11-29T08:41:05.650688+00:00",
+  "completed_at_utc": "2026-11-29T08:41:39.226905+00:00",
+  "protocol_sha256": "6cf09476f4281c6090c807441361868531e3b8d067e29eda50a4affe5e70f725",
+  "preflight_sha256": "310299816e876b667b2e675a41957bc6076545fa9b096e06d623e527fcde85d6",
+  "guard_script_sha256": "fc10beb6d72a6a0cc338ae0699b82206869c45ab0909c44bf90b6afb591c7679",
+  "passed": true,
+  "forbidden_import_attempts": [],
+  "native_modules_loaded": [],
+  "registered_output_absent_before_and_after": true,
+  "training_attempts": 0,
+  "real_frame_detect_calls": 0,
+  "reference_count": 17,
+  "source_bindings": 84
+}
