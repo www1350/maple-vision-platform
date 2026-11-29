@@ -10,6 +10,7 @@ import importlib
 import math
 import shutil
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
@@ -279,9 +280,14 @@ class _TrainingProgress:
             self._callbacks.clear()
 
 
-def _input_snapshot(dataset: Path, output: Path) -> tuple[Path, dict[str, object]]:
+def _input_snapshot(
+    dataset: Path,
+    output: Path,
+    validator: Callable[[Path], dict[str, Any]] | None = None,
+) -> tuple[Path, dict[str, Any]]:
     """Copy the exact verified dataset, then validate the actual private copies."""
-    before = validate_recording_dataset(dataset)
+    validate = validator or validate_recording_dataset
+    before = validate(dataset)
     snapshot = output / "input_snapshot"
     snapshot.mkdir()
     for relative in sorted(_inventory(dataset)):
@@ -290,8 +296,8 @@ def _input_snapshot(dataset: Path, output: Path) -> tuple[Path, dict[str, object
         # The source inventory rejects symlinks; recheck each path at copy time.
         _no_symlinks(source)
         shutil.copyfile(source, target)
-    copied = validate_recording_dataset(snapshot)
-    if copied != before or validate_recording_dataset(dataset) != before:
+    copied = validate(snapshot)
+    if copied != before or validate(dataset) != before:
         raise ValueError("recording dataset changed while copying training inputs")
     return snapshot, copied
 
@@ -339,6 +345,66 @@ def train_recording_yolo(
     input_contract: str = "native",
 ) -> dict[str, object]:
     """Train one fixed CPU attempt; never download weights or erase a failed run."""
+    return _train_recording(
+        dataset,
+        output,
+        config,
+        epochs,
+        image_size,
+        batch,
+        seed,
+        threads,
+        nominal_batch_size,
+        input_contract,
+        collection=False,
+    )
+
+
+def train_recording_collection_yolo(
+    collection: Path,
+    output: Path,
+    config: Path,
+    epochs: int = 3,
+    image_size: int = 320,
+    batch: int = 8,
+    seed: int = 0,
+    threads: int = 2,
+    nominal_batch_size: int = 64,
+) -> dict[str, object]:
+    """Train a reviewed source-group collection using the project pixel contract.
+
+    The collection carries its own immutable source assignments. The original
+    reference annotations and their historical split fields remain unchanged.
+    """
+    return _train_recording(
+        collection,
+        output,
+        config,
+        epochs,
+        image_size,
+        batch,
+        seed,
+        threads,
+        nominal_batch_size,
+        "project_pil_v1",
+        collection=True,
+    )
+
+
+def _train_recording(
+    dataset: Path,
+    output: Path,
+    config: Path,
+    epochs: int,
+    image_size: int,
+    batch: int,
+    seed: int,
+    threads: int,
+    nominal_batch_size: int,
+    input_contract: str,
+    *,
+    collection: bool,
+) -> dict[str, object]:
     if not isinstance(input_contract, str) or input_contract not in {"native", "project_pil_v1"}:
         raise ValueError("input_contract must be native or project_pil_v1")
     epochs = _integer(epochs, "epochs", 1, 200)
@@ -362,7 +428,14 @@ def train_recording_yolo(
     parsed = yaml.safe_load(raw_config)
     if not isinstance(parsed, dict) or parsed.get("nc") != len(RECORDING_DETECTION_CLASSES):
         raise ValueError("recording model config must declare the two recording detection classes")
-    original_summary = validate_recording_dataset(dataset)
+    validate_source: Callable[[Path], dict[str, Any]]
+    if collection:
+        from .recording_collection import validate_recording_collection
+
+        validate_source = validate_recording_collection
+    else:
+        validate_source = validate_recording_dataset
+    original_summary = validate_source(dataset)
     settings: dict[str, object] = {
         "epochs": epochs,
         "image_size": image_size,
@@ -392,15 +465,21 @@ def train_recording_yolo(
     derived_receipt: dict[str, Any] | None = None
     input_receipt: dict[str, Any] | None = None
     try:
-        snapshot, dataset_summary = _input_snapshot(dataset, destination)
+        snapshot, dataset_summary = _input_snapshot(dataset, destination, validate_source)
         if dataset_summary != original_summary:
             raise ValueError("recording dataset changed before private training snapshot")
         training_inputs = snapshot
         if input_contract == "project_pil_v1":
-            from .recording_input_contract import materialize_project_inputs
+            from .recording_input_contract import (
+                materialize_collection_project_inputs,
+                materialize_project_inputs,
+            )
 
             training_inputs = destination / "project_inputs"
-            derived_receipt = materialize_project_inputs(snapshot, training_inputs, image_size)
+            materialize = (
+                materialize_collection_project_inputs if collection else materialize_project_inputs
+            )
+            derived_receipt = materialize(snapshot, training_inputs, image_size)
         data = _training_yaml(training_inputs, destination)
         copied_config = destination / "model.yaml"
         _write(copied_config, raw_config)
@@ -491,11 +570,15 @@ def train_recording_yolo(
         if derived_receipt is not None:
             from .recording_input_contract import (
                 cleanup_project_input_caches,
+                validate_collection_project_inputs,
                 validate_project_inputs,
             )
 
             cleanup_project_input_caches(training_inputs)
-            if validate_project_inputs(snapshot, training_inputs) != derived_receipt:
+            validate_inputs = (
+                validate_collection_project_inputs if collection else validate_project_inputs
+            )
+            if validate_inputs(snapshot, training_inputs) != derived_receipt:
                 raise ValueError("project recording inputs changed during training")
         else:
             # Native mode preserves its historical snapshot/cache behavior.
@@ -503,9 +586,9 @@ def train_recording_yolo(
                 if cached.is_symlink() or not cached.is_file():
                     raise ValueError("training produced an unexpected label cache entry")
                 cached.unlink()
-        if validate_recording_dataset(snapshot) != dataset_summary:
+        if validate_source(snapshot) != dataset_summary:
             raise ValueError("private recording inputs changed during training")
-        if validate_recording_dataset(dataset) != original_summary:
+        if validate_source(dataset) != original_summary:
             raise ValueError("original recording dataset changed during training")
         if (
             read_regular(copied_config, 64 * 1024, "copied model config") != raw_config
@@ -519,14 +602,17 @@ def train_recording_yolo(
             "schema_version": 1,
             "status": "trained",
             "scope": "authorized_recordings",
-            "dataset_kind": "recording_detection_dataset",
-            "split_unit": "temporal_windows_development",
+            "dataset_kind": (
+                "recording_detection_collection" if collection else "recording_detection_dataset"
+            ),
+            "split_unit": (
+                "source_groups_development" if collection else "temporal_windows_development"
+            ),
             "class_names": list(RECORDING_DETECTION_CLASSES),
             "settings": settings,
             "training_progress": training_progress,
             "model_config_sha256": config_hash,
             "dataset_manifest_sha256": dataset_summary["manifest_sha256"],
-            "annotations_sha256": dataset_summary["annotations_sha256"],
             "weights_sha256": best_hash,
             "best_weights_sha256": best_hash,
             "last_weights_sha256": last_hash,
@@ -538,13 +624,24 @@ def train_recording_yolo(
             "effective_cpu_threads": effective_threads,
             "wall_seconds": round(time.perf_counter() - started, 6),
             "limitations": [
-                "one reviewed recording with temporal development splits, not independent sessions",
+                (
+                    "reviewed source-group development split with declared prior uses; "
+                    "this does not establish independent-session generalization"
+                    if collection
+                    else "one reviewed recording with temporal development splits, "
+                    "not independent sessions"
+                ),
                 "caption boxes are visible text groups, not OCR or verified character identities",
                 "body-caption associations are reference evidence, not training targets",
                 "validation selects a checkpoint in this run; this is not held-out evaluation",
                 "training completion does not establish real-video detection or task accuracy",
             ],
         }
+        if collection:
+            report["assignment_sha256"] = dataset_summary["assignment_sha256"]
+            report["independent_session_evaluation"] = False
+        else:
+            report["annotations_sha256"] = dataset_summary["annotations_sha256"]
         if derived_receipt is not None:
             report["derived_inputs"] = derived_receipt
             report["input_pipeline"] = input_receipt
@@ -581,6 +678,11 @@ def train_recording_yolo(
             "wall_seconds": round(time.perf_counter() - started, 6),
             "partial_run_preserved": True,
         }
+        if collection:
+            failure["dataset_kind"] = "recording_detection_collection"
+            failure["split_unit"] = "source_groups_development"
+            failure["assignment_sha256"] = original_summary["assignment_sha256"]
+            failure["independent_session_evaluation"] = False
         if derived_receipt is not None:
             failure["derived_inputs"] = derived_receipt
             failure["input_pipeline"] = input_receipt

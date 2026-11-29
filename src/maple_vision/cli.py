@@ -237,6 +237,33 @@ def _parser() -> argparse.ArgumentParser:
         "check-dataset", help="verify recording crop provenance and independent labels"
     )
     recording_dataset_check.add_argument("path", type=Path)
+    recording_collection = recording_commands.add_parser(
+        "collection", help="assemble reviewed recordings with explicit source-group assignments"
+    )
+    recording_collection.add_argument("assignment", type=Path)
+    recording_collection.add_argument("--bindings", type=Path, required=True)
+    recording_collection.add_argument("--output", type=Path, required=True)
+    collection_check = recording_commands.add_parser(
+        "check-collection", help="verify original sources, assignments and collected image views"
+    )
+    collection_check.add_argument("path", type=Path)
+    reference_projection = recording_commands.add_parser(
+        "project-reference", help="derive explicit scoring labels without changing original reviews"
+    )
+    reference_projection.add_argument("collection", type=Path)
+    reference_projection.add_argument("--reference-id", required=True)
+    reference_projection.add_argument(
+        "--purpose",
+        choices=("development_validation", "development_diagnostic"),
+        default="development_validation",
+    )
+    reference_projection.add_argument("--output", type=Path, required=True)
+    projection_check = recording_commands.add_parser(
+        "check-projection",
+        help="verify the exact annotation split projection and source assignment",
+    )
+    projection_check.add_argument("collection", type=Path)
+    projection_check.add_argument("projection", type=Path)
     select_actor = recording_commands.add_parser(
         "select-actor", help="bind an explicitly reviewed player box to one source frame"
     )
@@ -453,12 +480,26 @@ def _parser() -> argparse.ArgumentParser:
     candidate_score.add_argument("--model", type=Path, required=True)
     candidate_score.add_argument("--manifest", type=Path, required=True)
     candidate_score.add_argument("--iou-threshold", type=float, default=0.5)
+    assigned_candidate_score = recording_commands.add_parser(
+        "benchmark-assigned-candidates",
+        help="score explicitly assigned collection frames with original references retained",
+    )
+    assigned_candidate_score.add_argument("path", type=Path)
+    assigned_candidate_score.add_argument("replay", type=Path)
+    assigned_candidate_score.add_argument("--labels", type=Path, required=True)
+    assigned_candidate_score.add_argument("--collection", type=Path, required=True)
+    assigned_candidate_score.add_argument("--projection", type=Path, required=True)
+    assigned_candidate_score.add_argument("--output", type=Path, required=True)
+    assigned_candidate_score.add_argument("--model", type=Path, required=True)
+    assigned_candidate_score.add_argument("--manifest", type=Path, required=True)
+    assigned_candidate_score.add_argument("--iou-threshold", type=float, default=0.5)
     for region_command in (
         recording_track,
         tracking_check,
         movement_score,
         actor_score,
         candidate_score,
+        assigned_candidate_score,
     ):
         region_command.add_argument(
             "--detector-region",
@@ -492,20 +533,27 @@ def _parser() -> argparse.ArgumentParser:
     recording_train = model_commands.add_parser(
         "train-recording", help="train one bounded CPU attempt on reviewed recording crops"
     )
-    recording_train.add_argument("dataset", type=Path)
-    recording_train.add_argument("--output", type=Path, required=True)
-    recording_train.add_argument("--config", type=Path, required=True)
-    recording_train.add_argument("--epochs", type=int, default=3)
-    recording_train.add_argument("--image-size", type=int, default=320)
-    recording_train.add_argument("--batch", type=int, default=8)
-    recording_train.add_argument(
-        "--nominal-batch-size",
-        type=int,
-        default=64,
-        help="gradient accumulation target (default: 64; use batch size for each-batch updates)",
+    collection_train = model_commands.add_parser(
+        "train-recording-collection",
+        help="train a source-group recording collection with project_pil_v1 inputs",
     )
-    recording_train.add_argument("--seed", type=int, default=0)
-    recording_train.add_argument("--threads", type=int, default=2)
+    for recording_training_command in (recording_train, collection_train):
+        recording_training_command.add_argument("dataset", type=Path)
+        recording_training_command.add_argument("--output", type=Path, required=True)
+        recording_training_command.add_argument("--config", type=Path, required=True)
+        recording_training_command.add_argument("--epochs", type=int, default=3)
+        recording_training_command.add_argument("--image-size", type=int, default=320)
+        recording_training_command.add_argument("--batch", type=int, default=8)
+        recording_training_command.add_argument(
+            "--nominal-batch-size",
+            type=int,
+            default=64,
+            help=(
+                "gradient accumulation target (default: 64; use batch size for each-batch updates)"
+            ),
+        )
+        recording_training_command.add_argument("--seed", type=int, default=0)
+        recording_training_command.add_argument("--threads", type=int, default=2)
     recording_train.add_argument(
         "--input-contract",
         choices=("native", "project_pil_v1"),
@@ -1005,6 +1053,24 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         from .recording_dataset import validate_recording_dataset
 
         return validate_recording_dataset(args.path)
+    if args.command == "recording" and args.operation == "collection":
+        from .recording_collection import create_recording_collection
+
+        return create_recording_collection(args.assignment, args.bindings, args.output)
+    if args.command == "recording" and args.operation == "check-collection":
+        from .recording_collection import validate_recording_collection
+
+        return validate_recording_collection(args.path)
+    if args.command == "recording" and args.operation == "project-reference":
+        from .recording_reference_projection import create_recording_reference_projection
+
+        return create_recording_reference_projection(
+            args.collection, args.reference_id, args.output, purpose=args.purpose
+        )
+    if args.command == "recording" and args.operation == "check-projection":
+        from .recording_reference_projection import validate_recording_reference_projection
+
+        return validate_recording_reference_projection(args.collection, args.projection)
     if args.command == "recording" and args.operation == "select-actor":
         from .actor_selection import ActorSelectionConfig
         from .catalog import strict_json
@@ -1135,6 +1201,7 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         "benchmark-movement",
         "benchmark-actor",
         "benchmark-candidates",
+        "benchmark-assigned-candidates",
     }:
         from .recordings import import_recording, validate_recording
 
@@ -1152,6 +1219,20 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             )
         return validate_recording(args.path)
     if args.command == "model":
+        if args.operation == "train-recording-collection":
+            from .recording_training import train_recording_collection_yolo
+
+            return train_recording_collection_yolo(
+                args.dataset,
+                args.output,
+                args.config,
+                epochs=args.epochs,
+                image_size=args.image_size,
+                batch=args.batch,
+                seed=args.seed,
+                threads=args.threads,
+                nominal_batch_size=args.nominal_batch_size,
+            )
         if args.operation == "train-recording":
             from .recording_training import train_recording_yolo
 
@@ -1281,6 +1362,19 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
                 development_datasets=args.development_dataset,
             )
         if args.command == "recording":
+            if args.operation == "benchmark-assigned-candidates":
+                from .recording_reference_projection import benchmark_recording_assigned_candidates
+
+                return benchmark_recording_assigned_candidates(
+                    args.path,
+                    args.replay,
+                    args.labels,
+                    args.collection,
+                    args.projection,
+                    args.output,
+                    detector=detector,
+                    iou_threshold=args.iou_threshold,
+                )
             if args.operation == "benchmark-candidates":
                 from .recording_candidate_evaluation import benchmark_recording_candidates
 

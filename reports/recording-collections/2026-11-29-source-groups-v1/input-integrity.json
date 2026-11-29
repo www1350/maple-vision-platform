@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "private_archive_sha256": "f277dc45551fa5654c092089e7284c14a23a6577f6e8354b38fd1edad0e5f657",
+  "private_archive_size_bytes": 56042452,
+  "archive_payload_files_verified": 143,
+  "archive_manifest_sha256": "c8285fb9c290bb9c05b84360fd65a96cab86d7ef2eb4a4d032c18eb35c4e70cd",
+  "frozen_reference_files_verified": 11,
+  "reference_freeze_sha256": "70c378435bef9a67ec47cc62ad6fffb2f624fc19d9baf549225d1569b9589cc7",
+  "assignment_sha256": "c6ee253c184e8cf5dd3dbf210b7c77c4bec12919c53df29acd9e88bc968ed9a3",
+  "original_annotations_unchanged": true,
+  "raw_pixels_in_public_report": false,
+  "real_image_model_forwards": 0,
+  "training_calls": 0
+}

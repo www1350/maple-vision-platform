@@ -826,6 +826,8 @@ def limited(name, *args, **kwargs):
     return real_import(name, *args, **kwargs)
 builtins.__import__ = limited
 import maple_vision.recording_dataset
+import maple_vision.recording_collection
+import maple_vision.recording_reference_projection
 import maple_vision.recording_training
 import maple_vision.recording_input_contract
 import maple_vision.recording_input_runtime

@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "kind": "recording_reference_projection",
+  "algorithm_version": "recording-reference-projection-v1",
+  "scope": "development",
+  "purpose": "development_diagnostic",
+  "reference_id": "forest_i_multiplayer",
+  "reference_kind": "recording_reference",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "session_id": "2b7d7340c7750f621a024b837dc4616c3a67838c9d4f9414adc5ab3e49b9dd65",
+  "region": [
+    330,
+    100,
+    450,
+    240
+  ],
+  "source_manifest_sha256": "5dbfb65df7eeb9ef167adc45a3d7ee9f32d8645f0a0f340042544bb9d10f76e4",
+  "source_manifest_file_sha256": "6d9fbc773bcdcc47fb9814ea0b37641e5fd32da5e85eb8366aa2317bac81ab96",
+  "original_annotations_sha256": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a",
+  "projected_annotations": "projected-annotations.json",
+  "projected_annotations_sha256": "5ba9974aeac3af507176e411bdbbdcc164f9f1af1362d53c6c0d351a5120fbba",
+  "collection_manifest_sha256": "f5bd7936458d8c5a6e3fb723e0f5a3187595eda1ea31af251ecc68921ea83c78",
+  "assignment_sha256": "c6ee253c184e8cf5dd3dbf210b7c77c4bec12919c53df29acd9e88bc968ed9a3",
+  "previous_use": [
+    "reference_review_only_before_this_assignment"
+  ],
+  "group_id": "forest_i_video",
+  "experiment_split": "train",
+  "selected_source_sequences": [
+    705,
+    706,
+    707,
+    708,
+    709,
+    710,
+    711,
+    712,
+    713,
+    714,
+    715,
+    716,
+    717,
+    718,
+    719,
+    720,
+    721,
+    722,
+    723,
+    724,
+    725,
+    726,
+    727,
+    728,
+    729,
+    730,
+    731,
+    732,
+    733,
+    734
+  ],
+  "frame_uses": [
+    {
+      "source_sequence": 705,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 706,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 707,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 708,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 709,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 710,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 711,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 712,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 713,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 714,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 715,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 716,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 717,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 718,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 719,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 720,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 721,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 722,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 723,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 724,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 725,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 726,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 727,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 728,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 729,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 730,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 731,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 732,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 733,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    },
+    {
+      "source_sequence": 734,
+      "original_split": "excluded",
+      "experiment_split": "train"
+    }
+  ],
+  "independent_session_evaluation": false,
+  "validated": true,
+  "manifest_sha256": "d903628bf3874e9ae37ddc0e6ee57809ba322645ff4870c7d456b0c8947ab49e"
+}

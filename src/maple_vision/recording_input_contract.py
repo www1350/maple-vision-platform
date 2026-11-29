@@ -3,7 +3,8 @@
 This is a private training representation, not another recording dataset schema.
 The source snapshot remains authoritative. Revalidation reproduces every pixel and
 target from that snapshot; hashes alone cannot turn an edited target into a valid
-one. Evaluation/excluded frames are never materialized by this adapter.
+one. Only explicitly selected train/val views are materialized. Collections
+preserve the original annotation uses while applying their separate assignment.
 """
 
 from __future__ import annotations
@@ -71,6 +72,65 @@ def _source_documents(
     )
 
 
+def _validated_source(dataset: Path, collection: bool) -> dict[str, Any]:
+    if collection:
+        from .recording_collection import validate_recording_collection
+
+        return validate_recording_collection(dataset)
+    return validate_recording_dataset(dataset)
+
+
+def _source_inputs(
+    dataset: Path, collection: bool
+) -> tuple[
+    dict[str, Any],
+    dict[str, Any],
+    list[tuple[dict[str, Any], dict[str, Any], list[int]]],
+]:
+    """Resolve original integer annotations without assuming one sequence namespace."""
+    summary = _validated_source(dataset, collection)
+    if not collection:
+        source, annotations = _source_documents(dataset, summary)
+        reviews = {frame["source_sequence"]: frame for frame in annotations["frames"]}
+        return (
+            summary,
+            source,
+            [
+                (sample, reviews[sample["source_sequence"]], source["region"])
+                for sample in source["samples"]
+            ],
+        )
+    raw_manifest = read_regular(
+        dataset / "manifest.json", MAX_ANNOTATION_BYTES, "source collection manifest"
+    )
+    if _sha(raw_manifest) != summary["manifest_sha256"]:
+        raise ValueError("source collection manifest changed after validation")
+    source = _document(raw_manifest, "source collection manifest")
+    reference_reviews = {}
+    for reference in source["references"]:
+        raw = read_regular(
+            dataset / reference["annotations"], MAX_ANNOTATION_BYTES, "reference annotations"
+        )
+        if _sha(raw) != reference["annotations_sha256"]:
+            raise ValueError("source collection annotations changed after validation")
+        annotation = _document(raw, "reference annotations")
+        reference_reviews[reference["reference_id"]] = {
+            frame["source_sequence"]: frame for frame in annotation["frames"]
+        }
+    return (
+        summary,
+        source,
+        [
+            (
+                sample,
+                reference_reviews[sample["reference_id"]][sample["source_sequence"]],
+                sample["region"],
+            )
+            for sample in source["samples"]
+        ],
+    )
+
+
 def _budget(image_size: int, frames: int) -> None:
     if image_size * image_size * frames > MAX_PROJECT_INPUT_PIXELS:
         raise ValueError("project recording inputs exceed the total derived pixel budget")
@@ -93,6 +153,8 @@ def _sample(
     review: dict[str, Any],
     region: list[int],
     image_size: int,
+    *,
+    collection: bool = False,
 ) -> tuple[dict[str, Any], bytes, bytes]:
     raw_crop = read_regular(dataset / source["image"], MAX_FRAME_BYTES, "reviewed source crop")
     width, height, pixels = _png(raw_crop)
@@ -143,6 +205,22 @@ def _sample(
     counts = Counter(item["class_id"] for item in review["objects"])
     return (
         {
+            **(
+                {
+                    key: source[key]
+                    for key in (
+                        "sample_id",
+                        "reference_id",
+                        "source_sha256",
+                        "session_id",
+                        "region",
+                        "group_id",
+                        "original_split",
+                    )
+                }
+                if collection
+                else {}
+            ),
             "source_sequence": source["source_sequence"],
             "split": source["split"],
             "source_image": source["source_image"],
@@ -182,22 +260,40 @@ def _manifest(
     source_summary: dict[str, object],
     samples: list[dict[str, Any]],
     image_size: int,
+    *,
+    collection: bool = False,
 ) -> dict[str, Any]:
+    provenance = (
+        {
+            "kind": "recording_collection_project_inputs",
+            "scope": "development",
+            "split_unit": "source_groups_development",
+            "source_collection_manifest_sha256": source_summary["manifest_sha256"],
+            "assignment_sha256": source_summary["assignment_sha256"],
+            "references": source["references"],
+            "source_groups": source["source_groups"],
+            "statistics": source["statistics"],
+        }
+        if collection
+        else {
+            "kind": "recording_project_inputs",
+            "scope": "authorized_recordings",
+            "split_unit": "temporal_windows_development",
+            "source_dataset_manifest_sha256": source_summary["manifest_sha256"],
+            "annotations_sha256": source_summary["annotations_sha256"],
+            "region": source["region"],
+            "session_id": source["session_id"],
+            "source_sha256": source["source_sha256"],
+            "source_manifest_sha256": source["source_manifest_sha256"],
+            "source_manifest_file_sha256": source["source_manifest_file_sha256"],
+        }
+    )
     return {
         "schema_version": 1,
-        "kind": "recording_project_inputs",
         "contract": PROJECT_INPUT_CONTRACT,
-        "scope": "authorized_recordings",
-        "split_unit": "temporal_windows_development",
+        **provenance,
         "classes": list(RECORDING_DETECTION_CLASSES),
         "image_size": image_size,
-        "source_dataset_manifest_sha256": source_summary["manifest_sha256"],
-        "annotations_sha256": source_summary["annotations_sha256"],
-        "region": source["region"],
-        "session_id": source["session_id"],
-        "source_sha256": source["source_sha256"],
-        "source_manifest_sha256": source["source_manifest_sha256"],
-        "source_manifest_file_sha256": source["source_manifest_file_sha256"],
         "data_yaml_sha256": _sha(_encoded(_data_yaml())),
         "implementation_sha256": _implementation(),
         "dependencies": {name: version(name) for name in ("numpy", "Pillow")},
@@ -225,7 +321,11 @@ def _receipt(manifest: dict[str, Any], raw_manifest: bytes) -> dict[str, Any]:
             }
             for split in ("train", "val")
         },
-        "omitted_pixels_materialized": False,
+        **(
+            {"omitted_canonical_views_materialized": False}
+            if manifest["kind"] == "recording_collection_project_inputs"
+            else {"omitted_pixels_materialized": False}
+        ),
         "independent_session_evaluation": False,
     }
 
@@ -239,22 +339,31 @@ def _check_duplicate(sample: dict[str, Any], seen: dict[str, str]) -> None:
 
 def materialize_project_inputs(dataset: Path, output: Path, image_size: int) -> dict[str, Any]:
     """Create a separate, bounded project-PIL representation of reviewed train/val."""
+    return _materialize_inputs(dataset, output, image_size, collection=False)
+
+
+def materialize_collection_project_inputs(
+    collection: Path, output: Path, image_size: int
+) -> dict[str, Any]:
+    """Derive canonical train/val pixels from an explicit multi-source assignment."""
+    return _materialize_inputs(collection, output, image_size, collection=True)
+
+
+def _materialize_inputs(
+    dataset: Path, output: Path, image_size: int, *, collection: bool
+) -> dict[str, Any]:
     size = _image_size(image_size)
     dataset = Path(dataset)
     destination = _new_destination(Path(output), dataset)
-    source_summary = validate_recording_dataset(dataset)
-    source, annotations = _source_documents(dataset, source_summary)
+    source_summary, source, source_inputs = _source_inputs(dataset, collection)
     _budget(size, len(source["samples"]))
-    reviews = {frame["source_sequence"]: frame for frame in annotations["frames"]}
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.mkdir()
     samples = []
     seen: dict[str, str] = {}
     total_bytes = 0
-    for item in source["samples"]:
-        sample, image, label = _sample(
-            dataset, item, reviews[item["source_sequence"]], source["region"], size
-        )
+    for item, review, region in source_inputs:
+        sample, image, label = _sample(dataset, item, review, region, size, collection=collection)
         _check_duplicate(sample, seen)
         total_bytes += len(image) + len(label)
         if total_bytes > MAX_PROJECT_INPUT_BYTES:
@@ -264,7 +373,7 @@ def materialize_project_inputs(dataset: Path, output: Path, image_size: int) -> 
         samples.append(sample)
     raw_data = _encoded(_data_yaml())
     _write(destination / "data.yaml", raw_data)
-    manifest = _manifest(source, source_summary, samples, size)
+    manifest = _manifest(source, source_summary, samples, size, collection=collection)
     raw_manifest = _encoded(manifest)
     if (
         len(raw_manifest) > MAX_ANNOTATION_BYTES
@@ -272,24 +381,31 @@ def materialize_project_inputs(dataset: Path, output: Path, image_size: int) -> 
     ):
         raise ValueError("project recording inputs exceed the metadata/byte budget")
     _write(destination / "manifest.json", raw_manifest)
-    if validate_recording_dataset(dataset) != source_summary:
+    if _validated_source(dataset, collection) != source_summary:
         raise ValueError("source dataset changed while deriving project inputs")
-    return validate_project_inputs(dataset, destination)
+    return _validate_inputs(dataset, destination, collection=collection)
 
 
 def validate_project_inputs(dataset: Path, derived: Path) -> dict[str, Any]:
     """Recompute the complete derived representation from the verified raw snapshot."""
+    return _validate_inputs(dataset, derived, collection=False)
+
+
+def validate_collection_project_inputs(collection: Path, derived: Path) -> dict[str, Any]:
+    """Re-derive every canonical sample and target from the complete collection proof."""
+    return _validate_inputs(collection, derived, collection=True)
+
+
+def _validate_inputs(dataset: Path, derived: Path, *, collection: bool) -> dict[str, Any]:
     dataset, derived = Path(dataset), Path(derived)
     actual = _derived_inventory(derived)
-    source_summary = validate_recording_dataset(dataset)
-    source, annotations = _source_documents(dataset, source_summary)
+    source_summary, source, source_inputs = _source_inputs(dataset, collection)
     raw_manifest = read_regular(
         derived / "manifest.json", MAX_ANNOTATION_BYTES, "project input manifest"
     )
     manifest = _document(raw_manifest, "project input manifest")
     size = _image_size(manifest.get("image_size"))
     _budget(size, len(source["samples"]))
-    reviews = {frame["source_sequence"]: frame for frame in annotations["frames"]}
     expected = {"manifest.json", "data.yaml"}
     hashes = {"manifest.json": _sha(raw_manifest)}
     seen: dict[str, str] = {}
@@ -300,10 +416,8 @@ def validate_project_inputs(dataset: Path, derived: Path) -> dict[str, Any]:
         raise ValueError("project input YAML differs")
     hashes["data.yaml"] = _sha(data)
     total_bytes += len(data)
-    for item in source["samples"]:
-        sample, image, label = _sample(
-            dataset, item, reviews[item["source_sequence"]], source["region"], size
-        )
+    for item, review, region in source_inputs:
+        sample, image, label = _sample(dataset, item, review, region, size, collection=collection)
         _check_duplicate(sample, seen)
         for key, raw in (("image", image), ("label", label)):
             relative = sample[key]
@@ -316,7 +430,7 @@ def validate_project_inputs(dataset: Path, derived: Path) -> dict[str, Any]:
         if total_bytes > MAX_PROJECT_INPUT_BYTES:
             raise ValueError("project recording inputs exceed the total derived byte budget")
         samples.append(sample)
-    regenerated = _manifest(source, source_summary, samples, size)
+    regenerated = _manifest(source, source_summary, samples, size, collection=collection)
     if canonical_json(manifest) != canonical_json(regenerated):
         raise ValueError("project input manifest differs from verified source derivation")
     if actual != expected:
@@ -327,7 +441,7 @@ def validate_project_inputs(dataset: Path, derived: Path) -> dict[str, Any]:
             raise ValueError("project input file changed during validation")
     if (
         _derived_inventory(derived) != expected
-        or validate_recording_dataset(dataset) != source_summary
+        or _validated_source(dataset, collection) != source_summary
     ):
         raise ValueError("project input inventory or source changed during validation")
     return _receipt(manifest, raw_manifest)

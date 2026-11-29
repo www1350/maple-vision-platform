@@ -233,3 +233,9 @@ maple-vision recording benchmark-candidates artifacts/reviewed-recording \
 对于只提供了部分明确对象的 evaluation 帧，`known_reference_coverage` 单独报告每类的已提供参考数、同类一对一 IoU 匹配数和 `recall_of_provided_objects`。它只衡量这些正参考的覆盖；未匹配的预测不算 FP，`precision` 固定为 `null`，`unmatched_predictions_graded=false`。已提供参考为空时覆盖率同样为 `null`。这个分母不包含未标出的对象，因此不能称为区域内全体对象的 recall，也不能替代上面的完整复核检测成绩。
 
 模型预测不得反向生成自己的参考标签。实际协议、来源、候选预算及成绩属于对应实验记录；本合同本身不提供质量达标结论，也不替代全屏、独立会话、真实地形或动作效果验收。
+
+## 多来源训练与原始参考的评分投影
+
+多段录像采用独立的 [recording collection](RECORDING_COLLECTIONS.md)，不把旧单来源 schema 冒充多来源。`model train-recording-collection` 在完整来源分组上训练，固定使用 `project_pil_v1`，报告保留 assignment 与各来源身份。原始 annotation 不因新实验用途被改写。
+
+`recording project-reference` 从集合的全部已选择帧生成明确评分投影：val 使用 `development_validation`，train 使用 `development_diagnostic`。`recording benchmark-assigned-candidates` 同时核对原始标签、投影、集合和源录像，再调用本节的既有评分器完整重推理。它不能事后挑选容易帧，也不能将未分配的 excluded 或 partial 参考自动纳入完整评测。不同 ROI 仍需独立 replay 与报告，所有当前集合分数均明确不属于独立会话验收。
