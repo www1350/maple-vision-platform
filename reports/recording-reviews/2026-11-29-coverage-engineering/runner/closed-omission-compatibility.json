@@ -1,0 +1,142 @@
+{
+  "baseline_assignment_sha256": "be29ffd9ab08ce111f002fcbe981085f946d4d4ec24df147aab1099ad7d2ed11",
+  "baseline_collection_manifest_sha256": "6979015820a29041dcdd14d30485429967adb3753721ba0b27e44c90eceb17d0",
+  "input_bytes_changed": false,
+  "kind": "read_only_closed_collection_omission_compatibility",
+  "metadata_references": 19,
+  "models_constructed": 0,
+  "native_modules_imported": [],
+  "retained_omitted": {
+    "baseline_assignment": {
+      "path": "reports/recording-collections/2026-11-29-spread-references-v2/assignment.json",
+      "sha256": "be29ffd9ab08ce111f002fcbe981085f946d4d4ec24df147aab1099ad7d2ed11"
+    },
+    "references": [
+      {
+        "assignment_reference": {
+          "annotations_sha256": "5c75d7684be7998ed7067cc6abd15e7198cdb9e4b96f3af63c0ce5bb5cff2901",
+          "dataset_manifest_sha256": null,
+          "kind": "recording_reference",
+          "previous_use": [
+            "Original video was previously observed; this reference was reviewed before any new candidate training.",
+            "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+          ],
+          "reference_id": "forest_i_000480",
+          "session_id": "2cc33b95369a49c0b3bdc20c23237a300dccd58bc0ee03aa574905d14734a22d",
+          "source_manifest_file_sha256": "697bb8b20ae190a2fb2a9c4b928d2f1f242db1cec2395021039c11f06673ba99",
+          "source_manifest_sha256": "0ca25c9079717f339816b48412b26508393d007fd41ca2127223f2e3fbec2d5a",
+          "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+        },
+        "omitted_frames": [
+          {
+            "complete_classes": [],
+            "original_split": "excluded",
+            "reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background.",
+            "reference_id": "forest_i_000480",
+            "region": [
+              395,
+              210,
+              580,
+              340
+            ],
+            "source_sequence": 480,
+            "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+          }
+        ],
+        "reference": {
+          "annotations": "references/forest_i_000480/annotations.json",
+          "annotations_sha256": "5c75d7684be7998ed7067cc6abd15e7198cdb9e4b96f3af63c0ce5bb5cff2901",
+          "dataset_manifest": null,
+          "dataset_manifest_sha256": null,
+          "kind": "recording_reference",
+          "previous_use": [
+            "Original video was previously observed; this reference was reviewed before any new candidate training.",
+            "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+          ],
+          "reference_id": "forest_i_000480",
+          "region": [
+            395,
+            210,
+            580,
+            340
+          ],
+          "session_id": "2cc33b95369a49c0b3bdc20c23237a300dccd58bc0ee03aa574905d14734a22d",
+          "source_manifest": "references/forest_i_000480/source-manifest.json",
+          "source_manifest_file_sha256": "697bb8b20ae190a2fb2a9c4b928d2f1f242db1cec2395021039c11f06673ba99",
+          "source_manifest_sha256": "0ca25c9079717f339816b48412b26508393d007fd41ca2127223f2e3fbec2d5a",
+          "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+        },
+        "selection": {
+          "omission_reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background.",
+          "reference_id": "forest_i_000480",
+          "source_sequences": []
+        }
+      },
+      {
+        "assignment_reference": {
+          "annotations_sha256": "83dadfbba5b8f77ea74654cede751b4287bb480663bdd11b6d4b24854ea37d77",
+          "dataset_manifest_sha256": null,
+          "kind": "recording_reference",
+          "previous_use": [
+            "Original video was previously observed; this reference was reviewed before any new candidate training.",
+            "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+          ],
+          "reference_id": "forest_i_001200",
+          "session_id": "7496a152e4595a804759355e275ed3b4ae9dd73e424ec48d6538ea3cfba1b634",
+          "source_manifest_file_sha256": "a8963f426e54a788fe8911f03ba81f1168133f37ca93a023b473eb6cb1faa68e",
+          "source_manifest_sha256": "132a174a3bc34fa43b250f79cc3c324a5082b9ccf4de405e12a43f97efa8cf8c",
+          "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+        },
+        "omitted_frames": [
+          {
+            "complete_classes": [],
+            "original_split": "excluded",
+            "reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background.",
+            "reference_id": "forest_i_001200",
+            "region": [
+              375,
+              215,
+              560,
+              340
+            ],
+            "source_sequence": 1200,
+            "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+          }
+        ],
+        "reference": {
+          "annotations": "references/forest_i_001200/annotations.json",
+          "annotations_sha256": "83dadfbba5b8f77ea74654cede751b4287bb480663bdd11b6d4b24854ea37d77",
+          "dataset_manifest": null,
+          "dataset_manifest_sha256": null,
+          "kind": "recording_reference",
+          "previous_use": [
+            "Original video was previously observed; this reference was reviewed before any new candidate training.",
+            "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+          ],
+          "reference_id": "forest_i_001200",
+          "region": [
+            375,
+            215,
+            560,
+            340
+          ],
+          "session_id": "7496a152e4595a804759355e275ed3b4ae9dd73e424ec48d6538ea3cfba1b634",
+          "source_manifest": "references/forest_i_001200/source-manifest.json",
+          "source_manifest_file_sha256": "a8963f426e54a788fe8911f03ba81f1168133f37ca93a023b473eb6cb1faa68e",
+          "source_manifest_sha256": "132a174a3bc34fa43b250f79cc3c324a5082b9ccf4de405e12a43f97efa8cf8c",
+          "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+        },
+        "selection": {
+          "omission_reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background.",
+          "reference_id": "forest_i_001200",
+          "source_sequences": []
+        }
+      }
+    ]
+  },
+  "reviewed_views": 24,
+  "runner_sha256": "819741c0c142cd13da4208208a60ec7f3886d0c69a575a9c7640fd64866be314",
+  "scope": "actual closed v2/v3 collection metadata only; no v4 data completeness or model claim",
+  "selected_references": 17,
+  "training_runs": 0
+}

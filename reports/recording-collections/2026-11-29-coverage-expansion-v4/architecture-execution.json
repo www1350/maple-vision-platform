@@ -1,0 +1,47 @@
+{
+  "kind": "coverage_zero_tensor_architecture_execution_start",
+  "started_at_utc": "2026-11-29T10:09:04.977050+00:00",
+  "command": [
+    "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/python",
+    "/workspace/scratch/c872debfd59b/maple-coverage-data/scripts/audit_recording_canvas_architecture.py",
+    "/workspace/scratch/c872debfd59b/collection-work/coverage-expansion-v4/collection",
+    "/workspace/scratch/c872debfd59b/collection-work/coverage-expansion-v4/project-inputs",
+    "/workspace/scratch/c872debfd59b/maple-coverage-data/reports/recording-collections/2026-11-29-source-groups-v1/model.yaml",
+    "/workspace/scratch/c872debfd59b/collection-work/coverage-expansion-v4/architecture-audit.json"
+  ],
+  "before": {
+    "collection_manifest": "fe53cfa710bb51d7c363b89b422ad323a16ac90e45a16ae5469599fb5f871d4f",
+    "assignment": "32f4bfde22035221f0f33ee4cea52260c51de930ed23d73b9922c25993e4a9a6",
+    "canonical_input_manifest": "39fd6d6b794869fe2e4e42f4b832de5421214e177594db6d660b92697e78b773",
+    "model_config": "2b8c45852f44104669ad0ccc8a163f64a6787b787f51f30d960bee2710759819",
+    "audit_script": "0d087fb94d1433d5278c163fe714019ffdc1cab9aaa9ad8af2627f42dc943d6f"
+  },
+  "real_candidate_training_permitted": false,
+  "real_image_model_forward_permitted": false,
+  "completed_at_utc": "2026-11-29T10:09:14.733827+00:00",
+  "returncode": 0,
+  "after": {
+    "collection_manifest": "fe53cfa710bb51d7c363b89b422ad323a16ac90e45a16ae5469599fb5f871d4f",
+    "assignment": "32f4bfde22035221f0f33ee4cea52260c51de930ed23d73b9922c25993e4a9a6",
+    "canonical_input_manifest": "39fd6d6b794869fe2e4e42f4b832de5421214e177594db6d660b92697e78b773",
+    "model_config": "2b8c45852f44104669ad0ccc8a163f64a6787b787f51f30d960bee2710759819",
+    "audit_script": "0d087fb94d1433d5278c163fe714019ffdc1cab9aaa9ad8af2627f42dc943d6f"
+  },
+  "inputs_and_audit_source_unchanged": true,
+  "actual_report_sha256": "a6f3f8eed1fe2b8addec124a48f797231725dbaff56ce38c0bcc30fc555e4b17",
+  "actual_evidence_boundaries": {
+    "accuracy_measured": false,
+    "actual_positive_assignment_measured": false,
+    "candidate_stage": "inside-box eligibility after native tiny-side expansion, before task-aligned top-k/competition",
+    "independent_session_evaluation": false,
+    "model_candidates_constructed": 1,
+    "model_weights_saved": false,
+    "native_geometry_targets": "canonical labels, native identity LetterBox/Format and loss float32 scaling",
+    "optimizer_steps": 0,
+    "real_image_model_forwards": 0,
+    "source_pixels_read": "collection/canonical integrity validation only",
+    "training_attempts": 0
+  },
+  "frames": 32,
+  "objects": 94
+}

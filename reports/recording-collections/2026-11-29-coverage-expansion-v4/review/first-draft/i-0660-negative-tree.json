@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "manual_recording_reference_draft_not_production_annotation",
+  "draft_version": 1,
+  "draft_id": "i-0660-negative-tree",
+  "created_at_utc": "2026-11-29T09:42:46.059110+00:00",
+  "reviewer": "actor_ui_review",
+  "status": "first_review_pending_independent_second_review",
+  "is_final_ground_truth": false,
+  "is_production_annotation": false,
+  "dataset_eligible": false,
+  "source_session_binding_pending_second_review": true,
+  "coordinate_convention": "original RGB integer xyxy; right and bottom exclusive",
+  "source": {
+    "original_mp4_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+    "video_stream_index": 1,
+    "source_sequence": 660,
+    "pts": 13200,
+    "time_base": "1/600",
+    "source_timestamp_ms": 22000.0,
+    "rgb_sha256": "169be15cfb892658af6477101443106387035e4576dd1f6fa74e53b9ebf638ff",
+    "png_relative_to_v4_root": "frames/source-000660.png",
+    "png_sha256": "f6b9b37f0ba1b35f387a2fa933e073201cacedba69ddf831a104da95192ec313",
+    "width": 910,
+    "height": 512
+  },
+  "region": [
+    535,
+    185,
+    625,
+    270
+  ],
+  "roi_width": 90,
+  "roi_height": 85,
+  "frame": {
+    "source_sequence": 660,
+    "frame_rgb_sha256": "169be15cfb892658af6477101443106387035e4576dd1f6fa74e53b9ebf638ff",
+    "split": "excluded",
+    "complete_classes": [],
+    "objects": [],
+    "associations": [],
+    "association_coverage": "partial",
+    "note": "首审未见人类头部、衣身、肢体或人物 caption。既有绿/暗色身体及其文字均在此 ROI 左方，绳上浅色人物也在范围外。非人形对象的脸部纹理可能是易混上下文，但不据此认成人物。"
+  },
+  "negative_roi_proposal": true,
+  "first_reviewer_absence_proposal_not_final_complete_classes": [
+    "player",
+    "actor_caption"
+  ],
+  "whole_roi_visual_review_required": true,
+  "reason_for_view_zh": "整个 ROI 为两处树干/枝肢、角状头和面部纹理的非人形对象，含桥柱、雪地和山背景。",
+  "unknowns_zh": [
+    "不判游戏怪物名称/阵营/所有权；语义仍待独立第二复核。",
+    "待 root 对整个 ROI 独立确认前，complete_classes 仍为空。"
+  ],
+  "unknown_review_regions_not_training_objects": [],
+  "actually_viewed_adjacent_frames_for_explanation_only": [],
+  "adjacent_hidden_pixels_added_to_anchor_boxes": false,
+  "identity_verified": false,
+  "ocr_performed": false,
+  "model_predictions_used": false
+}

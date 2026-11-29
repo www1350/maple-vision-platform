@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "kind": "manual_draft_second_revision_review_receipt",
+  "created_at_utc": "2026-11-29T09:57:13.591465+00:00",
+  "reviewer": "actor_ui_review",
+  "original_mp4_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "source_inventory_sha256": "a712486d310e772342a261f4f19791174507a24a84342d4481239b16f1766151",
+  "first_draft_file_count": 42,
+  "first_draft_all_file_sha256_before_equals_after": true,
+  "first_draft_files_sha256": {
+    "deferred-1260.json": "81c2e81b12fd7f750abcdba2652407550807cdc6b21a7f83a43ebc7621185ff7",
+    "drafts/i-0420-negative-white.json": "a06f44d46666625e6aaf4b9a94d1335e09f2fd1fcac08fe1c65db643e212384d",
+    "drafts/i-0420-visible.json": "eb7df0f46c1fd33d10e83c1b9afaf29a42467e00e08782dc5182f881e7d9a576",
+    "drafts/i-0660-negative-tree.json": "0c52cb75dbe7f071d4b906af8d6d30a6d3c1d5b2203e1a3a884e1b5aefc6f2dc",
+    "drafts/i-0840-airborne.json": "7b5667022cc361baf43737948807a88d727d12c0a9b50e9105b6aab4dc2c8f68",
+    "drafts/i-0960-platform.json": "cb884e7b01c07d71922d4d8e9e118914498cddcf3978ba6d4d7bba565743a822",
+    "drafts/i-1080-bridge-visible-only.json": "f6bfcb26a0f902736130bfcfac08214b0c7dbcecce59bb551c3034106c484391",
+    "drafts/i-1320-negative-orange.json": "571d8091c4d7fb3ac61a87c67edce5a8ef5b23e0ddbf89012b420bb63f9c8ef4",
+    "drafts/i-1980-vertical-visible-only.json": "048a17d97dedc56e472cb06d865866a6928c1ebaa35ed59079ac3d4282f8567a",
+    "first-review-receipt.json": "bc0b6fd1a51d2e728471e3ac43b45d6a6fdd10158bb8c3be9685aceb2195dfd4",
+    "views/i-0420-negative-white-DRAFT-overlay-8x.png": "93bd43ea84e6390ab1a1df1d96a245845b9c782eb0fdfad3d7561868668f7303",
+    "views/i-0420-negative-white-DRAFT-roi-context.png": "728c71e830ed0bebe2234f7f7074309042179e3ada496265908a654651abc14b",
+    "views/i-0420-negative-white-roi-original-8x.png": "d2617cef2520d770bf13514e3d2e28c7c069dd0b2de67b7bc664ff30f87a452e",
+    "views/i-0420-negative-white-roi-original.png": "fe6994e3d66eb2505de2ec5257110390f35afea950340fc79cf0f4c6380f4efc",
+    "views/i-0420-visible-DRAFT-overlay-8x.png": "999a994781fbc060a613135713156863acf5c21c8e4e0bc304efb3b6204caa56",
+    "views/i-0420-visible-DRAFT-roi-context.png": "fab1db2809b1519435e022d9ac855c5ff9e504ece4ee054da5b9879fb38458bd",
+    "views/i-0420-visible-roi-original-8x.png": "bc7b4c8c95137074f60087b03f91f2e61d1cf4340396b58b5673b68a1bdfa8e7",
+    "views/i-0420-visible-roi-original.png": "90e6dd570ab1ea8f07b0e0fd1cf7bfde659000a6dd8d5b3673dac363e63a3d32",
+    "views/i-0660-negative-tree-DRAFT-overlay-8x.png": "a1fde4bbc3db4820c5e9e2b083990b882d7a097b6980f4050ea84c955fda24b7",
+    "views/i-0660-negative-tree-DRAFT-roi-context.png": "36cacd44d41f724b937bacc9440e8f02edb5ed83c90990aec8715d632bb72854",
+    "views/i-0660-negative-tree-roi-original-8x.png": "cb32fff596f6456bd148f523adc994230ba022c135faa7b0a5a9d64d6bb39bad",
+    "views/i-0660-negative-tree-roi-original.png": "55212d873e8e3cb4f9ffee4455b7318fa2ca3c90dbbe3d1c53b5cbf0f472fc02",
+    "views/i-0840-airborne-DRAFT-overlay-8x.png": "15022ca4abf0a28fbf3f934a18555fb072f52f672f473a43461ba1eb49ff5d4b",
+    "views/i-0840-airborne-DRAFT-roi-context.png": "4e132101c77be813b4c0e72ffca254d6d3f9b569b2b262270540ed30a75d059e",
+    "views/i-0840-airborne-roi-original-8x.png": "9c36dc14631017559cfcc135a1aaa86ffafce55b9ca3707d0c949865e304e7e9",
+    "views/i-0840-airborne-roi-original.png": "fdb4ee7801fb8dd80d999b26e22506f8d49f284622b7c1cd654f5a1fd2d8edb7",
+    "views/i-0960-platform-DRAFT-overlay-8x.png": "48bac36f1b5258ac9d569c3129df21e26623f687e97e7c10da04a23b471db166",
+    "views/i-0960-platform-DRAFT-roi-context.png": "e5f90f243c2f415a482277df7f0aaaffd919ba652cbe77fa3af83965e77277ec",
+    "views/i-0960-platform-roi-original-8x.png": "4246c22b825b69e0e16b770f4b44c39c85e46886215fa5c732e86323f24b0bd8",
+    "views/i-0960-platform-roi-original.png": "abcb9a8a903134e9a6bb63f019ed24ad03cb72051a845995a67bc4750717c1a4",
+    "views/i-1080-bridge-visible-only-DRAFT-overlay-8x.png": "5ff900a3331757b693d3d2485ca1423b310b8a715a181835275bab88e71a2c92",
+    "views/i-1080-bridge-visible-only-DRAFT-roi-context.png": "807f26b8508214ab84ddf023cb3841661a15b9a3ddbec07df02ccd3a8dd3bd4e",
+    "views/i-1080-bridge-visible-only-roi-original-8x.png": "9b9911b4c91e718c55037850c83d6635062c756475b0b3d09f0e9e79893576c4",
+    "views/i-1080-bridge-visible-only-roi-original.png": "77d54fe4d977b9ca83ef648f39f9ae62c852f7c432820bc95330bd2e7a4d015c",
+    "views/i-1320-negative-orange-DRAFT-overlay-8x.png": "a7f9d98741033b1aef7dd1696bab3fb5c505b6f74323aa42a7f34a0a7ace0325",
+    "views/i-1320-negative-orange-DRAFT-roi-context.png": "a16951ae68885580db14c410147b94e64b4fbb3615fda0b4e199fa817842786a",
+    "views/i-1320-negative-orange-roi-original-8x.png": "bcbc3f83fcff9a87f1f119ded315eadd69ed1d7cc3aff0dafe07288d8ddebb2e",
+    "views/i-1320-negative-orange-roi-original.png": "42396c12c53a7584c89ad319e084dd47936f5fb9f9b7710ee7034cc5baf209f7",
+    "views/i-1980-vertical-visible-only-DRAFT-overlay-8x.png": "e1ab965bb53788fb2151215968097c1a03808ef3f58876decb0e8535b1c3138c",
+    "views/i-1980-vertical-visible-only-DRAFT-roi-context.png": "fd483c3a978cba3ab8dbfc6e40e79122824c8ab557c644a4cac466f3a54e0feb",
+    "views/i-1980-vertical-visible-only-roi-original-8x.png": "cd54c992e734e469170c919f5b33c32cca84725f51d4f7df595a585180330910",
+    "views/i-1980-vertical-visible-only-roi-original.png": "bfcf6051b57a2fe76f95df097ebfc67aa339c7f5424f3e1d90b159b9bbe6771f"
+  },
+  "first_review_receipt_sha256": "bc0b6fd1a51d2e728471e3ac43b45d6a6fdd10158bb8c3be9685aceb2195dfd4",
+  "initial_post_view_receipt_sha256": "d1894c4674c7ab99a8b45460d37362110b4d0a2073293387de6688342a57cac0",
+  "source_pixel_inspection_manifest_sha256": "50489f0f4ce1549559f162e0cf868e97358ae9a81520e2b6723a76511220b649",
+  "consulted_root_detail_images_actually_viewed": [
+    {
+      "file_relative_to_v4_root": "root-review/second-review-views/840-proposed-tight-roi.png",
+      "sha256": "5f347f807c65f4e6b4ef8128b06caff7bdfcb98bacd87330807ad8a31982785f"
+    },
+    {
+      "file_relative_to_v4_root": "root-review/second-review-views/840-upper-left-caption-check.png",
+      "sha256": "3b3d59158eb47c8564be71da23db002f657a6ed4edd150b3592f3ed2dcd73e18"
+    },
+    {
+      "file_relative_to_v4_root": "root-review/second-review-views/960-lower-body-detail.png",
+      "sha256": "b6ae954054bca3985acf2fe4b26c44a99e81e7df414305975c0213dcc4ff22b2"
+    },
+    {
+      "file_relative_to_v4_root": "root-review/second-review-views/960-upper-body-detail.png",
+      "sha256": "8a6c0ba3d9454d1a1fab1a17f25135d1d82b7f4df0bb996c5c7bd01edad20e8f"
+    }
+  ],
+  "own_original_pixel_inspection_images_actually_viewed": [
+    "inspection/840-other-caption-context-original-12x.png",
+    "inspection/840-tight-roi-original-8x.png",
+    "inspection/960-upper-head-core-original-14x.png",
+    "inspection/960-upper-head-core-pixel-grid.png",
+    "inspection/960-lower-head-core-pixel-grid.png"
+  ],
+  "script_sha256": "b8207e46d8888f9e41f1ad4cd634490c4523b62d6807fdbdcebe7d4c4dc7be69",
+  "revised_draft_count": 2,
+  "unchanged_other_drafts": 6,
+  "revisions": [
+    {
+      "draft_id": "i-0840-airborne",
+      "source_sequence": 840,
+      "region": [
+        410,
+        225,
+        505,
+        315
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible",
+          "class_id": "player",
+          "bbox": [
+            432,
+            239,
+            455,
+            261
+          ]
+        },
+        {
+          "object_id": "caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            431,
+            263,
+            477,
+            287
+          ]
+        }
+      ],
+      "revision_of_sha256": "7b5667022cc361baf43737948807a88d727d12c0a9b50e9105b6aab4dc2c8f68",
+      "reason_zh": "独立重看原帧及左上上下文后确认：首版 ROI 左上带入左侧浅色攀绳者另一文字组的右端，不能原样宣称 actor_caption 完整。新 ROI 排除这段文字；整块新 ROI 已重新查看，只保留原 1 个可辨身体和 1 个人物文字组，以及两处非人形小型对象/其牌。原两个对象框保持。",
+      "files": [
+        {
+          "file": "drafts/i-0840-airborne-v2.json",
+          "sha256": "f188216d931829248804be9c97bee41fec3953e1098b9a4f12916d9b67be0307"
+        },
+        {
+          "file": "views/i-0840-airborne-v2-roi-original.png",
+          "sha256": "ae2dfba05ce9ee6209f8fe2477e3d405775b1bfb5103df674b6409396fdf1eac"
+        },
+        {
+          "file": "views/i-0840-airborne-v2-roi-original-8x.png",
+          "sha256": "5f347f807c65f4e6b4ef8128b06caff7bdfcb98bacd87330807ad8a31982785f"
+        },
+        {
+          "file": "views/i-0840-airborne-v2-DRAFT-overlay-8x.png",
+          "sha256": "cd9caa839d8c7cab110578f94762c7444b88ca26320a777c5d8d08534541e80d"
+        },
+        {
+          "file": "views/i-0840-airborne-v2-DRAFT-roi-context.png",
+          "sha256": "92c862e31faf0a0c0df3116f80b974686a3d37c38bfa047860e46e6c5f920842"
+        }
+      ]
+    },
+    {
+      "draft_id": "i-0960-platform",
+      "source_sequence": 960,
+      "region": [
+        285,
+        105,
+        430,
+        245
+      ],
+      "objects": [
+        {
+          "object_id": "upper-body-core",
+          "class_id": "player",
+          "bbox": [
+            296,
+            130,
+            325,
+            159
+          ]
+        },
+        {
+          "object_id": "upper-caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            291,
+            158,
+            336,
+            175
+          ]
+        },
+        {
+          "object_id": "lower-body-visible",
+          "class_id": "player",
+          "bbox": [
+            305,
+            187,
+            327,
+            215
+          ]
+        },
+        {
+          "object_id": "lower-caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            292,
+            216,
+            337,
+            232
+          ]
+        }
+      ],
+      "revision_of_sha256": "cb884e7b01c07d71922d4d8e9e118914498cddcf3978ba6d4d7bba565743a822",
+      "reason_zh": "重新查看上下两处原像素 12×细节及本方从冻结原 PNG 生成的逐像素网格：上层左侧红色簇贴着帽/头侧连续连接，与下层两侧红色装饰的位置和形态相互支持。它们属于可辨头侧外观，区别于上方绿光和大范围效果，应纳入身体可见极值；上框左扩至 296、下框右扩至 327，其他身体边界和两个文字框不变。",
+      "files": [
+        {
+          "file": "drafts/i-0960-platform-v2.json",
+          "sha256": "c6aec1fbf945c4dd682a44210b723edc7f2c1c5a59b744007df0c206d0d91ac7"
+        },
+        {
+          "file": "views/i-0960-platform-v2-roi-original.png",
+          "sha256": "abcb9a8a903134e9a6bb63f019ed24ad03cb72051a845995a67bc4750717c1a4"
+        },
+        {
+          "file": "views/i-0960-platform-v2-roi-original-8x.png",
+          "sha256": "4246c22b825b69e0e16b770f4b44c39c85e46886215fa5c732e86323f24b0bd8"
+        },
+        {
+          "file": "views/i-0960-platform-v2-DRAFT-overlay-8x.png",
+          "sha256": "c51b9871c88ff41eb32d6a0d1dd427401f53065c8189d4a6863299bd14795a09"
+        },
+        {
+          "file": "views/i-0960-platform-v2-DRAFT-roi-context.png",
+          "sha256": "c074153115d0ce086175a90445e93091282de72025629bec4f3b9647205580eb"
+        }
+      ]
+    }
+  ],
+  "scope_approved_for_final_binding": false,
+  "root_final_view_pending": true,
+  "all_splits_excluded": true,
+  "all_complete_classes_empty": true,
+  "associations_all_empty_and_partial": true,
+  "recording_annotations_or_collections_created": 0,
+  "model_training_inference_or_scoring_calls": 0,
+  "semantic_limits": "Visible head-side red components accepted as part of the body core; no OCR, species, ownership or identity claim. The first ROI's caption omission is explicitly preserved, not retroactively declared complete."
+}

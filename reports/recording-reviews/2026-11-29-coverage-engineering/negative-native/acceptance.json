@@ -1,0 +1,298 @@
+{
+  "acceptance_passed": true,
+  "actual_completed_training_batches": [
+    {
+      "all_negative_batch": true,
+      "components": {
+        "box_loss": 0.0,
+        "cls_loss": 3.629218816757202,
+        "dfl_loss": 0.0
+      },
+      "loss": [
+        0.0,
+        3.629218816757202,
+        0.0
+      ],
+      "sample_id": "7512843985abc74b93ec1f53b65bfedec13d0ecb9863e9441de56d247fdc9040"
+    },
+    {
+      "all_negative_batch": false,
+      "components": {
+        "box_loss": 6.247779846191406,
+        "cls_loss": 6.746248245239258,
+        "dfl_loss": 3.1783225536346436
+      },
+      "loss": [
+        6.247779846191406,
+        6.746248245239258,
+        3.1783225536346436
+      ],
+      "sample_id": "241a6b763023da567548627cffa377683cf8ea1e69a88ee205d2348df6968480"
+    }
+  ],
+  "actual_stages": {
+    "epoch_validation": {
+      "actual_network_images": 2,
+      "actual_target_batches_or_images": 2,
+      "negative_images": 1,
+      "negative_observations": [
+        {
+          "box_shape": [
+            0,
+            4
+          ],
+          "class_shape": [
+            0,
+            1
+          ],
+          "region": [
+            11,
+            13,
+            206,
+            124
+          ],
+          "sample_id": "a9a8dd51220fc5bb69edea716d95cab23caa8cd2b7e10d4bb935b30d5047117a",
+          "source_sequence": 1,
+          "source_sha256": "c08bec05c1eadde6a54d60ca1c5c05a3ce1425ccf53ae0b548b372402bca5d2f",
+          "target_count": 0
+        }
+      ],
+      "source_counts": {
+        "c08bec05c1eadde6a54d60ca1c5c05a3ce1425ccf53ae0b548b372402bca5d2f": 2
+      }
+    },
+    "final_validation": {
+      "actual_network_images": 2,
+      "actual_target_batches_or_images": 2,
+      "negative_images": 1,
+      "negative_observations": [
+        {
+          "box_shape": [
+            0,
+            4
+          ],
+          "class_shape": [
+            0,
+            1
+          ],
+          "region": [
+            11,
+            13,
+            206,
+            124
+          ],
+          "sample_id": "a9a8dd51220fc5bb69edea716d95cab23caa8cd2b7e10d4bb935b30d5047117a",
+          "source_sequence": 1,
+          "source_sha256": "c08bec05c1eadde6a54d60ca1c5c05a3ce1425ccf53ae0b548b372402bca5d2f",
+          "target_count": 0
+        }
+      ],
+      "source_counts": {
+        "c08bec05c1eadde6a54d60ca1c5c05a3ce1425ccf53ae0b548b372402bca5d2f": 2
+      }
+    },
+    "train": {
+      "actual_network_images": 2,
+      "actual_target_batches_or_images": 2,
+      "negative_images": 1,
+      "negative_observations": [
+        {
+          "box_shape": [
+            0,
+            4
+          ],
+          "class_shape": [
+            0,
+            1
+          ],
+          "region": [
+            7,
+            9,
+            192,
+            244
+          ],
+          "sample_id": "7512843985abc74b93ec1f53b65bfedec13d0ecb9863e9441de56d247fdc9040",
+          "source_sequence": 1,
+          "source_sha256": "d794f6e61cd02e44ff00ad9d0b5ed62138c4786959b9e2940a23527131883ff1",
+          "target_count": 0
+        }
+      ],
+      "source_counts": {
+        "d794f6e61cd02e44ff00ad9d0b5ed62138c4786959b9e2940a23527131883ff1": 2
+      }
+    }
+  },
+  "actual_training_progress": {
+    "accumulate": 1,
+    "adamw_parameters_with_state": 71,
+    "adamw_step_max": 2,
+    "adamw_step_min": 2,
+    "batches_per_epoch": 2,
+    "complete": true,
+    "configured_batch_size": 1,
+    "ema_updates": 2,
+    "epochs": [
+      {
+        "accumulate": 1,
+        "ema_updates": 2,
+        "ema_updates_total": 2,
+        "epoch": 1,
+        "microbatches": 2,
+        "optimizer_steps": 2,
+        "optimizer_steps_total": 2
+      }
+    ],
+    "epochs_completed": 1,
+    "loader_batch_size": 1,
+    "measurement": "torch_optimizer_step_post_hook",
+    "microbatches_completed": 2,
+    "microbatches_started": 2,
+    "nominal_batch_size": 1,
+    "optimizer_steps": 2,
+    "schema_version": 1,
+    "train_images": 2
+  },
+  "actual_validation_denominators": [
+    {
+      "images_seen": 2,
+      "positive_images_per_class": [
+        1,
+        1
+      ],
+      "stage": "epoch_validation",
+      "targets_per_class": [
+        1,
+        1
+      ]
+    },
+    {
+      "images_seen": 2,
+      "positive_images_per_class": [
+        1,
+        1
+      ],
+      "stage": "final_validation",
+      "targets_per_class": [
+        1,
+        1
+      ]
+    }
+  ],
+  "actual_validation_metrics": {
+    "fitness": 0.0,
+    "metrics/mAP50(B)": 0.0,
+    "metrics/mAP50-95(B)": 0.0,
+    "metrics/precision(B)": 0.0,
+    "metrics/recall(B)": 0.0
+  },
+  "attempt_start_sha256": "47cce924377917cdea0960e70294c63f65db0207812c6fda733dcea517bcbed3",
+  "baseline_commit": "02be17fa1507d7cedaed0af35c82111dcf1a932b",
+  "baseline_tree": "c7e763928407c1412660a0ad9bcecb6d2624cf70",
+  "compatibility_result": "2 passed; no native training",
+  "created_at": "2026-11-29T09:38:11.866729+00:00",
+  "dependencies": {
+    "Pillow": "13.0.0",
+    "numpy": "2.5.5",
+    "torch": "2.15.0+cpu",
+    "ultralytics": "8.4.218"
+  },
+  "empty_label_files": [
+    {
+      "bytes": 0,
+      "sample_id": "7512843985abc74b93ec1f53b65bfedec13d0ecb9863e9441de56d247fdc9040",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "split": "train"
+    },
+    {
+      "bytes": 0,
+      "sample_id": "a9a8dd51220fc5bb69edea716d95cab23caa8cd2b7e10d4bb935b30d5047117a",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "split": "val"
+    }
+  ],
+  "execution_sha256": "9943306d76aeb80f8ae9d9da841e81f9bff0c9aca5d82e05479f97e2b1e91cab",
+  "kind": "self_authored_negative_canvas_native_acceptance",
+  "native_attempts": 1,
+  "native_result": "1 passed",
+  "native_source_snapshots": {
+    "ultralytics/data/augment.py": {
+      "bytes": 149067,
+      "sha256": "414e49b76e5babfa118b88de60558e939fc436945cdf7a7ec4c09b0320a7036e",
+      "source": "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/lib/python3.12/site-packages/ultralytics/data/augment.py"
+    },
+    "ultralytics/data/dataset.py": {
+      "bytes": 67347,
+      "sha256": "7f4ae1ce21878d1599c1ac6a32fc4735572b563fc852825e5257e2426cb5cbb1",
+      "source": "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/lib/python3.12/site-packages/ultralytics/data/dataset.py"
+    },
+    "ultralytics/data/utils.py": {
+      "bytes": 50728,
+      "sha256": "def53fd6edc4705806b9b5c3c57d2dbaa53fe9c2dd9fdd3ab44699efa5f67da6",
+      "source": "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/lib/python3.12/site-packages/ultralytics/data/utils.py"
+    },
+    "ultralytics/models/yolo/detect/val.py": {
+      "bytes": 30085,
+      "sha256": "a65bea474d55f4a708878bef1153b67676918c86506343eb6bb1e6a47c3c510b",
+      "source": "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/lib/python3.12/site-packages/ultralytics/models/yolo/detect/val.py"
+    },
+    "ultralytics/utils/loss.py": {
+      "bytes": 72312,
+      "sha256": "f070719f22f408e9c3cae373fa0b1a5afd72d1837c7128f3ab434ae01b908d14",
+      "source": "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/lib/python3.12/site-packages/ultralytics/utils/loss.py"
+    },
+    "ultralytics/utils/metrics.py": {
+      "bytes": 93401,
+      "sha256": "4239fa9c82c1d6e91ee5bd1763b39630acc8fc0072a34e536b0303bb195bb63e",
+      "source": "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/lib/python3.12/site-packages/ultralytics/utils/metrics.py"
+    },
+    "ultralytics/utils/tal.py": {
+      "bytes": 35395,
+      "sha256": "f4a1d6efc1220db304b144da0e8e481e7499935033388923e2eeffffaa93dd09",
+      "source": "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/lib/python3.12/site-packages/ultralytics/utils/tal.py"
+    }
+  },
+  "not_claimed": [
+    "real-video labels or accuracy",
+    "new candidate training",
+    "all-negative whole dataset support",
+    "observed false-positive predictions on empty GT",
+    "source-II holdout",
+    "Windows or browser acceptance"
+  ],
+  "original_source_files_unchanged": true,
+  "production_bug_identified": false,
+  "production_code_changed": false,
+  "schema_version": 1,
+  "scope": "self_authored_engineering_only",
+  "static_checks": [
+    {
+      "command": [
+        "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/ruff",
+        "check",
+        "tests/test_recording_canvas_negative_runtime.py",
+        "tests/test_recording_collection_input.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/ruff",
+        "format",
+        "--check",
+        "tests/test_recording_canvas_negative_runtime.py",
+        "tests/test_recording_collection_input.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "training_report_sha256": "70d6b7dfb566ee83f46aa0cc7b73415e691c81647475fce21f7eea371756d41c",
+  "witness_sha256": "2935a3a83f8e7017bd0ba6b0a62af2a90d0d17b55b11df62b4abcce557ffea65"
+}

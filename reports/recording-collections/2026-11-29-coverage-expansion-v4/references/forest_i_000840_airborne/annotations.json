@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+  "session_id": "210efc3a570443a877a7ee62f8ea6d1d9450c4c32115e4866df32cdd483e47ef",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "aa8be06ef1eb501525205a0bcdfb12cb6c3e8b4c1f981066ce79e2e064d673c4",
+  "region": [
+    410,
+    225,
+    505,
+    315
+  ],
+  "frames": [
+    {
+      "source_sequence": 840,
+      "frame_rgb_sha256": "bae29a8cd8cc16efc758700f70264ce4a4c23153553afb022f73ef0da04b52fd",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "body-visible",
+          "class_id": "player",
+          "bbox": [
+            432,
+            239,
+            455,
+            261
+          ]
+        },
+        {
+          "object_id": "caption-visible",
+          "class_id": "actor_caption",
+          "bbox": [
+            431,
+            263,
+            477,
+            287
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "范围缩为 [410,225,505,315]，不含另一攀绳者 caption 的右端。body 和 caption 原框不变；不并入橙弧、大暗圆、绿光及更低的伴随对象文字牌。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+    }
+  ]
+}

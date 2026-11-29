@@ -1,0 +1,30 @@
+{
+  "kind": "actual_coverage_registration_with_native_import_guard",
+  "started_at_utc": "2026-11-29T10:16:16.874598+00:00",
+  "guard_script_sha256": "6df9e777dc680c3fc7b3abff78e9877fa0660a33281753519fd967e0fb95cbaa",
+  "before_input_hashes": {
+    "collection_manifest": "fe53cfa710bb51d7c363b89b422ad323a16ac90e45a16ae5469599fb5f871d4f",
+    "assignment": "32f4bfde22035221f0f33ee4cea52260c51de930ed23d73b9922c25993e4a9a6",
+    "canonical_input_manifest": "39fd6d6b794869fe2e4e42f4b832de5421214e177594db6d660b92697e78b773",
+    "bindings": "758f7ea9da19c886a2661ca4e353e1b8427e02b46adf25ea9ca0b1392b5954c6",
+    "declarations": "d718f3cc66f64a8c1d99c8965f7144d8ce5fd7321b800a5e4e00fc919ffaaca6"
+  },
+  "training_attempts": 0,
+  "real_frame_detect_calls": 0,
+  "passed": true,
+  "completed_at_utc": "2026-11-29T10:17:39.742634+00:00",
+  "after_input_hashes": {
+    "collection_manifest": "fe53cfa710bb51d7c363b89b422ad323a16ac90e45a16ae5469599fb5f871d4f",
+    "assignment": "32f4bfde22035221f0f33ee4cea52260c51de930ed23d73b9922c25993e4a9a6",
+    "canonical_input_manifest": "39fd6d6b794869fe2e4e42f4b832de5421214e177594db6d660b92697e78b773",
+    "bindings": "758f7ea9da19c886a2661ca4e353e1b8427e02b46adf25ea9ca0b1392b5954c6",
+    "declarations": "d718f3cc66f64a8c1d99c8965f7144d8ce5fd7321b800a5e4e00fc919ffaaca6"
+  },
+  "native_modules_loaded": [],
+  "forbidden_import_attempts": [],
+  "registered_output_absent_before_and_after": true,
+  "protocol_sha256": "2b68acf4d05965291084e086091c81e6ba9b1c7377c3253729805a018fef330c",
+  "selected_reference_count": 25,
+  "source_bindings": 85,
+  "registration_stdout_sha256": "cccee6287091b1a2fbed43c370b468b2e1c915b5b35f919187bd940145985f2d"
+}

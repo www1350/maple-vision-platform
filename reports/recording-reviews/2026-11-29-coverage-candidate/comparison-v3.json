@@ -1,0 +1,195 @@
+{
+  "baseline_screening_passed": false,
+  "baseline_summary_sha256": "7668d982d569966132627d432da593a72cce5fec847dec147e812e7d8cdef689",
+  "baseline_training_commit": "b1a5bbe8ccc504756d7f3ac976460e86b3c0d259",
+  "budget_comparison": {
+    "baseline_optimizer_steps": 800,
+    "baseline_train_views": 14,
+    "batch_each": 4,
+    "candidate_optimizer_steps": 1200,
+    "candidate_train_views": 22,
+    "changed_training_reference_coverage_and_sampling_exposure": true,
+    "epochs_each": 200,
+    "nominal_batch_size_each": 4,
+    "optimizer_steps_changed": true,
+    "single_factor_effect_identified": false
+  },
+  "coverage_screening_passed": false,
+  "coverage_summary_sha256": "00db4eced71c69679df4d0bcecae96562fa2d5e9d62a15ad97494741323c0f2a",
+  "coverage_training_commit": "7aeea8260cbccac89e9d2c84be1d1eda802ae107",
+  "independent_holdout": false,
+  "is_raw_result": false,
+  "kind": "saved_coverage_v4_vs_canvas_v3_comparison",
+  "legacy_post_anchor": {
+    "baseline": {
+      "correct_reference_matches": 0,
+      "report": "evaluation/legacy-85/actor.json",
+      "scope": "unchanged provisional visible-extent compatibility, not identity truth",
+      "uncertain_reference_frames": 25,
+      "visible_reference_frames": 48
+    },
+    "coverage": {
+      "correct_reference_matches": 0,
+      "report": "evaluation/legacy-85/actor.json",
+      "scope": "unchanged provisional visible-extent compatibility, not identity truth",
+      "uncertain_reference_frames": 25,
+      "visible_reference_frames": 48
+    }
+  },
+  "per_factor_causal_attribution": false,
+  "recomputed_matching": false,
+  "same_optimizer_update_budget": false,
+  "same_original_references_and_validation_thresholds": true,
+  "same_training_reference_coverage": false,
+  "schema_version": 1,
+  "splits": {
+    "train": {
+      "baseline": {
+        "classes": {
+          "actor_caption": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 21
+          },
+          "player": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 21
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 14,
+          "correct": 21,
+          "incorrect": 0,
+          "partial_reference_frames": 0,
+          "precision": 1.0,
+          "proposed_pairs": 21,
+          "recall": 1.0,
+          "reference_pairs": 21
+        },
+        "reviewed_roi_views": 14
+      },
+      "count_differences_coverage_minus_baseline": {
+        "actor_caption": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4
+        },
+        "player": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 6
+        }
+      },
+      "coverage": {
+        "classes": {
+          "actor_caption": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 25
+          },
+          "player": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 27
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 14,
+          "correct": 21,
+          "incorrect": 0,
+          "partial_reference_frames": 8,
+          "precision": 1.0,
+          "proposed_pairs": 21,
+          "recall": 1.0,
+          "reference_pairs": 21
+        },
+        "reviewed_roi_views": 22
+      },
+      "same_reviewed_views": false,
+      "training_count_changes_are_not_comparable_accuracy_gains": true
+    },
+    "val": {
+      "baseline": {
+        "classes": {
+          "actor_caption": {
+            "fn": 14,
+            "fp": 3,
+            "precision": 0.7272727272727273,
+            "recall": 0.36363636363636365,
+            "tp": 8
+          },
+          "player": {
+            "fn": 15,
+            "fp": 4,
+            "precision": 0.5555555555555556,
+            "recall": 0.25,
+            "tp": 5
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 7,
+          "correct": 0,
+          "incorrect": 0,
+          "partial_reference_frames": 3,
+          "precision": null,
+          "proposed_pairs": 0,
+          "recall": 0.0,
+          "reference_pairs": 10
+        },
+        "reviewed_roi_views": 10
+      },
+      "count_differences_coverage_minus_baseline": {
+        "actor_caption": {
+          "fn": -3,
+          "fp": 1,
+          "tp": 3
+        },
+        "player": {
+          "fn": -3,
+          "fp": 3,
+          "tp": 3
+        }
+      },
+      "coverage": {
+        "classes": {
+          "actor_caption": {
+            "fn": 11,
+            "fp": 4,
+            "precision": 0.7333333333333333,
+            "recall": 0.5,
+            "tp": 11
+          },
+          "player": {
+            "fn": 12,
+            "fp": 7,
+            "precision": 0.5333333333333333,
+            "recall": 0.4,
+            "tp": 8
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 7,
+          "correct": 2,
+          "incorrect": 1,
+          "partial_reference_frames": 3,
+          "precision": 0.6666666666666666,
+          "proposed_pairs": 3,
+          "recall": 0.2,
+          "reference_pairs": 10
+        },
+        "reviewed_roi_views": 10
+      },
+      "same_reviewed_views": true,
+      "training_count_changes_are_not_comparable_accuracy_gains": false
+    }
+  }
+}

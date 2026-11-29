@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+  "session_id": "0f8e562ac5e225a1516cc185893542b1db59b183964a0a95b184fb30a6b6d765",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "ea90f39656dc177ac8ae09704f82722aa6372e6c47eeb2f4775c6ec950a1c741",
+  "region": [
+    535,
+    185,
+    625,
+    270
+  ],
+  "frames": [
+    {
+      "source_sequence": 660,
+      "frame_rgb_sha256": "169be15cfb892658af6477101443106387035e4576dd1f6fa74e53b9ebf638ff",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "首审未见人类头部、衣身、肢体或人物 caption。既有绿/暗色身体及其文字均在此 ROI 左方，绳上浅色人物也在范围外。非人形对象的脸部纹理可能是易混上下文，但不据此认成人物。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+    }
+  ]
+}

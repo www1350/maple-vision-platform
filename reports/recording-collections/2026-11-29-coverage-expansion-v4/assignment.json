@@ -1,0 +1,620 @@
+{
+  "schema_version": 1,
+  "kind": "recording_collection_assignment",
+  "scope": "development",
+  "split_unit": "source_groups_development",
+  "classes": [
+    "player",
+    "actor_caption"
+  ],
+  "reviewer": "root-and-independent-pixel-reviewers-20261129",
+  "references": [
+    {
+      "reference_id": "forest_i_multiplayer",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "2b7d7340c7750f621a024b837dc4616c3a67838c9d4f9414adc5ab3e49b9dd65",
+      "source_manifest_sha256": "5dbfb65df7eeb9ef167adc45a3d7ee9f32d8645f0a0f340042544bb9d10f76e4",
+      "source_manifest_file_sha256": "6d9fbc773bcdcc47fb9814ea0b37641e5fd32da5e85eb8366aa2317bac81ab96",
+      "annotations_sha256": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "All 30 original adjacent frames were training data for the closed source-groups-v1 candidate.",
+        "Original annotations remain unchanged; this new assignment selects first/middle/last to reduce adjacent-frame weighting."
+      ]
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "kind": "recording_reference",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "session_id": "ac74e143f47e1a15de4dfe00d6e02a48f1d0480f53100a91f545ca4579630ad6",
+      "source_manifest_sha256": "eb01a3e9decac30cd33efe2a5d82d8a2e8dddb12f73109920d90bed81313fe97",
+      "source_manifest_file_sha256": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+      "annotations_sha256": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Historical experiments used five complete frames for training and one for validation.",
+        "All six complete frames were development validation for the closed source-groups-v1 candidate.",
+        "This recording-reference binding uses the unchanged original annotations and original 211-frame source window."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000120",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "679e786a05596176a2426559a71aed0be081ff9dda69cec69f9b1faee1fae6ab",
+      "source_manifest_sha256": "54a94cc6f3d4c74590be1921e42cb1ba13c61956f86c8a904d91daf1fa1dc31c",
+      "source_manifest_file_sha256": "e604961217cf5e5975eb2dfd35c3ad026df862df0cdcc655a071599dfb62625f",
+      "annotations_sha256": "35118e550ee6ef7e92eeba75a0b80655b50de3bfd59fce9a05398f7b22c15476",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this new spread reference received two original-pixel reviews before training.",
+        "No predictions from the new candidate were available during review."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000300",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "e65065b708b390a478c64a1c821e0f30ae073d0d62cb20c57ff33c251d3c7f45",
+      "source_manifest_sha256": "a40de55e75bbc9dbdde084cbaec2fd39667167fd626adf43e75d816a3f4011b4",
+      "source_manifest_file_sha256": "3d608adbc6d944dda26214d0901d3633d9d62794e6002ff529423d1d333d340a",
+      "annotations_sha256": "185ced3d1cd9b0e6c14848f4d66e28c2ab639e874b18fd57887b9d11d2df6e84",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this new spread reference received two original-pixel reviews before training.",
+        "No predictions from the new candidate were available during review."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000360",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "1cd7598844cc4e2bcf34281c5351eafd0d3aadd6a14904f5e5844c2fe9cad6e9",
+      "source_manifest_sha256": "91d096845126cadefd55103a2915385563d440f85aa945a896f9a95fe754c22b",
+      "source_manifest_file_sha256": "6dfb778dc874c195284271e0dc0f32dd9998da599f5e91b3482239d3fe852b05",
+      "annotations_sha256": "672f3b1ea54682f086816003df49079fca3e439c5aeea7cf2b1aff5248c7bb0e",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this new spread reference received two original-pixel reviews before training.",
+        "No predictions from the new candidate were available during review."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000780",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "0db4d51600af955a69e6e919662cf32b5ce31cc4e2258156ce5b2534e3b9e18b",
+      "source_manifest_sha256": "01b893836aab17e2d1149a9958cc3db471d99efd8a8750f7821ba5b60dfe68da",
+      "source_manifest_file_sha256": "9430d4eb632480f47d2926624c95484f682570ea304890ccc5b54f1cef17af79",
+      "annotations_sha256": "ce790a2617198dad76b35618f490060d39ab5a8ca9b786d779cb53e829b81fa2",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this new spread reference received two original-pixel reviews before training.",
+        "No predictions from the new candidate were available during review."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000900",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "e078b84476ce26b06ebd2d94aab985ec5449590bbd625909e805034f03fdc975",
+      "source_manifest_sha256": "cb0037f9b27237f98a4703de0eca14b75b769efc44fde98be9050915c19e6e0f",
+      "source_manifest_file_sha256": "beac2fa1c2a5e242e992f031cd2a8e50c74742a71562badaf5d13480c8444b6d",
+      "annotations_sha256": "a815be62047d675b9bcb02e8bc01458ec49bf77d43eacc41f88f748a88c0377f",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this new spread reference received two original-pixel reviews before training.",
+        "No predictions from the new candidate were available during review."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001560",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "1a76f6c7740c5ccbbd01d9d68dc634f81e2a09cb4eab584c194bc15daab7fdf5",
+      "source_manifest_sha256": "279cbe5dab1aca4a3e5be76ed018294521151f28001a41568a3bf2e8fcde2b71",
+      "source_manifest_file_sha256": "f97ec6eb2b3a0ea079a5c0e72cdcaa014b3e3a65e4a56ad472172c084cca7ddb",
+      "annotations_sha256": "6b512e3a59cc6b191d65e17b9c1de2bf7211f31ad067beecab6b77c3a3c5e78d",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this new spread reference received two original-pixel reviews before training.",
+        "No predictions from the new candidate were available during review."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001380",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "e7f6e6ee28f1e3fa11f0a90dfd02b27509a1c040bbac95ebdf87b60975cbe57e",
+      "source_manifest_sha256": "744c87ffe080bb0da1d7558359e30d2d9bd3db4e172cfb6b3924ae416699936f",
+      "source_manifest_file_sha256": "259252d76297b07f610a2ca2d555b27dfaf43e08aa3d701fd920f746dd775ba9",
+      "annotations_sha256": "7057860ce1aad7bcb7790e56a0d94a45a9f31aaa7dee8e2ee404e9c67d1b58b0",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this reference was reviewed before any new candidate training.",
+        "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001444",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "83362920f615810fad0d5ecbe35867af5b5dd9c9b5d414347a3037f541a319f7",
+      "source_manifest_sha256": "6d61980a0d2503df42e47b3352229131e91ed860cb044d2752dec8ab8dabe577",
+      "source_manifest_file_sha256": "f856091bb2c5e6867b07eb87ca434ec593444475fa9d2a6d5e7fd5052045ac15",
+      "annotations_sha256": "90b5879c40d069c06664e69bf57bb9b3a5770682a39da06bed3a7dda3063f50b",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this reference was reviewed before any new candidate training.",
+        "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001500",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "33999e796b1317e14b9be90233236d9ca9a0330574998ff7767aed065e20fa4a",
+      "source_manifest_sha256": "a4d6298cc64ab54b63a63d8fdc257cdee4d4110d9fcc920cda488176db0a6c6d",
+      "source_manifest_file_sha256": "06db67b1f91f1f9b9c45bb21098b1876e17222d63db7eb517ab14610ffd5c983",
+      "annotations_sha256": "5eee24e3fdbaa347949f9e83d8793f974e114f8d6f58000eab1dc493078f8f24",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this reference was reviewed before any new candidate training.",
+        "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001800",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "6a7f3d07340dae0ce1d047071a8900f04736ef5bf42d11cade3e156a305743bc",
+      "source_manifest_sha256": "5f6411818d443c2f9d8d2230390b436e71c88c4fa4381ed548c146d6e8bc3fe3",
+      "source_manifest_file_sha256": "b8c46ac7952c0c5325cee5e8e6874c6d76ea1c9a8ffb5cb7f6ccc071c2b36abf",
+      "annotations_sha256": "5723c6dcd37391ae0bca028b1f0040c258ea283589288ef0257b91643fd41616",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this reference was reviewed before any new candidate training.",
+        "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001920",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "e134df661430e6df6cdcb27abb47794d205bbacb5b84711d920079446cac07ef",
+      "source_manifest_sha256": "f70806fef3b26fc149d55e5b6fe17b3cb805cac17a13f6ea1797e203ee590d61",
+      "source_manifest_file_sha256": "fb27915d399b93956334ad482df819cb17987b431f1f1ae2dc0c1ad01f7fa1ce",
+      "annotations_sha256": "7a0190423225fcda720ef9d4fa3affee4d340ae89a36d11ff8b86797d3ef9262",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this reference was reviewed before any new candidate training.",
+        "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000480",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "2cc33b95369a49c0b3bdc20c23237a300dccd58bc0ee03aa574905d14734a22d",
+      "source_manifest_sha256": "0ca25c9079717f339816b48412b26508393d007fd41ca2127223f2e3fbec2d5a",
+      "source_manifest_file_sha256": "697bb8b20ae190a2fb2a9c4b928d2f1f242db1cec2395021039c11f06673ba99",
+      "annotations_sha256": "5c75d7684be7998ed7067cc6abd15e7198cdb9e4b96f3af63c0ce5bb5cff2901",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this reference was reviewed before any new candidate training.",
+        "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001200",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "7496a152e4595a804759355e275ed3b4ae9dd73e424ec48d6538ea3cfba1b634",
+      "source_manifest_sha256": "132a174a3bc34fa43b250f79cc3c324a5082b9ccf4de405e12a43f97efa8cf8c",
+      "source_manifest_file_sha256": "a8963f426e54a788fe8911f03ba81f1168133f37ca93a023b473eb6cb1faa68e",
+      "annotations_sha256": "83dadfbba5b8f77ea74654cede751b4287bb480663bdd11b6d4b24854ea37d77",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original video was previously observed; this reference was reviewed before any new candidate training.",
+        "The root reviewer inspected the original frame, visible box extents and uncertain regions independently."
+      ]
+    },
+    {
+      "reference_id": "forest_ii_002145",
+      "kind": "recording_reference",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "session_id": "1620c2be4348570265db18acbc9fa4ae2dfacfefcf605a914d2959d06d04ced8",
+      "source_manifest_sha256": "954111b74f141aec9a4dff9ea827989450693e9683dd3941b7d4106216306d70",
+      "source_manifest_file_sha256": "49ead9bdac0148a1e556a175d7cbdf6df1d8673b5b903b262d18e03919cc2b05",
+      "annotations_sha256": "f9470955e77cc07e9827b454f99f32720ff763c0acd15dda5687128200d5e7e5",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "The original II video and containing 211-frame window were already exposed in development diagnostics.",
+        "New wider-ROI manual reference reviewed twice before new training; no independent holdout claim."
+      ]
+    },
+    {
+      "reference_id": "forest_ii_002160",
+      "kind": "recording_reference",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "session_id": "d502214578fa1446a99ad9f0378b4b8aefb747d243e0254f3de738d362e02849",
+      "source_manifest_sha256": "637cacd4eeb2b63d3763992034d24a5d2d457ec13b752db78455961c0fb8eed2",
+      "source_manifest_file_sha256": "89eb4cfe28e0250aab3a9eecfe8cc76330c0489e8faee94b861de9c21e8d321d",
+      "annotations_sha256": "4b669dedc67db33bd3b5f37cf9401be8ec8893cb72c854b5c096c92517b45bf0",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "The original II video and containing 211-frame window were already exposed in development diagnostics.",
+        "New wider-ROI manual reference reviewed twice before new training; no independent holdout claim."
+      ]
+    },
+    {
+      "reference_id": "forest_ii_002175",
+      "kind": "recording_reference",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "session_id": "0ab59afc50a43184c8c8b09b91fba804e874b2630c18748986d930bc493f68ed",
+      "source_manifest_sha256": "750f50c67f548d3ebae010f06bc1266f64da3636bdb205734409dc0bef8f1b57",
+      "source_manifest_file_sha256": "3bec2b79ecb8abf96847c09855667f5f22aa00c02be27500c59573de921f2fc5",
+      "annotations_sha256": "6a1d35a75b822354bb1c6f5ec562582b876ac8c59d17ac2efd3d69867c9e37af",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "The original II video and containing 211-frame window were already exposed in development diagnostics.",
+        "New wider-ROI manual reference reviewed twice before new training; no independent holdout claim."
+      ]
+    },
+    {
+      "reference_id": "forest_ii_002190",
+      "kind": "recording_reference",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "session_id": "c6b7128cd002c71119e4bfc4ef93091e8ad9cf66c1800817a4bfbee17e575ddb",
+      "source_manifest_sha256": "3f40019ea393a14199429d677f7c7d30ac21e61895915f46b431f8b6ab11df5d",
+      "source_manifest_file_sha256": "135d38e6f1ad68ee8facfc5f70ec29e2bf9d102417eab51068e870294c0d954a",
+      "annotations_sha256": "58897de073ef4628f09d9f2ff99aa222b3a66d55ce9e1ef981c7d75eaef93ae5",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "The original II video and containing 211-frame window were already exposed in development diagnostics.",
+        "New wider-ROI manual reference reviewed twice before new training; no independent holdout claim."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000420_visible",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "109d18cc6068d5955dce9ea8c516883dcc888daa209ad4e89e586dbebf893e31",
+      "source_manifest_sha256": "98211f081542ce5a963260c3eab62834aa0502908e637f291821a9d62149f70d",
+      "source_manifest_file_sha256": "eaf55a86f05b9823be88bdf9d10d9488efc41941e6ecaf56b3090e51bc8aeb04",
+      "annotations_sha256": "4722da3d0e23f034d91ae2c611f24838a4608dea01bc7b0b17436af079e79021",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000840_airborne",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "210efc3a570443a877a7ee62f8ea6d1d9450c4c32115e4866df32cdd483e47ef",
+      "source_manifest_sha256": "aa8be06ef1eb501525205a0bcdfb12cb6c3e8b4c1f981066ce79e2e064d673c4",
+      "source_manifest_file_sha256": "c8ebcfa545d83bccfec0886c4c386eadcffea8a0130cb96ab9222747f17f0218",
+      "annotations_sha256": "c573e72a5d2a4a35a616059f00cce697260884cf6c54b138a3432eb62b63a847",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000960_platform",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "3bfb594461645b7c7cbdc5895febff10b615aad0fc71b342f105d45ae7b0c4a8",
+      "source_manifest_sha256": "9e34d103a2d6f125c63abbdd957557fd9ec8cbdea98b27fd4e4e9c36b890a9e3",
+      "source_manifest_file_sha256": "c4734251f0e7efed1a020be628891aee9fc7c0171efb7c380837dda6f43f19a8",
+      "annotations_sha256": "961d0c69560911d0164ea4b5409e84da9e6a8d2ca0ff453e546d05bbd7b5e1b1",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001080_bridge_visible",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "f9a656f929c1c67386ea8f1d93d0e867c636ee89bb94fad0d65c41dec469c5dc",
+      "source_manifest_sha256": "2f0ba32a886e77980377ea9899a82ecf72115915c3779f1a1c1fecea7e04d672",
+      "source_manifest_file_sha256": "0410c696e3c9cbf251341c17571d936bc43a8355e8d1d67eb7e006db7542fc0e",
+      "annotations_sha256": "b2e48c47cb873c34a50a3d8f8599c7c381b6459497b1db3ba261a39540a902fa",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+        "Visible body-only local ROI; actor_caption absence applies to this ROI, not the whole source frame or hidden body."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001980_vertical_visible",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "c7383add942641ac2762dbaf3444f6bc122bd1a50be7b426a552c991c01cbc03",
+      "source_manifest_sha256": "bae0f3a4917321609778aeb9fafb1e1c581a2b9569caedd752c346779e0ce57e",
+      "source_manifest_file_sha256": "08f2057b6418d5c8e66d4142cb574003a999aeac91254516d389b08f30115b64",
+      "annotations_sha256": "65f1ee20459e774d206a055d0013fca22d56c7ea8ebe53de60118c06179244f4",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+        "Visible body-only local ROI; actor_caption absence applies to this ROI, not the whole source frame or hidden body."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000420_negative_white",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "109d18cc6068d5955dce9ea8c516883dcc888daa209ad4e89e586dbebf893e31",
+      "source_manifest_sha256": "98211f081542ce5a963260c3eab62834aa0502908e637f291821a9d62149f70d",
+      "source_manifest_file_sha256": "eaf55a86f05b9823be88bdf9d10d9488efc41941e6ecaf56b3090e51bc8aeb04",
+      "annotations_sha256": "595bc592513b2a8aac26a94cca9763f595b8e1cd49aca3b29c2273ef9356d5bc",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+        "Complete two-class absence was approved only within this explicit ROI; no species, name or ownership is asserted."
+      ]
+    },
+    {
+      "reference_id": "forest_i_001320_negative_orange",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "a02808dc7d70c513c17aa5fa017307bcff58f9a6d0b0a4416fd7f756716c28de",
+      "source_manifest_sha256": "3a5270f2055e145a8a3a0bdec1e938ba8ce1e8759d01b69398184229076896e1",
+      "source_manifest_file_sha256": "25452bfafc8b5da4acd25e5c2a3d94a96a95a841e503f4753fc5e14ef3585c96",
+      "annotations_sha256": "c5dc9edd74a608dbb449d3fffd1c5b7a010428fc332f632befad8ce0f20a821e",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+        "Complete two-class absence was approved only within this explicit ROI; no species, name or ownership is asserted."
+      ]
+    },
+    {
+      "reference_id": "forest_i_000660_negative_tree",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "0f8e562ac5e225a1516cc185893542b1db59b183964a0a95b184fb30a6b6d765",
+      "source_manifest_sha256": "ea90f39656dc177ac8ae09704f82722aa6372e6c47eeb2f4775c6ec950a1c741",
+      "source_manifest_file_sha256": "68b0f339da5075b397c83b65229d11b726ec20e4b0cbc8b4ae4841b5f1dc9403",
+      "annotations_sha256": "98f3f8903b7ff71071a0a9a4bc1038aea37608c10092177e78c39863e170aa4e",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+        "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+        "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+        "Complete two-class absence was approved only within this explicit ROI; no species, name or ownership is asserted."
+      ]
+    }
+  ],
+  "source_groups": [
+    {
+      "group_id": "forest_i_video",
+      "source_sha256s": [
+        "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+      ],
+      "split": "train",
+      "reason": "One original MP4 hash stays wholly in one development split; windows, ROIs and import aliases do not create independence. Previously exposed I remains training; spread references change appearance, time, position, ROI and weighting together.",
+      "reviewer": "root-and-independent-pixel-reviewers-20261129"
+    },
+    {
+      "group_id": "forest_ii_video",
+      "source_sha256s": [
+        "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040"
+      ],
+      "split": "val",
+      "reason": "One original MP4 hash stays wholly in one development split; windows, ROIs and import aliases do not create independence. Previously exposed II remains development validation; historical training use is retained in the record.",
+      "reviewer": "root-and-independent-pixel-reviewers-20261129"
+    }
+  ],
+  "selections": [
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sequences": [
+        705,
+        720,
+        734
+      ],
+      "omission_reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sequences": [
+        1995,
+        2000,
+        2010,
+        2015,
+        2100,
+        2130
+      ],
+      "omission_reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_i_000120",
+      "source_sequences": [
+        120
+      ],
+      "omission_reason": "Only the explicitly reviewed target frame is selected; context frames are not negative labels."
+    },
+    {
+      "reference_id": "forest_i_000300",
+      "source_sequences": [
+        300
+      ],
+      "omission_reason": "Only the explicitly reviewed target frame is selected; context frames are not negative labels."
+    },
+    {
+      "reference_id": "forest_i_000360",
+      "source_sequences": [
+        360
+      ],
+      "omission_reason": "Only the explicitly reviewed target frame is selected; context frames are not negative labels."
+    },
+    {
+      "reference_id": "forest_i_000780",
+      "source_sequences": [
+        780
+      ],
+      "omission_reason": "Only the explicitly reviewed target frame is selected; context frames are not negative labels."
+    },
+    {
+      "reference_id": "forest_i_000900",
+      "source_sequences": [
+        900
+      ],
+      "omission_reason": "Only the explicitly reviewed target frame is selected; context frames are not negative labels."
+    },
+    {
+      "reference_id": "forest_i_001560",
+      "source_sequences": [
+        1560
+      ],
+      "omission_reason": "Only the explicitly reviewed target frame is selected; context frames are not negative labels."
+    },
+    {
+      "reference_id": "forest_i_001380",
+      "source_sequences": [
+        1380
+      ],
+      "omission_reason": "Only the reviewed target is selected; context frames are not labelled negatives."
+    },
+    {
+      "reference_id": "forest_i_001444",
+      "source_sequences": [
+        1444
+      ],
+      "omission_reason": "Only the reviewed target is selected; context frames are not labelled negatives."
+    },
+    {
+      "reference_id": "forest_i_001500",
+      "source_sequences": [
+        1500
+      ],
+      "omission_reason": "Only the reviewed target is selected; context frames are not labelled negatives."
+    },
+    {
+      "reference_id": "forest_i_001800",
+      "source_sequences": [
+        1800
+      ],
+      "omission_reason": "Only the reviewed target is selected; context frames are not labelled negatives."
+    },
+    {
+      "reference_id": "forest_i_001920",
+      "source_sequences": [
+        1920
+      ],
+      "omission_reason": "Only the reviewed target is selected; context frames are not labelled negatives."
+    },
+    {
+      "reference_id": "forest_i_000480",
+      "source_sequences": [],
+      "omission_reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background."
+    },
+    {
+      "reference_id": "forest_i_001200",
+      "source_sequences": [],
+      "omission_reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background."
+    },
+    {
+      "reference_id": "forest_ii_002145",
+      "source_sequences": [
+        2145
+      ],
+      "omission_reason": "Only this complete two-class target is selected; unconfirmed pair ownership remains partial."
+    },
+    {
+      "reference_id": "forest_ii_002160",
+      "source_sequences": [
+        2160
+      ],
+      "omission_reason": "Only this complete two-class target is selected; unconfirmed pair ownership remains partial."
+    },
+    {
+      "reference_id": "forest_ii_002175",
+      "source_sequences": [
+        2175
+      ],
+      "omission_reason": "Only this complete two-class target is selected; unconfirmed pair ownership remains partial."
+    },
+    {
+      "reference_id": "forest_ii_002190",
+      "source_sequences": [
+        2190
+      ],
+      "omission_reason": "Only this complete two-class target is selected; unconfirmed pair ownership remains partial."
+    },
+    {
+      "reference_id": "forest_i_000420_visible",
+      "source_sequences": [
+        420
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    },
+    {
+      "reference_id": "forest_i_000840_airborne",
+      "source_sequences": [
+        840
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    },
+    {
+      "reference_id": "forest_i_000960_platform",
+      "source_sequences": [
+        960
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    },
+    {
+      "reference_id": "forest_i_001080_bridge_visible",
+      "source_sequences": [
+        1080
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    },
+    {
+      "reference_id": "forest_i_001980_vertical_visible",
+      "source_sequences": [
+        1980
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    },
+    {
+      "reference_id": "forest_i_000420_negative_white",
+      "source_sequences": [
+        420
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    },
+    {
+      "reference_id": "forest_i_001320_negative_orange",
+      "source_sequences": [
+        1320
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    },
+    {
+      "reference_id": "forest_i_000660_negative_tree",
+      "source_sequences": [
+        660
+      ],
+      "omission_reason": "Only this explicitly reviewed original-frame ROI is selected; other source pixels and adjacent context frames are not negative examples."
+    }
+  ],
+  "independent_session_evaluation": false
+}

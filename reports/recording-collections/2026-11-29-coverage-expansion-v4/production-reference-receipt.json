@@ -1,0 +1,676 @@
+{
+  "schema_version": 1,
+  "kind": "approved_source_bound_coverage_reference_materialization",
+  "created_at_utc": "2026-11-29T10:07:05.884255+00:00",
+  "approval_sha256": "f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189",
+  "source_window_receipt_sha256": "45433785f65a6c95100e2350d4dc13cda3d88375f64ad340dda4a91cd7f20394",
+  "new_references": [
+    {
+      "reference_id": "forest_i_000420_visible",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-0420-visible.json",
+      "approved_draft_sha256": "eb7df0f46c1fd33d10e83c1b9afaf29a42467e00e08782dc5182f881e7d9a576",
+      "recording_relative_to_v4": "new-source-windows/source-000420",
+      "annotations_relative_to_v4": "production-references/forest_i_000420_visible/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_000420_visible/source-manifest.json",
+      "source_sequence": 420,
+      "pts": 8400,
+      "time_base": "1/600",
+      "source_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+      "region": [
+        440,
+        250,
+        554,
+        345
+      ],
+      "class_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_000420_visible",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "109d18cc6068d5955dce9ea8c516883dcc888daa209ad4e89e586dbebf893e31",
+        "source_manifest_sha256": "98211f081542ce5a963260c3eab62834aa0502908e637f291821a9d62149f70d",
+        "source_manifest_file_sha256": "eaf55a86f05b9823be88bdf9d10d9488efc41941e6ecaf56b3090e51bc8aeb04",
+        "annotations_sha256": "4722da3d0e23f034d91ae2c611f24838a4608dea01bc7b0b17436af079e79021",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "109d18cc6068d5955dce9ea8c516883dcc888daa209ad4e89e586dbebf893e31",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "98211f081542ce5a963260c3eab62834aa0502908e637f291821a9d62149f70d",
+        "region": [
+          440,
+          250,
+          554,
+          345
+        ],
+        "frames": [
+          {
+            "source_sequence": 420,
+            "frame_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [
+              {
+                "object_id": "body-visible",
+                "class_id": "player",
+                "bbox": [
+                  516,
+                  284,
+                  535,
+                  313
+                ]
+              },
+              {
+                "object_id": "caption-visible",
+                "class_id": "actor_caption",
+                "bbox": [
+                  500,
+                  315,
+                  551,
+                  341
+                ]
+              }
+            ],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "身体框仅覆盖可辨核心，不把左后方大暗圆外观并入；人物文字候选不包含左侧金色牌或白色伴随物牌。右侧另一小型组件不在选定 ROI 内。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "forest_i_000840_airborne",
+      "approved_draft_path": "manual-drafts/second-revision/drafts/i-0840-airborne-v2.json",
+      "approved_draft_sha256": "f188216d931829248804be9c97bee41fec3953e1098b9a4f12916d9b67be0307",
+      "recording_relative_to_v4": "new-source-windows/source-000840",
+      "annotations_relative_to_v4": "production-references/forest_i_000840_airborne/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_000840_airborne/source-manifest.json",
+      "source_sequence": 840,
+      "pts": 16800,
+      "time_base": "1/600",
+      "source_rgb_sha256": "bae29a8cd8cc16efc758700f70264ce4a4c23153553afb022f73ef0da04b52fd",
+      "region": [
+        410,
+        225,
+        505,
+        315
+      ],
+      "class_counts": {
+        "player": 1,
+        "actor_caption": 1
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_000840_airborne",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "210efc3a570443a877a7ee62f8ea6d1d9450c4c32115e4866df32cdd483e47ef",
+        "source_manifest_sha256": "aa8be06ef1eb501525205a0bcdfb12cb6c3e8b4c1f981066ce79e2e064d673c4",
+        "source_manifest_file_sha256": "c8ebcfa545d83bccfec0886c4c386eadcffea8a0130cb96ab9222747f17f0218",
+        "annotations_sha256": "c573e72a5d2a4a35a616059f00cce697260884cf6c54b138a3432eb62b63a847",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "210efc3a570443a877a7ee62f8ea6d1d9450c4c32115e4866df32cdd483e47ef",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "aa8be06ef1eb501525205a0bcdfb12cb6c3e8b4c1f981066ce79e2e064d673c4",
+        "region": [
+          410,
+          225,
+          505,
+          315
+        ],
+        "frames": [
+          {
+            "source_sequence": 840,
+            "frame_rgb_sha256": "bae29a8cd8cc16efc758700f70264ce4a4c23153553afb022f73ef0da04b52fd",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [
+              {
+                "object_id": "body-visible",
+                "class_id": "player",
+                "bbox": [
+                  432,
+                  239,
+                  455,
+                  261
+                ]
+              },
+              {
+                "object_id": "caption-visible",
+                "class_id": "actor_caption",
+                "bbox": [
+                  431,
+                  263,
+                  477,
+                  287
+                ]
+              }
+            ],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "范围缩为 [410,225,505,315]，不含另一攀绳者 caption 的右端。body 和 caption 原框不变；不并入橙弧、大暗圆、绿光及更低的伴随对象文字牌。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "forest_i_000960_platform",
+      "approved_draft_path": "manual-drafts/second-revision/drafts/i-0960-platform-v2.json",
+      "approved_draft_sha256": "c6aec1fbf945c4dd682a44210b723edc7f2c1c5a59b744007df0c206d0d91ac7",
+      "recording_relative_to_v4": "new-source-windows/source-000960",
+      "annotations_relative_to_v4": "production-references/forest_i_000960_platform/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_000960_platform/source-manifest.json",
+      "source_sequence": 960,
+      "pts": 19200,
+      "time_base": "1/600",
+      "source_rgb_sha256": "c3a58b87fbfd3d447c9cb694045db9de6138eecb9262927b6452a4b3c138947f",
+      "region": [
+        285,
+        105,
+        430,
+        245
+      ],
+      "class_counts": {
+        "player": 2,
+        "actor_caption": 2
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_000960_platform",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "3bfb594461645b7c7cbdc5895febff10b615aad0fc71b342f105d45ae7b0c4a8",
+        "source_manifest_sha256": "9e34d103a2d6f125c63abbdd957557fd9ec8cbdea98b27fd4e4e9c36b890a9e3",
+        "source_manifest_file_sha256": "c4734251f0e7efed1a020be628891aee9fc7c0171efb7c380837dda6f43f19a8",
+        "annotations_sha256": "961d0c69560911d0164ea4b5409e84da9e6a8d2ca0ff453e546d05bbd7b5e1b1",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "3bfb594461645b7c7cbdc5895febff10b615aad0fc71b342f105d45ae7b0c4a8",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "9e34d103a2d6f125c63abbdd957557fd9ec8cbdea98b27fd4e4e9c36b890a9e3",
+        "region": [
+          285,
+          105,
+          430,
+          245
+        ],
+        "frames": [
+          {
+            "source_sequence": 960,
+            "frame_rgb_sha256": "c3a58b87fbfd3d447c9cb694045db9de6138eecb9262927b6452a4b3c138947f",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [
+              {
+                "object_id": "upper-body-core",
+                "class_id": "player",
+                "bbox": [
+                  296,
+                  130,
+                  325,
+                  159
+                ]
+              },
+              {
+                "object_id": "upper-caption-visible",
+                "class_id": "actor_caption",
+                "bbox": [
+                  291,
+                  158,
+                  336,
+                  175
+                ]
+              },
+              {
+                "object_id": "lower-body-visible",
+                "class_id": "player",
+                "bbox": [
+                  305,
+                  187,
+                  327,
+                  215
+                ]
+              },
+              {
+                "object_id": "lower-caption-visible",
+                "class_id": "actor_caption",
+                "bbox": [
+                  292,
+                  216,
+                  337,
+                  232
+                ]
+              }
+            ],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "上 body [296,130,325,159]、下 body [305,187,327,215] 包含头帽侧相连红色部分。仍不按绿色发光包络扩框；不补小地图遮掉的像素。ROI 和两个 caption 框保持首版。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "forest_i_001080_bridge_visible",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-1080-bridge-visible-only.json",
+      "approved_draft_sha256": "f6bfcb26a0f902736130bfcfac08214b0c7dbcecce59bb551c3034106c484391",
+      "recording_relative_to_v4": "new-source-windows/source-001080",
+      "annotations_relative_to_v4": "production-references/forest_i_001080_bridge_visible/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_001080_bridge_visible/source-manifest.json",
+      "source_sequence": 1080,
+      "pts": 21600,
+      "time_base": "1/600",
+      "source_rgb_sha256": "e28b2c28cbcdaa2db2e5b04c94c34bb932ff40db1edabe6bf820e8f35b26f1fd",
+      "region": [
+        450,
+        248,
+        510,
+        286
+      ],
+      "class_counts": {
+        "player": 1,
+        "actor_caption": 0
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_001080_bridge_visible",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "f9a656f929c1c67386ea8f1d93d0e867c636ee89bb94fad0d65c41dec469c5dc",
+        "source_manifest_sha256": "2f0ba32a886e77980377ea9899a82ecf72115915c3779f1a1c1fecea7e04d672",
+        "source_manifest_file_sha256": "0410c696e3c9cbf251341c17571d936bc43a8355e8d1d67eb7e006db7542fc0e",
+        "annotations_sha256": "b2e48c47cb873c34a50a3d8f8599c7c381b6459497b1db3ba261a39540a902fa",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+          "Visible body-only local ROI; actor_caption absence applies to this ROI, not the whole source frame or hidden body."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "f9a656f929c1c67386ea8f1d93d0e867c636ee89bb94fad0d65c41dec469c5dc",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "2f0ba32a886e77980377ea9899a82ecf72115915c3779f1a1c1fecea7e04d672",
+        "region": [
+          450,
+          248,
+          510,
+          286
+        ],
+        "frames": [
+          {
+            "source_sequence": 1080,
+            "frame_rgb_sha256": "e28b2c28cbcdaa2db2e5b04c94c34bb932ff40db1edabe6bf820e8f35b26f1fd",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [
+              {
+                "object_id": "body-visible-fragment",
+                "class_id": "player",
+                "bbox": [
+                  472,
+                  267,
+                  489,
+                  285
+                ]
+              }
+            ],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "选定 ROI 的下边界为 y=286（不含），桥后下身不补。人物文字可见片段在更低位置，完全不在本 ROI；没有把该帧整幅图当成无文字。白色圆背对象、树形对象和数字是本 ROI 的非人物上下文。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "forest_i_001980_vertical_visible",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-1980-vertical-visible-only.json",
+      "approved_draft_sha256": "048a17d97dedc56e472cb06d865866a6928c1ebaa35ed59079ac3d4282f8567a",
+      "recording_relative_to_v4": "new-source-windows/source-001980",
+      "annotations_relative_to_v4": "production-references/forest_i_001980_vertical_visible/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_001980_vertical_visible/source-manifest.json",
+      "source_sequence": 1980,
+      "pts": 39600,
+      "time_base": "1/600",
+      "source_rgb_sha256": "5bf81c964e089cd3be784f74e61d3a65af86ce73d0ae2915545878d3392303af",
+      "region": [
+        475,
+        230,
+        513,
+        273
+      ],
+      "class_counts": {
+        "player": 1,
+        "actor_caption": 0
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_001980_vertical_visible",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "c7383add942641ac2762dbaf3444f6bc122bd1a50be7b426a552c991c01cbc03",
+        "source_manifest_sha256": "bae0f3a4917321609778aeb9fafb1e1c581a2b9569caedd752c346779e0ce57e",
+        "source_manifest_file_sha256": "08f2057b6418d5c8e66d4142cb574003a999aeac91254516d389b08f30115b64",
+        "annotations_sha256": "65f1ee20459e774d206a055d0013fca22d56c7ea8ebe53de60118c06179244f4",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+          "Visible body-only local ROI; actor_caption absence applies to this ROI, not the whole source frame or hidden body."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "c7383add942641ac2762dbaf3444f6bc122bd1a50be7b426a552c991c01cbc03",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "bae0f3a4917321609778aeb9fafb1e1c581a2b9569caedd752c346779e0ce57e",
+        "region": [
+          475,
+          230,
+          513,
+          273
+        ],
+        "frames": [
+          {
+            "source_sequence": 1980,
+            "frame_rgb_sha256": "5bf81c964e089cd3be784f74e61d3a65af86ce73d0ae2915545878d3392303af",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [
+              {
+                "object_id": "body-visible",
+                "class_id": "player",
+                "bbox": [
+                  491,
+                  248,
+                  509,
+                  272
+                ]
+              }
+            ],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "只框当前帧可见帽/头、脸、衣身和肢体；不并入上方绿光、横向红光、右侧数字。ROI 下边界 y=273，不含下方两组易混文字或长条；因此本视图没有 caption 对象，不是断言全帧无 caption。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "forest_i_000420_negative_white",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-0420-negative-white.json",
+      "approved_draft_sha256": "a06f44d46666625e6aaf4b9a94d1335e09f2fd1fcac08fe1c65db643e212384d",
+      "recording_relative_to_v4": "new-source-windows/source-000420",
+      "annotations_relative_to_v4": "production-references/forest_i_000420_negative_white/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_000420_negative_white/source-manifest.json",
+      "source_sequence": 420,
+      "pts": 8400,
+      "time_base": "1/600",
+      "source_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+      "region": [
+        435,
+        258,
+        481,
+        308
+      ],
+      "class_counts": {
+        "player": 0,
+        "actor_caption": 0
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_000420_negative_white",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "109d18cc6068d5955dce9ea8c516883dcc888daa209ad4e89e586dbebf893e31",
+        "source_manifest_sha256": "98211f081542ce5a963260c3eab62834aa0502908e637f291821a9d62149f70d",
+        "source_manifest_file_sha256": "eaf55a86f05b9823be88bdf9d10d9488efc41941e6ecaf56b3090e51bc8aeb04",
+        "annotations_sha256": "595bc592513b2a8aac26a94cca9763f595b8e1cd49aca3b29c2273ef9356d5bc",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+          "Complete two-class absence was approved only within this explicit ROI; no species, name or ownership is asserted."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "109d18cc6068d5955dce9ea8c516883dcc888daa209ad4e89e586dbebf893e31",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "98211f081542ce5a963260c3eab62834aa0502908e637f291821a9d62149f70d",
+        "region": [
+          435,
+          258,
+          481,
+          308
+        ],
+        "frames": [
+          {
+            "source_sequence": 420,
+            "frame_rgb_sha256": "2e20c49c6f85ef85527f3cdbe46211899823a807eecf88e9faab9ab41cfb471f",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "首审未见人类头/帽、衣身或肢体，未见人物文字组。该浅色牌在视觉上属于这里的小型非人形对象，不标为 actor_caption。主绿/暗色身体与其文字在 ROI 右方，未通过截去身体而保留它的文字制造负例。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "forest_i_001320_negative_orange",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-1320-negative-orange.json",
+      "approved_draft_sha256": "571d8091c4d7fb3ac61a87c67edce5a8ef5b23e0ddbf89012b420bb63f9c8ef4",
+      "recording_relative_to_v4": "new-source-windows/source-001320",
+      "annotations_relative_to_v4": "production-references/forest_i_001320_negative_orange/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_001320_negative_orange/source-manifest.json",
+      "source_sequence": 1320,
+      "pts": 26400,
+      "time_base": "1/600",
+      "source_rgb_sha256": "0a4f83a78b5b8eea28e112dff89ea6a82030d762bf2f0b15ad8624c373a412ee",
+      "region": [
+        190,
+        275,
+        240,
+        330
+      ],
+      "class_counts": {
+        "player": 0,
+        "actor_caption": 0
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_001320_negative_orange",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "a02808dc7d70c513c17aa5fa017307bcff58f9a6d0b0a4416fd7f756716c28de",
+        "source_manifest_sha256": "3a5270f2055e145a8a3a0bdec1e938ba8ce1e8759d01b69398184229076896e1",
+        "source_manifest_file_sha256": "25452bfafc8b5da4acd25e5c2a3d94a96a95a841e503f4753fc5e14ef3585c96",
+        "annotations_sha256": "c5dc9edd74a608dbb449d3fffd1c5b7a010428fc332f632befad8ce0f20a821e",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+          "Complete two-class absence was approved only within this explicit ROI; no species, name or ownership is asserted."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "a02808dc7d70c513c17aa5fa017307bcff58f9a6d0b0a4416fd7f756716c28de",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "3a5270f2055e145a8a3a0bdec1e938ba8ce1e8759d01b69398184229076896e1",
+        "region": [
+          190,
+          275,
+          240,
+          330
+        ],
+        "frames": [
+          {
+            "source_sequence": 1320,
+            "frame_rgb_sha256": "0a4f83a78b5b8eea28e112dff89ea6a82030d762bf2f0b15ad8624c373a412ee",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "首审未见可辨人体或人物 caption；主要人物位于原图远右方。金色小型对象牌没有被当作人物姓名，未从身体旁裁出残留人物文字。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "forest_i_000660_negative_tree",
+      "approved_draft_path": "manual-drafts/first-draft/drafts/i-0660-negative-tree.json",
+      "approved_draft_sha256": "0c52cb75dbe7f071d4b906af8d6d30a6d3c1d5b2203e1a3a884e1b5aefc6f2dc",
+      "recording_relative_to_v4": "new-source-windows/source-000660",
+      "annotations_relative_to_v4": "production-references/forest_i_000660_negative_tree/annotations.json",
+      "source_manifest_relative_to_v4": "production-references/forest_i_000660_negative_tree/source-manifest.json",
+      "source_sequence": 660,
+      "pts": 13200,
+      "time_base": "1/600",
+      "source_rgb_sha256": "169be15cfb892658af6477101443106387035e4576dd1f6fa74e53b9ebf638ff",
+      "region": [
+        535,
+        185,
+        625,
+        270
+      ],
+      "class_counts": {
+        "player": 0,
+        "actor_caption": 0
+      },
+      "association_coverage": "partial",
+      "asserted_pairs": 0,
+      "specification": {
+        "reference_id": "forest_i_000660_negative_tree",
+        "kind": "recording_reference",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "session_id": "0f8e562ac5e225a1516cc185893542b1db59b183964a0a95b184fb30a6b6d765",
+        "source_manifest_sha256": "ea90f39656dc177ac8ae09704f82722aa6372e6c47eeb2f4775c6ec950a1c741",
+        "source_manifest_file_sha256": "68b0f339da5075b397c83b65229d11b726ec20e4b0cbc8b4ae4841b5f1dc9403",
+        "annotations_sha256": "98f3f8903b7ff71071a0a9a4bc1038aea37608c10092177e78c39863e170aa4e",
+        "dataset_manifest_sha256": null,
+        "previous_use": [
+          "Original Source I MP4 was already exposed in development and remains in its existing training source group; this is not an independent holdout.",
+          "This new ROI received first review and independent root whole-ROI pixel review before any v4 candidate training; model predictions were not used to annotate it.",
+          "The source frame was not one of the previous 14 selected Source I training frames; windows and multiple ROIs do not create independent sources.",
+          "Complete two-class absence was approved only within this explicit ROI; no species, name or ownership is asserted."
+        ]
+      },
+      "annotation_validation": {
+        "schema_version": 1,
+        "kind": "recording_detection_annotations",
+        "domain": "authorized_recordings",
+        "reviewer": "actor_ui_review+root:two-original-pixel-reviews-2026-11-29",
+        "session_id": "0f8e562ac5e225a1516cc185893542b1db59b183964a0a95b184fb30a6b6d765",
+        "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+        "manifest_sha256": "ea90f39656dc177ac8ae09704f82722aa6372e6c47eeb2f4775c6ec950a1c741",
+        "region": [
+          535,
+          185,
+          625,
+          270
+        ],
+        "frames": [
+          {
+            "source_sequence": 660,
+            "frame_rgb_sha256": "169be15cfb892658af6477101443106387035e4576dd1f6fa74e53b9ebf638ff",
+            "split": "train",
+            "complete_classes": [
+              "player",
+              "actor_caption"
+            ],
+            "objects": [],
+            "associations": [],
+            "association_coverage": "partial",
+            "note": "首审未见人类头部、衣身、肢体或人物 caption。既有绿/暗色身体及其文字均在此 ROI 左方，绳上浅色人物也在范围外。非人形对象的脸部纹理可能是易混上下文，但不据此认成人物。 Two original-pixel reviewers approved completeness only inside this ROI; no OCR, ownership or continuous identity claim. Associations remain unknown/partial. Approval SHA256 f99872544c7ba08b23c3c890f21da44e10b53a858b12dbdc59d3483eb48b3189."
+          }
+        ]
+      }
+    }
+  ],
+  "class_completeness_derived_only_from_explicit_final_review": true,
+  "source_I_train_only": true,
+  "new_annotations": 8,
+  "new_source_windows": 7,
+  "new_pairs_asserted": 0
+}

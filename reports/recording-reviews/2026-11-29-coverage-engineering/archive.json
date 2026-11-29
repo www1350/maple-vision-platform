@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "coverage_engineering_original_evidence_archive",
+  "created_at_utc": "2026-11-29T10:05:55.901283+00:00",
+  "raw_members": {
+    "negative-native/acceptance.json": {
+      "source_relative_to_v4_preparation": "negative-native-acceptance/acceptance.json",
+      "bytes": 9057,
+      "sha256": "e8e6c3233d7588c359e9f476e4333fc1d7183b0f7346974cfc74014d8141a537"
+    },
+    "negative-native/execution.json": {
+      "source_relative_to_v4_preparation": "negative-native-acceptance/execution.json",
+      "bytes": 5490,
+      "sha256": "9943306d76aeb80f8ae9d9da841e81f9bff0c9aca5d82e05479f97e2b1e91cab"
+    },
+    "negative-native/attempt-start.json": {
+      "source_relative_to_v4_preparation": "negative-native-acceptance/attempt-start.json",
+      "bytes": 16888,
+      "sha256": "47cce924377917cdea0960e70294c63f65db0207812c6fda733dcea517bcbed3"
+    },
+    "negative-native/ci-registration.json": {
+      "source_relative_to_v4_preparation": "negative-native-acceptance/ci-registration.json",
+      "bytes": 1559,
+      "sha256": "c9e53b5746be0e0b7a37d97297ee158d9237ca6769f453e7e6b4c3f16d0e10a7"
+    },
+    "negative-native/RESULT.md": {
+      "source_relative_to_v4_preparation": "negative-native-acceptance/RESULT.md",
+      "bytes": 2678,
+      "sha256": "0cc62c36569452b26c15b473c3992a2f1eb858a415a4e1be4c84cc5cf9225153"
+    },
+    "runner/closed-omission-compatibility.json": {
+      "source_relative_to_v4_preparation": "runner-preparation/closed-omission-compatibility.json",
+      "bytes": 6991,
+      "sha256": "a3ee77df2f1f0b4eb855b23c9c7c51588148012ba7e1d3ac6d1739da3352d787"
+    },
+    "runner/static-and-preservation.json": {
+      "source_relative_to_v4_preparation": "runner-preparation/static-and-preservation.json",
+      "bytes": 1429,
+      "sha256": "a39cebe70fc52842ee28a2badcb403e317004ae511c884a063729571679a8cc1"
+    },
+    "runner/independent-review.json": {
+      "source_relative_to_v4_preparation": "independent-runner-review/review.json",
+      "bytes": 7090,
+      "sha256": "e44c330ddce192434d0c932751b56beef92a4638131c99921cace9d8c4a683eb"
+    },
+    "runner/INDEPENDENT_REVIEW.md": {
+      "source_relative_to_v4_preparation": "independent-runner-review/README.md",
+      "bytes": 4212,
+      "sha256": "14b689a834e69d51e3ac201d198c41e16b393d9d27c4e70feae5062964f8995b"
+    }
+  },
+  "raw_member_count": 9,
+  "generated_files": [
+    "README.md",
+    "archive.json"
+  ],
+  "raw_pixels_or_weights_included": false,
+  "real_v4_candidate_training_claimed": false
+}

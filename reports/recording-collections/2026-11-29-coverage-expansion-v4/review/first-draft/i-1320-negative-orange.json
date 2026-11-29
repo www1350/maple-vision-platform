@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "manual_recording_reference_draft_not_production_annotation",
+  "draft_version": 1,
+  "draft_id": "i-1320-negative-orange",
+  "created_at_utc": "2026-11-29T09:42:46.059110+00:00",
+  "reviewer": "actor_ui_review",
+  "status": "first_review_pending_independent_second_review",
+  "is_final_ground_truth": false,
+  "is_production_annotation": false,
+  "dataset_eligible": false,
+  "source_session_binding_pending_second_review": true,
+  "coordinate_convention": "original RGB integer xyxy; right and bottom exclusive",
+  "source": {
+    "original_mp4_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+    "video_stream_index": 1,
+    "source_sequence": 1320,
+    "pts": 26400,
+    "time_base": "1/600",
+    "source_timestamp_ms": 44000.0,
+    "rgb_sha256": "0a4f83a78b5b8eea28e112dff89ea6a82030d762bf2f0b15ad8624c373a412ee",
+    "png_relative_to_v4_root": "frames/source-001320.png",
+    "png_sha256": "9c2c5a73fe5f4aa84d38a68d5836017b66e2e3ea89f7dcea2a4a4440f70fa5cd",
+    "width": 910,
+    "height": 512
+  },
+  "region": [
+    190,
+    275,
+    240,
+    330
+  ],
+  "roi_width": 50,
+  "roi_height": 55,
+  "frame": {
+    "source_sequence": 1320,
+    "frame_rgb_sha256": "0a4f83a78b5b8eea28e112dff89ea6a82030d762bf2f0b15ad8624c373a412ee",
+    "split": "excluded",
+    "complete_classes": [],
+    "objects": [],
+    "associations": [],
+    "association_coverage": "partial",
+    "note": "首审未见可辨人体或人物 caption；主要人物位于原图远右方。金色小型对象牌没有被当作人物姓名，未从身体旁裁出残留人物文字。"
+  },
+  "negative_roi_proposal": true,
+  "first_reviewer_absence_proposal_not_final_complete_classes": [
+    "player",
+    "actor_caption"
+  ],
+  "whole_roi_visual_review_required": true,
+  "reason_for_view_zh": "整个 ROI 包含橙黄色圆形小型非人形外观、头上小饰物及其金色文字牌，背景为雪地、岩石和树干。",
+  "unknowns_zh": [
+    "不判断物种、名字或所有权；此处只有局部负 ROI 提议。",
+    "待 root 对整个 ROI 独立确认前，complete_classes 仍为空。"
+  ],
+  "unknown_review_regions_not_training_objects": [],
+  "actually_viewed_adjacent_frames_for_explanation_only": [],
+  "adjacent_hidden_pixels_added_to_anchor_boxes": false,
+  "identity_verified": false,
+  "ocr_performed": false,
+  "model_predictions_used": false
+}
