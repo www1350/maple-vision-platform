@@ -1,0 +1,50 @@
+{
+  "kind": "engineering_verification_observations",
+  "scope": "synthetic/native input-contract engineering only; no real-video candidate training or inference",
+  "final": {
+    "command": "MAPLE_TRAINING_SMOKE=1 .venv/bin/pytest -q tests/test_recording_input_runtime.py --tb=short",
+    "passed": 17,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 10.31,
+    "stdout_capture": "tool output only; no standalone pytest log or XML was requested"
+  },
+  "static": {
+    "ruff_format": "passed",
+    "ruff_check": "passed",
+    "mypy": "passed (1 module)"
+  },
+  "earlier_observations": [
+    {
+      "passed": 7,
+      "failed": 3,
+      "seconds": 12.81,
+      "cause": "Opt-in contract rejected native channels_last=None (automatic) before dataset construction; integration now passes explicit False.",
+      "optimizer_updates_in_failed_cases": 0
+    },
+    {
+      "passed": 10,
+      "failed": 7,
+      "seconds": 10.4,
+      "cause": "Adapter passed channels=3 although pinned YOLODataset already forwards data.channels to BaseDataset; removed duplicate kwarg, now asserts data.channels=3.",
+      "optimizer_updates_in_failed_cases": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "seconds": 6.06,
+      "scope": "independent actual model entry train/epoch validation/final best validation"
+    },
+    {
+      "passed": 17,
+      "failed": 0,
+      "seconds": 10.29,
+      "scope": "before final extra receipt class-count summary guard"
+    }
+  ],
+  "earlier_failure_artifacts": "pytest temporary directories were automatically retired by later pytest runs; failure messages/counts are observed tool results, not reconstructed raw pytest logs",
+  "source_sha256": {
+    "src/maple_vision/recording_input_runtime.py": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+    "tests/test_recording_input_runtime.py": "d12e945657b8d3e8b2203d9f44830c7ff642d06d470f845c60a498e2cf0a433a"
+  }
+}

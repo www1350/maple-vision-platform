@@ -337,6 +337,11 @@ def actor_config(tmp_path):
         {"nominal_batch_size": True},
         {"nominal_batch_size": 2.5},
         {"batch": 4, "nominal_batch_size": 3},
+        {"input_contract": "project"},
+        {"input_contract": ""},
+        {"input_contract": None},
+        {"input_contract": True},
+        {"input_contract": []},
     ],
 )
 def test_training_budget_is_checked_before_output_or_optional_runtime(tmp_path, kwargs):
@@ -485,6 +490,10 @@ def test_training_consumes_private_verified_snapshot_and_from_scratch_cpu_settin
     assert observed["arguments"]["epochs"] == 2
     assert observed["arguments"]["imgsz"] == 64
     assert observed["arguments"]["nbs"] == report["settings"]["nominal_batch_size"] == 64
+    assert report["settings"]["input_contract"] == "native"
+    assert "trainer" not in observed["arguments"]
+    assert "derived_inputs" not in report
+    assert "input_pipeline" not in report
     progress = report["training_progress"]
     assert progress["complete"]
     assert progress["optimizer_steps"] == progress["ema_updates"] == 1
@@ -579,6 +588,82 @@ def test_recording_training_cli_forwards_explicit_or_default_update_budget(
     assert observed["nominal_batch_size"] == expected
     assert observed["batch"] == 4
     assert json.loads(capsys.readouterr().out)["status"] == "test-only"
+
+
+@pytest.mark.parametrize(
+    "specified, expected", [(None, "native"), ("project_pil_v1", "project_pil_v1")]
+)
+def test_recording_training_cli_selects_explicit_input_contract(
+    tmp_path, monkeypatch, capsys, specified, expected
+):
+    from maple_vision.cli import main
+
+    observed = {}
+
+    def trainer(*args, **kwargs):
+        observed.update(kwargs)
+        return {"status": "test-only"}
+
+    monkeypatch.setattr("maple_vision.recording_training.train_recording_yolo", trainer)
+    args = [
+        "model",
+        "train-recording",
+        str(tmp_path / "data"),
+        "--output",
+        str(tmp_path / "output"),
+        "--config",
+        str(tmp_path / "model.yaml"),
+    ]
+    if specified is not None:
+        args += ["--input-contract", specified]
+    assert main(args) == 0
+    assert observed["input_contract"] == expected
+    assert json.loads(capsys.readouterr().out)["status"] == "test-only"
+
+
+def test_project_input_runtime_failure_retains_both_inputs_and_a_truthful_receipt(
+    dataset, tmp_path, monkeypatch
+):
+    from maple_vision.recording_input_contract import validate_project_inputs
+
+    observed = install_fake_training(monkeypatch)
+
+    def unavailable_runtime(derived, receipt):
+        assert Path(derived).is_dir()
+        assert receipt["manifest_sha256"] == sha(Path(derived) / "manifest.json")
+        raise RuntimeError("independent unavailable project input runtime")
+
+    monkeypatch.setattr(
+        "maple_vision.recording_input_runtime.build_project_input_trainer", unavailable_runtime
+    )
+    before = {p.relative_to(dataset): p.read_bytes() for p in dataset.rglob("*") if p.is_file()}
+    output = tmp_path / "failed-project-training"
+    with pytest.raises(RuntimeError, match="independent unavailable project input runtime"):
+        train_recording_yolo(
+            dataset,
+            output,
+            actor_config(tmp_path),
+            image_size=64,
+            batch=2,
+            input_contract="project_pil_v1",
+        )
+    failure = json.loads((output / "training-failure.json").read_text())
+    assert failure["status"] == "failed"
+    assert failure["settings"]["input_contract"] == "project_pil_v1"
+    assert failure["training_progress"]["optimizer_steps"] == 0
+    assert failure["training_progress"]["complete"] is False
+    assert failure["input_pipeline"] is None
+    assert "arguments" not in observed
+    assert not (output / "training.json").exists()
+    assert not (output / "run").exists()
+    validate_recording_dataset(output / "input_snapshot")
+    assert (
+        validate_project_inputs(output / "input_snapshot", output / "project_inputs")
+        == failure["derived_inputs"]
+    )
+    assert {
+        p.relative_to(dataset): p.read_bytes() for p in dataset.rglob("*") if p.is_file()
+    } == before
 
 
 @pytest.mark.skipif(
@@ -742,6 +827,8 @@ def limited(name, *args, **kwargs):
 builtins.__import__ = limited
 import maple_vision.recording_dataset
 import maple_vision.recording_training
+import maple_vision.recording_input_contract
+import maple_vision.recording_input_runtime
 import maple_vision.recording_candidates
 print('imports remain optional')
 """

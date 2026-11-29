@@ -1,0 +1,524 @@
+{
+  "schema_version": 1,
+  "kind": "synthetic_recording_input_contract_verification",
+  "input_domain": "self_authored_synthetic_regression_pixels",
+  "real_video_candidate_training_calls": 0,
+  "real_video_model_forward_calls": 0,
+  "training_json_sha256": "a81dcd1bb2d662d9c8be84ab79303de63d9773d91db93e23a7998c25ac9bc997",
+  "independent_model_entry_test": {
+    "path": "tests/test_recording_input_runtime.py",
+    "test": "test_actual_native_model_entry_matches_independent_pil_for_all_three_stages",
+    "sha256": "d12e945657b8d3e8b2203d9f44830c7ff642d06d470f845c60a498e2cf0a433a",
+    "oracle": "independent Pillow BILINEAR/round/pad/NumPyfloat32; no production preprocess helper",
+    "observed_images_by_stage": {
+      "train": 2,
+      "epoch_validation": 1,
+      "final_validation": 1
+    },
+    "actual_entry_hook": "torch.nn.modules.module.register_module_forward_pre_hook filtered to DetectionModel",
+    "warmup_handling": "initialization/warmup tensors excluded from source-image acceptance",
+    "rng_uniform_forced_zero": true,
+    "comparison": "element-for-element equality, CPU float32, exact CHW dimensions"
+  },
+  "training": {
+    "settings": {
+      "batch": 2,
+      "checkpoint_selection": "best_validation_fitness_within_fixed_epoch_budget",
+      "color_augmentation": false,
+      "cpu_threads": 2,
+      "device": "cpu",
+      "epochs": 1,
+      "geometric_augmentation": false,
+      "image_size": 64,
+      "input_contract": "project_pil_v1",
+      "learning_rate": 0.001,
+      "nominal_batch_size": 2,
+      "optimizer": "AdamW",
+      "pretrained": false,
+      "seed": 17
+    },
+    "training_progress": {
+      "accumulate": 1,
+      "adamw_parameters_with_state": 71,
+      "adamw_step_max": 1,
+      "adamw_step_min": 1,
+      "batches_per_epoch": 1,
+      "complete": true,
+      "configured_batch_size": 2,
+      "ema_updates": 1,
+      "epochs": [
+        {
+          "accumulate": 1,
+          "ema_updates": 1,
+          "ema_updates_total": 1,
+          "epoch": 1,
+          "microbatches": 1,
+          "optimizer_steps": 1,
+          "optimizer_steps_total": 1
+        }
+      ],
+      "epochs_completed": 1,
+      "loader_batch_size": 2,
+      "measurement": "torch_optimizer_step_post_hook",
+      "microbatches_completed": 1,
+      "microbatches_started": 1,
+      "nominal_batch_size": 2,
+      "optimizer_steps": 1,
+      "schema_version": 1,
+      "train_images": 2
+    },
+    "input_pipeline": {
+      "audited_ultralytics": "8.4.218",
+      "complete": true,
+      "contract": "project_pil_v1",
+      "dependencies": {
+        "numpy": "2.5.5",
+        "torch": "2.15.0+cpu",
+        "ultralytics": "8.4.218"
+      },
+      "derived_manifest_sha256": "2f079a371166d96ca4ce34f6bd899c742c7d77e540267feb2c10425954e5dae6",
+      "device": "cpu",
+      "epoch_validations": 1,
+      "final_validations": 1,
+      "image_dtype": "float32",
+      "image_shape_chw": [
+        3,
+        64,
+        64
+      ],
+      "implementation_sha256": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+      "measurement": "native_preprocess_output",
+      "normalization": "numpy_float32_divide_float32_255",
+      "schema_version": 1,
+      "scope": "preprocessing_outputs; not a global model-forward counter",
+      "stages": {
+        "epoch_validation": {
+          "batches": 1,
+          "images": 1,
+          "samples": {
+            "images/val/00000002.png": {
+              "float32_chw_sha256": "b86049ff7e6c5bfbc5813f70accd5dc993a4a8e3856a071715731c8e7bb42f15",
+              "observations": 1,
+              "rgb_sha256": "b001e2dcffa09436a68edff2e9256e5c947e597e3453a392e9508a564ed8c1e9",
+              "source_sequence": 2,
+              "split": "val"
+            }
+          }
+        },
+        "final_validation": {
+          "batches": 1,
+          "images": 1,
+          "samples": {
+            "images/val/00000002.png": {
+              "float32_chw_sha256": "b86049ff7e6c5bfbc5813f70accd5dc993a4a8e3856a071715731c8e7bb42f15",
+              "observations": 1,
+              "rgb_sha256": "b001e2dcffa09436a68edff2e9256e5c947e597e3453a392e9508a564ed8c1e9",
+              "source_sequence": 2,
+              "split": "val"
+            }
+          }
+        },
+        "train": {
+          "batches": 1,
+          "images": 2,
+          "samples": {
+            "images/train/00000000.png": {
+              "float32_chw_sha256": "275985885f63197d14a6f7cf2c56c411cce3adc1a0d5d9071a1d3c59acc07460",
+              "observations": 1,
+              "rgb_sha256": "f55b8bee27cbff2563a658c45db02712e8711b0b4a7347e68c68d5c192750c1a",
+              "source_sequence": 0,
+              "split": "train"
+            },
+            "images/train/00000001.png": {
+              "float32_chw_sha256": "2cf1a7cf065cca8e2d637a27df38cc17ac466de8b5ed0c4f3752cb632e926bbc",
+              "observations": 1,
+              "rgb_sha256": "8311369c7c15fcb54dfae5a1b28988b105101954e4d77fb18fe556b9ae72b598",
+              "source_sequence": 1,
+              "split": "train"
+            }
+          }
+        }
+      },
+      "target_float32_absolute_tolerance": 2e-07,
+      "training_epoch_images": {
+        "1": 2
+      }
+    },
+    "model_config_sha256": "49b9b8a3dea120e33efdca7faa2af0fbad0827bac393d8614ad357dbb2d1115b",
+    "dataset_manifest_sha256": "e80bd989bf654bbb6ef0ab22023732ef60ea77f9d1e46938cdbde06c2d0e669f",
+    "annotations_sha256": "8c20736c9bcea8b77b913721acefd0391d9d71562e5978d4353c0d52dcb2087d",
+    "best_weights_sha256": "5d5287aa142e95b8ac27bed553eb019d14721f2ec104c090a23497111f5c7b04",
+    "last_weights_sha256": "c1502a09370f84af20b9f89bc500d0a81180af1808a7d1eae46542351d116428",
+    "dependencies": {
+      "Pillow": "13.0.0",
+      "numpy": "2.5.5",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.218"
+    },
+    "effective_cpu_threads": 2,
+    "wall_seconds": 0.906991
+  },
+  "injected_failures": [
+    {
+      "case": "test_native_duplicate_box_filt0",
+      "training_failure_sha256": "c7a8182d0f21e1b4df8f5018da111280c21964bbaefc5069466dc7acb3c599c1",
+      "error_type": "ValueError",
+      "error": "project input native targets differ from canonical references",
+      "optimizer_steps": 0,
+      "input_pipeline": {
+        "audited_ultralytics": "8.4.218",
+        "complete": false,
+        "contract": "project_pil_v1",
+        "dependencies": {
+          "numpy": "2.5.5",
+          "torch": "2.15.0+cpu",
+          "ultralytics": "8.4.218"
+        },
+        "derived_manifest_sha256": "d06407589f6d6cee447957a2f3047d1c6d1108c34e40312420e864168aefa05f",
+        "device": "cpu",
+        "epoch_validations": 0,
+        "final_validations": 0,
+        "image_dtype": "float32",
+        "image_shape_chw": [
+          3,
+          64,
+          64
+        ],
+        "implementation_sha256": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+        "measurement": "native_preprocess_output",
+        "normalization": "numpy_float32_divide_float32_255",
+        "schema_version": 1,
+        "scope": "preprocessing_outputs; not a global model-forward counter",
+        "stages": {
+          "epoch_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "final_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "train": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          }
+        },
+        "target_float32_absolute_tolerance": 2e-07,
+        "training_epoch_images": {}
+      }
+    },
+    {
+      "case": "test_runtime_rejects_native_ba0",
+      "training_failure_sha256": "a7c32fd64dc4e8ab624a5d09c16251ab836d5fac8d357d09705ef4ddda8c0985",
+      "error_type": "ValueError",
+      "error": "project input native RGB pixels differ from canonical pixels",
+      "optimizer_steps": 0,
+      "input_pipeline": {
+        "audited_ultralytics": "8.4.218",
+        "complete": false,
+        "contract": "project_pil_v1",
+        "dependencies": {
+          "numpy": "2.5.5",
+          "torch": "2.15.0+cpu",
+          "ultralytics": "8.4.218"
+        },
+        "derived_manifest_sha256": "2f079a371166d96ca4ce34f6bd899c742c7d77e540267feb2c10425954e5dae6",
+        "device": "cpu",
+        "epoch_validations": 0,
+        "final_validations": 0,
+        "image_dtype": "float32",
+        "image_shape_chw": [
+          3,
+          64,
+          64
+        ],
+        "implementation_sha256": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+        "measurement": "native_preprocess_output",
+        "normalization": "numpy_float32_divide_float32_255",
+        "schema_version": 1,
+        "scope": "preprocessing_outputs; not a global model-forward counter",
+        "stages": {
+          "epoch_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "final_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "train": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          }
+        },
+        "target_float32_absolute_tolerance": 2e-07,
+        "training_epoch_images": {}
+      }
+    },
+    {
+      "case": "test_runtime_rejects_native_ba1",
+      "training_failure_sha256": "badd08221501bc93d029b6667c8b278102cc4adc24fed09914525c6f52b385e9",
+      "error_type": "ValueError",
+      "error": "project input native targets differ from canonical references",
+      "optimizer_steps": 0,
+      "input_pipeline": {
+        "audited_ultralytics": "8.4.218",
+        "complete": false,
+        "contract": "project_pil_v1",
+        "dependencies": {
+          "numpy": "2.5.5",
+          "torch": "2.15.0+cpu",
+          "ultralytics": "8.4.218"
+        },
+        "derived_manifest_sha256": "2f079a371166d96ca4ce34f6bd899c742c7d77e540267feb2c10425954e5dae6",
+        "device": "cpu",
+        "epoch_validations": 0,
+        "final_validations": 0,
+        "image_dtype": "float32",
+        "image_shape_chw": [
+          3,
+          64,
+          64
+        ],
+        "implementation_sha256": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+        "measurement": "native_preprocess_output",
+        "normalization": "numpy_float32_divide_float32_255",
+        "schema_version": 1,
+        "scope": "preprocessing_outputs; not a global model-forward counter",
+        "stages": {
+          "epoch_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "final_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "train": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          }
+        },
+        "target_float32_absolute_tolerance": 2e-07,
+        "training_epoch_images": {}
+      }
+    },
+    {
+      "case": "test_runtime_rejects_native_ba2",
+      "training_failure_sha256": "a6172a9e7a42b99951fd7ae63d0d06b2995c1b936a18be37e020b3007ee348ed",
+      "error_type": "ValueError",
+      "error": "project input native batch shape, dtype or device differs",
+      "optimizer_steps": 0,
+      "input_pipeline": {
+        "audited_ultralytics": "8.4.218",
+        "complete": false,
+        "contract": "project_pil_v1",
+        "dependencies": {
+          "numpy": "2.5.5",
+          "torch": "2.15.0+cpu",
+          "ultralytics": "8.4.218"
+        },
+        "derived_manifest_sha256": "2f079a371166d96ca4ce34f6bd899c742c7d77e540267feb2c10425954e5dae6",
+        "device": "cpu",
+        "epoch_validations": 0,
+        "final_validations": 0,
+        "image_dtype": "float32",
+        "image_shape_chw": [
+          3,
+          64,
+          64
+        ],
+        "implementation_sha256": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+        "measurement": "native_preprocess_output",
+        "normalization": "numpy_float32_divide_float32_255",
+        "schema_version": 1,
+        "scope": "preprocessing_outputs; not a global model-forward counter",
+        "stages": {
+          "epoch_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "final_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "train": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          }
+        },
+        "target_float32_absolute_tolerance": 2e-07,
+        "training_epoch_images": {}
+      }
+    },
+    {
+      "case": "test_final_validation_failure_0",
+      "training_failure_sha256": "b67c9a60290ea9f31fecd8f7477e64c47c30efdd873d2b0923a799cdd136faff",
+      "error_type": "RuntimeError",
+      "error": "independent final-validation interruption",
+      "optimizer_steps": 1,
+      "input_pipeline": {
+        "audited_ultralytics": "8.4.218",
+        "complete": false,
+        "contract": "project_pil_v1",
+        "dependencies": {
+          "numpy": "2.5.5",
+          "torch": "2.15.0+cpu",
+          "ultralytics": "8.4.218"
+        },
+        "derived_manifest_sha256": "2f079a371166d96ca4ce34f6bd899c742c7d77e540267feb2c10425954e5dae6",
+        "device": "cpu",
+        "epoch_validations": 1,
+        "final_validations": 0,
+        "image_dtype": "float32",
+        "image_shape_chw": [
+          3,
+          64,
+          64
+        ],
+        "implementation_sha256": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+        "measurement": "native_preprocess_output",
+        "normalization": "numpy_float32_divide_float32_255",
+        "schema_version": 1,
+        "scope": "preprocessing_outputs; not a global model-forward counter",
+        "stages": {
+          "epoch_validation": {
+            "batches": 1,
+            "images": 1,
+            "samples": {
+              "images/val/00000002.png": {
+                "float32_chw_sha256": "b86049ff7e6c5bfbc5813f70accd5dc993a4a8e3856a071715731c8e7bb42f15",
+                "observations": 1,
+                "rgb_sha256": "b001e2dcffa09436a68edff2e9256e5c947e597e3453a392e9508a564ed8c1e9",
+                "source_sequence": 2,
+                "split": "val"
+              }
+            }
+          },
+          "final_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "train": {
+            "batches": 1,
+            "images": 2,
+            "samples": {
+              "images/train/00000000.png": {
+                "float32_chw_sha256": "275985885f63197d14a6f7cf2c56c411cce3adc1a0d5d9071a1d3c59acc07460",
+                "observations": 1,
+                "rgb_sha256": "f55b8bee27cbff2563a658c45db02712e8711b0b4a7347e68c68d5c192750c1a",
+                "source_sequence": 0,
+                "split": "train"
+              },
+              "images/train/00000001.png": {
+                "float32_chw_sha256": "2cf1a7cf065cca8e2d637a27df38cc17ac466de8b5ed0c4f3752cb632e926bbc",
+                "observations": 1,
+                "rgb_sha256": "8311369c7c15fcb54dfae5a1b28988b105101954e4d77fb18fe556b9ae72b598",
+                "source_sequence": 1,
+                "split": "train"
+              }
+            }
+          }
+        },
+        "target_float32_absolute_tolerance": 2e-07,
+        "training_epoch_images": {
+          "1": 2
+        }
+      }
+    },
+    {
+      "case": "test_missing_final_validation_0",
+      "training_failure_sha256": "1331918efd72970107d8af265a924f0bec2922e3480fde3942600922e7d547b2",
+      "error_type": "ValueError",
+      "error": "project input preprocessing coverage is incomplete",
+      "optimizer_steps": 1,
+      "input_pipeline": {
+        "audited_ultralytics": "8.4.218",
+        "complete": false,
+        "contract": "project_pil_v1",
+        "dependencies": {
+          "numpy": "2.5.5",
+          "torch": "2.15.0+cpu",
+          "ultralytics": "8.4.218"
+        },
+        "derived_manifest_sha256": "2f079a371166d96ca4ce34f6bd899c742c7d77e540267feb2c10425954e5dae6",
+        "device": "cpu",
+        "epoch_validations": 1,
+        "final_validations": 0,
+        "image_dtype": "float32",
+        "image_shape_chw": [
+          3,
+          64,
+          64
+        ],
+        "implementation_sha256": "e2c8f07abe5f1f32830a748bf79a7ab0e7ac204017405945704851541279ad9f",
+        "measurement": "native_preprocess_output",
+        "normalization": "numpy_float32_divide_float32_255",
+        "schema_version": 1,
+        "scope": "preprocessing_outputs; not a global model-forward counter",
+        "stages": {
+          "epoch_validation": {
+            "batches": 1,
+            "images": 1,
+            "samples": {
+              "images/val/00000002.png": {
+                "float32_chw_sha256": "b86049ff7e6c5bfbc5813f70accd5dc993a4a8e3856a071715731c8e7bb42f15",
+                "observations": 1,
+                "rgb_sha256": "b001e2dcffa09436a68edff2e9256e5c947e597e3453a392e9508a564ed8c1e9",
+                "source_sequence": 2,
+                "split": "val"
+              }
+            }
+          },
+          "final_validation": {
+            "batches": 0,
+            "images": 0,
+            "samples": {}
+          },
+          "train": {
+            "batches": 1,
+            "images": 2,
+            "samples": {
+              "images/train/00000000.png": {
+                "float32_chw_sha256": "275985885f63197d14a6f7cf2c56c411cce3adc1a0d5d9071a1d3c59acc07460",
+                "observations": 1,
+                "rgb_sha256": "f55b8bee27cbff2563a658c45db02712e8711b0b4a7347e68c68d5c192750c1a",
+                "source_sequence": 0,
+                "split": "train"
+              },
+              "images/train/00000001.png": {
+                "float32_chw_sha256": "2cf1a7cf065cca8e2d637a27df38cc17ac466de8b5ed0c4f3752cb632e926bbc",
+                "observations": 1,
+                "rgb_sha256": "8311369c7c15fcb54dfae5a1b28988b105101954e4d77fb18fe556b9ae72b598",
+                "source_sequence": 1,
+                "split": "train"
+              }
+            }
+          }
+        },
+        "target_float32_absolute_tolerance": 2e-07,
+        "training_epoch_images": {
+          "1": 2
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "This is an engineering regression on authored pixels, not a Death Forest accuracy report.",
+    "The production receipt measures preprocessing outputs. The independent test additionally inspects model entry; the receipt is not a global forward counter.",
+    "Counts from overlapping full/native/test-only suites are not added."
+  ]
+}

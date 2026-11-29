@@ -506,6 +506,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     recording_train.add_argument("--seed", type=int, default=0)
     recording_train.add_argument("--threads", type=int, default=2)
+    recording_train.add_argument(
+        "--input-contract",
+        choices=("native", "project_pil_v1"),
+        default="native",
+        help="recording train/validation image pipeline (default: native)",
+    )
     export = model_commands.add_parser("export")
     export.add_argument("weights", type=Path)
     export.add_argument("--output", type=Path, required=True)
@@ -1159,6 +1165,7 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
                 seed=args.seed,
                 threads=args.threads,
                 nominal_batch_size=args.nominal_batch_size,
+                input_contract=args.input_contract,
             )
         if args.operation == "audit-terrain":
             from .terrain_audit import audit_terrain_architecture
