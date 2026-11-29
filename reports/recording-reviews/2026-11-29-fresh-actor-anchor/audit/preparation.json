@@ -1,0 +1,69 @@
+{
+  "actual_result_audit_executed": false,
+  "checks_performed": {
+    "python_syntax_compile_without_execution": "passed",
+    "ruff_check": "passed",
+    "ruff_format": "passed"
+  },
+  "fixed_reference_scope": {
+    "anchor": 2231,
+    "anchor_visible": 1,
+    "frames": 85,
+    "full_uncertain": 25,
+    "full_visible": 60,
+    "labels_sha256": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "pre_anchor_visible": 11,
+    "source_end": 2304,
+    "source_start": 2220,
+    "strict_post_anchor_uncertain": 25,
+    "strict_post_anchor_visible": 48
+  },
+  "future_checks": [
+    "Exact protocol and summary hashes supplied after root completion notification",
+    "Registered source commit/tree and implementation file SHA; independently reviewed core SHA",
+    "Exactly the registered 96-input subset; old run subset also bound by unchanged v4 summary file inventory",
+    "All 85 saved observations equal old cache except new window source_id; original PTS/PNG/RGB/reference identities",
+    "Independent IoU, correct/wrong/missed/uncertain outcomes and complete per-frame actor diagnostics",
+    "Separate full/before/anchor/strict-post counts, continuity and first invalidation; no reset/retry after failure",
+    "Single saved anchor event and fresh epoch/history boundary; two actual per-pass events and complete ordered call witnesses",
+    "85 track + 85 benchmark-verification cache reads, zero native inference, two initialization attempts; state updates derived from actual rebuilt events",
+    "Original model/envelope metadata links without loading or rehashing weights",
+    "New output inventory, final reread hashes and refusal to overwrite independent output"
+  ],
+  "future_result_contract": {
+    "audit_pass_field": "audit_passed",
+    "failure_list": "failures",
+    "kind": "independent_saved_fresh_actor_anchor_audit",
+    "new_run_inventory": "run_files_sha256: relative_path -> original byte SHA256",
+    "numeric_results": "computed_metrics: full_window, before_anchor, anchor, strictly_after_anchor, per-frame diagnostics and continuity",
+    "protocol_sha256": "provenance.protocol_sha256",
+    "quality_or_official_identity_acceptance_claimed": false,
+    "required_success": "audit_passed is true and failures is empty",
+    "summary_sha256": "provenance.summary_sha256"
+  },
+  "gates": [
+    "--completed-result-notification-received",
+    "--expected-protocol-sha256",
+    "--expected-summary-sha256",
+    "--completion-notification"
+  ],
+  "kind": "independent_saved_fresh_actor_anchor_audit_preparation",
+  "native_model_or_training_executed": false,
+  "new_strategy_executed": false,
+  "not_performed": [
+    "Actual candidate result read",
+    "New strategy or production scorer execution",
+    "Model inference/training",
+    "Old v4 complete inventory re-audit",
+    "Old 407 MB ZIP read",
+    "Reference or threshold modification"
+  ],
+  "prepared_at_utc": "2026-11-29T11:57:57.124999+00:00",
+  "runner_schema_reviewed_sha256": "2b5c87a77e87733e671257b397a9a1e42d7339a72e7a736d97e72818eed73f6f",
+  "schema_version": 1,
+  "scripts_sha256": {
+    "audit_saved_fresh_anchor.py": "ce4c288c811ff6034fb5013143e0fbf93874034115fc41d6d23175225ae301b7",
+    "saved_actor_arithmetic.py": "bff91ca6fe36263045c81a536937a80e4715cd97f861045add304492410906ef"
+  },
+  "state": "prepared_waiting_for_explicit_completed_result_notification"
+}

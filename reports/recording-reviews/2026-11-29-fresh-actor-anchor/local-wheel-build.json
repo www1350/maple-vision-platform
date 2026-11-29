@@ -1,0 +1,19 @@
+{
+  "command": [
+    "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/python",
+    "-m",
+    "build",
+    "--wheel",
+    "--no-isolation",
+    "--outdir",
+    "/workspace/scratch/c872debfd59b/collection-work/fresh-actor-anchor-v1/local-wheel"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 0.8973758830034058,
+  "wheel_files": {
+    "maple_vision_platform-0.12.0-py3-none-any.whl": {
+      "bytes": 506677,
+      "sha256": "ccefe1634ba206723267c3099f59cb9a28761612bfd4d8a7fe3b0b99d007a540"
+    }
+  }
+}

@@ -1,0 +1,5023 @@
+{
+  "audit_passed": true,
+  "audit_scripts_sha256": {
+    "audit_saved_fresh_anchor.py": "ce4c288c811ff6034fb5013143e0fbf93874034115fc41d6d23175225ae301b7",
+    "saved_actor_arithmetic.py": "bff91ca6fe36263045c81a536937a80e4715cd97f861045add304492410906ef"
+  },
+  "completed_at_utc": "2026-11-29T12:28:48.023033+00:00",
+  "computed_metrics": {
+    "anchor": {
+      "continuity": {
+        "correct_target_intervals": [
+          {
+            "end_sequence": 11,
+            "end_source_sequence": 2231,
+            "end_source_timestamp_ms": 74367,
+            "frames": 1,
+            "start_sequence": 11,
+            "start_source_sequence": 2231,
+            "start_source_timestamp_ms": 74367
+          }
+        ],
+        "eligible_adjacent_identity_pairs": 0,
+        "longest_correct_target_interval": {
+          "end_sequence": 11,
+          "end_source_sequence": 2231,
+          "end_source_timestamp_ms": 74367,
+          "frames": 1,
+          "start_sequence": 11,
+          "start_source_sequence": 2231,
+          "start_source_timestamp_ms": 74367
+        },
+        "longest_correct_target_run_frames": 1,
+        "reference_identity_changes": 0
+      },
+      "coverage": {
+        "not_visible": 0,
+        "reviewed": 1,
+        "uncertain": 0,
+        "unreviewed": 0,
+        "visible": 1
+      },
+      "frames": 1,
+      "metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 1,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 1,
+        "selected_decidable_frames": 1,
+        "selected_visible_target_frames": 1,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 1.0,
+        "target_recall": 1.0,
+        "visible_selection_coverage": 1.0,
+        "visible_target_frames": 1
+      },
+      "outcomes": {
+        "ambiguous_reference_match": 0,
+        "correct_abstention_not_visible": 0,
+        "correct_target": 1,
+        "localization_mismatch": 0,
+        "missed_visible_target": 0,
+        "reference_uncertain": 0,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "wrong_other_actor": 0
+      },
+      "selection_status_counts": {
+        "invalidated": 0,
+        "selected": 1,
+        "waiting": 0
+      }
+    },
+    "before_anchor": {
+      "continuity": {
+        "correct_target_intervals": [],
+        "eligible_adjacent_identity_pairs": 0,
+        "longest_correct_target_interval": null,
+        "longest_correct_target_run_frames": 0,
+        "reference_identity_changes": 0
+      },
+      "coverage": {
+        "not_visible": 0,
+        "reviewed": 11,
+        "uncertain": 0,
+        "unreviewed": 0,
+        "visible": 11
+      },
+      "frames": 11,
+      "metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 0,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 11,
+        "selected_decidable_frames": 0,
+        "selected_visible_target_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.0,
+        "target_recall": 0.0,
+        "visible_selection_coverage": 0.0,
+        "visible_target_frames": 11
+      },
+      "outcomes": {
+        "ambiguous_reference_match": 0,
+        "correct_abstention_not_visible": 0,
+        "correct_target": 0,
+        "localization_mismatch": 0,
+        "missed_visible_target": 11,
+        "reference_uncertain": 0,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "wrong_other_actor": 0
+      },
+      "selection_status_counts": {
+        "invalidated": 0,
+        "selected": 0,
+        "waiting": 11
+      }
+    },
+    "diagnostics": [
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44400,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                248,
+                474,
+                278
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                134,
+                473,
+                161
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          248,
+          474,
+          278
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              134,
+              473,
+              161
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "5cfd66c9f12e26cf89f0e60b631bea53a90d23c01004b34d244bf5b54bd21abb",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 0,
+        "source_sequence": 2220,
+        "source_timestamp_ms": 74000,
+        "timestamp_ms": 0
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44420,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                240,
+                473,
+                272
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                134,
+                473,
+                161
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          240,
+          473,
+          272
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              134,
+              473,
+              161
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "5102f55f297abd4a848edd5c43e6241a7fad9da7e6d4bc5e906e055537d98646",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 1,
+        "source_sequence": 2221,
+        "source_timestamp_ms": 74033,
+        "timestamp_ms": 33
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44440,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                235,
+                473,
+                268
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                134,
+                473,
+                161
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          235,
+          473,
+          268
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              134,
+              473,
+              161
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "65c1ba2cd955a32b4fe672b3bae52ef64476bef41d38421342d9de7b25eabd06",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 2,
+        "source_sequence": 2222,
+        "source_timestamp_ms": 74067,
+        "timestamp_ms": 67
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44460,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                232,
+                473,
+                261
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                135,
+                473,
+                162
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          232,
+          473,
+          261
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              135,
+              473,
+              162
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "23739f97dc65c478b34a6a158da0212c0b64448df74320b49114ce883fe0d978",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 3,
+        "source_sequence": 2223,
+        "source_timestamp_ms": 74100,
+        "timestamp_ms": 100
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44480,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                229,
+                473,
+                256
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                135,
+                473,
+                162
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          229,
+          473,
+          256
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              135,
+              473,
+              162
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "00e2bbb7a859809791809d5111af78a969c913ec7d9efe85b18ec63723e90167",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 4,
+        "source_sequence": 2224,
+        "source_timestamp_ms": 74133,
+        "timestamp_ms": 133
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44500,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                227,
+                473,
+                254
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                136,
+                473,
+                162
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          227,
+          473,
+          254
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              136,
+              473,
+              162
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "e4b0138bf05852ab4a81cedf0e5624462e4430e815fe476cd967e90c543c548e",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 5,
+        "source_sequence": 2225,
+        "source_timestamp_ms": 74167,
+        "timestamp_ms": 167
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44520,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                225,
+                473,
+                251
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                137,
+                473,
+                163
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          225,
+          473,
+          251
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              137,
+              473,
+              163
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "10ef3e6ccfa010230f219a90ce945640b942e0eae68add3d347cf1707f1e739b",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 6,
+        "source_sequence": 2226,
+        "source_timestamp_ms": 74200,
+        "timestamp_ms": 200
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44540,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                450,
+                224,
+                473,
+                251
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                137,
+                473,
+                163
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          450,
+          224,
+          473,
+          251
+        ],
+        "review_note": "Target A is the lower side-facing figure, identified by the blue-note/short-name/gray-plate group. Purple damage text partly covers the sprite; only the defensible body envelope is boxed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              137,
+              473,
+              163
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "274545a8ee44cbbe9bd0177c9e58a0150f837c5423f18422141ec03e6acded75",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 7,
+        "source_sequence": 2227,
+        "source_timestamp_ms": 74233,
+        "timestamp_ms": 233
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44560,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                222,
+                474,
+                253
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                138,
+                473,
+                165
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          222,
+          474,
+          253
+        ],
+        "review_note": "Target A changes into a white back-facing climbing pose; identity follows its separately visible blue-note/gray-plate group, not fixed body colour. Purple damage text remains partly superimposed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              138,
+              473,
+              165
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "17168bad45b3203fd9696f59e1c0d79bc740c0a10eda8675103e3ca60711f437",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 8,
+        "source_sequence": 2228,
+        "source_timestamp_ms": 74267,
+        "timestamp_ms": 267
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44580,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                223,
+                473,
+                253
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                139,
+                473,
+                165
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          223,
+          473,
+          253
+        ],
+        "review_note": "Target A changes into a white back-facing climbing pose; identity follows its separately visible blue-note/gray-plate group, not fixed body colour. Purple damage text remains partly superimposed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              139,
+              473,
+              165
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "7ac80cb042707a2adb4a6c7657b5bd7cb2c162a2a07ef30cf956d3ff8244a60f",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 9,
+        "source_sequence": 2229,
+        "source_timestamp_ms": 74300,
+        "timestamp_ms": 300
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44600,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                222,
+                473,
+                252
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                140,
+                473,
+                166
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          222,
+          473,
+          252
+        ],
+        "review_note": "Target A changes into a white back-facing climbing pose; identity follows its separately visible blue-note/gray-plate group, not fixed body colour. Purple damage text remains partly superimposed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              140,
+              473,
+              166
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "a874b6cfcf6902659a292e82996a0ff1d68f57f4da81c9f772ecd7e6ecbb22f7",
+        "selection": {
+          "bbox": null,
+          "reason": "waiting_for_anchor",
+          "status": "waiting",
+          "track_id": null
+        },
+        "sequence": 10,
+        "source_sequence": 2230,
+        "source_timestamp_ms": 74333,
+        "timestamp_ms": 333
+      },
+      {
+        "outcome": "correct_target",
+        "pts": 44620,
+        "reference_match": {
+          "actor_id": "target",
+          "matched_actor_ids": [
+            "target"
+          ],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                222,
+                474,
+                252
+              ],
+              "iou": 0.8336704668338062,
+              "meets_threshold": true
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                141,
+                473,
+                167
+              ],
+              "iou": 0.0,
+              "meets_threshold": false
+            }
+          ],
+          "status": "unique"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          222,
+          474,
+          252
+        ],
+        "review_note": "Target A changes into a white back-facing climbing pose; identity follows its separately visible blue-note/gray-plate group, not fixed body colour. Purple damage text remains partly superimposed. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              141,
+              473,
+              167
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+        "selection": {
+          "bbox": [
+            450.07797050476074,
+            225.6601219177246,
+            474.43948554992676,
+            251.96856307983398
+          ],
+          "reason": "anchor_selected",
+          "status": "selected",
+          "track_id": "track-2-2"
+        },
+        "sequence": 11,
+        "source_sequence": 2231,
+        "source_timestamp_ms": 74367,
+        "timestamp_ms": 367
+      },
+      {
+        "outcome": "correct_target",
+        "pts": 44640,
+        "reference_match": {
+          "actor_id": "target",
+          "matched_actor_ids": [
+            "target"
+          ],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                220,
+                474,
+                251
+              ],
+              "iou": 0.7223441380261235,
+              "meets_threshold": true
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                142,
+                473,
+                168
+              ],
+              "iou": 0.0,
+              "meets_threshold": false
+            }
+          ],
+          "status": "unique"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          220,
+          474,
+          251
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              142,
+              473,
+              168
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "650bc74744039730bdbe0e06fafe53c28c79af214e3234a83e44e77e7452ae13",
+        "selection": {
+          "bbox": [
+            449.76673889160156,
+            224.49392127990723,
+            476.36463928222656,
+            252.3387508392334
+          ],
+          "reason": "continued_selected_actor",
+          "status": "selected",
+          "track_id": "track-2-2"
+        },
+        "sequence": 12,
+        "source_sequence": 2232,
+        "source_timestamp_ms": 74400,
+        "timestamp_ms": 400
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44660,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                219,
+                473,
+                250
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                142,
+                473,
+                168
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          219,
+          473,
+          250
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              142,
+              473,
+              168
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "1d4a4f4daea46edcf6d24d7d2021b1e3820524be9cf86d443e7317799511eab3",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 13,
+        "source_sequence": 2233,
+        "source_timestamp_ms": 74433,
+        "timestamp_ms": 433
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44680,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                218,
+                474,
+                249
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                144,
+                473,
+                169
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          218,
+          474,
+          249
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              144,
+              473,
+              169
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "43494efd1718f07b27d2ca6e03a8d8ce655cfc691c25aeaa75b6dba575806453",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 14,
+        "source_sequence": 2234,
+        "source_timestamp_ms": 74467,
+        "timestamp_ms": 467
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44700,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                219,
+                473,
+                248
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                144,
+                473,
+                170
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          219,
+          473,
+          248
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              144,
+              473,
+              170
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "f3bd91213bbbba63786160fcf4e38c872f902e745289c338b90e794a794097ef",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 15,
+        "source_sequence": 2235,
+        "source_timestamp_ms": 74500,
+        "timestamp_ms": 500
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44720,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                218,
+                474,
+                247
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                145,
+                473,
+                171
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          218,
+          474,
+          247
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              145,
+              473,
+              171
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "3b7b9039ab14be253c008fbb25ebbba42355fb909a9815414270831b8f5f61c1",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 16,
+        "source_sequence": 2236,
+        "source_timestamp_ms": 74533,
+        "timestamp_ms": 533
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44740,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                217,
+                474,
+                246
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                146,
+                473,
+                172
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          217,
+          474,
+          246
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              146,
+              473,
+              172
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "fe9a9ee536b41572cb89c2110aa433eb74aa7dc772a74b100e2b3cf58ff0be36",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 17,
+        "source_sequence": 2237,
+        "source_timestamp_ms": 74567,
+        "timestamp_ms": 567
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44760,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                217,
+                474,
+                246
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                148,
+                473,
+                173
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          217,
+          474,
+          246
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              148,
+              473,
+              173
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "6677ea79d291c11750102520bc1099668a7f7516f5c071919e571e553fc0beb7",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 18,
+        "source_sequence": 2238,
+        "source_timestamp_ms": 74600,
+        "timestamp_ms": 600
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44780,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                216,
+                474,
+                245
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                149,
+                473,
+                174
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          216,
+          474,
+          245
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              149,
+              473,
+              174
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "650ebf956b2ae0944e08de616bf9336c2d6fdbcca18932b098cc486d48efbed1",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 19,
+        "source_sequence": 2239,
+        "source_timestamp_ms": 74633,
+        "timestamp_ms": 633
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44800,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                216,
+                474,
+                245
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                150,
+                473,
+                175
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          216,
+          474,
+          245
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              150,
+              473,
+              175
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "48232c5e6a8ef5c132324c3f255f6e01df913db9afdc080389ce05e340a676be",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 20,
+        "source_sequence": 2240,
+        "source_timestamp_ms": 74667,
+        "timestamp_ms": 667
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44820,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                215,
+                474,
+                244
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                152,
+                473,
+                177
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          215,
+          474,
+          244
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              152,
+              473,
+              177
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "c3958d0e81a3400b23fbb5b686f01a0f2a87c1813c1e35382d21a8873f701960",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 21,
+        "source_sequence": 2241,
+        "source_timestamp_ms": 74700,
+        "timestamp_ms": 700
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44840,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                213,
+                474,
+                244
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                153,
+                473,
+                178
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          213,
+          474,
+          244
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              153,
+              473,
+              178
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "9d94cd9744a7f78b92c83ee1eaa0c517ca19514da424e5bcf8b2f6ed54a56da5",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 22,
+        "source_sequence": 2242,
+        "source_timestamp_ms": 74733,
+        "timestamp_ms": 733
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44860,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                213,
+                474,
+                244
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                154,
+                473,
+                180
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          213,
+          474,
+          244
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              154,
+              473,
+              180
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "0e007f025ad6d370be5370241d9cea6b7dec4218624278f1095106706777bf95",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 23,
+        "source_sequence": 2243,
+        "source_timestamp_ms": 74767,
+        "timestamp_ms": 767
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44880,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                211,
+                474,
+                240
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                156,
+                473,
+                181
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          211,
+          474,
+          240
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              156,
+              473,
+              181
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "21e60d262b96661fc1087c987dfa4ad33dc588b7014fc6029293871f62edc204",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 24,
+        "source_sequence": 2244,
+        "source_timestamp_ms": 74800,
+        "timestamp_ms": 800
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44900,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                211,
+                474,
+                240
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                158,
+                473,
+                183
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          211,
+          474,
+          240
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              158,
+              473,
+              183
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "013f67984ce54a52ba4da7dcadac371fe229f44bb309f091360112251728078d",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 25,
+        "source_sequence": 2245,
+        "source_timestamp_ms": 74833,
+        "timestamp_ms": 833
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44920,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                210,
+                474,
+                240
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                159,
+                473,
+                184
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          210,
+          474,
+          240
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              159,
+              473,
+              184
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "635bfce77c9eb37be602d4c1c475c682b3193147c957bffec8b07bc2f571f10f",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 26,
+        "source_sequence": 2246,
+        "source_timestamp_ms": 74867,
+        "timestamp_ms": 867
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44940,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                210,
+                474,
+                239
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                160,
+                473,
+                185
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          210,
+          474,
+          239
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              160,
+              473,
+              185
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "512e0b0951adbfec4a5ce6457d0e9de48b7d303665b2bc1b3e8157b8c7588a8f",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 27,
+        "source_sequence": 2247,
+        "source_timestamp_ms": 74900,
+        "timestamp_ms": 900
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44960,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                210,
+                474,
+                239
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                162,
+                473,
+                187
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          210,
+          474,
+          239
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              162,
+              473,
+              187
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "fdadb6ad11774d06e7c30ff99a1eb990a443ba209f8be8998713c8df792303a8",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 28,
+        "source_sequence": 2248,
+        "source_timestamp_ms": 74933,
+        "timestamp_ms": 933
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 44980,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                210,
+                474,
+                239
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                163,
+                473,
+                188
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          210,
+          474,
+          239
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              163,
+              473,
+              188
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "e04a7ff74cae5192747fc1ae8ca0108a468d2f7ddb50b66b9888282261f42f75",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 29,
+        "source_sequence": 2249,
+        "source_timestamp_ms": 74967,
+        "timestamp_ms": 967
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45000,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                211,
+                474,
+                238
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                164,
+                473,
+                190
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          211,
+          474,
+          238
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              164,
+              473,
+              190
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "17036717a51bbad3e5fa01a869417f6ec531379ac9296a1d75e2b4d21a7b0b6b",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 30,
+        "source_sequence": 2250,
+        "source_timestamp_ms": 75000,
+        "timestamp_ms": 1000
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45020,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                211,
+                474,
+                238
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                166,
+                473,
+                192
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          211,
+          474,
+          238
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              166,
+              473,
+              192
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "d82dc6d9ee44a187eda5e910e2d3381c3a6d0e47a1146f9b92544d52c87c5d7a",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 31,
+        "source_sequence": 2251,
+        "source_timestamp_ms": 75033,
+        "timestamp_ms": 1033
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45040,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                211,
+                474,
+                238
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                167,
+                473,
+                193
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          211,
+          474,
+          238
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              167,
+              473,
+              193
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "e73b71030b7580aae7c033a80633dac2e4efde8cbf557f198c67d35fc5ebb8e1",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 32,
+        "source_sequence": 2252,
+        "source_timestamp_ms": 75067,
+        "timestamp_ms": 1067
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45060,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                210,
+                474,
+                238
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                169,
+                473,
+                194
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          210,
+          474,
+          238
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              169,
+              473,
+              194
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "f5529f1b3562463aa2b81bb86f807dfcb01ca480cfdcf7c976e8facf55dd5628",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 33,
+        "source_sequence": 2253,
+        "source_timestamp_ms": 75100,
+        "timestamp_ms": 1100
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45080,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                210,
+                474,
+                238
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                171,
+                473,
+                196
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          210,
+          474,
+          238
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              171,
+              473,
+              196
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "362c3390984b3c1e7627a3a24bb78a1af3cdd2c1f4c2a8a0d4afa344cd1b68ba",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 34,
+        "source_sequence": 2254,
+        "source_timestamp_ms": 75133,
+        "timestamp_ms": 1133
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45100,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                210,
+                474,
+                238
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                172,
+                473,
+                198
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          210,
+          474,
+          238
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              172,
+              473,
+              198
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "f6454d36df426c5aa0180284b5a9b0fd2b7be5a00836238ace547ba1636c6927",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 35,
+        "source_sequence": 2255,
+        "source_timestamp_ms": 75167,
+        "timestamp_ms": 1167
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45120,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                209,
+                474,
+                237
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                174,
+                473,
+                200
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          209,
+          474,
+          237
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              174,
+              473,
+              200
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "1209957a4123884a22ddc2402ca6a0e0276c93e07345b6e88298ab450e557a53",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 36,
+        "source_sequence": 2256,
+        "source_timestamp_ms": 75200,
+        "timestamp_ms": 1200
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45140,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                209,
+                474,
+                237
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                177,
+                473,
+                202
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          209,
+          474,
+          237
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              177,
+              473,
+              202
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "f8a379fe2ac03f3ae14096fdb68d821f580042bbb5a240d4b50dcf5f842f70f3",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 37,
+        "source_sequence": 2257,
+        "source_timestamp_ms": 75233,
+        "timestamp_ms": 1233
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45160,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                237
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                178,
+                473,
+                204
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          237
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              178,
+              473,
+              204
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "ba697603110e2874ab4df0071490ef131e54ba99b124f4ad9fc5647fb4729db0",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 38,
+        "source_sequence": 2258,
+        "source_timestamp_ms": 75267,
+        "timestamp_ms": 1267
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45180,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                237
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                180,
+                473,
+                206
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          237
+        ],
+        "review_note": "Target A is the lower separately visible climbing figure with blue-note/gray-plate group; player-B is above with red bar/green plate. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              180,
+              473,
+              206
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "9932b49205d470d7e717ea3a28b4c8ff7a82bd4b1e6d1acbfc708e89abe6b47c",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 39,
+        "source_sequence": 2259,
+        "source_timestamp_ms": 75300,
+        "timestamp_ms": 1300
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45200,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                237
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          237
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "54ca40179d22c68a18748089fee62676f51c41dc32895905fbd1a5cbe4e62b51",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 40,
+        "source_sequence": 2260,
+        "source_timestamp_ms": 75333,
+        "timestamp_ms": 1333
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45220,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          236
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "b72d2282e1aa1879e13d4f23a4c8a17ffa4dfe764614c0a8522c797b10146c6a",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 41,
+        "source_sequence": 2261,
+        "source_timestamp_ms": 75367,
+        "timestamp_ms": 1367
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45240,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          236
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "4aa6ddb02d83c7f03927f14bd5a7a632acf1e8a49512d4a4adcba77bf8dc7f4d",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 42,
+        "source_sequence": 2262,
+        "source_timestamp_ms": 75400,
+        "timestamp_ms": 1400
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45260,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          236
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "e70367afcda9ff6ad5fc28b51e88cee65f4cbdba0d1f0b59c3f742eccb2db434",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 43,
+        "source_sequence": 2263,
+        "source_timestamp_ms": 75433,
+        "timestamp_ms": 1433
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45280,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          236
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "f8c81fec0a3ffe51b679611cca9018addaa43ff50d52a1f23262fdcb9418002c",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 44,
+        "source_sequence": 2264,
+        "source_timestamp_ms": 75467,
+        "timestamp_ms": 1467
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45300,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                208,
+                474,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          208,
+          474,
+          236
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "2e40d54a7e9d716501cd4294a53e29ee676bbb21593dff6d8cf4b1a9a34a71f1",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 45,
+        "source_sequence": 2265,
+        "source_timestamp_ms": 75500,
+        "timestamp_ms": 1500
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45320,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                208,
+                474,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          208,
+          474,
+          236
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "a740397ad6578d1fb881fb64a697275497c09158100f4da43e1ed56ee812f3fb",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 46,
+        "source_sequence": 2266,
+        "source_timestamp_ms": 75533,
+        "timestamp_ms": 1533
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45340,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          236
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "a9a243cd7e329d8a3c5e48db54db5794758c0d654a6e5f381a6623af7d3adc68",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 47,
+        "source_sequence": 2267,
+        "source_timestamp_ms": 75567,
+        "timestamp_ms": 1567
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45360,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                207,
+                474,
+                235
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          207,
+          474,
+          235
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "37998486602b6653f9b69ddff516dc1241e5e492e3b79f5f22258958b03995ef",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 48,
+        "source_sequence": 2268,
+        "source_timestamp_ms": 75600,
+        "timestamp_ms": 1600
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45380,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                451,
+                208,
+                474,
+                235
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          451,
+          208,
+          474,
+          235
+        ],
+        "review_note": "Target A remains distinguishable in the foreground from the lower blue-note/gray-plate group. B increasingly overlaps behind it; no full B body box is asserted or interpolated. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "59a3fc22abac7f151cc2d779ab3ad704a2f4565b0221628462fc897fc75f8e30",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 49,
+        "source_sequence": 2269,
+        "source_timestamp_ms": 75633,
+        "timestamp_ms": 1633
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45400,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "8ddee7270b97864782a24aae92336cb13c287420fffbdbc14be1226e3d48f832",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 50,
+        "source_sequence": 2270,
+        "source_timestamp_ms": 75667,
+        "timestamp_ms": 1667
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45420,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "af61c7e0e30d070f8810aedb3d7bf3c83aa945c8ff66e9248e590e1a0c7c8312",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 51,
+        "source_sequence": 2271,
+        "source_timestamp_ms": 75700,
+        "timestamp_ms": 1700
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45440,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "e2a6a37052149467a60a6ac1c9abdb993f715e8ec7a8cb9ea60a8d889453a918",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 52,
+        "source_sequence": 2272,
+        "source_timestamp_ms": 75733,
+        "timestamp_ms": 1733
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45460,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "d351da209c0e5df9fe0f220aaddb214889bbabbb83c2b654f456439fac0177b6",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 53,
+        "source_sequence": 2273,
+        "source_timestamp_ms": 75767,
+        "timestamp_ms": 1767
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45480,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "0b8ad24366fad284cc4a33ff55e96add9fb923da2aafa558d90fb3470147f38d",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 54,
+        "source_sequence": 2274,
+        "source_timestamp_ms": 75800,
+        "timestamp_ms": 1800
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45500,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "2292e2c767b1544c34d576ff8524741961d7e3e5c1d6f694f1b284030b2a8ad3",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 55,
+        "source_sequence": 2275,
+        "source_timestamp_ms": 75833,
+        "timestamp_ms": 1833
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45520,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "4e810e2e48a03295394ba77a3b0ba14e8342f2e94cc1553a7c73f03f57d0b235",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 56,
+        "source_sequence": 2276,
+        "source_timestamp_ms": 75867,
+        "timestamp_ms": 1867
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45540,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "8220584d60d8dd804e3adee608aea6f17e0a56e72a030987f8ee10d5ecf1e8e6",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 57,
+        "source_sequence": 2277,
+        "source_timestamp_ms": 75900,
+        "timestamp_ms": 1900
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45560,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "09d2651f137dad140562386e7c8aa5a5b4dd46ec6abd8c51acdc8d709c5449f7",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 58,
+        "source_sequence": 2278,
+        "source_timestamp_ms": 75933,
+        "timestamp_ms": 1933
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45580,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "60c87598fa6851a68b1de5d083fcae7949b8741b81176f9d1f33363abcbd7924",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 59,
+        "source_sequence": 2279,
+        "source_timestamp_ms": 75967,
+        "timestamp_ms": 1967
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45600,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "96b4a7062c02e9de64fb3e72dabf067e4c2364b30eb7e4d14c51d4520e5b7d56",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 60,
+        "source_sequence": 2280,
+        "source_timestamp_ms": 76000,
+        "timestamp_ms": 2000
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45620,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "212e0c61409b6a5218a895096e1ee6b57f0100904cd1edc8d60252e449412701",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 61,
+        "source_sequence": 2281,
+        "source_timestamp_ms": 76033,
+        "timestamp_ms": 2033
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45640,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "3a8744f6d89b2a3c6016927fa9750f8561a2152cc032448df112ef6a5a2342c9",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 62,
+        "source_sequence": 2282,
+        "source_timestamp_ms": 76067,
+        "timestamp_ms": 2067
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45660,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "19757704dd7a2684abd2f7ded8cc61c03bf34ea2c274a9121d68deb95a2291d8",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 63,
+        "source_sequence": 2283,
+        "source_timestamp_ms": 76100,
+        "timestamp_ms": 2100
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45680,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "315122fa98b3a7c75a38a601e749dead806364d061c30e0d30fb891aadc26471",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 64,
+        "source_sequence": 2284,
+        "source_timestamp_ms": 76133,
+        "timestamp_ms": 2133
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45700,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "beee1acb5dc4d18b3641f37f7aeefa07de45aac9922cd1c2d9d03a1d4928ae8b",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 65,
+        "source_sequence": 2285,
+        "source_timestamp_ms": 76167,
+        "timestamp_ms": 2167
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45720,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "44dc11b58c4bf316a02349c5afcf7279aedc86edf9268080d76a2f02f916cdbc",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 66,
+        "source_sequence": 2286,
+        "source_timestamp_ms": 76200,
+        "timestamp_ms": 2200
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45740,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "952286040c2442309ba216927d10a39a2b2d1c4eb4c751a357eb2df3ba59269d",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 67,
+        "source_sequence": 2287,
+        "source_timestamp_ms": 76233,
+        "timestamp_ms": 2233
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45760,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "da242f9918fcf3bec8821409f2e482590130f8d0ee1f4b137f31bbd5eb0f35e4",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 68,
+        "source_sequence": 2288,
+        "source_timestamp_ms": 76267,
+        "timestamp_ms": 2267
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45780,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "caecb5903eb71e0613c21123c21b39f9a91db0a7982c1fb55df0ae2ea7cf3a84",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 69,
+        "source_sequence": 2289,
+        "source_timestamp_ms": 76300,
+        "timestamp_ms": 2300
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45800,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "04c00c7c62046d7d2d95616d3f4f74391f20c8f65b7860797511566cee008192",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 70,
+        "source_sequence": 2290,
+        "source_timestamp_ms": 76333,
+        "timestamp_ms": 2333
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45820,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "d54a7c86ccdfda37d52bd3f0bb01da0648898b17dc1776799ad12c29c1675f8e",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 71,
+        "source_sequence": 2291,
+        "source_timestamp_ms": 76367,
+        "timestamp_ms": 2367
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45840,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "dc3c33604d7dc05875f95acd967ea9563199964d611b6c5251e32b7d7aabcac8",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 72,
+        "source_sequence": 2292,
+        "source_timestamp_ms": 76400,
+        "timestamp_ms": 2400
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45860,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "785413c2bfa73ba7cd02b0cfe7d3eb7f79bd3f5f26c3b70bd3376363cc1df6dc",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 73,
+        "source_sequence": 2293,
+        "source_timestamp_ms": 76433,
+        "timestamp_ms": 2433
+      },
+      {
+        "outcome": "reference_uncertain",
+        "pts": 45880,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [],
+          "status": "reference_uncertain"
+        },
+        "reference_visibility": "uncertain",
+        "review_actor_bbox": null,
+        "review_note": "Conservative reviewer uncertainty: same-rope sprites substantially overlap or merge, while body pixels and nameplate associations cannot be uniquely assigned with dependable geometry. Marker continuity alone is not treated as proof of body identity. The chosen 2270–2294 exclusion interval is a conservative review decision, not a measured exact occlusion boundary. No hidden body or intermediate position is inferred.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "c04c67bdd72eaa7aeb1ecbe407c011b21bc0add5610158f3a50551ee6a3d13ae",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 74,
+        "source_sequence": 2294,
+        "source_timestamp_ms": 76467,
+        "timestamp_ms": 2467
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45900,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                454,
+                205,
+                473,
+                235
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          454,
+          205,
+          473,
+          235
+        ],
+        "review_note": "Target A turns side-facing on the upper snow surface, with the gray plate following it. The large white figure beside A is a detached pet and is excluded. B is partly hidden by foreground/nameplate elements, so B is omitted. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [],
+        "review_status": "reviewed",
+        "rgb_sha256": "e1062a07a3fdfba3bb18c03300920ac3c1b496defe71f3a3c5625dd60ab0e55c",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 75,
+        "source_sequence": 2295,
+        "source_timestamp_ms": 76500,
+        "timestamp_ms": 2500
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45920,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                455,
+                205,
+                473,
+                233
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                249,
+                473,
+                277
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          455,
+          205,
+          473,
+          233
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              249,
+              473,
+              277
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "544ea7047c54b42281e46c54e03245c815ce29f4d09e0c6a7f366ffc4156e712",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 76,
+        "source_sequence": 2296,
+        "source_timestamp_ms": 76533,
+        "timestamp_ms": 2533
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45940,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                456,
+                208,
+                473,
+                234
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                250,
+                474,
+                278
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          456,
+          208,
+          473,
+          234
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              250,
+              474,
+              278
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "a5dbbaae76a62aea087805a7f297f562d1ae86ff76e724440fd5b429d6dd293d",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 77,
+        "source_sequence": 2297,
+        "source_timestamp_ms": 76567,
+        "timestamp_ms": 2567
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45960,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                456,
+                209,
+                473,
+                236
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                252,
+                474,
+                280
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          456,
+          209,
+          473,
+          236
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              252,
+              474,
+              280
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "2cddbeb9f7c3a6367df3837cf91f798cdb159726ff1a5e160e0120573e0ed58d",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 78,
+        "source_sequence": 2298,
+        "source_timestamp_ms": 76600,
+        "timestamp_ms": 2600
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 45980,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                458,
+                211,
+                474,
+                240
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                253,
+                474,
+                281
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          458,
+          211,
+          474,
+          240
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              253,
+              474,
+              281
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "ab66387633f3423535ef412af6334f952ce992ef00348507b7ce9cabadfaced7",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 79,
+        "source_sequence": 2299,
+        "source_timestamp_ms": 76633,
+        "timestamp_ms": 2633
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 46000,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                459,
+                212,
+                477,
+                243
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                254,
+                474,
+                282
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          459,
+          212,
+          477,
+          243
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              254,
+              474,
+              282
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "c8be81f62b42d15405cf706702b3857e971b11f4abd36de1dce64193fd7c2721",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 80,
+        "source_sequence": 2300,
+        "source_timestamp_ms": 76667,
+        "timestamp_ms": 2667
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 46020,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                462,
+                213,
+                479,
+                245
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                256,
+                474,
+                283
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          462,
+          213,
+          479,
+          245
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              256,
+              474,
+              283
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "41631d3ed5fcb5f91d08fa85874d7063422ae5cc3f163b7a39060107b5e85702",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 81,
+        "source_sequence": 2301,
+        "source_timestamp_ms": 76700,
+        "timestamp_ms": 2700
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 46040,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                464,
+                215,
+                482,
+                245
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                257,
+                474,
+                284
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          464,
+          215,
+          482,
+          245
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              257,
+              474,
+              284
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "03b4cbc98e799c5b1794983ef08d5612954723ffcf6a245a7e425ca7d68a5f79",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 82,
+        "source_sequence": 2302,
+        "source_timestamp_ms": 76733,
+        "timestamp_ms": 2733
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 46060,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                466,
+                215,
+                483,
+                246
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                258,
+                474,
+                285
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          466,
+          215,
+          483,
+          246
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              258,
+              474,
+              285
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "862876f4b5a2aad616d2db67d5c78f2a1c67adf5b2804ae4e2af0ffb589eb64f",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 83,
+        "source_sequence": 2303,
+        "source_timestamp_ms": 76767,
+        "timestamp_ms": 2767
+      },
+      {
+        "outcome": "missed_visible_target",
+        "pts": 46080,
+        "reference_match": {
+          "actor_id": null,
+          "matched_actor_ids": [],
+          "references": [
+            {
+              "actor_id": "target",
+              "bbox": [
+                469,
+                216,
+                487,
+                246
+              ],
+              "iou": null,
+              "meets_threshold": false
+            },
+            {
+              "actor_id": "player-B",
+              "bbox": [
+                451,
+                259,
+                474,
+                287
+              ],
+              "iou": null,
+              "meets_threshold": false
+            }
+          ],
+          "status": "none"
+        },
+        "reference_visibility": "visible",
+        "review_actor_bbox": [
+          469,
+          216,
+          487,
+          246
+        ],
+        "review_note": "Target A is the side-facing figure moving right along the upper snow surface, with its gray plate following. B remains hanging below; its visible body extremes are identifiable despite a nameplate stripe. The detached white pet and dark trailing silhouette are excluded. Original-pixel visible body-core envelope; excludes nameplates, overhead bars, purple damage text, detached pets, green overhead particles and ambiguous dark trailing silhouette. Manual bounds have approximately 1–3 px visual uncertainty.",
+        "review_other_actors": [
+          {
+            "actor_id": "player-B",
+            "bbox": [
+              451,
+              259,
+              474,
+              287
+            ]
+          }
+        ],
+        "review_status": "reviewed",
+        "rgb_sha256": "6fc80198e72be20b09bb76e07798b700324914f2cca3c8b4cbb0768469eb4f48",
+        "selection": {
+          "bbox": null,
+          "reason": "selected_actor_low_confidence",
+          "status": "invalidated",
+          "track_id": null
+        },
+        "sequence": 84,
+        "source_sequence": 2304,
+        "source_timestamp_ms": 76800,
+        "timestamp_ms": 2800
+      }
+    ],
+    "first_invalidation": {
+      "reason": "selected_actor_low_confidence",
+      "source_sequence": 2233
+    },
+    "first_visible_failure_at_or_after_anchor": {
+      "outcome": "missed_visible_target",
+      "selection_reason": "selected_actor_low_confidence",
+      "selection_status": "invalidated",
+      "source_sequence": 2233
+    },
+    "full_window": {
+      "continuity": {
+        "correct_target_intervals": [
+          {
+            "end_sequence": 12,
+            "end_source_sequence": 2232,
+            "end_source_timestamp_ms": 74400,
+            "frames": 2,
+            "start_sequence": 11,
+            "start_source_sequence": 2231,
+            "start_source_timestamp_ms": 74367
+          }
+        ],
+        "eligible_adjacent_identity_pairs": 1,
+        "longest_correct_target_interval": {
+          "end_sequence": 12,
+          "end_source_sequence": 2232,
+          "end_source_timestamp_ms": 74400,
+          "frames": 2,
+          "start_sequence": 11,
+          "start_source_sequence": 2231,
+          "start_source_timestamp_ms": 74367
+        },
+        "longest_correct_target_run_frames": 2,
+        "reference_identity_changes": 0
+      },
+      "coverage": {
+        "not_visible": 0,
+        "reviewed": 85,
+        "uncertain": 25,
+        "unreviewed": 0,
+        "visible": 60
+      },
+      "frames": 85,
+      "metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 2,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 2,
+        "selected_visible_target_frames": 2,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.03333333333333333,
+        "target_recall": 0.03333333333333333,
+        "visible_selection_coverage": 0.03333333333333333,
+        "visible_target_frames": 60
+      },
+      "outcomes": {
+        "ambiguous_reference_match": 0,
+        "correct_abstention_not_visible": 0,
+        "correct_target": 2,
+        "localization_mismatch": 0,
+        "missed_visible_target": 58,
+        "reference_uncertain": 25,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "wrong_other_actor": 0
+      },
+      "selection_status_counts": {
+        "invalidated": 72,
+        "selected": 2,
+        "waiting": 11
+      }
+    },
+    "strictly_after_anchor": {
+      "continuity": {
+        "correct_target_intervals": [
+          {
+            "end_sequence": 12,
+            "end_source_sequence": 2232,
+            "end_source_timestamp_ms": 74400,
+            "frames": 1,
+            "start_sequence": 12,
+            "start_source_sequence": 2232,
+            "start_source_timestamp_ms": 74400
+          }
+        ],
+        "eligible_adjacent_identity_pairs": 0,
+        "longest_correct_target_interval": {
+          "end_sequence": 12,
+          "end_source_sequence": 2232,
+          "end_source_timestamp_ms": 74400,
+          "frames": 1,
+          "start_sequence": 12,
+          "start_source_sequence": 2232,
+          "start_source_timestamp_ms": 74400
+        },
+        "longest_correct_target_run_frames": 1,
+        "reference_identity_changes": 0
+      },
+      "coverage": {
+        "not_visible": 0,
+        "reviewed": 73,
+        "uncertain": 25,
+        "unreviewed": 0,
+        "visible": 48
+      },
+      "frames": 73,
+      "metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 1,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 48,
+        "selected_decidable_frames": 1,
+        "selected_visible_target_frames": 1,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.020833333333333332,
+        "target_recall": 0.020833333333333332,
+        "visible_selection_coverage": 0.020833333333333332,
+        "visible_target_frames": 48
+      },
+      "outcomes": {
+        "ambiguous_reference_match": 0,
+        "correct_abstention_not_visible": 0,
+        "correct_target": 1,
+        "localization_mismatch": 0,
+        "missed_visible_target": 47,
+        "reference_uncertain": 25,
+        "selected_when_not_visible": 0,
+        "unreviewed": 0,
+        "wrong_other_actor": 0
+      },
+      "selection_status_counts": {
+        "invalidated": 72,
+        "selected": 1,
+        "waiting": 0
+      }
+    }
+  },
+  "failures": [],
+  "identity_acceptance_established": false,
+  "independent_holdout": false,
+  "initialization_events": [
+    {
+      "actionable": false,
+      "after_belief_sha256": "fcc57ee8088b7187ac04379a7456473b81bf054d44f278201908c0a3f354510d",
+      "after_epoch": 2,
+      "before_belief": {
+        "actionable": false,
+        "epoch": 1,
+        "fields": [
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "player_bbox",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          },
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "hp_ratio",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          },
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "mp_ratio",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          },
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "map_id",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          },
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "dialogue_visible",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          },
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "inventory",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          },
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "skills",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          },
+          {
+            "confidence": 0.0,
+            "expires_at_ms": null,
+            "name": "buffs",
+            "observed_at_ms": null,
+            "observed_this_frame": false,
+            "source_id": null,
+            "source_sequence": null,
+            "status": "unknown",
+            "value": null
+          }
+        ],
+        "last_accepted_sequence": null,
+        "last_accepted_timestamp_ms": null,
+        "now_ms": 367,
+        "observation": {
+          "confidence": 0.0,
+          "detections": [
+            {
+              "bbox": [
+                450.07797050476074,
+                225.6601219177246,
+                474.43948554992676,
+                251.96856307983398
+              ],
+              "class_id": "player",
+              "confidence": 0.9725080728530884
+            },
+            {
+              "bbox": [
+                450.62622833251953,
+                145.61450290679932,
+                472.1595458984375,
+                169.01632595062256
+              ],
+              "class_id": "player",
+              "confidence": 0.6385124325752258
+            },
+            {
+              "bbox": [
+                435.6338815689087,
+                129.83685541152954,
+                481.42320919036865,
+                147.37679052352905
+              ],
+              "class_id": "actor_caption",
+              "confidence": 0.5705844163894653
+            }
+          ],
+          "dialogue_visible": false,
+          "hp_ratio": null,
+          "map_id": null,
+          "mp_ratio": null,
+          "sequence": 2231,
+          "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+          "status": "unknown",
+          "timestamp_ms": 367
+        },
+        "reason": "fresh_detection_hypotheses",
+        "schema_version": 1,
+        "tracks": [
+          {
+            "association": "unobserved",
+            "bbox": [
+              436.38327407836914,
+              253.00819206237793,
+              483.9117317199707,
+              280.66079902648926
+            ],
+            "candidate_ids": [],
+            "class_id": "actor_caption",
+            "confidence": 0.9864104390144348,
+            "expires_at_ms": 767,
+            "identity_uncertain": false,
+            "observed_at_ms": 267,
+            "observed_this_frame": false,
+            "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+            "source_sequence": 2228,
+            "track_id": "track-1-1",
+            "velocity_px_per_second": [
+              -17.956004423253678,
+              2.2635740392348347
+            ]
+          },
+          {
+            "association": "unobserved",
+            "bbox": [
+              450.4711322784424,
+              242.92042541503906,
+              498.77555656433105,
+              269.3843536376953
+            ],
+            "candidate_ids": [],
+            "class_id": "actor_caption",
+            "confidence": 0.7723350524902344,
+            "expires_at_ms": 500,
+            "identity_uncertain": true,
+            "observed_at_ms": 0,
+            "observed_this_frame": false,
+            "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+            "source_sequence": 2220,
+            "track_id": "track-1-2",
+            "velocity_px_per_second": null
+          },
+          {
+            "association": "matched",
+            "bbox": [
+              450.62622833251953,
+              145.61450290679932,
+              472.1595458984375,
+              169.01632595062256
+            ],
+            "candidate_ids": [],
+            "class_id": "player",
+            "confidence": 0.6385124325752258,
+            "expires_at_ms": 867,
+            "identity_uncertain": false,
+            "observed_at_ms": 367,
+            "observed_this_frame": true,
+            "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+            "source_sequence": 2231,
+            "track_id": "track-1-3",
+            "velocity_px_per_second": [
+              -2.2675009334788605,
+              36.19895261876724
+            ]
+          },
+          {
+            "association": "unobserved",
+            "bbox": [
+              433.3145694732666,
+              277.1355323791504,
+              478.2824306488037,
+              300.09096908569336
+            ],
+            "candidate_ids": [
+              "track-1-1",
+              "track-1-2"
+            ],
+            "class_id": "actor_caption",
+            "confidence": 0.5519360303878784,
+            "expires_at_ms": 567,
+            "identity_uncertain": true,
+            "observed_at_ms": 67,
+            "observed_this_frame": false,
+            "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+            "source_sequence": 2222,
+            "track_id": "track-1-4",
+            "velocity_px_per_second": null
+          },
+          {
+            "association": "reacquired",
+            "bbox": [
+              450.07797050476074,
+              225.6601219177246,
+              474.43948554992676,
+              251.96856307983398
+            ],
+            "candidate_ids": [],
+            "class_id": "player",
+            "confidence": 0.9725080728530884,
+            "expires_at_ms": 867,
+            "identity_uncertain": false,
+            "observed_at_ms": 367,
+            "observed_this_frame": true,
+            "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+            "source_sequence": 2231,
+            "track_id": "track-1-5",
+            "velocity_px_per_second": [
+              32.90347198941814,
+              18.072982332599697
+            ]
+          },
+          {
+            "association": "unobserved",
+            "bbox": [
+              439.85994148254395,
+              272.27632331848145,
+              486.41418266296387,
+              293.65173149108887
+            ],
+            "candidate_ids": [
+              "track-1-1",
+              "track-1-2",
+              "track-1-4"
+            ],
+            "class_id": "actor_caption",
+            "confidence": 0.5645653009414673,
+            "expires_at_ms": 600,
+            "identity_uncertain": true,
+            "observed_at_ms": 100,
+            "observed_this_frame": false,
+            "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+            "source_sequence": 2223,
+            "track_id": "track-1-6",
+            "velocity_px_per_second": null
+          },
+          {
+            "association": "matched",
+            "bbox": [
+              435.6338815689087,
+              129.83685541152954,
+              481.42320919036865,
+              147.37679052352905
+            ],
+            "candidate_ids": [],
+            "class_id": "actor_caption",
+            "confidence": 0.5705844163894653,
+            "expires_at_ms": 867,
+            "identity_uncertain": false,
+            "observed_at_ms": 367,
+            "observed_this_frame": true,
+            "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+            "source_sequence": 2231,
+            "track_id": "track-1-7",
+            "velocity_px_per_second": [
+              -22.107292624080884,
+              19.04613831463982
+            ]
+          }
+        ]
+      },
+      "before_belief_sha256": "997ae2c1b067edc3ff2dc971e5483888ff78e7cecb352353026e5466afe55ebf",
+      "before_epoch": 1,
+      "discarded_history": [
+        "tracks",
+        "velocities",
+        "fields",
+        "accepted_watermarks",
+        "movement"
+      ],
+      "initialization": {
+        "algorithm_version": "manual-anchor-fresh-state-v1",
+        "mode": "fresh_current_observation"
+      },
+      "kind": "recording_actor_anchor_initialization",
+      "movement_restarted": false,
+      "new_perception_calls_for_initialization": 0,
+      "observation_sha256": "1db86b8d6afc0f4d232749234eb0ac533ef1e5b3519e69ceb0edda7338ee5a1a",
+      "owner_identity_verified": false,
+      "perception_calls_for_frame": 1,
+      "read_only": true,
+      "reason": "fresh_state_initialized",
+      "rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+      "schema_version": 1,
+      "selection_id": "9e77c7cc0f86d6ccc5d6d7f10f676ea4096f26f7475502f97250c88709a58806",
+      "selection_reason": "anchor_selected",
+      "selection_specification_sha256": "2578e7cdf94374d4b3e2c935dd094e886ef91bc04d161239bea69176d78dbadc",
+      "selection_status": "selected",
+      "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+      "source_sequence": 2231,
+      "status": "rebuilt",
+      "timestamp_ms": 367
+    }
+  ],
+  "input_files_sha256": {
+    "run/evaluation/legacy-85/actor.json": "a0bcf08d84ae9ad00d150a17a1a1110207fdb12b7e8dc592fa6913464e4c0809",
+    "run/evaluation/legacy-85/tracking/preview.gif": "1a5fa97cc41e16c824f7798fe6065e61eb168cdb96c30f025c1b8b51609bd0c6",
+    "run/evaluation/legacy-85/tracking/report.json": "e6e730ccf8d2e0cea2a5b68446f284ab5367a9673a7867154daa7b51df0b602f",
+    "run/evaluation/legacy-85/tracking/tracks.jsonl": "e4cfb8a2e49650bc43007ce34f3340283315e585dd0443c34288e6af3a0a0366",
+    "run/model/onnx-manifest.json": "dacd37a29235999a4f8500fe60c07331d6ef72a0b769bc034c13b8c8f0201ee4",
+    "run/model/recording-model.json": "95e76b8bcadca349e3b7af2076196f36dd471c3d9a9ba4cd0d7a5868c8b62137",
+    "run/recordings/legacy-85/frames/000000.png": "169db025ef1b97b263c674b20cd8bd0f9289575291e6bad5a8cb6705601d768a",
+    "run/recordings/legacy-85/frames/000001.png": "7972ac07061661d720a6284a3a533cbc4e65c73f97fbe8214bad2638e237a811",
+    "run/recordings/legacy-85/frames/000002.png": "9c6ca374f0464d5a5877ddf8214da96ad026e3111adc4d5f5574ab0274900539",
+    "run/recordings/legacy-85/frames/000003.png": "a8f535406f84006f2a41ff539198e6cfd0a259392f45b5b4aa42deead313cab2",
+    "run/recordings/legacy-85/frames/000004.png": "36f100d2e4befedaf2066b48e69e9bc62fd249cc33a73c62bb9097cce35a363f",
+    "run/recordings/legacy-85/frames/000005.png": "e326f2945f07e2566382dbe324d96b79f7090355a7ec734bedb2b434d36a1d21",
+    "run/recordings/legacy-85/frames/000006.png": "21f6db733933f25c7151758c105761efe568be519c2352a151dd7387a4965e0f",
+    "run/recordings/legacy-85/frames/000007.png": "7d8f9002ca2f78d87ba0dbb3802b7426e3b192b4164d1a20d28356907ddaa2f8",
+    "run/recordings/legacy-85/frames/000008.png": "0c5d6b9403cda9cd584c77e7c8f38154e14c6a20f3066daba8d453ce4cb874db",
+    "run/recordings/legacy-85/frames/000009.png": "b227214f676a2cf6ea20334a3e62432f57fdc09432434d71dd1d3567b87709c8",
+    "run/recordings/legacy-85/frames/000010.png": "6cb640c8e37b4449d37a079aceab55e272c2d986b6e1b0cca30b81d38041e3d5",
+    "run/recordings/legacy-85/frames/000011.png": "8c4e7c5017eff1a0064801b26969e363390367bd3481ac2fdcbb5fb670287382",
+    "run/recordings/legacy-85/frames/000012.png": "2eac8ad36bcfe2e820abdd5385b8a249d97e223c32a4d1e73d0c2a659335ae36",
+    "run/recordings/legacy-85/frames/000013.png": "fcf0209f1a474c631afdcef17dc7a4c87657d3aba4cecd011ab8f87a333bd5b6",
+    "run/recordings/legacy-85/frames/000014.png": "5f1a31ebf4dc19e31e5cd990f4db08ae05cae461c0283dbc763500a07963f697",
+    "run/recordings/legacy-85/frames/000015.png": "762fae0755f325235f926b099e9f6d97bc29711fc6ecff223189629b11db0eec",
+    "run/recordings/legacy-85/frames/000016.png": "67530603facf7d94afed0aa7332f59fc7bb6b9598adb5b80ab334e47c9f902f1",
+    "run/recordings/legacy-85/frames/000017.png": "5b42f3dcd8e7bbe5c8499085c5d6e9622a3ace5dcd8276656d8418b0fa1c774d",
+    "run/recordings/legacy-85/frames/000018.png": "5addcf5282a2d4abf1d7d619c2cbf62be7d8a858c01c5b84fb279ee7641e725d",
+    "run/recordings/legacy-85/frames/000019.png": "5fb543846df400fb470d80e8c6d5ce58705cdfd26ca0a6e478e526a43ff5a509",
+    "run/recordings/legacy-85/frames/000020.png": "68eaba2c7737e9b6e9ea34e4e234042098912fcfb6a08029b9d3d36dd7d123da",
+    "run/recordings/legacy-85/frames/000021.png": "6ffb8f442b9eb17ddfd95bd4a4a6f0b2774c3d1d0e6f6fe5721b439906635340",
+    "run/recordings/legacy-85/frames/000022.png": "df9c34b5fc705b11b826840f8db3127b430283431807fc575f5a88c4c93ac4f2",
+    "run/recordings/legacy-85/frames/000023.png": "096adaf5601a506844adc604bc20b6062f84d128af617749dceeb76c77c7c4d1",
+    "run/recordings/legacy-85/frames/000024.png": "cfa2c606456a14a2da398ba8087bfec85b15fc7cd22a0bb52af0fd8915c3b669",
+    "run/recordings/legacy-85/frames/000025.png": "41c5dfca35f59bae1284d239824d5ecc536ad6e85762a391635b1657684630e2",
+    "run/recordings/legacy-85/frames/000026.png": "b1a44244d3de16472b1a6f78cfbd29b16541d61ec630dd0fbd137df9d01562e5",
+    "run/recordings/legacy-85/frames/000027.png": "aa3cb3814c3f21d83384b889e2bfa42da336a1c486ce737e851a02b55b126b37",
+    "run/recordings/legacy-85/frames/000028.png": "640169906206d16d6489b31e977a8b9cb24c2d24a8e7ad6f1d6250e376320fa8",
+    "run/recordings/legacy-85/frames/000029.png": "3a750f00c6bff46a53971c2e1d52b85f0cabea463b3be5144b8d970f3230c54b",
+    "run/recordings/legacy-85/frames/000030.png": "50dfda93d2fe668f79605a855e17af3ea1bb90298ee4919b8c66d75742ba6f87",
+    "run/recordings/legacy-85/frames/000031.png": "88116639ea450901a6eb5964fa25b13e0cf6e3f959d296b42dc24a4f4fdf19a8",
+    "run/recordings/legacy-85/frames/000032.png": "fc874bafa22b17bd5210e2c83f1701743b81e2919bfdeb67ed0938b3a9b9337c",
+    "run/recordings/legacy-85/frames/000033.png": "2c4c5487e45d79479cd1a1ca554a5e76a6b0617fcc641829d391a0c63b89b66a",
+    "run/recordings/legacy-85/frames/000034.png": "c273045ed15cf2a3e95b15295df108dc5ea7b9190e65519eb92d1ca409315379",
+    "run/recordings/legacy-85/frames/000035.png": "db02cff7c7fae2f54a3e2e66771fb9c15d7b92f572465867522520bcdb94e132",
+    "run/recordings/legacy-85/frames/000036.png": "e65ca23a38ff03c85230a3b206177ee93b41a43fb1929d35e2264828fe8e6c4d",
+    "run/recordings/legacy-85/frames/000037.png": "eed0ffd98dad1dc182625b68588a940fe44847ba753f42203d52d5bb0a7cd069",
+    "run/recordings/legacy-85/frames/000038.png": "5fd8ce41f88af4531f3f3beb6806f494a953537e68fb2a14759cd8a9722bf1f8",
+    "run/recordings/legacy-85/frames/000039.png": "f721a69e58cf6061f1443f9b2b59a7dfec14fcea606a7158620443d130e3e7e9",
+    "run/recordings/legacy-85/frames/000040.png": "ad6ed0786de00f40b4b3608eed7555d5067ab589d9489ce2f3ef2726cc4923b4",
+    "run/recordings/legacy-85/frames/000041.png": "c25beff7eca752deffd7fb924fdc5478b552386d943ee52fefa34cd0feb02823",
+    "run/recordings/legacy-85/frames/000042.png": "200289f5f3546395317f2fcb70c780ab208506ea608df85146dba9fe1f9a2b14",
+    "run/recordings/legacy-85/frames/000043.png": "f44fe1169b15b125108b5c239cd1662a0362ed9afe5da30ef51583f97e9024f5",
+    "run/recordings/legacy-85/frames/000044.png": "d093e014e1ec938c7013e6eb48bd752afcb3c5883dcb079220ff048e276fc24d",
+    "run/recordings/legacy-85/frames/000045.png": "4dd1082d13cc4a85141879df42c9be5b69eeabcc19ad2249095e8db70d375eb0",
+    "run/recordings/legacy-85/frames/000046.png": "111cedd19a79713a7f1ae920d2acd3eefe372c2bf698bad2d514fb53cdd5fb46",
+    "run/recordings/legacy-85/frames/000047.png": "a637fbab2f1aa70d5b31976b582f9bb6d999bed856acd28fed23ceab22f8c364",
+    "run/recordings/legacy-85/frames/000048.png": "24a50a984bceef116c6b41bd1fbee5f19a5d07a09d82cebb4608c0a7e8f02d2f",
+    "run/recordings/legacy-85/frames/000049.png": "db5af4bb96b00acc48c1918036cfbe9891f904891a756a0e6f27cb23572136dc",
+    "run/recordings/legacy-85/frames/000050.png": "e75ec4dce3777abb400edc251ff57da68731590be8777fc08bd96c4066f7d5d2",
+    "run/recordings/legacy-85/frames/000051.png": "abb0ac8f9587b91f2e09451a87ed29ccf5a86b62853b7605fc44f4816d74eee6",
+    "run/recordings/legacy-85/frames/000052.png": "807cf49a58397a302550ab515819666877abce1af9f5ed1f49b88c2f67f79441",
+    "run/recordings/legacy-85/frames/000053.png": "ce17ddf34ccf5be7844e8fee8916d32017e78049ecbb3a7143a47bd571b02e5a",
+    "run/recordings/legacy-85/frames/000054.png": "868e18bf7fa1ac2dcbd1fc46b466425aeaa743af6c061e6ee33ead278c4add28",
+    "run/recordings/legacy-85/frames/000055.png": "6ebb181cb1d73c0fa012c26000c84539fe8cbc4b207299bdd43588ed34d0bdb3",
+    "run/recordings/legacy-85/frames/000056.png": "d56839c4896200ad4e8f6ace5d8e4459ad1c223f222e815fd67f1058bba59c63",
+    "run/recordings/legacy-85/frames/000057.png": "50a84dde4c3bf98cd23ecca05f79bfd33ae27cf382921e1f93fa85df799d49e9",
+    "run/recordings/legacy-85/frames/000058.png": "737e672686492b3122551e74d26a1138c8abd816a155abaa1b9406f9bd9d4fb8",
+    "run/recordings/legacy-85/frames/000059.png": "e5c312ab657ac5db765a6895540ed2c7ce19a023add43ba280253bb1938a3e1b",
+    "run/recordings/legacy-85/frames/000060.png": "28b8b2d306ad84547fb8dc155fa80fdd94476ff5456b7b6a16418d8e71a19b60",
+    "run/recordings/legacy-85/frames/000061.png": "a888b261f327e6a7e886f1ae8616a6980b60528faa7f963abddc42ed5fce1bbb",
+    "run/recordings/legacy-85/frames/000062.png": "97564cf62f9a551de9e73457458a4601eb6a6e338f7fde458d04f559160d957c",
+    "run/recordings/legacy-85/frames/000063.png": "1f577ba0657fa25a865c7f456a0d63615966b0dbc1a86680b6e82543b14bcf0d",
+    "run/recordings/legacy-85/frames/000064.png": "c5da90bba8ed16595808c4ab395c676fb7af2c5619ce468ccdbf796456216d58",
+    "run/recordings/legacy-85/frames/000065.png": "611afb4becd2176601cdd33f5b2d21e8b43a42129641ff1c55fde3647032b9f8",
+    "run/recordings/legacy-85/frames/000066.png": "f2dc0557222e729b671a9c56032ad5ceb8bff4102742844158a86df54d927558",
+    "run/recordings/legacy-85/frames/000067.png": "addb900813c05041debf95a90dfc7ea1bad85fdc686d98c6a954f7ef4a1acafa",
+    "run/recordings/legacy-85/frames/000068.png": "ec9f5a917c910a3aeefd2d9a36e0ee9b14fe3a20b0929a4528e35fcd596fbfe7",
+    "run/recordings/legacy-85/frames/000069.png": "487b9a0c8a82f1ead1ba1caf30ad48156a75419a2a8fcf01092be0984b888ee9",
+    "run/recordings/legacy-85/frames/000070.png": "a7096a3f1bccf42adc3a854d53b22727ffc801f6176c6091271038e2e13a8083",
+    "run/recordings/legacy-85/frames/000071.png": "a3e828df46cc6a6aca22d77532f33a06f8fc3b3dd5eb1a7585b87deef0cd9165",
+    "run/recordings/legacy-85/frames/000072.png": "4bdb1e2de69c94eeca9e039475ce0d39afdca902deaa02653e268b0fb94dfe5f",
+    "run/recordings/legacy-85/frames/000073.png": "4583c82de13523339282df0edd07628226ed4240663e6580700f07cf1db6a9a4",
+    "run/recordings/legacy-85/frames/000074.png": "e2d0ebf720320a39f5dc7ea741b9d18bd526c4921d029ac4085eceb561c0ecfc",
+    "run/recordings/legacy-85/frames/000075.png": "0a0dde2ee78c3e59ed90571c96f69efb69a9e8587b98c20b7174774cb375f1b9",
+    "run/recordings/legacy-85/frames/000076.png": "b8c8eb1e6b7cd82b4ba6558d722957e09a7dd7e36b680f07bfad3a741000e618",
+    "run/recordings/legacy-85/frames/000077.png": "2b403bdb979a9515f8be79400d91edfc911c8853d7c29ec5988447074f851927",
+    "run/recordings/legacy-85/frames/000078.png": "05ffa5dc0d2c8c7c76dd2f5badaf8a7a1e85d915fec6efe75deb81b212b96986",
+    "run/recordings/legacy-85/frames/000079.png": "794e0e33456747ff1063b4c04be974af8addf1ea7bb8786b4d8b10a0571924f4",
+    "run/recordings/legacy-85/frames/000080.png": "5c7843ea8d589e0077ab73980c1eee0c3e07cb46fca7f4108ed97fea3fac3404",
+    "run/recordings/legacy-85/frames/000081.png": "138bf0dbf6749cd5f37fa6ca001cbf7f6a951cce8a0b4d3c1ec253482b1599bc",
+    "run/recordings/legacy-85/frames/000082.png": "f7cb468d514d07ae20732d672cd62ef6070211544dfc4b753143e658f807c5a7",
+    "run/recordings/legacy-85/frames/000083.png": "3b0d567ed73f7f30d3f49d16bec11a38ff6ee119da7841ef682e70b78b4577dd",
+    "run/recordings/legacy-85/frames/000084.png": "3dcaa8085ee9c79e9c69aa13eaa8925d77323c09f1238d7364fc71199e884acd",
+    "run/recordings/legacy-85/manifest.json": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+    "run/summary.json": "00db4eced71c69679df4d0bcecae96562fa2d5e9d62a15ad97494741323c0f2a",
+    "source/reports/recording-collections/2026-11-29-coverage-expansion-v4/candidate-protocol.json": "2b68acf4d05965291084e086091c81e6ba9b1c7377c3253729805a018fef330c",
+    "source/reports/recording-reviews/2026-11-29-dead-forest-ii-candidates/legacy-actor-labels.json": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "source/reports/recording-reviews/2026-11-29-dead-forest-ii-candidates/legacy-actor-selection.json": "2bd6fc55dd2a1e45e29edccc1082277f0336b5a00cbdf86c98a6aaad4095a358"
+  },
+  "kind": "independent_saved_fresh_actor_anchor_audit",
+  "limitations": [
+    "This audits a replay of already saved observations, not fresh pixel/native inference.",
+    "The original model metadata chain is bound, but weights are not opened or reverified.",
+    "The 60 visible full-window frames include the 11 pre-anchor frames and the anchor; strict post-anchor uses 48 visible frames. The 25 uncertain references are not successes or negatives.",
+    "Function and cache-call budgets are checked against saved ordered runtime witnesses; this auditor does not rerun the state machine.",
+    "Passing this audit means saved evidence and independent arithmetic agree, not an official client task, verified ownership or product acceptance."
+  ],
+  "native_model_invoked": false,
+  "observed_budget": {
+    "benchmark_actor_recording_invocations": 1,
+    "fresh_initialization_attempts": 2,
+    "native_model_calls": 0,
+    "saved_lookup_calls": 170,
+    "state_update_calls": 172,
+    "track_recording_invocations": 1,
+    "verify_recording_tracking_invocations": 1
+  },
+  "production_scorer_invoked": false,
+  "provenance": {
+    "closed_v4_summary_sha256": "00db4eced71c69679df4d0bcecae96562fa2d5e9d62a15ad97494741323c0f2a",
+    "completion_notification_sha256": "0f10630003059da0045395a994ee6cddaa28a19249f3816e7d8a6c2d3fa0482e",
+    "implementation_commit": "6d76214460d078c53a28a5f35ec7d5c331702bea",
+    "implementation_tree": "2f11338e116304adab9a3bdf06f287676db12796",
+    "original_labels_sha256": "e8fa567e93d4e2cf832c386f4451a5bb43ed1470ab01083fe505e1b1b8dd2d7c",
+    "protocol_sha256": "36fba77e14ee3483603494296eaf4da2058537f2fdd807717561dd433333d07a",
+    "summary_sha256": "7ae1f6eeb1cade6c5ee29fc281641f9bf65e1fa96368ab1b60fbc840db00a10e"
+  },
+  "reference_or_threshold_changes": false,
+  "run_files_sha256": {
+    "actor-selection.json": "0e64d83b3f20b55571d3b747064c1e4fe601ae77622e5bf02fb0db9fdec8fe35",
+    "actor.json": "d56a93f651df98434e0539f28a056ff642033b37305bf22352caabc6341a9dc1",
+    "attempt-start.json": "6ab842e4dcc49635be2f64145b522a8db5fa65ef8d1ad64d2258a7954ef379ff",
+    "call-witness.json": "0007464dccbec466a73c5003ace37819aafc259e1e594dcab8b50ec12e496b87",
+    "input-verification.json": "1278cbbdc6ce317fa6a296b3cb79697ebc1589fb343ab08adac0b33c745f0371",
+    "output-inventory.json": "c9d3299acbcf6f9ab7f3ce9763dd6d608044836c9785b12fd86c83c7946f0216",
+    "summary.json": "7ae1f6eeb1cade6c5ee29fc281641f9bf65e1fa96368ab1b60fbc840db00a10e",
+    "tracking/preview.gif": "eeeb54acf7733708c4c23f3f78171f67d8a48d2144d1dd885ef65a2db0b6031f",
+    "tracking/report.json": "b7d12ba6cdfddeced4e28215262cf1a0cb35c4145f364e90ab68f2bd1337ff49",
+    "tracking/tracks.jsonl": "3ff8e674e4468bb7cef69f06a1f0b866b7dc258abf9e39056f974faf83ccf720"
+  },
+  "schema_version": 1,
+  "scope": "Independent saved-file arithmetic and provenance for the registered state replay",
+  "state_estimator_invoked": false
+}

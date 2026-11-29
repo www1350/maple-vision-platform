@@ -1,0 +1,16 @@
+{
+  "command": [
+    "/workspace/scratch/c872debfd59b/maple-vision-platform/.venv/bin/python",
+    "scripts/verify_recording_fresh_anchor_case.py",
+    "register",
+    "--run-root",
+    "/workspace/scratch/c872debfd59b/collection-work/coverage-candidate-v4-run",
+    "--protocol",
+    "/workspace/scratch/c872debfd59b/collection-work/fresh-actor-anchor-v1/registered-protocol.json",
+    "--output",
+    "/workspace/scratch/c872debfd59b/collection-work/fresh-actor-anchor-v1/real-case"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 2.261872779999976,
+  "installed_fixture_receipt_sha256": "2bed4ff560e58832b3fee36b51dec120048491edd784eecc5a6bdae471fade82"
+}
