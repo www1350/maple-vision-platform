@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "assistant-actor-ui-review-source-i-pixels-2026-11-29",
+  "session_id": "2cc33b95369a49c0b3bdc20c23237a300dccd58bc0ee03aa574905d14734a22d",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "0ca25c9079717f339816b48412b26508393d007fd41ca2127223f2e3fbec2d5a",
+  "region": [
+    395,
+    210,
+    580,
+    340
+  ],
+  "frames": [
+    {
+      "source_sequence": 480,
+      "frame_rgb_sha256": "2a2755bf422a743567f54b59954fb0b6ff21c340bfc5cac0d30eb6b6b18cb4a8",
+      "split": "excluded",
+      "complete_classes": [],
+      "objects": [
+        {
+          "object_id": "player-480-known-green",
+          "class_id": "player",
+          "bbox": [
+            480,
+            280,
+            505,
+            305
+          ]
+        },
+        {
+          "object_id": "caption-480-known-lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            461,
+            314,
+            509,
+            331
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "整ROI及476/478/482/484邻帧已看。提供当前可辨绿帽脸/衣身的正框和其下方可见白字-灰条组的正框；重叠场景不能可靠恢复全部玩家身体或建立完整配对。上方多个白色大头/躯干组件、蓝帽/紫部件，与白圆伴随物存在可见轮廓差异，尚不能仅凭本次画面确认其player类别；不继承旧720的complete判断。伤害数字、绿光、白底及金底名牌互相遮挡，其他下方文字组的实例边界亦未全部分清。故两类均partial、配对partial，绝不把遗漏区域当负例；不补隐藏像素、不以字读不出作为唯一不完整理由。excluded等待第二复核与独立assignment。"
+    }
+  ]
+}

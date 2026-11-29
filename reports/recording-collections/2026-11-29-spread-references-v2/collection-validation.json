@@ -1,0 +1,983 @@
+{
+  "schema_version": 1,
+  "validated": true,
+  "scope": "development",
+  "split_unit": "source_groups_development",
+  "classes": [
+    "player",
+    "actor_caption"
+  ],
+  "frames": 24,
+  "split_frames": {
+    "train": 14,
+    "val": 10
+  },
+  "class_counts": {
+    "train": {
+      "player": 21,
+      "actor_caption": 21
+    },
+    "val": {
+      "player": 20,
+      "actor_caption": 22
+    }
+  },
+  "manifest_sha256": "6979015820a29041dcdd14d30485429967adb3753721ba0b27e44c90eceb17d0",
+  "assignment_sha256": "be29ffd9ab08ce111f002fcbe981085f946d4d4ec24df147aab1099ad7d2ed11",
+  "source_groups": [
+    {
+      "group_id": "forest_i_video",
+      "source_sha256s": [
+        "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+      ],
+      "split": "train",
+      "reason": "One original MP4 hash stays wholly in one development split; windows, ROIs and import aliases do not create independence. Previously exposed I remains training; spread references change appearance, time, position, ROI and weighting together.",
+      "reviewer": "root-and-independent-pixel-reviewers-20261129"
+    },
+    {
+      "group_id": "forest_ii_video",
+      "source_sha256s": [
+        "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040"
+      ],
+      "split": "val",
+      "reason": "One original MP4 hash stays wholly in one development split; windows, ROIs and import aliases do not create independence. Previously exposed II remains development validation; historical training use is retained in the record.",
+      "reviewer": "root-and-independent-pixel-reviewers-20261129"
+    }
+  ],
+  "statistics": {
+    "references": 19,
+    "sources": 2,
+    "selected_source_groups": 2,
+    "physical_frames": 24,
+    "roi_views": 24,
+    "unique_source_png_files": 24,
+    "split_sources": {
+      "train": 1,
+      "val": 1
+    },
+    "split_source_groups": {
+      "train": 1,
+      "val": 1
+    }
+  },
+  "omitted_frames": [
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 706,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 707,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 708,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 709,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 710,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 711,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 712,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 713,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 714,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 715,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 716,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 717,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 718,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 719,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 721,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 722,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 723,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 724,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 725,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 726,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 727,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 728,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 729,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 730,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 731,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 732,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 733,
+      "region": [
+        330,
+        100,
+        450,
+        240
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "reason": "The other 27 complete adjacent views are omitted to reduce their dominance; no original review is erased."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 1980,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 1985,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 1990,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2005,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2020,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2025,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2030,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2035,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2040,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2045,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2050,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2055,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2060,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2065,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2070,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2075,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2080,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2085,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2090,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2095,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2145,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2160,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2175,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2190,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_i_000480",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 480,
+      "region": [
+        395,
+        210,
+        580,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background."
+    },
+    {
+      "reference_id": "forest_i_001200",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1200,
+      "region": [
+        375,
+        215,
+        560,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Both class coverage and pair coverage remain partial after review; unresolved overlap is not treated as background."
+    }
+  ],
+  "omitted_crops_materialized": false,
+  "omitted_views_sharing_selected_source_frames": [
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2145,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2160,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2175,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2190,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "The other 24 original annotation rows lack complete coverage for both classes and remain omitted."
+    }
+  ],
+  "independent_session_evaluation": false,
+  "output": "/workspace/scratch/c872debfd59b/collection-work/spread-reference-v2/collection"
+}

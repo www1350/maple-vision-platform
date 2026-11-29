@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "assistant-source-i-spread-pixel-review-2026-11-29",
+  "session_id": "6a7f3d07340dae0ce1d047071a8900f04736ef5bf42d11cade3e156a305743bc",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "5f6411818d443c2f9d8d2230390b436e71c88c4fa4381ed548c146d6e8bc3fe3",
+  "region": [
+    365,
+    220,
+    550,
+    335
+  ],
+  "frames": [
+    {
+      "source_sequence": 1800,
+      "frame_rgb_sha256": "1dd0e9eb09a448a2e62868bcbb2decbecdc2bd710b455dd741473e65fe37c60f",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "player-1800-upper-green",
+          "class_id": "player",
+          "bbox": [
+            476,
+            232,
+            495,
+            259
+          ]
+        },
+        {
+          "object_id": "caption-1800-upper-green",
+          "class_id": "actor_caption",
+          "bbox": [
+            462,
+            260,
+            510,
+            287
+          ]
+        },
+        {
+          "object_id": "player-1800-lower-red",
+          "class_id": "player",
+          "bbox": [
+            455,
+            279,
+            474,
+            309
+          ]
+        },
+        {
+          "object_id": "caption-1800-lower-red",
+          "class_id": "actor_caption",
+          "bbox": [
+            447,
+            309,
+            489,
+            326
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "player-1800-upper-green",
+          "caption_id": "caption-1800-upper-green"
+        },
+        {
+          "player_id": "player-1800-lower-red",
+          "caption_id": "caption-1800-lower-red"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "整图、完整ROI、原像素坐标网格及1796/1798/1802/1804邻帧已看。可辨2个人物：上方空中绿帽身体核心与下方红黑衣身体。暗圆/攻击轨迹不当身体延展或额外玩家。上方caption含黑底姓名首行、第二行及灰条，紫色15遮住部分字形，依当前可见部分取组外接框，未补隐藏文字。下方caption含白底区与绿色下行条，红底伴随物名牌覆盖其中部分像素但不因此扩大玩家文字或声明未覆盖。白圆、粉绿、橙黄及右缘小组件和其名牌均实际看过，不额外标player。两类完整及两组对应为首次复核提案；全部excluded，第二复核/assignment前不入训练，不声称OCR或跨帧身份。"
+    }
+  ]
+}

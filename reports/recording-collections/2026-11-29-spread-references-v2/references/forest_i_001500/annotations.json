@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "assistant-source-i-spread-pixel-review-2026-11-29",
+  "session_id": "33999e796b1317e14b9be90233236d9ca9a0330574998ff7767aed065e20fa4a",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "a4d6298cc64ab54b63a63d8fdc257cdee4d4110d9fcc920cda488176db0a6c6d",
+  "region": [
+    465,
+    220,
+    650,
+    320
+  ],
+  "frames": [
+    {
+      "source_sequence": 1500,
+      "frame_rgb_sha256": "d193bf886dec63a5d34998a99bcdf65aa1f7e727f72f26ec775cc40a47989d9e",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "player-1500-green",
+          "class_id": "player",
+          "bbox": [
+            509,
+            256,
+            525,
+            285
+          ]
+        },
+        {
+          "object_id": "caption-1500-green",
+          "class_id": "actor_caption",
+          "bbox": [
+            496,
+            285,
+            545,
+            314
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "player-1500-green",
+          "caption_id": "caption-1500-green"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "原图、整幅185×100 ROI、坐标网格和1496/1498/1502/1504邻帧实际查看。仅1个可辨玩家身体核心：头帽、脸、衣身、当前可见肢体。右后暗圆组件可能是外观附件或效果，不扩大核心body框、不当第二个人，不认证其身份。人物下方文字有第一行黑底浅字、第二行白字、下方灰色长条，三层全部按可见范围框入，最上行从y285开始，不误收进身体。右侧白圆背组件和橙帽组件有各自名牌，不标为玩家/玩家caption；姓名框内部重叠伴随物像素不表示合并其名牌。整个ROI两类完整提案，1组明确空间对应；未OCR、未认证跨帧身份，全部excluded待第二复核和独立assignment。"
+    }
+  ]
+}

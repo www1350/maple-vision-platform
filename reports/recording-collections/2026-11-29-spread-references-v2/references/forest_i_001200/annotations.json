@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "assistant-actor-ui-review-source-i-pixels-2026-11-29",
+  "session_id": "7496a152e4595a804759355e275ed3b4ae9dd73e424ec48d6538ea3cfba1b634",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "132a174a3bc34fa43b250f79cc3c324a5082b9ccf4de405e12a43f97efa8cf8c",
+  "region": [
+    375,
+    215,
+    560,
+    340
+  ],
+  "frames": [
+    {
+      "source_sequence": 1200,
+      "frame_rgb_sha256": "2189a9e0c4d218fb3afe35b6abe94ff379e5caf8c0ecfc1cf99c926f61f372a6",
+      "split": "excluded",
+      "complete_classes": [],
+      "objects": [
+        {
+          "object_id": "player-1200-known-upper",
+          "class_id": "player",
+          "bbox": [
+            508,
+            232,
+            525,
+            260
+          ]
+        },
+        {
+          "object_id": "caption-1200-known-upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            490,
+            270,
+            538,
+            286
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "整ROI、坐标网格和1196/1198/1202/1204邻帧已看。右上绿帽人形脸、衣身和可见腿部作为正框；其下白色字样及灰条为可见文字组正框，上方金底伴随物名牌未算作该组。中下白色重叠组件及绿光里的身体语义/可见边界不能完整判定，另有左下与中下文字区域无法全部可靠分组，记录坐标并保留partial。邻帧只辅助判断分离/遮挡，不借用邻帧轮廓填当前不可见像素。不因文字未OCR而判partial，而因目标实例类别/组界尚未全部审明。split仍excluded，无新留出或训练用途声明。"
+    }
+  ]
+}

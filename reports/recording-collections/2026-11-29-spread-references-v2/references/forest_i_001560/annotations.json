@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "1a76f6c7740c5ccbbd01d9d68dc634f81e2a09cb4eab584c194bc15daab7fdf5",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "279cbe5dab1aca4a3e5be76ed018294521151f28001a41568a3bf2e8fcde2b71",
+  "reviewer": "root + independent original-RGB reviewer; two-pass visible-core review",
+  "region": [
+    375,
+    160,
+    575,
+    325
+  ],
+  "frames": [
+    {
+      "source_sequence": 1560,
+      "frame_rgb_sha256": "8aafdf9a92d88e78036285accbdf1e9e1c271f48ab9ab5a0c37022854d0eee80",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            461,
+            207,
+            481,
+            234
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            462,
+            261,
+            485,
+            276
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            448,
+            234,
+            496,
+            262
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            452,
+            275,
+            493,
+            291
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "Two upright rope figures: upper white face/clothes with yellow headwear, lower visible pink body core only. Purple damage number and upper text strip occlude the lower head; its missing head is not completed. Upper text union includes dark/purple visible rows and grey ornamented strip. Lower white name and green guild strip are a separate group. Monsters and background are not player positives. Neighbours are context only. Both reviewers inspected original pixels and the full ROI. Complete means all recognizable instances reviewed, not OCR or unobscured glyphs. No hidden body/word reconstruction, ownership or cross-frame identity claim. Excluded until a separate new assignment."
+    }
+  ]
+}

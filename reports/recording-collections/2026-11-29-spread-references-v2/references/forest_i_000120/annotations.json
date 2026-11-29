@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "679e786a05596176a2426559a71aed0be081ff9dda69cec69f9b1faee1fae6ab",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "54a94cc6f3d4c74590be1921e42cb1ba13c61956f86c8a904d91daf1fa1dc31c",
+  "reviewer": "root + independent original-RGB reviewer; two-pass visible-core review",
+  "region": [
+    225,
+    215,
+    430,
+    345
+  ],
+  "frames": [
+    {
+      "source_sequence": 120,
+      "frame_rgb_sha256": "55988f7bd762e71c35f1541c0c0234efed1edcbd6868108f614a0abd1727ba75",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p1",
+          "class_id": "player",
+          "bbox": [
+            297,
+            261,
+            319,
+            288
+          ]
+        },
+        {
+          "object_id": "c1",
+          "class_id": "actor_caption",
+          "bbox": [
+            288,
+            289,
+            338,
+            317
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p1",
+          "caption_id": "c1"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "Visible head/body core and left visible forearm/hand; large dark left-side weapon/effect omitted. Gold pet plate occludes a portion of the player text; its visible multi-line group and lower banner remain bounded. Both reviewers inspected original pixels and the full ROI. Complete means all recognizable instances reviewed, not OCR or unobscured glyphs. No hidden body/word reconstruction, ownership or cross-frame identity claim. Excluded until a separate new assignment."
+    }
+  ]
+}

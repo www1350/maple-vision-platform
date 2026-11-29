@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "0db4d51600af955a69e6e919662cf32b5ce31cc4e2258156ce5b2534e3b9e18b",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "01b893836aab17e2d1149a9958cc3db471d99efd8a8750f7821ba5b60dfe68da",
+  "reviewer": "root + independent original-RGB reviewer; two-pass visible-core review",
+  "region": [
+    380,
+    210,
+    585,
+    340
+  ],
+  "frames": [
+    {
+      "source_sequence": 780,
+      "frame_rgb_sha256": "636b7eda13b834a3abdbaf2b2d5892ebbb1a3e6afc7c9fbfb3a0e943eeef84f9",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p1",
+          "class_id": "player",
+          "bbox": [
+            434,
+            248,
+            452,
+            273
+          ]
+        },
+        {
+          "object_id": "c1",
+          "class_id": "actor_caption",
+          "bbox": [
+            418,
+            277,
+            466,
+            305
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p1",
+          "caption_id": "c1"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "Visible green hat/head/torso only, excluding the purple damage text and any hidden top of head. Two pet nameplates occlude part of the first player-caption line. Upper climbing pair and their captions end above the ROI. Second review: left neighbouring grey caption and gold companion plaque are visible near x350..370. The grey strip appears to end before x370, but the gold plaque is close to the old boundary; use x380 for clear separation, without relying on an uncertain one-pixel outer edge. No object box changed. Both reviewers inspected original pixels and the full ROI. Complete means all recognizable instances reviewed, not OCR or unobscured glyphs. No hidden body/word reconstruction, ownership or cross-frame identity claim. Excluded until a separate new assignment."
+    }
+  ]
+}

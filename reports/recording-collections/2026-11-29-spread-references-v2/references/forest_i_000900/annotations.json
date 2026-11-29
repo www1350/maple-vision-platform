@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "e078b84476ce26b06ebd2d94aab985ec5449590bbd625909e805034f03fdc975",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "cb0037f9b27237f98a4703de0eca14b75b769efc44fde98be9050915c19e6e0f",
+  "reviewer": "root + independent original-RGB reviewer; two-pass visible-core review",
+  "region": [
+    300,
+    105,
+    500,
+    245
+  ],
+  "frames": [
+    {
+      "source_sequence": 900,
+      "frame_rgb_sha256": "d800f7ecc3bbade61800ceb43d5cd11a23f798962aa02d59eaa2d3f7dfd5a3aa",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            363,
+            143,
+            391,
+            171
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            366,
+            188,
+            389,
+            211
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            353,
+            171,
+            400,
+            188
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            353,
+            212,
+            400,
+            228
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "Two separate upright white-faced clothing silhouettes along the rope. Current visible head/hat/torso/limbs included; terrain/cursor excluded. Upper visible name and blue banner stop before lower body. Lower visible name and blue banner independent. Right edge contains damage numbers only within this ROI; lower green player/caption remain outside. No cross-frame identity or ownership claim. Independent second reviewer confirmed current headwear at x390/y151..152; xmax corrected from 390 to exclusive 391 before any experiment. Both reviewers inspected original pixels and the full ROI. Complete means all recognizable instances reviewed, not OCR or unobscured glyphs. No hidden body/word reconstruction, ownership or cross-frame identity claim. Excluded until a separate new assignment."
+    }
+  ]
+}

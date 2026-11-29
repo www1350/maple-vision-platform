@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "e65065b708b390a478c64a1c821e0f30ae073d0d62cb20c57ff33c251d3c7f45",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "a40de55e75bbc9dbdde084cbaec2fd39667167fd626adf43e75d816a3f4011b4",
+  "reviewer": "root + independent original-RGB reviewer; two-pass visible-core review",
+  "region": [
+    380,
+    205,
+    585,
+    335
+  ],
+  "frames": [
+    {
+      "source_sequence": 300,
+      "frame_rgb_sha256": "44f663b331e4b347b118a26c0f58f23ee62556178310b9dd2bafbc7d6083c32c",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p1",
+          "class_id": "player",
+          "bbox": [
+            410,
+            248,
+            432,
+            275
+          ]
+        },
+        {
+          "object_id": "c1",
+          "class_id": "actor_caption",
+          "bbox": [
+            402,
+            275,
+            451,
+            303
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p1",
+          "caption_id": "c1"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "Visible head/body core including right visible hand/arm; attack arc omitted. ROI left was moved from 365 to 380 after the complete ROI review to keep the separate left effect-covered target outside. Pet plates overlap part of the caption, not its outer group extent. Both reviewers inspected original pixels and the full ROI. Complete means all recognizable instances reviewed, not OCR or unobscured glyphs. No hidden body/word reconstruction, ownership or cross-frame identity claim. Excluded until a separate new assignment."
+    }
+  ]
+}

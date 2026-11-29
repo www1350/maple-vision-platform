@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "session_id": "1cd7598844cc4e2bcf34281c5351eafd0d3aadd6a14904f5e5844c2fe9cad6e9",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "91d096845126cadefd55103a2915385563d440f85aa945a896f9a95fe754c22b",
+  "reviewer": "root + independent original-RGB reviewer; two-pass visible-core review",
+  "region": [
+    330,
+    225,
+    520,
+    340
+  ],
+  "frames": [
+    {
+      "source_sequence": 360,
+      "frame_rgb_sha256": "6a32b06deaef7f76a9827c042dc404ae1af734a57c449f96f833435721aa7b9b",
+      "split": "excluded",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p1",
+          "class_id": "player",
+          "bbox": [
+            440,
+            250,
+            459,
+            274
+          ]
+        },
+        {
+          "object_id": "c1",
+          "class_id": "actor_caption",
+          "bbox": [
+            416,
+            275,
+            462,
+            302
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p1",
+          "caption_id": "c1"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "Visible green/orange head, torso and limbs only; exclude broad black/red attack trail and the separate round white and orange-hat pets. Player text is the dark/name + cyan-marked line + lower grey ornamented strip; a rectangular union may contain portions of the flanking pet labels. No hidden body or hidden glyph reconstruction. Both reviewers inspected original pixels and the full ROI. Complete means all recognizable instances reviewed, not OCR or unobscured glyphs. No hidden body/word reconstruction, ownership or cross-frame identity claim. Excluded until a separate new assignment."
+    }
+  ]
+}
