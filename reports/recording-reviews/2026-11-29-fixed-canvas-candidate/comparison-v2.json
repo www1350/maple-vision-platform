@@ -1,0 +1,177 @@
+{
+  "baseline_screening_passed": false,
+  "baseline_summary_sha256": "e0b7b375de534a8e12c7fbb162fcae396d1ec76db23c4140fbc1317099bdf427",
+  "baseline_training_commit": "61f629e9ed49ef734cdf3e13878353dbdd23d3ae",
+  "canvas_screening_passed": false,
+  "canvas_summary_sha256": "7668d982d569966132627d432da593a72cce5fec847dec147e812e7d8cdef689",
+  "canvas_training_commit": "b1a5bbe8ccc504756d7f3ac976460e86b3c0d259",
+  "independent_holdout": false,
+  "is_raw_result": false,
+  "kind": "saved_canvas_v3_vs_spread_v2_comparison",
+  "legacy_post_anchor": {
+    "baseline": {
+      "correct_reference_matches": 0,
+      "report": "evaluation/legacy-85/actor.json",
+      "scope": "unchanged provisional visible-extent compatibility, not identity truth",
+      "uncertain_reference_frames": 25,
+      "visible_reference_frames": 48
+    },
+    "canvas": {
+      "correct_reference_matches": 0,
+      "report": "evaluation/legacy-85/actor.json",
+      "scope": "unchanged provisional visible-extent compatibility, not identity truth",
+      "uncertain_reference_frames": 25,
+      "visible_reference_frames": 48
+    }
+  },
+  "per_factor_causal_attribution": false,
+  "recomputed_matching": false,
+  "same_references_assignment_thresholds_and_budget": true,
+  "schema_version": 1,
+  "splits": {
+    "train": {
+      "baseline": {
+        "classes": {
+          "actor_caption": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 21
+          },
+          "player": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 21
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 14,
+          "correct": 21,
+          "incorrect": 0,
+          "partial_reference_frames": 0,
+          "precision": 1.0,
+          "proposed_pairs": 21,
+          "recall": 1.0,
+          "reference_pairs": 21
+        },
+        "reviewed_roi_views": 14
+      },
+      "canvas": {
+        "classes": {
+          "actor_caption": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 21
+          },
+          "player": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 21
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 14,
+          "correct": 21,
+          "incorrect": 0,
+          "partial_reference_frames": 0,
+          "precision": 1.0,
+          "proposed_pairs": 21,
+          "recall": 1.0,
+          "reference_pairs": 21
+        },
+        "reviewed_roi_views": 14
+      },
+      "count_differences_canvas_minus_baseline": {
+        "actor_caption": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "player": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      }
+    },
+    "val": {
+      "baseline": {
+        "classes": {
+          "actor_caption": {
+            "fn": 22,
+            "fp": 0,
+            "precision": null,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "player": {
+            "fn": 20,
+            "fp": 2,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 7,
+          "correct": 0,
+          "incorrect": 0,
+          "partial_reference_frames": 3,
+          "precision": null,
+          "proposed_pairs": 0,
+          "recall": 0.0,
+          "reference_pairs": 10
+        },
+        "reviewed_roi_views": 10
+      },
+      "canvas": {
+        "classes": {
+          "actor_caption": {
+            "fn": 14,
+            "fp": 3,
+            "precision": 0.7272727272727273,
+            "recall": 0.36363636363636365,
+            "tp": 8
+          },
+          "player": {
+            "fn": 15,
+            "fp": 4,
+            "precision": 0.5555555555555556,
+            "recall": 0.25,
+            "tp": 5
+          }
+        },
+        "pairs": {
+          "complete_reference_frames": 7,
+          "correct": 0,
+          "incorrect": 0,
+          "partial_reference_frames": 3,
+          "precision": null,
+          "proposed_pairs": 0,
+          "recall": 0.0,
+          "reference_pairs": 10
+        },
+        "reviewed_roi_views": 10
+      },
+      "count_differences_canvas_minus_baseline": {
+        "actor_caption": {
+          "fn": -8,
+          "fp": 3,
+          "tp": 8
+        },
+        "player": {
+          "fn": -5,
+          "fp": 2,
+          "tp": 5
+        }
+      }
+    }
+  }
+}

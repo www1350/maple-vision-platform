@@ -44,6 +44,13 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
 
+[tool.ruff.lint.per-file-ignores]
+# These two archived audit scripts retain their original sibling-import groups.
+# Only import grouping differs when Ruff sees them inside this repository.
+# Preserve their recorded SHA-256 bytes; all other lint rules remain enabled.
+"reports/recording-reviews/2026-11-29-fixed-canvas-candidate/audit/audit_canvas_candidate_result.py" = ["I001"]
+"reports/recording-reviews/2026-11-29-fixed-canvas-candidate/audit/canvas_input_audit.py" = ["I001"]
+
 [tool.mypy]
 strict = true
 files = ["src"]
