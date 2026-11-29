@@ -6,7 +6,7 @@
 
 ## 1. 下载与安装
 
-在目标提交对应的成功 Windows CI 作业中下载名为 `maple-player-preview-windows` 的 artifact，解压外层 artifact，再解压其中的玩家预览 ZIP。文件名带版本和实际构建提交的短哈希。正式发布时应使用已合并 main 构建对应的包；PR 构建会分别记录实际检出提交和可取得的 PR 头信息。
+在目标提交对应的成功 Windows CI 作业中下载名为 `maple-player-preview-windows-attempt-N` 的 artifact，其中 `N` 是该次 CI 尝试编号；旧运行的名称为 `maple-player-preview-windows`。重跑会保留各次独立证据，应选择完整通过的那次。解压外层 artifact，再解压其中的玩家预览 ZIP。文件名带版本和实际构建提交的短哈希。正式发布时应使用已合并 main 构建对应的包；PR 构建会分别记录实际检出提交和可取得的 PR 头信息。
 
 准备 **64 位 Python 3.12，包含 Tcl/Tk 和 `py` 启动器**。这是当前预览的运行前提。安装阶段需要联网取得固定版本的 NumPy、Pillow 和工作台依赖；包中不包含 Python 本体、训练框架或训练模型。
 
