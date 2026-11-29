@@ -1,0 +1,852 @@
+{
+  "schema_version": 1,
+  "kind": "recording_collection_local_verification",
+  "base_commit": "b9d51eed4e0ddc85129d7c418ddd19545c47e8a2",
+  "scope": "multi-source collection/projection/input engineering; real-pixel integrity and zero-image native architecture audit; no real candidate started",
+  "python": "3.12.14",
+  "source_file_sha256": {
+    "src/maple_vision/__init__.py": "276f358410629a82864f3cd0c3245c1a2b5152215fcd826d014b10161c48a419",
+    "src/maple_vision/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+    "src/maple_vision/actor_cue.py": "f89d46f0968654620489b65ab6ba92034d29961b9e7bd41bb960575b0cae6fff",
+    "src/maple_vision/actor_flow.py": "6cadae52d024aa67190f7687bbfb44eda087bdf14971834ad4d8c752983be390",
+    "src/maple_vision/actor_selection.py": "eaf3d88b553dd5143fabee8a70f83bbfbd73078c835c1e102404cbf48a28b7dd",
+    "src/maple_vision/agent.py": "93736112453a4b509a845a499b43a0d59b69eee9dcd19dc4fd2c601bd80bb191",
+    "src/maple_vision/animation_pack.py": "538fd3a262682643801736fe3e82c66536b4b08942039d7105ecab70c9d4e5aa",
+    "src/maple_vision/asset_index.py": "d37702cc5b093d9a517991999f8a37e3be06c0137bfad1cec4e81c5cf1d07396",
+    "src/maple_vision/asset_registry.py": "d0ab7941f40199f82bef30d93569b8996392d243b30237c1f465c5b7de7249d3",
+    "src/maple_vision/catalog.py": "e122cca88b5cc5590d833169a4d073d3979107d440962f9a59f754a40d728c55",
+    "src/maple_vision/catalog_domains.py": "d7ff63fbbdf58eea2019d7ac734465cc51ca57325f3e7c14ae12b43ae6bc207a",
+    "src/maple_vision/class_package.py": "17137439372b1ac1fcaac3af9f6a95671fc8b1ddfbea7bdd0e44130ba9b0f0b2",
+    "src/maple_vision/cli.py": "4836c172211327c3a2dbecea50542db1efe9d89889d32c16aa72defa79d236f1",
+    "src/maple_vision/config.py": "7a08f2f08744a1322481c2a98b9acc08b7de61e9b6b04c1f2e68019286030f08",
+    "src/maple_vision/contracts.py": "7eadc65a9159acfd34d9f8b66a943d6f32032a25c3b2305a7f719b50e3fb152e",
+    "src/maple_vision/dataset.py": "53fe15a472625e0279a4654bc530b42596d62560eaceb6629e7fcd770670ba6e",
+    "src/maple_vision/desktop_observation.py": "c9305ee3db94bc0bc19eed4873b1ffdaca2b808c3cf46b25a413fc5a0f368204",
+    "src/maple_vision/desktop_observation_check.py": "0ad631172b6f05429578f81364c768afe662e6b084b53d0b7f28633f5a99d735",
+    "src/maple_vision/desktop_window.py": "504b96a7389743c2a4deba507562d490c3a0a6f5007f37953e7687de936efffb",
+    "src/maple_vision/desktop_window_check.py": "23e187fb9119be11ce225da08f0ff94cdb1ee455bcf13e4bb90576d677fa4a3c",
+    "src/maple_vision/evaluation.py": "4b51b0af4dd7204ba307750de524cf589ce3a01c7aa83b9380986bb5732c3dda",
+    "src/maple_vision/failure_bundle.py": "2cd9f6501b172729a97b0371a76468be9babb9d3233fdf83494e59866aac5a98",
+    "src/maple_vision/input_bindings.py": "f9279f0e0a4a0241ad6488adfd5081b70b3a61fbe8c2b59f0c29cd5fcc0551a5",
+    "src/maple_vision/knowledge.py": "296a16756d0d989288cff39b76d9dfef54238dfc7234c3c27454d845d4f1e41b",
+    "src/maple_vision/knowledge_sync.py": "8eb46955771de6db7b5270a2af53421b3097480734be464b601079e240490b45",
+    "src/maple_vision/lab.py": "810d71f770e5c15fc3622a41362ee8078ce319c6134a28f3e04fc9fb686979d0",
+    "src/maple_vision/local_files.py": "23fddda5dae8c1d923312dcff3fe3a24e521ed936c80b6b449231fb9aa00038a",
+    "src/maple_vision/map_pack.py": "a1be19513a6268c44c7287fe93e35b2d1593ede6121291fa00e9c3a1edfedf28",
+    "src/maple_vision/mission_program.py": "65168f470415b910c71c32d318a6641d450ae60efd3ebfd0eed679db2079c286",
+    "src/maple_vision/mission_verification.py": "2c06d057fbb946aba9992a078303e0f28b6d2e0ef08cf12f7429987c27054bd4",
+    "src/maple_vision/movement_hypotheses.py": "e4e73b3ab1255e0b0a5c576ec0a99359e478ba5f84ab745e6da9fce7de73c57c",
+    "src/maple_vision/navigation_graph.py": "ce79522d7b83c0ff8256217b4264850601a5ee5c924b1f1fd3a578f472445c19",
+    "src/maple_vision/ocr.py": "c0a4f3fcc136c43f4392afb364db36aa590dba2ebc518a20fa73999df8d0f0d2",
+    "src/maple_vision/onnx_detector.py": "266f48f071d01cc2106fe87b4e84c35e4592d5f279a1b84565f006a482cd5953",
+    "src/maple_vision/owned_evidence.py": "dc925483939b5bf7debe2a6de8b6c5d7b5f4dd1b09030de290fcdd031c4c7254",
+    "src/maple_vision/owned_key_image.py": "fcd0d41b561a59816603f2b344c0a890b896e5206e79043a44414526e19a1630",
+    "src/maple_vision/owned_live_route.py": "9ea040b182429d2aa7ab94b213c1bbe8fc3615a705456d099476fc1d7081f693",
+    "src/maple_vision/owned_route_execution.py": "00e008cb433e2932fc8132230c177e4b58082ae4a162563a62557afd466609f5",
+    "src/maple_vision/owned_route_playback.py": "9f959c067ddff232ad2a31dced0a0712935004a8da3197791ed2a3c651aef872",
+    "src/maple_vision/owned_session.py": "11ed5b0c56aca019fab6c0478732c5afb4f1bdc62fe480fb1d54288a04949831",
+    "src/maple_vision/owned_window.py": "f4aabc79ecb8cb4a19181e1318de629f7834e3b360f88da2a469d9f23691dd30",
+    "src/maple_vision/pipeline.py": "51e2efa87efabec1c5c667db14344197618e9f94b41d2c5c226ec920c9e00a10",
+    "src/maple_vision/ports.py": "bd42bbc78bb8e2cba65322d83b99b3f26b34359332e01ee3a394811ac9a2a349",
+    "src/maple_vision/profiles.py": "e47ed593ea600bf596fbc53311e8ecb45be56c3425831bcb5e747438e5141377",
+    "src/maple_vision/recording_actor_evaluation.py": "7082ddfa0ea549e209e979f30f76dbe783456a7c866bb3999c510bb32150c4f6",
+    "src/maple_vision/recording_candidate_evaluation.py": "93a06825513697c2badeda124f5e2a804eb269cb9489382e45ab44c097a387ae",
+    "src/maple_vision/recording_candidates.py": "b9330c119c1be0ccfcb4adaef7241c5cc91b2173d645d0278276e2198df439db",
+    "src/maple_vision/recording_collection.py": "2952754221e2737e36e9beefa355e48283410196164b9a205a3c4fb9e43cf203",
+    "src/maple_vision/recording_dataset.py": "f226247a01021afb025f295ab8ba1a6552aedd2bd175e64038db0ea384cf4b20",
+    "src/maple_vision/recording_evaluation.py": "e03b2591475899c3a556541b5985d40a229a0ad182b2b60c0c7481cee2a4cf4a",
+    "src/maple_vision/recording_input_contract.py": "8dfcdf6d0afa12119a4db1c6628a75242007a2eb670c4fc4da257577716a0943",
+    "src/maple_vision/recording_input_runtime.py": "61d0c5670cb40c7cc69dd5c02567a5553dd09ac8908cd4bd8c39096a207b1f64",
+    "src/maple_vision/recording_movement_evaluation.py": "61af12430730e9c99a0d3fdd836ca4b7420b07d315662c47672000b6c4a93761",
+    "src/maple_vision/recording_reference_projection.py": "e75eb48095ba95f0e8c0c902e31534990dae7a44a876ffe004f66ca0f308993f",
+    "src/maple_vision/recording_tracking.py": "2ede2df51d1745171dbd8112246b048c22f46a26a0d29ddf3a8117829e3b6dfa",
+    "src/maple_vision/recording_training.py": "02654cd54a57ebb9d54320662946d08e26a7557a15ceb999f0e61dad1e72c955",
+    "src/maple_vision/recordings.py": "4c7f48249c308e60ce2f92130bc962c1a11e25d88988dd791c2e59dfb7bec025",
+    "src/maple_vision/runtime_evidence.py": "53897cd1133b113b46f8674d9f8a6322e22b71d537975125e1b2608ad0835c88",
+    "src/maple_vision/runtime_pipeline.py": "09dd4386987a1c0c65e24dd609dcb0805169bb8631252c6ff5f34ac4596f426f",
+    "src/maple_vision/scene.py": "0d7a6cf6f67e736f48a4cedd1b41e67a901a2f841469b8f181f404ef12cd0644",
+    "src/maple_vision/scene_animation.py": "474fcb1ae2f98d5082d1c403697c95178b3f383d18ef1d49de4c1c6b5c307302",
+    "src/maple_vision/sim_types.py": "720747f205d34d9097a40fb474b5f590dcd54c2f8c562de6d130203df511218d",
+    "src/maple_vision/simulation.py": "f09a61ad5911b64f99500ab297bb335d5ea591849e4770a727c30fe49a3de240",
+    "src/maple_vision/sources.py": "3ba91a6425cb801babde034e59e009b8bf1b27cd71e135c6eb6f5c4efeb7e3e9",
+    "src/maple_vision/sprite_pack.py": "181c262cc71d28959fe6c4bc998d2884073471dce0675c3ac4b9b13dfba3c631",
+    "src/maple_vision/state_estimation.py": "d341e549e1d09b1ce45f537deb4a1b4f5f2bc8232240a535477212e48ab8b0a0",
+    "src/maple_vision/task_runtime.py": "7d4c855a31fdd23653776cb74990ed4a2a1b6b0fecfc06be96b0df74f6d4fa23",
+    "src/maple_vision/telemetry.py": "e440078c53264e4b1d582cba5c656f094c11b333ab32b59625a5a092803b1243",
+    "src/maple_vision/terrain_audit.py": "2e353f6a33b33a6876da91494163e278f3714eb1490c4576dfe3e269f1e3dc86",
+    "src/maple_vision/terrain_metrics.py": "5fc9c0878638630343eec453f4c844a72c96981261001bd6dc165c26ec2e2b06",
+    "src/maple_vision/training.py": "f3f1121fac9e60d6cc0d047df088469300d0c3d430939008df2efbab9532fb84",
+    "src/maple_vision/trial_evidence.py": "736643108980bf476831d7523b5acb94ce72a280336e292f907b6fe7a9d47431",
+    "src/maple_vision/validation_resources.py": "390c0ff84d98f329761c23b98aa8196b53b2440f2d981546a43fecf7910deb86",
+    "src/maple_vision/vision.py": "341e395563bbf3b671f49a2388c0a5e195f7d1fdb6a3ba5bb5db0bbe0a3b2d24",
+    "src/maple_vision/workbench.py": "6e189d601d3bf0f16f61695c9cc1b427d2a2587cc02eeb56aafd56b327a83434",
+    "src/maple_vision/workbench_api.py": "73c6bd242f014ca60e0ee480d885a477c4eaecb562889a5c745100e9e26fbf62"
+  },
+  "verification_file_sha256": {
+    ".github/workflows/ci.yml": "eaa17bf29e7243b8f08768b95a7249962c6ee062aa7f09c0b4b8a03d904aef55",
+    "scripts/verify_recording_collection_case.py": "cefe9286abd5debfdd209d5998be49e671daef0d7d023a65e08ef1e175c315f8",
+    "reports/recording-collections/2026-11-29-source-groups-v1/audit_candidate_architecture.py": "08832c79d1e12cfdc382399b3640ad9d9eaf28c7a6978958da49f7b810c69e9a",
+    "tests/test_training.py": "ac6b42b57dfb3291c4b8a59ab9a2517cdc8f9c6dd78ad2891bee70a8d02edfd5",
+    "tests/test_terrain_audit.py": "2fdea7284de322dbcfb80f55a39bb5c159c2f1bd48e4311fe50ba8b82ea8c122",
+    "tests/test_recordings.py": "5f035aa27d4baeedc04fe92a1d13cb2cdf6e71ffa12dee840eaaa6238f02a2fa",
+    "tests/test_ocr.py": "76f72ed343c5854d6866a6afc99fc16b2d584fdc76bf7bc3e3697a6ef3251bdb",
+    "tests/test_recording_dataset.py": "301e352e3b00b255132d4eb70d43b8b42440b93e1cad99bfa953ae72d4c6760d",
+    "tests/test_recording_input_contract.py": "ab0dde22b68856d84fc121b0366ec04e2668d1ff37c32d104f283ac979ec3ba4",
+    "tests/test_recording_input_runtime.py": "d12e945657b8d3e8b2203d9f44830c7ff642d06d470f845c60a498e2cf0a433a",
+    "tests/test_recording_collection.py": "b5acb88032ea71ea5a4570b321f487cac712cfcae255fcc18810496cf4377385",
+    "tests/test_recording_collection_input.py": "6cb5fcfea6eeadc66d3f667048c1c42656d8f33ef67fa3f5d18bcc4fed11355f",
+    "tests/test_recording_reference_projection.py": "579412517baf189015cd653a7bf565fe5b75416d08d5f3cf4a6b52ced7b5bcd0",
+    "tests/test_recording_collection_cli.py": "c5a2d54cf5d37ba016907276895b72dac16bdbeb0f1289372b58fe10eb26e010",
+    "tests/test_recording_collection_case.py": "ed25695e665dd515c10b2ebd185949d9a5441716e993579f886059ecdf85613a"
+  },
+  "full_regression": {
+    "tests": 2563,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 36,
+    "passed": 2527,
+    "wall_seconds": 292.405,
+    "skip_reasons": {
+      "native Windows desktop acceptance": 4,
+      "opt-in native collection input verification on self-authored pixels": 7,
+      "opt-in native recording CPU training, ONNX export and inference smoke": 1,
+      "opt-in actual AdamW update-budget comparison on self-authored pixels": 2,
+      "opt-in native project input-contract verification on self-authored pixels": 17,
+      "opt-in native terrain model architecture audit": 2,
+      "opt-in real candidate CPU training/export smoke": 1,
+      "opt-in actual unsupported native head rejection": 1,
+      "opt-in real CPU training/export smoke": 1
+    },
+    "note": "Collection began before the separate 27-case experiment-runner test file was added. Those final runner cases all passed in the final ordered native run below."
+  },
+  "final_ordered_native": {
+    "tests": 421,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "passed": 421,
+    "wall_seconds": 37.057,
+    "skip_reasons": {},
+    "includes_all_27_final_runner_tests": true,
+    "all_test_cases_overlap_with_full_regression_except_new_runner_cases": true
+  },
+  "ruff_format": {
+    "passed": true,
+    "files": 274
+  },
+  "ruff_check": {
+    "passed": true
+  },
+  "mypy": {
+    "passed": true,
+    "production_modules": 76
+  },
+  "dependency_consistency": {
+    "command": "uv pip check --python .venv/bin/python",
+    "packages": 72,
+    "passed": true
+  },
+  "installed_wheel": {
+    "schema_version": 1,
+    "passed": true,
+    "wheel": "maple_vision_platform-0.10.0-py3-none-any.whl",
+    "wheel_sha256": "d7b99d7df948b12decd3b2c70a25aa0e13310de7f9e6985c7a634773264e1f0f",
+    "python": "3.12.14",
+    "platform": "Linux",
+    "wall_seconds": 42.051,
+    "checks": {
+      "desktop_window_entrypoint": {
+        "installed": true,
+        "read_only_help": true
+      },
+      "desktop_observation_entrypoint": {
+        "installed": true,
+        "fixture_scope_explicit": true,
+        "onnx_detector_scope_explicit": true
+      },
+      "installed_package": {
+        "module": "/tmp/maple-wheel-h0zu600a/venv/lib/python3.12/site-packages/maple_vision/__init__.py",
+        "version": "0.10.0",
+        "runtime": {
+          "numpy": "2.5.5",
+          "Pillow": "13.0.0"
+        },
+        "model_config_packaged": true,
+        "terrain_config_packaged": true,
+        "training_not_installed": true,
+        "inference_not_installed": true
+      },
+      "owned_practice_session": {
+        "receipt": {
+          "event": "press",
+          "generation": 1,
+          "state": "pressed",
+          "accepted": true,
+          "reason": "cast",
+          "skill": "lucky_seven",
+          "key": "J",
+          "map_id": "drill_forest_1",
+          "source_sequence": 16,
+          "hit_segments": 2,
+          "ammo_before": 200,
+          "ammo_after": 198,
+          "profile_id": "owned-window-role",
+          "confirmation_receipt_sha256": "3716223f68a7ffe7c0ed43848af7230f322ed38814e2b22dd5d0480271b2fa20"
+        },
+        "route": {
+          "schema_version": 2,
+          "scope": "project_owned_live_synthetic_route",
+          "status": "taken_over",
+          "input_confirmation_receipt_sha256": "3716223f68a7ffe7c0ed43848af7230f322ed38814e2b22dd5d0480271b2fa20",
+          "profile_id": "owned-window-role",
+          "confirmed_key": "J",
+          "navigation": [
+            {
+              "map_id": "drill_forest_1",
+              "phase": "navigate",
+              "sequence": 41,
+              "target_platform": "platform_1"
+            }
+          ],
+          "casts": [
+            {
+              "source_sequence": 71,
+              "map_id": "drill_forest_1",
+              "key": "J",
+              "skill": "lucky_seven"
+            }
+          ],
+          "preview": "preview.gif",
+          "execution": {
+            "schema_version": 1,
+            "scope": "project_owned_live_closed_loop_execution",
+            "status": "taken_over",
+            "reason": "manual_takeover",
+            "execution_mode": "observe_decide_dispatch_verify_per_step",
+            "executed_steps": 73,
+            "decision_cycles": 73,
+            "last_source_sequence": 72,
+            "remaining_steps": "not_precomputed",
+            "trace_sha256": "533c50bebaa34644b1d6bc67ec0a51ac59acad191e3c612fc4493015ffe4f68f",
+            "final_state_sha256": "6ba457eb76192e644f8b17e8b85a8115424c183c1bfe73ea908323ca677f55e7",
+            "mission_evidence": {
+              "program_sha256": "775814002c3be884ef31f5f409cb006a81b1a61572d2cef4404951ebeb465d2c",
+              "completed": false,
+              "invalid_transition": false,
+              "witnesses": [
+                {
+                  "map_id": "drill_forest_1",
+                  "phase": "navigate",
+                  "sequence": 41,
+                  "target_platform": "platform_1"
+                }
+              ]
+            },
+            "casts": 1,
+            "hit_segments": 2,
+            "ammo_before": 200,
+            "ammo_after": 198,
+            "input_dispatch_summary": {
+              "attempts": 1,
+              "accepted": 1,
+              "denied": 0,
+              "reasons": {
+                "bound_skill": 1
+              }
+            }
+          },
+          "source_files": {
+            "summary.json": "639abea5aeb06eef0535e5647daff6e83cbac75c34917fcbe21ac6f34e942e69",
+            "trace.jsonl": "533c50bebaa34644b1d6bc67ec0a51ac59acad191e3c612fc4493015ffe4f68f",
+            "preview.gif": "cb3a30846b2697e30108f2527e7cbdbb23269eb8800bc55315ca856aa88bc8cc"
+          },
+          "limitations": [
+            "each action was decided from the current project-owned simulator frame",
+            "no complete action list existed before execution; takeover computes no suffix",
+            "the result is not an official-client input or real-game effect"
+          ]
+        },
+        "route_playback": {
+          "verified": true,
+          "scope": "project_owned_live_synthetic_route",
+          "status": "taken_over",
+          "last_source_sequence": 72,
+          "timeline_events": 3,
+          "displayed_frames": 21,
+          "replay_sha256": "039142922f09df58ffbdae1f174acadd78891b8995393ed8d56bd912868568de",
+          "execution": {
+            "verified": true,
+            "status": "taken_over",
+            "executed_steps": 73,
+            "decision_cycles": 73,
+            "last_source_sequence": 72,
+            "remaining_steps": "not_precomputed",
+            "trace_sha256": "533c50bebaa34644b1d6bc67ec0a51ac59acad191e3c612fc4493015ffe4f68f"
+          }
+        },
+        "started_without_plan": true,
+        "state": "completed"
+      },
+      "model_terrain_without_native_extras": {
+        "pipeline": "onnx-all-objects+fixture-hud-v1",
+        "fixture_object_detection_called": false,
+        "object_count": 2,
+        "native_extras_required": false
+      },
+      "p0_demo": {
+        "schema_version": 1,
+        "frames_processed": 3,
+        "intents_emitted": 3,
+        "executions_skipped": 3,
+        "verifications_not_applicable": 3
+      },
+      "p0_database": {
+        "schema_version": 1,
+        "source_records": 0
+      },
+      "catalog_snapshot": {
+        "schema_version": 2,
+        "records": 1,
+        "entities": 1,
+        "legacy_source_records": 0,
+        "status_counts": {
+          "CONFLICTED": 0,
+          "PROVISIONAL": 0,
+          "UNKNOWN": 0,
+          "VERIFIED": 1
+        },
+        "scopes": [
+          "synthetic_fixture"
+        ],
+        "game_versions": [
+          "wheel-smoke-v1"
+        ]
+      },
+      "catalog_sync": {
+        "plan_id": "1d135ed247f35f3d8a59b99265c93574c40d95139b36deaafab6a12c72b4c80d",
+        "source_sha256": "570883deec4327600edf6bad21ebbaa221206e86d395aeb98a0cc726b9da865a",
+        "delta_counts": {
+          "added": 1,
+          "unchanged": 0,
+          "changed": 0,
+          "missing": 1,
+          "status_changes": 0
+        },
+        "status": "applied",
+        "imported": 1,
+        "records_total": 2,
+        "reapply_status": "already_applied",
+        "source_removed_before_apply": true,
+        "verified_query": true
+      },
+      "dataset": {
+        "schema_version": 1,
+        "origin": "synthetic-fixture-v1",
+        "sessions": 6,
+        "frames": 12,
+        "objects": 120,
+        "split_frames": {
+          "train": 4,
+          "val": 4,
+          "test": 4
+        },
+        "split_sessions": {
+          "train": 2,
+          "val": 2,
+          "test": 2
+        },
+        "class_counts": {
+          "train": {
+            "player": 4,
+            "monster": 8,
+            "loot": 4,
+            "portal": 4,
+            "npc": 4,
+            "platform": 12,
+            "ladder": 4
+          },
+          "val": {
+            "player": 4,
+            "monster": 8,
+            "loot": 4,
+            "portal": 4,
+            "npc": 4,
+            "platform": 12,
+            "ladder": 4
+          },
+          "test": {
+            "player": 4,
+            "monster": 8,
+            "loot": 4,
+            "portal": 4,
+            "npc": 4,
+            "platform": 12,
+            "ladder": 4
+          }
+        },
+        "missing_classes": {
+          "train": [],
+          "val": [],
+          "test": []
+        },
+        "split_maps": {
+          "train": {
+            "meadow": 2,
+            "cavern": 2
+          },
+          "val": {
+            "meadow": 2,
+            "cavern": 2
+          },
+          "test": {
+            "meadow": 2,
+            "cavern": 2
+          }
+        },
+        "missing_maps": {
+          "train": [],
+          "val": [],
+          "test": []
+        },
+        "validated": true
+      },
+      "lifecycle_dataset": {
+        "schema_version": 2,
+        "profile": "lifecycle",
+        "sessions": 3,
+        "frames": 36,
+        "validated": true,
+        "phase_counts_by_split": {
+          "train": {
+            "spawn": 2,
+            "combat": 2,
+            "loot": 2,
+            "cleared": 2,
+            "dialogue": 2,
+            "transition": 2
+          },
+          "val": {
+            "spawn": 2,
+            "combat": 2,
+            "loot": 2,
+            "cleared": 2,
+            "dialogue": 2,
+            "transition": 2
+          },
+          "test": {
+            "spawn": 2,
+            "combat": 2,
+            "loot": 2,
+            "cleared": 2,
+            "dialogue": 2,
+            "transition": 2
+          }
+        },
+        "visual_agent_success_evaluated": false
+      },
+      "asset_registry": {
+        "verified": true,
+        "media_type": "image/png"
+      },
+      "mission": {
+        "status": "completed",
+        "steps": 325,
+        "scope": "synthetic_fixture",
+        "detector": "pixel-fixture",
+        "independent_goal_check": true,
+        "maps_visited": [
+          "cavern",
+          "meadow"
+        ]
+      },
+      "replay": {
+        "verified": true,
+        "steps_replayed": 325,
+        "scope": "deterministic_simulator",
+        "files_checked": 88,
+        "independent_goal_check": true,
+        "perception_reproduced": false,
+        "runtime_identity_matches": true
+      },
+      "reinference": {
+        "schema_version": 1,
+        "verified": true,
+        "scope": "synthetic_fixture_perception_and_policy_reexecution",
+        "action_replay_verified": true,
+        "perception_reproduced": true,
+        "policy_reproduced": true,
+        "trace_steps_compared": 325,
+        "frames_reinferred": 326,
+        "terminal_observation_compared": true,
+        "terminal_guard_compared": true,
+        "terminal_decision_compared": true,
+        "model_hash_verified": false,
+        "perception_settings": {
+          "pipeline": "pixel-fixture",
+          "implementation": "maple_vision.vision.PixelPerception",
+          "model_manifest": null,
+          "loaded_model_sha256": null,
+          "inference_options": null,
+          "verifiable_model_binding": true
+        },
+        "observation_tolerances": {
+          "absolute": 1e-06,
+          "relative": 1e-06
+        },
+        "decision_comparison": "exact; includes guard, action, reason, task and terminal state",
+        "recorded_status": "completed",
+        "independent_goal_check": true,
+        "files_unchanged": true,
+        "runtime_identity_matches": true,
+        "recorded_runtime_identity": {
+          "packages": {
+            "Pillow": "13.0.0",
+            "maple-vision-platform": "0.10.0",
+            "numpy": "2.5.5",
+            "onnxruntime": "not_installed"
+          },
+          "python": "3.12.14",
+          "source_sha256": "c5025b11d3fa7d89ded9718fa1aeb7e86a1f398173f36460e391d3e8ddc6c974"
+        },
+        "verification_runtime_identity": {
+          "python": "3.12.14",
+          "packages": {
+            "maple-vision-platform": "0.10.0",
+            "Pillow": "13.0.0",
+            "numpy": "2.5.5",
+            "onnxruntime": "not_installed"
+          },
+          "source_sha256": "c5025b11d3fa7d89ded9718fa1aeb7e86a1f398173f36460e391d3e8ddc6c974"
+        }
+      },
+      "structured_runtime": {
+        "status": "completed",
+        "steps": 320,
+        "independent_goal_check": true,
+        "reinference": {
+          "schema_version": 1,
+          "verified": true,
+          "scope": "synthetic_fixture_perception_and_policy_reexecution",
+          "action_replay_verified": true,
+          "perception_reproduced": true,
+          "policy_reproduced": true,
+          "trace_steps_compared": 320,
+          "frames_reinferred": 321,
+          "terminal_observation_compared": true,
+          "terminal_guard_compared": true,
+          "terminal_decision_compared": true,
+          "model_hash_verified": false,
+          "perception_settings": {
+            "pipeline": "pixel-fixture",
+            "implementation": "maple_vision.vision.PixelPerception",
+            "model_manifest": null,
+            "loaded_model_sha256": null,
+            "inference_options": null,
+            "verifiable_model_binding": true
+          },
+          "observation_tolerances": {
+            "absolute": 1e-06,
+            "relative": 1e-06
+          },
+          "decision_comparison": "exact; includes guard, action, reason, task and terminal state",
+          "recorded_status": "completed",
+          "independent_goal_check": true,
+          "files_unchanged": true,
+          "runtime_identity_matches": true,
+          "recorded_runtime_identity": {
+            "packages": {
+              "Pillow": "13.0.0",
+              "maple-vision-platform": "0.10.0",
+              "numpy": "2.5.5",
+              "onnxruntime": "not_installed"
+            },
+            "python": "3.12.14",
+            "source_sha256": "c5025b11d3fa7d89ded9718fa1aeb7e86a1f398173f36460e391d3e8ddc6c974"
+          },
+          "verification_runtime_identity": {
+            "python": "3.12.14",
+            "packages": {
+              "maple-vision-platform": "0.10.0",
+              "Pillow": "13.0.0",
+              "numpy": "2.5.5",
+              "onnxruntime": "not_installed"
+            },
+            "source_sha256": "c5025b11d3fa7d89ded9718fa1aeb7e86a1f398173f36460e391d3e8ddc6c974"
+          },
+          "structured_runtime_reproduced": true,
+          "runtime_settings": {
+            "schema_version": 1,
+            "settings": {
+              "schema_version": 1,
+              "engine": "structured-v1",
+              "state": {
+                "schema_version": 1,
+                "max_age_ms": 250,
+                "field_ttl_ms": 1000,
+                "track_ttl_ms": 500,
+                "max_tracks": 128,
+                "max_detections": 128,
+                "min_confidence": 0.5,
+                "max_match_distance": 48.0,
+                "ambiguity_margin": 0.15
+              },
+              "tasks": {
+                "clear_confirmations": 4,
+                "effect_timeout_ms": 500,
+                "history_limit": 128,
+                "intent_ttl_ms": 250,
+                "max_attack_attempts": 12,
+                "max_denied_actions": 6,
+                "max_observation_age_ms": 250,
+                "max_recoveries": 2,
+                "max_task_steps": 1000,
+                "max_unknown_steps": 12,
+                "minimum_detection_confidence": 0.5,
+                "plan_timeout_ms": 2000,
+                "schema_version": 1,
+                "stuck_steps": 8
+              }
+            },
+            "settings_sha256": "87814d57ec74cd1449c082f2696364af6b1e70ac50d8c2b53e3c707df16b3b63"
+          },
+          "belief_frames_recomputed": 321,
+          "terminal_runtime_compared": true
+        }
+      },
+      "external_maps": {
+        "map_ids": [
+          "grove",
+          "quarry",
+          "ruins"
+        ],
+        "content_sha256": "e4bed8c565452dc79d29f51d2a78564546be3070168a882fa2b8215b1152e2b9",
+        "status": "completed",
+        "independent_goal_check": true,
+        "steps": 559,
+        "drops_collected": 9,
+        "dataset_frames": 54,
+        "dataset_schema_version": 3,
+        "source_deleted_before_verification": true,
+        "frames_reinferred": 560
+      },
+      "catalog_domains": {
+        "source_records": 14,
+        "source_record_denominator": "v2_catalog_records; legacy_rows_archived_only",
+        "mapped_source_records": 14,
+        "unmapped_source_records": 0,
+        "source_entity_versions": 14,
+        "projected_entities": 14,
+        "unmapped_entity_versions": 0,
+        "all_source_records_mapped": true,
+        "mapping_status": "complete_for_declared_source",
+        "row_counts": {
+          "advancements": 1,
+          "asset_index": 1,
+          "classes": 2,
+          "consumables": 1,
+          "entity_sources": 14,
+          "equipment": 1,
+          "game_versions": 1,
+          "items": 4,
+          "knowledge_snapshots": 1,
+          "map_connections": 2,
+          "map_platforms": 2,
+          "map_portals": 2,
+          "maps": 2,
+          "mechanics_rules": 1,
+          "monster_drops": 1,
+          "monsters": 1,
+          "npcs": 1,
+          "projection_issues": 0,
+          "quest_requirements": 5,
+          "quests": 2,
+          "skill_effects": 2,
+          "skill_levels": 2,
+          "skills": 1,
+          "source_records": 14,
+          "validation_evidence": 1
+        },
+        "issue_counts": {},
+        "scope_versions": [
+          [
+            "synthetic_fixture",
+            "fixture-v1"
+          ]
+        ],
+        "verification_scope": "source_declarations_and_structural_projection_only",
+        "real_game_accuracy": "not_established",
+        "asset_bytes_verified": false,
+        "evidence_artifacts_verified": false,
+        "source_confidence_available": false,
+        "runtime_rules_compiled": false
+      },
+      "animation_content": {
+        "pack_verified": true,
+        "native_sample_written": true,
+        "dataset_schema": 4,
+        "frames": 36
+      },
+      "external_class_and_bundle": {
+        "class_id": "archer",
+        "status": "completed",
+        "steps": 283,
+        "frames_reinferred": 284,
+        "layered_bundle": {
+          "schema_version": 1,
+          "verified": true,
+          "scope": "offline_failure_bundle",
+          "source_schema": 2,
+          "source_manifest_sha256": "0cadbb437253c0d1d274e91a168607a23a735ac68578dbeafd25858cee29e997",
+          "recorded_status": "completed",
+          "recorded_reason": "visual_mission_conditions_met",
+          "steps_replayed": 283,
+          "frames_reconstructed": 284,
+          "action_replay_verified": true,
+          "deterministic_state_reproduced": true,
+          "rgb_reproduced": true,
+          "layer_projection_verified": true,
+          "perception_reproduced": true,
+          "policy_reproduced": true,
+          "action_replay": {
+            "verified": true,
+            "steps_replayed": 283,
+            "scope": "deterministic_simulator",
+            "files_checked": 17,
+            "independent_goal_check": true,
+            "perception_reproduced": false,
+            "runtime_identity_matches": true
+          },
+          "reinference": {
+            "schema_version": 1,
+            "verified": true,
+            "scope": "synthetic_fixture_perception_and_policy_reexecution",
+            "action_replay_verified": true,
+            "perception_reproduced": true,
+            "policy_reproduced": true,
+            "trace_steps_compared": 283,
+            "frames_reinferred": 284,
+            "terminal_observation_compared": true,
+            "terminal_guard_compared": true,
+            "terminal_decision_compared": true,
+            "model_hash_verified": false,
+            "perception_settings": {
+              "pipeline": "pixel-fixture",
+              "implementation": "maple_vision.vision.PixelPerception",
+              "model_manifest": null,
+              "loaded_model_sha256": null,
+              "inference_options": null,
+              "verifiable_model_binding": true
+            },
+            "observation_tolerances": {
+              "absolute": 1e-06,
+              "relative": 1e-06
+            },
+            "decision_comparison": "exact; includes guard, action, reason, task and terminal state",
+            "recorded_status": "completed",
+            "independent_goal_check": true,
+            "files_unchanged": true,
+            "runtime_identity_matches": true,
+            "recorded_runtime_identity": {
+              "packages": {
+                "Pillow": "13.0.0",
+                "maple-vision-platform": "0.10.0",
+                "numpy": "2.5.5",
+                "onnxruntime": "not_installed"
+              },
+              "python": "3.12.14",
+              "source_sha256": "c5025b11d3fa7d89ded9718fa1aeb7e86a1f398173f36460e391d3e8ddc6c974"
+            },
+            "verification_runtime_identity": {
+              "python": "3.12.14",
+              "packages": {
+                "maple-vision-platform": "0.10.0",
+                "Pillow": "13.0.0",
+                "numpy": "2.5.5",
+                "onnxruntime": "not_installed"
+              },
+              "source_sha256": "c5025b11d3fa7d89ded9718fa1aeb7e86a1f398173f36460e391d3e8ddc6c974"
+            },
+            "structured_runtime_reproduced": true,
+            "runtime_settings": {
+              "schema_version": 1,
+              "settings": {
+                "schema_version": 1,
+                "engine": "structured-v1",
+                "state": {
+                  "schema_version": 1,
+                  "max_age_ms": 250,
+                  "field_ttl_ms": 1000,
+                  "track_ttl_ms": 500,
+                  "max_tracks": 128,
+                  "max_detections": 128,
+                  "min_confidence": 0.5,
+                  "max_match_distance": 48.0,
+                  "ambiguity_margin": 0.15
+                },
+                "tasks": {
+                  "clear_confirmations": 4,
+                  "effect_timeout_ms": 500,
+                  "history_limit": 128,
+                  "intent_ttl_ms": 250,
+                  "max_attack_attempts": 12,
+                  "max_denied_actions": 6,
+                  "max_observation_age_ms": 250,
+                  "max_recoveries": 2,
+                  "max_task_steps": 1000,
+                  "max_unknown_steps": 12,
+                  "minimum_detection_confidence": 0.5,
+                  "plan_timeout_ms": 2000,
+                  "schema_version": 1,
+                  "stuck_steps": 8
+                }
+              },
+              "settings_sha256": "87814d57ec74cd1449c082f2696364af6b1e70ac50d8c2b53e3c707df16b3b63"
+            },
+            "belief_frames_recomputed": 284,
+            "terminal_runtime_compared": true
+          },
+          "video": {
+            "present": false,
+            "semantic_reproduction": false,
+            "decode_check": "not_applicable"
+          },
+          "files_checked": 313
+        }
+      },
+      "module_entrypoint": {
+        "passed": true
+      }
+    },
+    "scope": "isolated_installed_runtime; training_and_accuracy_are_separate_gates"
+  },
+  "wheel_all_76_production_modules_match_final_source": true,
+  "data": {
+    "collection_manifest_sha256": "f5bd7936458d8c5a6e3fb723e0f5a3187595eda1ea31af251ecc68921ea83c78",
+    "assignment_sha256": "c6ee253c184e8cf5dd3dbf210b7c77c4bec12919c53df29acd9e88bc968ed9a3",
+    "canonical_manifest_sha256": "0e9118bbf056e0a666fcad885405676ec75c2b7fef98cb89104829136c30ecc2",
+    "train_frames": 30,
+    "validation_frames": 6,
+    "objects": 132,
+    "source_groups": 2,
+    "independent_session_evaluation": false
+  },
+  "native_architecture_audit_sha256": "5c80e2b68675d10e7941b1f224cbf863898ca98128289cea39c343336d84b599",
+  "native_architecture_real_image_forwards": 0,
+  "candidate_protocol_sha256": "25493d21a403e67547b5a9389d968cd1efbbbc963edd453dc0c5945ef03a170b",
+  "candidate_preflight_sha256": "99f7a506bab4986b19cd551b76825d881e3dc3da472d913fee1233c376876523",
+  "candidate_attempt_started": false,
+  "frozen_reference_files_unchanged": 11,
+  "logs_sha256": {
+    "full.log": "4ca79ded99bec22c3398f807227a02351450d84c0d5bf9379e6a3f4e7c182991",
+    "full.xml": "41fb8d3b19781e5a959947a013aa8a58237f235a0ac7232cbe173d1e88c92571",
+    "native.log": "6b1cc3050ff8e871b95c79de0f2bfaa6b05f55d58e8da01481c648d60baece18",
+    "native.xml": "58ed77b766b4125083171ec74fd8f854dd65c78ef0177fe5ea1f5d53f5910f96",
+    "ruff-format.log": "e3ef58579eb566e7de49eea46e9563c2e14da7a5f45a42fd33f95010938b335b",
+    "ruff-check.log": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "mypy.log": "b1d14a638cdcd6b7a7d5368e3cc2ca927b3e1f1b4e26cbe9b1844d7698aabdf2",
+    "wheel-build.log": "dc3ac7d00bddbe4eedc2cc59229dcf8c5738955dfaca964256439ec2756a5ec3",
+    "wheel-smoke.log": "98eb3ea6a004d287fda30ff1aff13fd952000dbbcf3277d718a1ad1652de6356",
+    "wheel-smoke.json": "f96ba4366e25fac96d18bbcf4927fc44f7ff42da0c83bd899ecaf0170cdd66ff"
+  },
+  "remote_ci": "Exact final-head Ubuntu, Windows and native workflow gate must pass before merge; final receipt belongs in the PR."
+}

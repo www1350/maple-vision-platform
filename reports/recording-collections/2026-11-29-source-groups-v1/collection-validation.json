@@ -1,0 +1,438 @@
+{
+  "schema_version": 1,
+  "validated": true,
+  "scope": "development",
+  "split_unit": "source_groups_development",
+  "classes": [
+    "player",
+    "actor_caption"
+  ],
+  "frames": 36,
+  "split_frames": {
+    "train": 30,
+    "val": 6
+  },
+  "class_counts": {
+    "train": {
+      "player": 60,
+      "actor_caption": 60
+    },
+    "val": {
+      "player": 6,
+      "actor_caption": 6
+    }
+  },
+  "manifest_sha256": "f5bd7936458d8c5a6e3fb723e0f5a3187595eda1ea31af251ecc68921ea83c78",
+  "assignment_sha256": "c6ee253c184e8cf5dd3dbf210b7c77c4bec12919c53df29acd9e88bc968ed9a3",
+  "source_groups": [
+    {
+      "group_id": "forest_i_video",
+      "source_sha256s": [
+        "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+      ],
+      "split": "train",
+      "reason": "All 30 adjacent multiplayer frames from the same original video stay together; they are correlated development views, not 30 independent scenes.",
+      "reviewer": "assistant-source-group-review-20261129"
+    },
+    {
+      "group_id": "forest_ii_video",
+      "source_sha256s": [
+        "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040"
+      ],
+      "split": "val",
+      "reason": "All six fully reviewed stored views from the second original video stay together. Previous experiments used five for training and one for validation; this is development validation, not a new untouched holdout.",
+      "reviewer": "assistant-source-group-review-20261129"
+    }
+  ],
+  "statistics": {
+    "references": 2,
+    "sources": 2,
+    "selected_source_groups": 2,
+    "physical_frames": 36,
+    "roi_views": 36,
+    "unique_source_png_files": 36,
+    "split_sources": {
+      "train": 1,
+      "val": 1
+    },
+    "split_source_groups": {
+      "train": 1,
+      "val": 1
+    }
+  },
+  "omitted_frames": [
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 1980,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 1985,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 1990,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2005,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2020,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2025,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2030,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2035,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2040,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "actor_caption"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2045,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2050,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2055,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2060,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2065,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2070,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2075,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2080,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2085,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2090,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [
+        "player"
+      ],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2095,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2145,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2160,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2175,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "source_sequence": 2190,
+      "region": [
+        350,
+        105,
+        535,
+        340
+      ],
+      "original_split": "excluded",
+      "complete_classes": [],
+      "reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    }
+  ],
+  "omitted_crops_materialized": false,
+  "omitted_views_sharing_selected_source_frames": [],
+  "independent_session_evaluation": false
+}

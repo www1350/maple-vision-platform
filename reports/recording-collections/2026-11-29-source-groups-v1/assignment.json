@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "kind": "recording_collection_assignment",
+  "scope": "development",
+  "split_unit": "source_groups_development",
+  "classes": [
+    "player",
+    "actor_caption"
+  ],
+  "reviewer": "assistant-source-group-review-20261129",
+  "references": [
+    {
+      "reference_id": "forest_i_multiplayer",
+      "kind": "recording_reference",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "session_id": "2b7d7340c7750f621a024b837dc4616c3a67838c9d4f9414adc5ab3e49b9dd65",
+      "source_manifest_sha256": "5dbfb65df7eeb9ef167adc45a3d7ee9f32d8645f0a0f340042544bb9d10f76e4",
+      "source_manifest_file_sha256": "6d9fbc773bcdcc47fb9814ea0b37641e5fd32da5e85eb8366aa2317bac81ab96",
+      "annotations_sha256": "8e21806f92f9f7a454a838046c54bfc819fb4ee94631d6990dd89d710850d18a",
+      "dataset_manifest_sha256": null,
+      "previous_use": [
+        "reference_review_only_before_this_assignment"
+      ]
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "kind": "recording_dataset_v1",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "session_id": "ac74e143f47e1a15de4dfe00d6e02a48f1d0480f53100a91f545ca4579630ad6",
+      "source_manifest_sha256": "eb01a3e9decac30cd33efe2a5d82d8a2e8dddb12f73109920d90bed81313fe97",
+      "source_manifest_file_sha256": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+      "annotations_sha256": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+      "dataset_manifest_sha256": "3b0b80ce03df5a1e526e18849f0be24d32c23432351970ee115e578d84aa74b3",
+      "previous_use": [
+        "historical_training_and_validation",
+        "fixed_candidate_diagnostics_already_observed"
+      ]
+    }
+  ],
+  "source_groups": [
+    {
+      "group_id": "forest_i_video",
+      "source_sha256s": [
+        "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+      ],
+      "split": "train",
+      "reason": "All 30 adjacent multiplayer frames from the same original video stay together; they are correlated development views, not 30 independent scenes.",
+      "reviewer": "assistant-source-group-review-20261129"
+    },
+    {
+      "group_id": "forest_ii_video",
+      "source_sha256s": [
+        "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040"
+      ],
+      "split": "val",
+      "reason": "All six fully reviewed stored views from the second original video stay together. Previous experiments used five for training and one for validation; this is development validation, not a new untouched holdout.",
+      "reviewer": "assistant-source-group-review-20261129"
+    }
+  ],
+  "selections": [
+    {
+      "reference_id": "forest_i_multiplayer",
+      "source_sequences": [
+        705,
+        706,
+        707,
+        708,
+        709,
+        710,
+        711,
+        712,
+        713,
+        714,
+        715,
+        716,
+        717,
+        718,
+        719,
+        720,
+        721,
+        722,
+        723,
+        724,
+        725,
+        726,
+        727,
+        728,
+        729,
+        730,
+        731,
+        732,
+        733,
+        734
+      ],
+      "omission_reason": "Only this previously frozen complete multiplayer reference is selected."
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "source_sequences": [
+        1995,
+        2000,
+        2010,
+        2015,
+        2100,
+        2130
+      ],
+      "omission_reason": "Other rows were not completely reviewed for both classes and have no stored source pixels in this dataset."
+    }
+  ],
+  "independent_session_evaluation": false
+}

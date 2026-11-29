@@ -14,9 +14,14 @@ from typing import Any
 
 import numpy as np
 
-from .catalog import strict_json
+from .catalog import canonical_json, strict_json
 from .local_files import read_regular
-from .recording_dataset import MAX_ANNOTATION_BYTES, RECORDING_DETECTION_CLASSES, _no_symlinks
+from .recording_dataset import (
+    MAX_ANNOTATION_BYTES,
+    RECORDING_DETECTION_CLASSES,
+    _hash,
+    _no_symlinks,
+)
 from .recordings import MAX_FRAME_BYTES
 
 _AUDITED_ULTRALYTICS = "8.4.218"
@@ -53,11 +58,13 @@ def build_project_input_trainer(derived_root: Path, input_receipt: dict[str, Any
     if (
         evidence.get("schema_version") != 1
         or evidence.get("contract") != "project_pil_v1"
-        or evidence.get("kind") != "recording_project_inputs"
+        or evidence.get("kind")
+        not in {"recording_project_inputs", "recording_collection_project_inputs"}
         or evidence.get("validated") is not True
         or evidence.get("classes") != list(RECORDING_DETECTION_CLASSES)
     ):
         raise ValueError("project input trainer requires a validated project_pil_v1 receipt")
+    collection = evidence["kind"] == "recording_collection_project_inputs"
     manifest_bytes = read_regular(
         root / "manifest.json", MAX_ANNOTATION_BYTES, "project input manifest"
     )
@@ -68,7 +75,7 @@ def build_project_input_trainer(derived_root: Path, input_receipt: dict[str, Any
         "frames",
         "split_frames",
         "class_counts",
-        "omitted_pixels_materialized",
+        "omitted_canonical_views_materialized" if collection else "omitted_pixels_materialized",
         "independent_session_evaluation",
     }
     if (
@@ -78,6 +85,36 @@ def build_project_input_trainer(derived_root: Path, input_receipt: dict[str, Any
         or any(evidence[key] != value for key, value in manifest.items())
     ):
         raise ValueError("project input receipt differs from its bound manifest")
+    reference_identities: dict[str, dict[str, Any]] = {}
+    group_identities: dict[str, dict[str, Any]] = {}
+    if collection:
+        if (
+            evidence.get("scope") != "development"
+            or evidence.get("split_unit") != "source_groups_development"
+            or not isinstance(evidence.get("references"), list)
+            or not isinstance(evidence.get("source_groups"), list)
+        ):
+            raise ValueError("project input collection provenance is incomplete")
+        _hash(evidence.get("source_collection_manifest_sha256"), "source collection manifest")
+        _hash(evidence.get("assignment_sha256"), "collection assignment")
+        for reference in evidence["references"]:
+            reference_id = reference["reference_id"]
+            if reference_id in reference_identities:
+                raise ValueError("project input collection repeats a reference identity")
+            reference_identities[reference_id] = reference
+        assigned_sources: set[str] = set()
+        for group in evidence["source_groups"]:
+            group_id = group["group_id"]
+            if (
+                group_id in group_identities
+                or group["split"] not in {"train", "val"}
+                or assigned_sources.intersection(group["source_sha256s"])
+            ):
+                raise ValueError("project input collection source groups overlap or differ")
+            assigned_sources.update(group["source_sha256s"])
+            group_identities[group_id] = group
+        if assigned_sources != {item["source_sha256"] for item in reference_identities.values()}:
+            raise ValueError("project input collection source grouping is incomplete")
     size = evidence.get("image_size")
     if type(size) is not int or not 64 <= size <= 1280 or size % 32:
         raise ValueError("project input trainer requires a fixed stride-aligned square size")
@@ -94,6 +131,32 @@ def build_project_input_trainer(derived_root: Path, input_receipt: dict[str, Any
             or len(sample["targets"]) != sample["objects"]
         ):
             raise ValueError("project input sample dimensions or target counts disagree")
+        if collection:
+            reference = reference_identities.get(sample.get("reference_id"))
+            group = group_identities.get(sample.get("group_id"))
+            if (
+                reference is None
+                or group is None
+                or sample.get("source_sha256") != reference["source_sha256"]
+                or sample.get("session_id") != reference["session_id"]
+                or sample.get("region") != reference["region"]
+                or sample["source_sha256"] not in group["source_sha256s"]
+                or sample["split"] != group["split"]
+                or sample.get("original_split") not in {"train", "val", "evaluation", "excluded"}
+            ):
+                raise ValueError("project input sample differs from its collection identity")
+            identity = {
+                "source_sha256": sample["source_sha256"],
+                "source_sequence": sample["source_sequence"],
+                "region": sample["region"],
+            }
+            sample_id = _sha(canonical_json(identity).encode())
+            if (
+                sample.get("sample_id") != sample_id
+                or sample["image"] != f"images/{sample['split']}/{sample_id}.png"
+                or sample["label"] != f"labels/{sample['split']}/{sample_id}.txt"
+            ):
+                raise ValueError("project input collection sample identity or paths differ")
         for field in ("image", "label"):
             relative = Path(sample[field])
             if relative.is_absolute() or ".." in relative.parts:
@@ -122,7 +185,10 @@ def build_project_input_trainer(derived_root: Path, input_receipt: dict[str, Any
             }
             for split in ("train", "val")
         }
-        or evidence["omitted_pixels_materialized"] is not False
+        or evidence[
+            "omitted_canonical_views_materialized" if collection else "omitted_pixels_materialized"
+        ]
+        is not False
         or evidence["independent_session_evaluation"] is not False
     ):
         raise ValueError("project input receipt summary differs from canonical samples")
@@ -281,6 +347,22 @@ def build_project_input_trainer(derived_root: Path, input_receipt: dict[str, Any
                 item = stage_receipt["samples"].setdefault(
                     sample["image"],
                     {
+                        **(
+                            {
+                                key: sample[key]
+                                for key in (
+                                    "sample_id",
+                                    "reference_id",
+                                    "source_sha256",
+                                    "session_id",
+                                    "region",
+                                    "group_id",
+                                    "original_split",
+                                )
+                            }
+                            if collection
+                            else {}
+                        ),
                         "source_sequence": sample["source_sequence"],
                         "split": sample["split"],
                         "rgb_sha256": sample["image_rgb_sha256"],
@@ -347,6 +429,17 @@ def build_project_input_trainer(derived_root: Path, input_receipt: dict[str, Any
                 "measurement": "native_preprocess_output",
                 "complete": complete,
                 "derived_manifest_sha256": evidence["manifest_sha256"],
+                **(
+                    {
+                        "input_kind": evidence["kind"],
+                        "source_collection_manifest_sha256": evidence[
+                            "source_collection_manifest_sha256"
+                        ],
+                        "assignment_sha256": evidence["assignment_sha256"],
+                    }
+                    if collection
+                    else {}
+                ),
                 "audited_ultralytics": _AUDITED_ULTRALYTICS,
                 "implementation_sha256": implementation_sha256,
                 "dependencies": {

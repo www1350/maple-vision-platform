@@ -2,6 +2,8 @@
 
 `model train-recording` 新增显式选项 `--input-contract project_pil_v1`，用于让训练、每轮验证和最终 best checkpoint 验证使用与平台 ONNX 入口一致的 RGB 图像和 float32 数值。默认 `native` 保留既有训练路径。该选项仅作用于真实录像数据训练入口，不更改合成训练入口或既有模型 manifest。
 
+后续多来源入口 `model train-recording-collection` 固定使用同一像素合同，另以 `recording_collection_project_inputs` 记录每个来源、ROI 和独立 assignment。原本 excluded 的完整参考只有经过明确分配才进入集合；原始 split 保留。[集合与用途合同](RECORDING_COLLECTIONS.md)
+
 这项工程来自 [PR #93 的固定诊断](../reports/recording-reviews/2026-11-29-candidate-fit/README.md)：185×235 的原 ROI 在平台入口中缩放到 403×512，原训练库 loader 缩放到 404×512，验证还使用了不同的矩形补边。在原六张图上，训练图输出明显受输入路径影响；验证图在所有已登记路径下仍漏检。输入一致性消除的是一个已知差异，不能独立证明真实检测精度达标。
 
 ## 1. 显式选择，保留原始数据
@@ -51,7 +53,7 @@ CLI 对应 `maple-vision model train-recording ... --input-contract project_pil_
 
 独立检查使用自行构造的像素和整数几何，包括不同纵横比、奇数补边、上下采样、颜色通道、边界与小框。预期像素由独立 Pillow 计算生成，实际 native dataset/format/collate/model-entry 输出与其对照；不能只让两个调用同一个 helper 的函数互相证明正确。
 
-本增量没有新增死亡之林模型训练或旧模型推理，也没有改变已冻结数据、权重、阈值或结果。新模式通过只能证明输入合同成立，不能改写 [85 帧零检出的结果](../reports/recording-reviews/2026-11-29-candidate-fit/README.md)。
+首次输入合同增量（PR #94）没有新增死亡之林模型训练或旧模型推理，也没有改变已冻结数据、权重、阈值或结果。新模式通过只能证明输入合同成立，不能改写 [85 帧零检出的结果](../reports/recording-reviews/2026-11-29-candidate-fit/README.md)。后续候选另行登记和保存结果。
 
 即使输入 tensor 一致，原生 validation 与实际 ONNX 评测仍可能不同：置信度/NMS、最佳 F1 曲线汇总、灰色补边上的预测，以及逆变换后裁剪的坐标空间，都影响指标。候选是否可用继续由实际平台入口的独立参考评测决定。
 
@@ -65,3 +67,5 @@ CLI 对应 `maple-vision model train-recording ... --input-contract project_pil_
 对新Ⅰ参考已经完成一次[纯几何预览](../reports/recording-input-contract/2026-11-29-project-pil-v1/reference-capacity-preview.json)，没有读取图像、构造模型、训练或推理。120×140 的 ROI 变到 512 方图后宽 439 像素；60 个文字组的宽度约 172–176 像素，原 stride 4/8、reg_max 8 的逐边训练支持无法完整覆盖这些框。逐框检查还表明只比较总宽上限不够，网格锚点位置也会影响四侧是否同时有支持。报告中 320 输入或 reg_max 16 只是未选择的数学对照，不是已登记模型。下一次真实训练需先对最终分组和实际 native 标签/loss 再做容量审查。
 
 工程检查与最终提交的跨平台 CI 收据由本增量 PR 记录；不追加只为保存自身提交号而触发新一轮归档的提交。
+
+上述多来源前置工程现已在 [36 帧来源分组集合](../reports/recording-collections/2026-11-29-source-groups-v1/README.md) 实际运行。已选择的新 512/reg_max 16 配置完成一次原生 float32 标签、候选掩码及 DFL 四侧支持审查，132/132 个对象具备完整表达锚点。该结果与先前未选择的纯数学对照分别保存，不追改历史报告。实际准确率仍以新候选的登记实验为准。

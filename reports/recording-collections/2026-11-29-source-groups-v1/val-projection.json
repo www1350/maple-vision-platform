@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "kind": "recording_reference_projection",
+  "algorithm_version": "recording-reference-projection-v1",
+  "scope": "development",
+  "purpose": "development_validation",
+  "reference_id": "forest_ii_complete",
+  "reference_kind": "recording_dataset_v1",
+  "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+  "session_id": "ac74e143f47e1a15de4dfe00d6e02a48f1d0480f53100a91f545ca4579630ad6",
+  "region": [
+    350,
+    105,
+    535,
+    340
+  ],
+  "source_manifest_sha256": "eb01a3e9decac30cd33efe2a5d82d8a2e8dddb12f73109920d90bed81313fe97",
+  "source_manifest_file_sha256": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+  "original_annotations_sha256": "cae7d53021c310d982be735ad16bbb4bfb9223f4e5120fcaa2011301fe299356",
+  "projected_annotations": "projected-annotations.json",
+  "projected_annotations_sha256": "42d49b1f33fc4353284963592fca39217538895d0f6a066e4703bfd2d266ded0",
+  "collection_manifest_sha256": "f5bd7936458d8c5a6e3fb723e0f5a3187595eda1ea31af251ecc68921ea83c78",
+  "assignment_sha256": "c6ee253c184e8cf5dd3dbf210b7c77c4bec12919c53df29acd9e88bc968ed9a3",
+  "previous_use": [
+    "historical_training_and_validation",
+    "fixed_candidate_diagnostics_already_observed"
+  ],
+  "group_id": "forest_ii_video",
+  "experiment_split": "val",
+  "selected_source_sequences": [
+    1995,
+    2000,
+    2010,
+    2015,
+    2100,
+    2130
+  ],
+  "frame_uses": [
+    {
+      "source_sequence": 1995,
+      "original_split": "train",
+      "experiment_split": "val"
+    },
+    {
+      "source_sequence": 2000,
+      "original_split": "train",
+      "experiment_split": "val"
+    },
+    {
+      "source_sequence": 2010,
+      "original_split": "train",
+      "experiment_split": "val"
+    },
+    {
+      "source_sequence": 2015,
+      "original_split": "train",
+      "experiment_split": "val"
+    },
+    {
+      "source_sequence": 2100,
+      "original_split": "train",
+      "experiment_split": "val"
+    },
+    {
+      "source_sequence": 2130,
+      "original_split": "val",
+      "experiment_split": "val"
+    }
+  ],
+  "independent_session_evaluation": false,
+  "validated": true,
+  "manifest_sha256": "ac0babe36e99f123d9b3ee04055fae839331a30a4e49035ff0017f0b449ab07d"
+}
