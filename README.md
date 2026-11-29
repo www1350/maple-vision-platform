@@ -1,8 +1,10 @@
-# Maple Vision Platform v0.11.0
+# Maple Vision Platform v0.12.0
 
 **当前进度（2026-11-29）**　整体仍处于真实画面感知阶段。最新源Ⅰ覆盖扩充候选 v4 已完成唯一一次 200-epoch 训练、1,200 次实际更新及 911 次登记检测，使用现有两段原片的 22 个训练视图、10 个开发验证视图。保持同一验证范围后，身体匹配由 5/20 升至 **8/20**，但误检由 4 增至 **7**；文字组由 8/22 升至 **11/22**，误检由 3 增至 **4**；完整配对由 0/10 变为 **2/10**（3 次提出、1 次错误）。主角锚点后仍为 **0/48**。六项汇总开发门槛均未通过，模型未启用。独立数值复核 26,369 项通过只证明保存结果一致；实际 v0.11.0 安装版 HTTP 查看已通过 26 个窗口、413 个帧视图及 27 份报告，帧视图含重叠。查看、工程与真实识别验收分开记录。[最新实际结果](reports/recording-reviews/2026-11-29-coverage-candidate/README.md) · [整体目标与阶段缺口](docs/LIVE_PRODUCT_PLAN.md) · [本轮源码与交付检查](https://github.com/www1350/maple-vision-platform/pull/101)
 
-**本次输入工程**　v0.11.0 新增显式 `project_canvas320_v1`：审核区域按原像素 1:1 放入固定 320 画布，再一次缩放到 512，让不同裁剪范围使用相同的原像素比例。训练、两种验证、ONNX 导出和源绑定跟踪均已接通；独立自绘样本工程验收与上述真实候选分别留证。相同 24 个真实视图的派生像素、原标注坐标和结构容量已在训练前审核；原协议、旧失败实验和全部阈值保持原样。Windows checkout 的换行转换导致注册提交的 14 项原字节检查失败，交付增量通过限定路径的 LF 规则保留原始字节，不降低哈希校验；修复后准确提交的 CI 与合并状态见 [PR #100](https://github.com/www1350/maple-vision-platform/pull/100)。[输入合同与边界](docs/RECORDING_CANVAS_CONTRACT.md) · [工程证据](reports/recording-inputs/2026-11-29-canvas-contract/README.md) · [固定预算 v3 登记](reports/recording-collections/2026-11-29-fixed-source-canvas-v3/README.md)
+**本次初始化工程**　v0.12.0 增加显式选人模式 [从当前帧开始新观察段](docs/FRESH_ACTOR_ANCHOR.md)。源绑定的人工锚点可明确放弃此前轨迹，复用该帧完整观测建立新 epoch；所有人物、地形、速度、缓存和运动历史重新开始，其他玩家及低置信度竞争框保留。默认 schema 1 不变，新的 schema 2 进入 CLI、工作台、选择身份、初始化事件、完整复验和只读查看器。起始帧选中与后续持续跟踪分别验收，原 v4 失败结果和严格的失联后终止规则保持。整套真实游戏任务仍未完成。
+
+**已有输入工程**　v0.11.0 新增显式 `project_canvas320_v1`：审核区域按原像素 1:1 放入固定 320 画布，再一次缩放到 512，让不同裁剪范围使用相同的原像素比例。训练、两种验证、ONNX 导出和源绑定跟踪均已接通；独立自绘样本工程验收与上述真实候选分别留证。相同 24 个真实视图的派生像素、原标注坐标和结构容量已在训练前审核；原协议、旧失败实验和全部阈值保持原样。Windows checkout 的换行转换导致注册提交的 14 项原字节检查失败，交付增量通过限定路径的 LF 规则保留原始字节，不降低哈希校验；修复后准确提交的 CI 与合并状态见 [PR #100](https://github.com/www1350/maple-vision-platform/pull/100)。[输入合同与边界](docs/RECORDING_CANVAS_CONTRACT.md) · [工程证据](reports/recording-inputs/2026-11-29-canvas-contract/README.md) · [固定预算 v3 登记](reports/recording-collections/2026-11-29-fixed-source-canvas-v3/README.md)
 
 **本轮覆盖扩充**　在现有原片Ⅰ新增 8 个独立复核的 ROI 视图，来自 7 个原始帧：5 个阳性视图含 6 个身体和 4 个文字组，另有 3 个完整空视图；阳性视图中 2 个只有身体。旧 19 条参考元数据、两条未选中参考、全部旧标注及源Ⅱ验证分母保持。新增关联仍为 partial，不推定未知配对；空分母保留 null。模型和输入合同保持，样本增加同时使更新数从 800 变为 1,200，因此不是单因素因果对照，也不是独立会话泛化。[冻结 v4 协议](reports/recording-collections/2026-11-29-coverage-expansion-v4/README.md) · [负例工程证据](reports/recording-reviews/2026-11-29-coverage-engineering/README.md) · [原始输入独立核对](reports/recording-reviews/2026-11-29-coverage-input-review/README.md)
 

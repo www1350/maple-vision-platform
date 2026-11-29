@@ -141,6 +141,11 @@ class RunInput(SceneInput):
     input_confirmation: dict[str, Any] | None = None
 
 
+class ActorInitializationInput(StrictModel):
+    mode: Literal["fresh_current_observation"]
+    algorithm_version: Literal["manual-anchor-fresh-state-v1"]
+
+
 class ActorSelectionInput(StrictModel):
     source_sequence: Annotated[int, Field(ge=0, le=2**53)]
     rgb_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -151,6 +156,7 @@ class ActorSelectionInput(StrictModel):
     reviewer: Annotated[str, Field(min_length=1, max_length=128)]
     subject: Annotated[str, Field(min_length=1, max_length=128)]
     user_confirmed: Literal[True]
+    initialization: ActorInitializationInput | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -672,6 +678,9 @@ def create_app(
             ),
             reviewer=config.reviewer,
             subject=config.subject,
+            initialization=(
+                config.initialization.model_dump() if config.initialization is not None else None
+            ),
         )
         if specification["source"] != _source_identity(entry["manifest"]):
             raise ValueError("recording source changed after workbench registration")

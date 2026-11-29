@@ -20,6 +20,10 @@ ORIGIN = "http://127.0.0.1"
 FIRST = (30, 60, 42, 80)
 SECOND = (110, 60, 122, 80)
 COLORS = ((218, 51, 77), (44, 203, 230))
+FRESH_INITIALIZATION = {
+    "mode": "fresh_current_observation",
+    "algorithm_version": "manual-anchor-fresh-state-v1",
+}
 
 
 class VisiblePlayers:
@@ -93,8 +97,9 @@ def http_recording(tmp_path):
     return recordings, recording, _json(recording / "manifest.json")
 
 
+@pytest.mark.parametrize("fresh", [False, True])
 def test_http_selection_uses_absolute_source_frame_and_server_local_timestamp(
-    http_recording, tmp_path
+    http_recording, tmp_path, fresh
 ):
     recordings, recording, manifest = http_recording
     before = {
@@ -111,10 +116,18 @@ def test_http_selection_uses_absolute_source_frame_and_server_local_timestamp(
         frame = detail.json()["frames"][1]
         assert frame["source_sequence"] == 9
         assert frame["rgb_sha256"] == manifest["frames"][1]["rgb_sha256"]
-        response = http.post(f"/api/recordings/{identity}/actor-selection", json=_payload(manifest))
+        payload = _payload(manifest)
+        if fresh:
+            payload["initialization"] = FRESH_INITIALIZATION
+        response = http.post(f"/api/recordings/{identity}/actor-selection", json=payload)
         assert response.status_code == 200, response.text
         selection = response.json()
         assert selection["kind"] == "recording_actor_selection"
+        assert selection["schema_version"] == (2 if fresh else 1)
+        if fresh:
+            assert selection["initialization"] == FRESH_INITIALIZATION
+        else:
+            assert "initialization" not in selection
         assert selection["source"]["session_id"] == identity
         assert selection["source"]["source_start_frame"] == 8
         assert selection["anchor"]["source_sequence"] == 9
@@ -137,6 +150,34 @@ def test_http_selection_uses_absolute_source_frame_and_server_local_timestamp(
     verified = verify_recording_tracking(recording, replay, VisiblePlayers())
     assert verified["verified"] and verified["actor_selection_recomputed"]
     assert "movement_recomputed" not in verified
+
+
+@pytest.mark.parametrize(
+    "initialization",
+    [
+        {},
+        {"mode": "fresh_current_observation"},
+        {"algorithm_version": "manual-anchor-fresh-state-v1"},
+        {**FRESH_INITIALIZATION, "mode": "reacquired_allowed"},
+        {**FRESH_INITIALIZATION, "algorithm_version": "manual-anchor-fresh-state-v2"},
+        {**FRESH_INITIALIZATION, "allow_reacquired": True},
+        "fresh_current_observation",
+        True,
+        [],
+    ],
+)
+def test_http_selection_rejects_unknown_or_incomplete_initialization(
+    http_recording, tmp_path, initialization
+):
+    recordings, _, manifest = http_recording
+    payload = {**_payload(manifest), "initialization": initialization}
+    with TestClient(
+        create_app(tmp_path / "workspace", recordings=recordings), base_url=ORIGIN
+    ) as http:
+        response = http.post(
+            f"/api/recordings/{manifest['session_id']}/actor-selection", json=payload
+        )
+        assert response.status_code == 422, response.text
 
 
 def _exact_window(root, name, start, pts, *, truncated):

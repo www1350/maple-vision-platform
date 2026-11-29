@@ -406,6 +406,7 @@ class TemporalStateEstimator:
         *,
         retain_detection_hypotheses: bool = False,
         retain_multiple_player_hypotheses: bool = False,
+        epoch_base: int = 0,
     ) -> None:
         if config is not None and type(config) is not StateConfig:
             raise ValueError("state config must be StateConfig")
@@ -417,6 +418,7 @@ class TemporalStateEstimator:
             raise ValueError(
                 "retain_multiple_player_hypotheses requires retain_detection_hypotheses"
             )
+        _clock(epoch_base, "state epoch base")
         self.config = config or StateConfig()
         self.retain_detection_hypotheses = retain_detection_hypotheses
         self.retain_multiple_player_hypotheses = retain_multiple_player_hypotheses
@@ -429,7 +431,7 @@ class TemporalStateEstimator:
         self._last_now_ms: int | None = None
         self._clock_failed = False
         self._context: tuple[str, str] | None = None
-        self._epoch = 0
+        self._epoch = epoch_base
         self._next_track = 1
 
     def update(self, observation: VisualObservation, now_ms: int) -> BeliefState:

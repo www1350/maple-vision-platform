@@ -53,6 +53,8 @@ from .recording_tracking import (
     _actor_selection_spec,
     _read_report,
     _source_identity,
+    actor_selection_identity,
+    validate_actor_initialization_rows,
 )
 from .recordings import _load_frame, _validated_manifest
 from .state_estimation import StateConfig
@@ -185,11 +187,14 @@ def _tracking_identity(manifest: dict[str, Any], report: dict[str, Any]) -> None
         analysis = report["actor_selection_analysis"]
         if not isinstance(analysis, dict):
             raise ValueError("invalid saved actor selection analysis")
-        identity["actor_selection"] = {
-            "algorithm_version": _text(analysis.get("algorithm_version"), "actor version"),
-            "specification": _actor_selection_spec(manifest, analysis.get("specification")),
-            "retain_multiple_player_hypotheses": True,
-        }
+        specification = _actor_selection_spec(manifest, analysis.get("specification"))
+        actor_identity = actor_selection_identity(specification)
+        _same(
+            analysis.get("algorithm_version"),
+            actor_identity["algorithm_version"],
+            "actor algorithm version",
+        )
+        identity["actor_selection"] = actor_identity
     _same(report.get("tracking_window_id"), _sha(canonical_json(identity).encode()), "window ID")
 
 
@@ -306,6 +311,7 @@ def _rows(manifest: dict[str, Any], report: dict[str, Any], replay: Path) -> lis
         )
     if "movement_analysis" in report:
         _same(report["movement_analysis"].get("state_counts"), dict(movements), "movement counts")
+    validate_actor_initialization_rows(manifest, report, rows)
     return rows
 
 

@@ -283,6 +283,11 @@ def _parser() -> argparse.ArgumentParser:
     select_actor.add_argument("--reviewer", required=True)
     select_actor.add_argument("--subject", required=True)
     select_actor.add_argument("--selection-config", type=Path)
+    select_actor.add_argument(
+        "--initialization",
+        choices=("fresh_current_observation",),
+        help="explicitly start a new observation segment at the reviewed source frame",
+    )
     select_actor.add_argument("--output", type=Path, required=True)
     audit = recording_commands.add_parser("audit-route")
     for name in ("path", "labels", "graph", "output"):
@@ -1137,6 +1142,14 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             reviewer=args.reviewer,
             subject=args.subject,
             config=selection_config,
+            initialization=(
+                {
+                    "mode": args.initialization,
+                    "algorithm_version": "manual-anchor-fresh-state-v1",
+                }
+                if args.initialization is not None
+                else None
+            ),
         )
     if args.command == "recording" and args.operation == "measure-strike":
         from .input_bindings import load_input_profile

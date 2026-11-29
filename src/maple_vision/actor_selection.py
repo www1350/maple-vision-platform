@@ -5,10 +5,11 @@ the reviewed geometric subject and permanently invalidates an uncertain chain;
 it does not establish character ownership or authorize input.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
 from math import hypot
-from typing import Literal
+from typing import Any, Literal
 
 from .catalog import canonical_json
 from .contracts import Detection, Status
@@ -16,6 +17,7 @@ from .state_estimation import (
     _TRACK_ID,
     BeliefState,
     Box,
+    FieldBelief,
     StateConfig,
     TrackBelief,
     _box,
@@ -29,6 +31,7 @@ from .state_estimation import (
 )
 
 ACTOR_SELECTION_ALGORITHM_VERSION = "geometric-selected-actor-v1"
+ACTOR_INITIALIZATION_ALGORITHM_VERSION = "manual-anchor-fresh-state-v1"
 type SelectionStatus = Literal["waiting", "selected", "invalidated"]
 _FRESH_REASONS = {"fresh_observation", "fresh_detection_hypotheses"}
 _SELECTED_REASONS = {"anchor_selected", "continued_selected_actor"}
@@ -56,6 +59,8 @@ _INVALID_REASONS = {
     "selected_actor_motion_exceeds_gate",
     "competing_player_overlap",
     "competing_player_association",
+    "anchor_initialization_required",
+    "anchor_initialization_mismatch",
 }
 
 
@@ -70,6 +75,124 @@ def _sha(value: object, field: str) -> None:
         or any(character not in "0123456789abcdef" for character in value)
     ):
         raise ValueError(f"{field} must be a lowercase SHA256 digest")
+
+
+def actor_initialization_spec(value: object) -> dict[str, str] | None:
+    """Normalize the one opt-in initialization contract; None preserves v1."""
+    if value is None:
+        return None
+    expected = {
+        "mode": "fresh_current_observation",
+        "algorithm_version": ACTOR_INITIALIZATION_ALGORITHM_VERSION,
+    }
+    if not isinstance(value, dict) or set(value) != set(expected) or value != expected:
+        raise ValueError("unsupported actor initialization specification")
+    return expected
+
+
+def actor_selection_id(
+    anchor: "ActorAnchor",
+    config: "ActorSelectionConfig",
+    state_config: StateConfig,
+    *,
+    initialization: object = None,
+) -> str:
+    """Bind the strategy without changing the historical v1 digest payload."""
+    normalized = actor_initialization_spec(initialization)
+    identity: dict[str, object] = {
+        "algorithm_version": ACTOR_SELECTION_ALGORITHM_VERSION,
+        "anchor": anchor.to_dict(),
+        "config": config.to_dict(),
+        "state_config": state_config.to_dict(),
+    }
+    if normalized is not None:
+        identity["initialization"] = normalized
+    return _digest(identity)
+
+
+def validate_fresh_actor_belief(
+    before: dict[str, Any], after: dict[str, Any], config: StateConfig
+) -> None:
+    """Check saved reset boundaries, not association semantics or model accuracy.
+
+    This pure structural check is shared with the read-only result viewer.
+    Full tracking verification separately recomputes the state transition.
+    """
+    try:
+        observation = before["observation"]
+        if (
+            before["reason"] not in _FRESH_REASONS
+            or after["reason"] not in _FRESH_REASONS
+            or before["now_ms"] != after["now_ms"]
+            or type(before["epoch"]) is not int
+            or type(after["epoch"]) is not int
+            or after["epoch"] != before["epoch"] + 1
+            or _digest(observation) != _digest(after["observation"])
+            or observation["timestamp_ms"] > before["now_ms"]
+            or observation["status"] == "stale"
+            or before["now_ms"] - observation["timestamp_ms"] > config.max_age_ms
+        ):
+            raise ValueError("fresh actor state changed its current observation or epoch")
+        for field in after["fields"]:
+            if not field["observed_this_frame"]:
+                if _digest(field) != _digest(FieldBelief(field["name"]).to_dict()):
+                    raise ValueError("fresh actor state retained a cached field")
+            elif (
+                field["source_id"] != observation["source_id"]
+                or field["source_sequence"] != observation["sequence"]
+                or field["observed_at_ms"] != observation["timestamp_ms"]
+                or field["expires_at_ms"] <= after["now_ms"]
+            ):
+                raise ValueError("fresh actor field is not a current measurement")
+        expected_fields = {field["name"] for field in before["fields"]}
+        if (
+            len(after["fields"]) != len(expected_fields)
+            or {field["name"] for field in after["fields"]} != expected_fields
+        ):
+            raise ValueError("fresh actor state changed its field inventory")
+        tracks = after["tracks"]
+        ids = [track["track_id"] for track in tracks]
+        if len(ids) != len(set(ids)) or set(ids) & {
+            track["track_id"] for track in before["tracks"]
+        }:
+            raise ValueError("fresh actor state reused a track identity")
+        for track in tracks:
+            if (
+                not _TRACK_ID.fullmatch(track["track_id"])
+                or not track["track_id"].startswith(f"track-{after['epoch']}-")
+                or not track["observed_this_frame"]
+                or track["source_id"] != observation["source_id"]
+                or track["source_sequence"] != observation["sequence"]
+                or track["observed_at_ms"] != observation["timestamp_ms"]
+                or track["expires_at_ms"] <= after["now_ms"]
+                or track["association"] not in {"new", "ambiguous"}
+                or track["candidate_ids"]
+                or track["velocity_px_per_second"] is not None
+                or track["identity_uncertain"] != (track["association"] == "ambiguous")
+            ):
+                raise ValueError("fresh actor state retained track history")
+
+        def measurement(value: dict[str, Any]) -> str:
+            return canonical_json({key: value[key] for key in ("class_id", "bbox", "confidence")})
+
+        if Counter(measurement(track) for track in tracks) != Counter(
+            measurement(detection)
+            for detection in observation["detections"]
+            if detection["confidence"] >= config.min_confidence
+        ):
+            raise ValueError("fresh actor state removed or invented current measurements")
+        expected_accepted = (
+            (observation["sequence"], observation["timestamp_ms"])
+            if after["reason"] == "fresh_observation"
+            else (None, None)
+        )
+        if (
+            after["last_accepted_sequence"],
+            after["last_accepted_timestamp_ms"],
+        ) != expected_accepted:
+            raise ValueError("fresh actor state retained accepted watermarks")
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("invalid fresh actor state evidence") from exc
 
 
 @dataclass(frozen=True)
@@ -341,6 +464,7 @@ class ActorSelector:
         config: ActorSelectionConfig | None = None,
         *,
         state_config: StateConfig | None = None,
+        initialization: object = None,
     ) -> None:
         if type(anchor) is not ActorAnchor:
             raise ValueError("anchor must be an ActorAnchor")
@@ -351,19 +475,18 @@ class ActorSelector:
         self.anchor = ActorAnchor.from_dict(anchor.to_dict())
         self.config = ActorSelectionConfig.from_dict((config or ActorSelectionConfig()).to_dict())
         self.state_config = StateConfig.from_dict((state_config or StateConfig()).to_dict())
-        self.selection_id = _digest(
-            {
-                "algorithm_version": ACTOR_SELECTION_ALGORITHM_VERSION,
-                "anchor": self.anchor.to_dict(),
-                "config": self.config.to_dict(),
-                "state_config": self.state_config.to_dict(),
-            }
+        self._initialization = actor_initialization_spec(initialization)
+        self.selection_id = actor_selection_id(
+            self.anchor, self.config, self.state_config, initialization=self._initialization
         )
         self._source_id: str | None = None
         self._selected_epoch: int | None = None
         self._previous: TrackBelief | None = None
         self._last_now_ms: int | None = None
         self._invalid_reason: str | None = None
+        self._fresh_anchor_attempted = False
+        self._fresh_anchor_consumed = False
+        self._fresh_anchor_before: BeliefState | None = None
 
     def _result(
         self,
@@ -407,6 +530,43 @@ class ActorSelector:
             for detection in belief.observation.detections
             if detection.class_id == "player" and not _measurement(actor, detection)
         )
+
+    def prepare_fresh_anchor(self, belief: BeliefState, *, rgb_sha256: str) -> str:
+        """Consume one explicit anchor request before any state is discarded.
+
+        An empty reason permits rebuilding from this exact current observation.
+        This method never resets the estimator or relaxes a track predicate.
+        """
+        _checked_belief(belief)
+        _sha(rgb_sha256, "current RGB")
+        observation = belief.observation
+        if self._initialization is None:
+            raise ValueError("fresh actor initialization was not explicitly requested")
+        if (
+            self._fresh_anchor_attempted
+            or self._previous is not None
+            or observation.sequence != self.anchor.source_sequence
+        ):
+            raise ValueError("fresh actor initialization requires its unique exact anchor")
+        self._fresh_anchor_attempted = True
+        if self._invalid_reason is not None:
+            return self._invalid_reason
+        if self._source_id is None:
+            self._source_id = observation.source_id
+        issue = ""
+        if observation.source_id != self._source_id:
+            issue = "source_changed"
+        elif observation.timestamp_ms != self.anchor.timestamp_ms:
+            issue = "anchor_time_mismatch"
+        elif rgb_sha256 != self.anchor.rgb_sha256:
+            issue = "anchor_rgb_mismatch"
+        else:
+            issue = self._freshness_issue(belief)
+        if issue:
+            self._invalidate(belief, issue)
+        else:
+            self._fresh_anchor_before = belief
+        return issue
 
     def _at_anchor(self, belief: BeliefState, rgb_sha256: str) -> ActorSelection:
         observation = belief.observation
@@ -464,6 +624,19 @@ class ActorSelector:
                 return self._result(belief, "waiting", "waiting_for_anchor")
             if observation.sequence > self.anchor.source_sequence:
                 return self._invalidate(belief, "anchor_missed")
+            if self._initialization is not None:
+                before = self._fresh_anchor_before
+                if before is None:
+                    return self._invalidate(belief, "anchor_initialization_required")
+                if self._fresh_anchor_consumed:
+                    return self._invalidate(belief, "anchor_initialization_mismatch")
+                try:
+                    validate_fresh_actor_belief(
+                        before.to_dict(), belief.to_dict(), self.state_config
+                    )
+                except ValueError:
+                    return self._invalidate(belief, "anchor_initialization_mismatch")
+                self._fresh_anchor_consumed = True
             return self._at_anchor(belief, rgb_sha256)
         if self._last_now_ms is not None and belief.now_ms < self._last_now_ms:
             return self._invalidate(belief, "processing_clock_rollback")
