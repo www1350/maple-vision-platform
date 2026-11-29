@@ -30,6 +30,7 @@ jobs:
             requirements-runtime.txt
             requirements-dev.txt
             requirements-workbench.txt
+            requirements-player.txt
       - name: Stage stable Tcl/Tk runtime for native desktop tests
         if: runner.os == 'Windows'
         shell: pwsh
@@ -89,6 +90,17 @@ jobs:
         run: python -m build --wheel --no-isolation
       - name: Isolated installed-package smoke
         run: python scripts/wheel_smoke.py
+      - name: Package the verified Windows player preview
+        if: runner.os == 'Windows'
+        run: python scripts/build_player_bundle.py --output-dir dist/player-preview
+      - name: Windows player preview download
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: maple-player-preview-windows
+          path: dist/player-preview/
+          if-no-files-found: error
+          retention-days: 90
       - name: Verify real Chromium workbench interactions
         if: runner.os == 'Linux'
         run: |

@@ -2,11 +2,10 @@
 
 ## 运行
 
-需要 Python 3.12。以下命令在仓库根目录执行。浏览器打开 http://127.0.0.1:8765 。
+需要 Python 3.12。安装后可从任意目录运行普通入口，浏览器打开 http://127.0.0.1:8765 。省略 `--examples` 时使用安装包内的合成练习内容，直接提供 `throwing_star`、`dead-forest-drill` 和 `dead-forest-layered-hunt`。工作目录保存配置与证据；无需复制仓库的 `examples`。Windows 预览包的双击安装／启动步骤见[玩家安装说明](PLAYER_INSTALL.md)。
 
 ```bash
-python -m pip install -e ".[workbench]"
-python -m maple_vision workbench --workspace artifacts/workbench --examples examples
+python -m maple_vision workbench --workspace artifacts/workbench
 ```
 
 要逐帧复核已经导入的真实录像，可把会话分别放在一个固定目录的直接子目录中，并把已复验的可见事件 JSON 放在另一个固定目录：
@@ -24,7 +23,7 @@ python -m maple_vision workbench --workspace artifacts/workbench --examples exam
 | 回放复验 | 在「验证方式」中选择动作重放、感知与任务重推理、导出分层包或验证分层包，再选择来源。分层包提供全部 N+1 帧；动作重放和重新感知分别执行 |
 | 真实录像复核 | 启动时完整校验固定目录中的录像会话、可见事件和可选覆盖报告。覆盖报告通过后可用一条连续时间轴跨窗口逐帧显示原始导入像素、全局 PTS 派生时间和当前帧事件；也可下拉选择单窗口。上一个/下一个可见事件按钮只在已复验事件的起始帧间跳转，并显示当前覆盖的事件与精确帧区间。浏览器不能提交文件路径，帧读取时重新核对像素哈希 |
 | 单步模拟器 | 手动推进、保存、重置、恢复。每一步 50 ms 模拟时间。视觉观测由渲染帧产生，验证真值来自模拟器。修订号拒绝基于旧状态提交的操作 |
-| 内容与模型 | 展示本次启动载入的职业包版本与技能、地图路线、感知方式。省略 `--examples` 可直接使用三个内置职业与内置两图。ONNX 混合模型还需要 `pip install -e ".[workbench,inference]"` 和对应模型文件 |
+| 内容与模型 | 展示本次启动载入的职业包版本与技能、地图路线、感知方式。普通 CLI 默认提供三个内置职业、内置两图及包内的无影人死亡之林合成练习；显式 `--examples` 使用所选目录。ONNX 混合模型需要额外的 inference 依赖和对应已登记模型文件 |
 
 工作台使用单机 SQLite 和每个任务的独立证据目录。每次最多四个排队或运行中的任务，一个工作线程实际执行。排队任务可取消，已运行任务保留其终止结果。重新启动同一目录可以查看已有结果，进程中断时未完成的任务记录为中断。已打开的单步会话在刷新页面后恢复。证据检查以现有 lab 规则为准；原始数据与图形界面分开保存。
 

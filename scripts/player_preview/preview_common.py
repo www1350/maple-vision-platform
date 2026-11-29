@@ -1,0 +1,173 @@
+"""Standard-library integrity checks shared by the extracted preview helpers."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path, PurePosixPath
+
+MAX_PAYLOAD_BYTES = 256 * 1024 * 1024
+_SHA = re.compile(r"[0-9a-f]{64}\Z")
+_RESERVED = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{prefix}{index}" for prefix in ("COM", "LPT") for index in range(1, 10)
+}
+
+
+def relative_path(value: object) -> str:
+    if not isinstance(value, str) or not value or "\\" in value or ":" in value:
+        raise ValueError("Bundle paths must be portable relative paths")
+    path = PurePosixPath(value)
+    if (
+        path.is_absolute()
+        or str(path) != value
+        or any(
+            part in {".", ".."}
+            or part.endswith((".", " "))
+            or part.split(".", 1)[0].upper() in _RESERVED
+            or any(ord(char) < 32 for char in part)
+            for part in path.parts
+        )
+    ):
+        raise ValueError("Bundle paths must be portable relative paths")
+    return value
+
+
+def regular_file(root: Path, relative: str) -> Path:
+    path = root / relative_path(relative)
+    for parent in (root, *path.relative_to(root).parents):
+        candidate = parent if parent == root else root / parent
+        if candidate.is_symlink() or getattr(candidate, "is_junction", lambda: False)():
+            raise ValueError("Bundle files must not cross links or junctions")
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Missing regular bundle file: {relative}")
+    return path
+
+
+def file_hash(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def read_json(path: Path, *, maximum: int = 4 * 1024 * 1024) -> dict:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > maximum:
+        raise ValueError("Expected a bounded regular JSON file")
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON key")
+            result[key] = value
+        return result
+
+    def invalid(value):
+        raise ValueError(f"Invalid JSON constant: {value}")
+
+    value = json.loads(path.read_bytes(), object_pairs_hook=unique, parse_constant=invalid)
+    if not isinstance(value, dict):
+        raise ValueError("JSON must contain an object")
+    return value
+
+
+def verify_bundle(root: Path) -> dict:
+    """Verify internal hashes; the manifest is not a publisher signature."""
+    root = root.absolute()
+    manifest = read_json(regular_file(root, "manifest.json"))
+    if (
+        type(manifest.get("schema_version")) is not int
+        or manifest["schema_version"] != 1
+        or manifest.get("kind") != "maple_player_preview"
+        or manifest.get("scope") != "project_owned_synthetic_practice"
+        or manifest.get("target_platform") != "Windows"
+        or manifest.get("real_client_execution") is not False
+        or manifest.get("prerequisites")
+        != {
+            "python": "3.12",
+            "python_bits": 64,
+            "tk_required": True,
+            "dependency_install_requires_network": True,
+        }
+    ):
+        raise ValueError("Unsupported preview manifest or scope")
+    records = manifest.get("files")
+    if not isinstance(records, list) or not 1 <= len(records) <= 128:
+        raise ValueError("Invalid preview file inventory")
+    names = set()
+    total = 0
+    for item in records:
+        if not isinstance(item, dict) or set(item) != {"path", "bytes", "sha256"}:
+            raise ValueError("Invalid preview file record")
+        name = relative_path(item["path"])
+        if name == "manifest.json" or name.casefold() in names:
+            raise ValueError("Duplicate or self-referential preview file")
+        names.add(name.casefold())
+        if (
+            type(item["bytes"]) is not int
+            or not 0 <= item["bytes"] <= MAX_PAYLOAD_BYTES
+            or not isinstance(item["sha256"], str)
+            or _SHA.fullmatch(item["sha256"]) is None
+        ):
+            raise ValueError("Invalid preview file size or hash")
+        total += item["bytes"]
+        if total > MAX_PAYLOAD_BYTES:
+            raise ValueError("Preview payload exceeds the byte budget")
+        path = regular_file(root, name)
+        if path.stat().st_size != item["bytes"] or file_hash(path) != item["sha256"]:
+            raise ValueError(f"Preview file changed: {name}")
+    package = manifest.get("package")
+    if (
+        not isinstance(package, dict)
+        or set(package) != {"name", "version", "wheel", "wheel_sha256"}
+        or package["name"] != "maple-vision-platform"
+        or not isinstance(package["version"], str)
+        or not isinstance(package["wheel"], str)
+        or package["wheel"].casefold() not in names
+    ):
+        raise ValueError("Invalid preview package identity")
+    wheel = regular_file(root, package["wheel"])
+    if wheel.suffix != ".whl" or file_hash(wheel) != package["wheel_sha256"]:
+        raise ValueError("Preview wheel identity differs")
+    required = {
+        "install.py",
+        "start.py",
+        "preview_common.py",
+        "Install-Maple.cmd",
+        "Start-Workbench.cmd",
+        "Start-Practice.cmd",
+        "README.txt",
+        "requirements-player.txt",
+        "requirements-runtime.txt",
+        "requirements-workbench.txt",
+        "acceptance/wheel-smoke.json",
+    }
+    if not {name.casefold() for name in required} <= names:
+        raise ValueError("Preview is missing an installer, launcher or acceptance input")
+    source = manifest.get("source_checkout")
+    if (
+        not isinstance(source, dict)
+        or set(source) != {"commit", "tree", "tracked_dirty"}
+        or source["tracked_dirty"] is not False
+        or any(
+            not isinstance(source[key], str)
+            or re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source[key]) is None
+            for key in ("commit", "tree")
+        )
+    ):
+        raise ValueError("Invalid preview source identity")
+    return manifest
+
+
+def clean_environment() -> dict[str, str]:
+    environment = dict(os.environ)
+    environment.pop("PYTHONPATH", None)
+    environment.pop("PYTHONHOME", None)
+    environment["PYTHONNOUSERSITE"] = "1"
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    environment["PYTHONUTF8"] = "1"
+    environment["ORT_DISABLE_TELEMETRY"] = "1"
+    return environment

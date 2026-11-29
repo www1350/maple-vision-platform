@@ -1,0 +1,5 @@
+# Windows/Python 3.12 player preview: synthetic practice and local workbench.
+# This file is separate from developer/training tools and installs no trained model.
+-r requirements-runtime.txt
+-r requirements-workbench.txt
+typing_extensions==4.16.0

@@ -3,8 +3,9 @@
 Only this script's standard-library imports run in the build environment. All package
 checks run as subprocesses in a separate virtual environment, and stdout is one JSON
 report. It intentionally does not train a model; CI has a separate opt-in CPU smoke.
-The runtime checks include local sync, lifecycle data, pixel re-inference, and
-the packaged terrain configuration and model-only terrain route without native extras.
+The minimal-runtime checks run before installing the separate player dependency
+set. The player stage then exercises the normal workbench command over real HTTP,
+and Windows also runs the mapped Tk first-use sequence using installed resources.
 """
 
 import argparse
@@ -37,10 +38,32 @@ def strict_json(text: str) -> dict[str, Any]:
     return value
 
 
-def smoke(wheel: Path, checkout: Path) -> dict[str, Any]:
+def _checkout_identity(checkout: Path) -> dict[str, Any]:
+    def git(*arguments: str) -> str:
+        return subprocess.run(
+            ["git", *arguments], cwd=checkout, text=True, capture_output=True, check=True
+        ).stdout.strip()
+
+    return {
+        "commit": git("rev-parse", "HEAD"),
+        "tree": git("rev-parse", "HEAD^{tree}"),
+        "tracked_dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+    }
+
+
+def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     require(wheel.is_file() and wheel.suffix == ".whl", "wheel must be an existing .whl file")
     wheel_hash = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    source_checkout = _checkout_identity(checkout)
+    player_requirements = {
+        name: hashlib.sha256((checkout / name).read_bytes()).hexdigest()
+        for name in (
+            "requirements-player.txt",
+            "requirements-runtime.txt",
+            "requirements-workbench.txt",
+        )
+    }
     checks: dict[str, Any] = {}
     with tempfile.TemporaryDirectory(prefix="maple-wheel-") as temporary:
         scratch = Path(temporary).resolve()
@@ -55,6 +78,7 @@ def smoke(wheel: Path, checkout: Path) -> dict[str, Any]:
         clean_env.pop("PYTHONHOME", None)
         clean_env["PYTHONNOUSERSITE"] = "1"
         clean_env["PYTHONDONTWRITEBYTECODE"] = "1"
+        clean_env["PYTHONUTF8"] = "1"
         clean_env["ORT_DISABLE_TELEMETRY"] = "1"
 
         def execute(arguments: list[str]) -> str:
@@ -63,6 +87,7 @@ def smoke(wheel: Path, checkout: Path) -> dict[str, Any]:
                 cwd=scratch,
                 env=clean_env,
                 text=True,
+                encoding="utf-8",
                 capture_output=True,
                 check=False,
                 timeout=600,
@@ -159,6 +184,10 @@ def smoke(wheel: Path, checkout: Path) -> dict[str, Any]:
             )
         )
         require(not Path(installed["module"]).is_relative_to(checkout), "import used checkout")
+        require(
+            Path(installed["module"]).is_relative_to(environment),
+            "import used another Python environment",
+        )
         require(installed["model_config_packaged"], "tiny YOLO config missing from installed wheel")
         require(
             installed["terrain_config_packaged"], "terrain YOLO config missing from installed wheel"
@@ -754,6 +783,67 @@ print(json.dumps({'pipeline': observation.source_id, 'fixture_object_detection_c
             draft["sent"] is False and draft["requires_human_confirmation"], "chat draft contract"
         )
         checks["module_entrypoint"] = {"passed": True}
+        # The base-only checks above remain independent of web dependencies.
+        # Reuse this isolated environment for the separately pinned player mode.
+        execute(
+            [
+                str(python),
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "--only-binary=:all:",
+                "-r",
+                str(checkout / "requirements-player.txt"),
+            ]
+        )
+        execute([str(python), "-m", "pip", "check"])
+        drivers = {}
+        for name in ("verify_installed_player.py", "verify_owned_window.py"):
+            copied = scratch / name
+            copied.write_bytes((checkout / "scripts" / name).read_bytes())
+            drivers[name] = copied
+        retained = (evidence_root or checkout / "artifacts").resolve() / "installed-player"
+        player = strict_json(
+            execute(
+                [
+                    str(python),
+                    str(drivers["verify_installed_player.py"]),
+                    "--output-root",
+                    str(retained),
+                    "--forbid-checkout",
+                    str(checkout),
+                    "--owned-driver",
+                    str(drivers["verify_owned_window.py"]),
+                ]
+            )
+        )
+        require(player["passed"] is True, "installed player verification failed")
+        require(
+            player["installed_player_workbench"]["passed"] is True,
+            "installed workbench verification failed",
+        )
+        require(
+            player["installed_native_first_use"]["status"]
+            == ("passed" if os.name == "nt" else "not_run"),
+            "installed native acceptance did not match the actual platform",
+        )
+        checks["installed_player_workbench"] = player["installed_player_workbench"]
+        checks["installed_native_first_use"] = player["installed_native_first_use"]
+        checks["installed_player_environment"] = {
+            key: player[key] for key in ("loaded_module", "loaded_prefix", "working_directory")
+        }
+        require(
+            _checkout_identity(checkout) == source_checkout,
+            "checkout changed during wheel verification",
+        )
+        require(
+            all(
+                hashlib.sha256((checkout / name).read_bytes()).hexdigest() == digest
+                for name, digest in player_requirements.items()
+            ),
+            "player dependency pins changed during wheel verification",
+        )
     return {
         "schema_version": 1,
         "passed": True,
@@ -763,6 +853,8 @@ print(json.dumps({'pipeline': observation.source_id, 'fixture_object_detection_c
         "platform": platform.system(),
         "wall_seconds": round(time.perf_counter() - started, 3),
         "checks": checks,
+        "source_checkout": source_checkout,
+        "player_requirements_sha256": player_requirements,
         "scope": "isolated_installed_runtime; training_and_accuracy_are_separate_gates",
     }
 
@@ -779,7 +871,7 @@ def main() -> int:
             wheels = sorted((checkout / "dist").glob("*.whl"))
             require(len(wheels) == 1, "dist must contain exactly one wheel, or specify --wheel")
             wheel = wheels[0]
-        report = smoke(wheel.resolve(), checkout)
+        report = smoke(wheel.resolve(), checkout, evidence_root=args.output.resolve().parent)
     except (
         ValueError,
         KeyError,
