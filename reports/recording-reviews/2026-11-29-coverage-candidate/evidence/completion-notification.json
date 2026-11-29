@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "root_completed_coverage_candidate_notification",
+  "notified_at": "2026-11-29T10:50:24.129703+00:00",
+  "run_status": "completed",
+  "completed_at": "2026-11-29T10:49:46.932936+00:00",
+  "frozen_commit": "7aeea8260cbccac89e9d2c84be1d1eda802ae107",
+  "frozen_tree": "a350d0106e0f8d9c72f846f2d003e70ae0179da7",
+  "protocol_sha256": "2b68acf4d05965291084e086091c81e6ba9b1c7377c3253729805a018fef330c",
+  "summary_sha256": "00db4eced71c69679df4d0bcecae96562fa2d5e9d62a15ad97494741323c0f2a",
+  "launcher_execution_sha256": "4c821a4b9e2bbccf985ee50833364ee3a1b3f246631d4cd4debe82e6fc0cabec",
+  "actual_process_returncode": 0,
+  "bound_inputs_unchanged": true,
+  "source_clean_after": true,
+  "new_model_training_closed": true,
+  "real_candidate_training_attempts": 1,
+  "export_attempts": 1,
+  "post_export_real_frame_detect_calls": 911,
+  "development_screening_passed": false,
+  "model_promoted": false,
+  "independent_numeric_audit_status": "pending",
+  "real_client_execution": "none"
+}
