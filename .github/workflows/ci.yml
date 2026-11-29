@@ -15,7 +15,10 @@ jobs:
   test:
     name: Python 3.12 / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # Two main Windows runs reached 20 minutes during the full suite without an
+    # assertion failure. Keep the suite intact and leave time for wheel/native
+    # installation acceptance; Linux retains its previous bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 30 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -104,7 +107,7 @@ jobs:
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: maple-player-preview-windows
+          name: maple-player-preview-windows-attempt-${{ github.run_attempt }}
           path: dist/player-preview/
           if-no-files-found: error
           retention-days: 90
@@ -119,7 +122,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: platform-evidence-${{ matrix.os }}
+          name: platform-evidence-${{ matrix.os }}-attempt-${{ github.run_attempt }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14
@@ -168,7 +171,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: training-smoke-evidence-ubuntu
+          name: training-smoke-evidence-ubuntu-attempt-${{ github.run_attempt }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14
