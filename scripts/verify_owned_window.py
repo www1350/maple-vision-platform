@@ -49,7 +49,7 @@ def visible_mp(image: Image.Image) -> float:
     return hud.mp_ratio
 
 
-def verify(root: tk.Tk, examples: Path, output: Path) -> dict:
+def verify(root: tk.Tk, examples: Path | None, output: Path) -> dict:
     profile = InputBindingProfile("小白兔 / 无影人", (KeyBinding("J", "lucky_seven"),))
     confirmation = confirm_input_profile(profile, "live_window_manual_comparison")
     app = OwnedWindow(root, examples, confirmation)
@@ -199,7 +199,9 @@ def verify(root: tk.Tk, examples: Path, output: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--examples", type=Path, default=Path(__file__).resolve().parents[1] / "examples"
+        "--examples",
+        type=Path,
+        help="explicit content override; default: installed practice resources",
     )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

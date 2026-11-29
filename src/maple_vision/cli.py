@@ -671,7 +671,11 @@ def _parser() -> argparse.ArgumentParser:
     chat.add_argument("--reply", required=True)
     bench = commands.add_parser("workbench", help="start the local simulator workbench")
     bench.add_argument("--workspace", type=Path, required=True)
-    bench.add_argument("--examples", type=Path)
+    bench.add_argument(
+        "--examples",
+        type=Path,
+        help="override content directory; default: the installed synthetic Death Forest pack",
+    )
     bench.add_argument(
         "--recordings",
         type=Path,
@@ -1637,7 +1641,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             uvicorn.run(
                 create_app(
                     args.workspace,
-                    args.examples,
+                    args.examples
+                    if args.examples is not None
+                    else Path(__file__).with_name("resources") / "practice",
                     recordings=args.recordings,
                     recording_events=args.recording_events,
                     recording_coverages=args.recording_coverage,
