@@ -1,0 +1,378 @@
+{
+  "frames": [
+    {
+      "frame_rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+      "player_tracks": [
+        {
+          "association": "new",
+          "bbox": [
+            450.07797050476074,
+            225.6601219177246,
+            474.43948554992676,
+            251.96856307983398
+          ],
+          "candidate_ids": [],
+          "confidence": 0.9725080728530884,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-2"
+        },
+        {
+          "association": "new",
+          "bbox": [
+            450.62622833251953,
+            145.61450290679932,
+            472.1595458984375,
+            169.01632595062256
+          ],
+          "candidate_ids": [],
+          "confidence": 0.6385124325752258,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-3"
+        }
+      ],
+      "raw_player_detections": [
+        {
+          "bbox": [
+            450.07797050476074,
+            225.6601219177246,
+            474.43948554992676,
+            251.96856307983398
+          ],
+          "class_id": "player",
+          "confidence": 0.9725080728530884
+        },
+        {
+          "bbox": [
+            450.62622833251953,
+            145.61450290679932,
+            472.1595458984375,
+            169.01632595062256
+          ],
+          "class_id": "player",
+          "confidence": 0.6385124325752258
+        }
+      ],
+      "selection": {
+        "action_execution": "none",
+        "actionable": false,
+        "actor_track_id": "track-2-2",
+        "belief_sha256": "fcc57ee8088b7187ac04379a7456473b81bf054d44f278201908c0a3f354510d",
+        "epoch": 2,
+        "now_ms": 367,
+        "owner_identity_verified": false,
+        "read_only": true,
+        "reason": "anchor_selected",
+        "schema_version": 1,
+        "selection_id": "9e77c7cc0f86d6ccc5d6d7f10f676ea4096f26f7475502f97250c88709a58806",
+        "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+        "source_sequence": 2231,
+        "status": "selected",
+        "timestamp_ms": 367
+      },
+      "source_sequence": 2231,
+      "source_timestamp_ms": 74367
+    },
+    {
+      "frame_rgb_sha256": "650bc74744039730bdbe0e06fafe53c28c79af214e3234a83e44e77e7452ae13",
+      "player_tracks": [
+        {
+          "association": "matched",
+          "bbox": [
+            449.76673889160156,
+            224.49392127990723,
+            476.36463928222656,
+            252.3387508392334
+          ],
+          "candidate_ids": [],
+          "confidence": 0.8713853359222412,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-2"
+        },
+        {
+          "association": "matched",
+          "bbox": [
+            450.105770111084,
+            142.67822551727295,
+            472.7836112976074,
+            168.81047534942627
+          ],
+          "candidate_ids": [],
+          "confidence": 0.8426217436790466,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-3"
+        }
+      ],
+      "raw_player_detections": [
+        {
+          "bbox": [
+            449.76673889160156,
+            224.49392127990723,
+            476.36463928222656,
+            252.3387508392334
+          ],
+          "class_id": "player",
+          "confidence": 0.8713853359222412
+        },
+        {
+          "bbox": [
+            450.105770111084,
+            142.67822551727295,
+            472.7836112976074,
+            168.81047534942627
+          ],
+          "class_id": "player",
+          "confidence": 0.8426217436790466
+        }
+      ],
+      "selection": {
+        "action_execution": "none",
+        "actionable": false,
+        "actor_track_id": "track-2-2",
+        "belief_sha256": "7e0aae02836d799d72aa1a3d539b2214df911557b3e384019f60a816c26b1f26",
+        "epoch": 2,
+        "now_ms": 400,
+        "owner_identity_verified": false,
+        "read_only": true,
+        "reason": "continued_selected_actor",
+        "schema_version": 1,
+        "selection_id": "9e77c7cc0f86d6ccc5d6d7f10f676ea4096f26f7475502f97250c88709a58806",
+        "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+        "source_sequence": 2232,
+        "status": "selected",
+        "timestamp_ms": 400
+      },
+      "source_sequence": 2232,
+      "source_timestamp_ms": 74400
+    },
+    {
+      "frame_rgb_sha256": "1d4a4f4daea46edcf6d24d7d2021b1e3820524be9cf86d443e7317799511eab3",
+      "player_tracks": [
+        {
+          "association": "matched",
+          "bbox": [
+            450.3484134674072,
+            223.48182487487793,
+            473.9543514251709,
+            251.04219245910645
+          ],
+          "candidate_ids": [],
+          "confidence": 0.6638759970664978,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-2"
+        },
+        {
+          "association": "matched",
+          "bbox": [
+            449.124963760376,
+            143.34038066864014,
+            474.92030906677246,
+            171.4763765335083
+          ],
+          "candidate_ids": [],
+          "confidence": 0.5808497071266174,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-3"
+        }
+      ],
+      "raw_player_detections": [
+        {
+          "bbox": [
+            450.3484134674072,
+            223.48182487487793,
+            473.9543514251709,
+            251.04219245910645
+          ],
+          "class_id": "player",
+          "confidence": 0.6638759970664978
+        },
+        {
+          "bbox": [
+            449.124963760376,
+            143.34038066864014,
+            474.92030906677246,
+            171.4763765335083
+          ],
+          "class_id": "player",
+          "confidence": 0.5808497071266174
+        }
+      ],
+      "selection": {
+        "action_execution": "none",
+        "actionable": false,
+        "actor_track_id": null,
+        "belief_sha256": "47903897724889cefe7833006505fa4097c30806007b189e5e1658a0defee4b2",
+        "epoch": 2,
+        "now_ms": 433,
+        "owner_identity_verified": false,
+        "read_only": true,
+        "reason": "selected_actor_low_confidence",
+        "schema_version": 1,
+        "selection_id": "9e77c7cc0f86d6ccc5d6d7f10f676ea4096f26f7475502f97250c88709a58806",
+        "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+        "source_sequence": 2233,
+        "status": "invalidated",
+        "timestamp_ms": 433
+      },
+      "source_sequence": 2233,
+      "source_timestamp_ms": 74433
+    },
+    {
+      "frame_rgb_sha256": "43494efd1718f07b27d2ca6e03a8d8ce655cfc691c25aeaa75b6dba575806453",
+      "player_tracks": [
+        {
+          "association": "matched",
+          "bbox": [
+            449.1702632904053,
+            224.23601913452148,
+            475.2360324859619,
+            250.88942337036133
+          ],
+          "candidate_ids": [],
+          "confidence": 0.5837299227714539,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-2"
+        },
+        {
+          "association": "unobserved",
+          "bbox": [
+            449.124963760376,
+            143.34038066864014,
+            474.92030906677246,
+            171.4763765335083
+          ],
+          "candidate_ids": [],
+          "confidence": 0.5808497071266174,
+          "identity_uncertain": false,
+          "observed_this_frame": false,
+          "track_id": "track-2-3"
+        }
+      ],
+      "raw_player_detections": [
+        {
+          "bbox": [
+            449.1702632904053,
+            224.23601913452148,
+            475.2360324859619,
+            250.88942337036133
+          ],
+          "class_id": "player",
+          "confidence": 0.5837299227714539
+        }
+      ],
+      "selection": {
+        "action_execution": "none",
+        "actionable": false,
+        "actor_track_id": null,
+        "belief_sha256": "a2a1c9ad427d37baa79b4c6332e309e0a0e86eaf6ce98273061d754c0abc951d",
+        "epoch": 2,
+        "now_ms": 467,
+        "owner_identity_verified": false,
+        "read_only": true,
+        "reason": "selected_actor_low_confidence",
+        "schema_version": 1,
+        "selection_id": "9e77c7cc0f86d6ccc5d6d7f10f676ea4096f26f7475502f97250c88709a58806",
+        "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+        "source_sequence": 2234,
+        "status": "invalidated",
+        "timestamp_ms": 467
+      },
+      "source_sequence": 2234,
+      "source_timestamp_ms": 74467
+    },
+    {
+      "frame_rgb_sha256": "f3bd91213bbbba63786160fcf4e38c872f902e745289c338b90e794a794097ef",
+      "player_tracks": [
+        {
+          "association": "unobserved",
+          "bbox": [
+            449.1702632904053,
+            224.23601913452148,
+            475.2360324859619,
+            250.88942337036133
+          ],
+          "candidate_ids": [],
+          "confidence": 0.5837299227714539,
+          "identity_uncertain": false,
+          "observed_this_frame": false,
+          "track_id": "track-2-2"
+        },
+        {
+          "association": "reacquired",
+          "bbox": [
+            449.49813652038574,
+            145.68185138702393,
+            474.5238666534424,
+            172.82116222381592
+          ],
+          "candidate_ids": [],
+          "confidence": 0.9863501787185669,
+          "identity_uncertain": false,
+          "observed_this_frame": true,
+          "track_id": "track-2-3"
+        }
+      ],
+      "raw_player_detections": [
+        {
+          "bbox": [
+            449.49813652038574,
+            145.68185138702393,
+            474.5238666534424,
+            172.82116222381592
+          ],
+          "class_id": "player",
+          "confidence": 0.9863501787185669
+        }
+      ],
+      "selection": {
+        "action_execution": "none",
+        "actionable": false,
+        "actor_track_id": null,
+        "belief_sha256": "c19527d68a9bc8058e23f5482bb5f1d5e3de743ed9c518064a9b02cae6e62dee",
+        "epoch": 2,
+        "now_ms": 500,
+        "owner_identity_verified": false,
+        "read_only": true,
+        "reason": "selected_actor_low_confidence",
+        "schema_version": 1,
+        "selection_id": "9e77c7cc0f86d6ccc5d6d7f10f676ea4096f26f7475502f97250c88709a58806",
+        "source_id": "recording-window:0a397348e492f126f12a351c3dd57de56f471ec5a14b8d8eb9f864d34222e14b",
+        "source_sequence": 2235,
+        "status": "invalidated",
+        "timestamp_ms": 500
+      },
+      "source_sequence": 2235,
+      "source_timestamp_ms": 74500
+    }
+  ],
+  "interpretation": [
+    "2231 initialization creates epoch 2 and selects track-2-2; 2232 keeps the same matched track.",
+    "2233 retains a current matched track-2-2 with no identity uncertainty/candidate IDs, but confidence 0.6638759970664978 is below the unchanged 0.7 selection gate.",
+    "2234 records confidence 0.5837299227714539 on that geometric track; 2235 records it as unobserved. The selection remains terminally invalidated.",
+    "These saved facts locate a short-lived continuation failure. They do not establish why confidence dropped or that lowering a threshold would preserve the correct identity."
+  ],
+  "kind": "saved_fresh_anchor_failure_context_excerpt",
+  "model_or_production_scorer_invoked": false,
+  "new_reference_labels_created": false,
+  "new_strategy_execution": false,
+  "result_audit_sha256": "e7762285f099c00e2d9aa35a233c1b1c65c13e1d48e475625f0091b2aa35ed4f",
+  "schema_version": 1,
+  "scope": "Direct excerpts of already audited saved data; no counterfactual thresholds or replay",
+  "selection_min_confidence_unchanged": 0.7,
+  "source_pixels_visually_reviewed_for_this_excerpt": false,
+  "source_sequences": [
+    2231,
+    2232,
+    2233,
+    2234,
+    2235
+  ],
+  "summary_sha256": "7ae1f6eeb1cade6c5ee29fc281641f9bf65e1fa96368ab1b60fbc840db00a10e",
+  "tracks_sha256": "3ff8e674e4468bb7cef69f06a1f0b866b7dc258abf9e39056f974faf83ccf720"
+}

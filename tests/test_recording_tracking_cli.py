@@ -318,8 +318,9 @@ def test_cli_actor_review_scores_selected_target_without_movement(
     assert output.read_bytes() == previous
 
 
+@pytest.mark.parametrize("fresh", [False, True])
 def test_cli_selects_a_source_bound_actor_and_reverifies_without_original_anchor_file(
-    recording: Path, tmp_path: Path
+    recording: Path, tmp_path: Path, fresh: bool
 ) -> None:
     # Bounds come from the independently rendered fixture, not a prediction row.
     player = Simulator(seed=9).snapshot().player
@@ -337,12 +338,21 @@ def test_cli_selects_a_source_bound_actor_and_reverifies_without_original_anchor
         "independent CLI fixture review",
         "--subject",
         "visible cyan actor",
+        *(("--initialization", "fresh_current_observation") if fresh else ()),
         "--output",
         str(selection),
     )
     assert created.returncode == 0, created.stderr
     specification = json.loads(created.stdout)
     assert specification["kind"] == "recording_actor_selection"
+    assert specification["schema_version"] == (2 if fresh else 1)
+    if fresh:
+        assert specification["initialization"] == {
+            "mode": "fresh_current_observation",
+            "algorithm_version": "manual-anchor-fresh-state-v1",
+        }
+    else:
+        assert "initialization" not in specification
     assert specification["anchor"]["source_sequence"] == 0
     replay = tmp_path / "selected-replay"
     tracked = run_cli(
@@ -368,6 +378,33 @@ def test_cli_selects_a_source_bound_actor_and_reverifies_without_original_anchor
     result = json.loads(verified.stdout)
     assert result["actor_selection_recomputed"] is True
     assert result["actor_selection_status_counts"] == {"selected": 5}
+
+
+def test_cli_actor_anchor_rejects_unknown_initialization(recording: Path, tmp_path: Path) -> None:
+    output = tmp_path / "unknown-mode.json"
+    result = run_cli(
+        tmp_path,
+        "select-actor",
+        str(recording),
+        "--source-frame",
+        "0",
+        "--bbox",
+        "20",
+        "146",
+        "34",
+        "168",
+        "--reviewer",
+        "fixture reviewer",
+        "--subject",
+        "visible cyan actor",
+        "--initialization",
+        "reacquired_allowed",
+        "--output",
+        str(output),
+    )
+    assert result.returncode != 0
+    assert "invalid choice" in result.stderr
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("source_frame", [-1, 5])

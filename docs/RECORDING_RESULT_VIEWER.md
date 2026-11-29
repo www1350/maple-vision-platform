@@ -18,6 +18,8 @@ Windows 默认目录为 `%LOCALAPPDATA%\MapleVision\preview\recording-results`�
 
 保存的 GIF 是抽样预览，可能跳帧。上方逐帧时间轴使用完整 `tracks.jsonl` 和对应源像素，不能用 GIF 的采样帧数替代整段帧数。
 
+v0.12.0 查看器同时支持原 schema 1 选人与显式 schema 2 [新观察段](FRESH_ACTOR_ANCHOR.md)。后者显示「从本帧开始新观察段；不承接此前人物轨迹」，并检查一次初始化事件、前后 epoch、完整当前观测、选择身份和报告事件摘要。它仍只核对保存证据，不重跑状态或模型；历史 0.11 安装包不能据此宣称支持新格式。
+
 ## 2. 明确的目录清单
 
 清单格式如下，所有路径相对 `recording-results`。可直接复制 [示例 JSON](examples/recording-results-index.json) 为结果包的 `index.json`，再按实际归档调整条目。该示例只登记目录，不包含录像或模型。不读取其他目录，也不自动搜索电脑上的录像或模型。
@@ -131,5 +133,7 @@ Windows 默认目录为 `%LOCALAPPDATA%\MapleVision\preview\recording-results`�
 `tests/test_recording_result_viewer.py` 的独立手工归档含两个人物、非零源偏移、保存的目标失效/未知/漏检和单独 actor 参考。它不调用模型、跟踪或评分函数，检查正常工作目录入口、严格 API、只读性、绑定拒绝与缺失清单的兼容性。
 
 `tests/test_recording_result_candidates.py` 单独验证旧候选评分、新 assigned wrapper、完整集合引用的可选边界、同一集合不同来源的投影拒绝，以及 candidate 与 actor 同时挂载。`tests/test_recording_result_movement.py` 验证旧运动报告中的 `fn`、`fp`、`abstained_positive` 和未知状态保留为问题索引。这些参考、预测和报告均为独立手工工程数据，不是模型准确率结果。
+
+`tests/test_recording_result_fresh_anchor.py` 独立手写新观察段归档，在禁止推理、状态更新和跟踪复验的条件下检查只读展示与 HTTP 入口，并挑战重算外层哈希后的旧轨迹、旧速度、重复/缺失事件、错误 epoch、当前观测和模式版本。它不调用生产状态生成器来构造预期轨迹，也不提供真实录像成绩。
 
 `scripts/verify_workbench_browser.py` 在真实 Chromium 中操作已有结果的原图/叠加切换、源帧定位、漏检跳转、播放、采样 GIF、390px 布局、放大和迟到图像。它使用明确标注的手工归档，只验证界面合同；是否实际通过由对应提交的浏览器运行报告决定。合成工程测试不替代私有真实录像候选的模型质量结果。

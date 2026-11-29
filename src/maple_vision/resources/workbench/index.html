@@ -76,6 +76,7 @@
               <div id="saved-results-workspace" class="hidden">
                 <label for="saved-results-select">录像分析结果</label><select id="saved-results-select"></select>
                 <p id="saved-results-source" class="field-help"></p>
+                <p id="saved-result-initialization" class="field-help hidden"></p>
                 <p id="saved-results-checks" class="field-help">源像素与文件绑定已校验；本次未运行模型、重推理或重新计算整份评分。下方评分来自保存的报告。</p>
                 <div id="saved-result-detail" class="hidden">
                   <div class="saved-results-grid">
@@ -124,7 +125,9 @@
                     <p id="recording-target-coordinates" class="field-help">尚未选定目标。</p>
                     <canvas id="recording-target-preview" class="recording-target-preview hidden" aria-label="选中人物的局部放大预览"></canvas>
                     <div class="field-row"><label for="recording-target-reviewer">复核人<input id="recording-target-reviewer" maxlength="128" value="local-reviewer" required></label><label for="recording-target-subject">目标说明<input id="recording-target-subject" maxlength="128" placeholder="例如：黑帽人物" required></label></div>
-                    <label class="recording-target-confirmation" for="recording-target-confirm"><input id="recording-target-confirm" type="checkbox" disabled>我已核对当前源帧、人物框和目标说明。</label>
+                    <label class="recording-target-confirmation" for="recording-target-fresh"><input id="recording-target-fresh" type="checkbox" aria-describedby="recording-target-fresh-help">从本帧开始新观察段</label>
+                    <p id="recording-target-fresh-help" class="field-help">勾选后不承接此前人物轨迹；从当前画面重新建立所有人物和地形的轨迹。</p>
+                    <label class="recording-target-confirmation" for="recording-target-confirm"><input id="recording-target-confirm" type="checkbox" disabled>我已核对当前源帧、人物框、目标说明和观察模式。</label>
                     <button id="recording-target-export" class="button primary" type="submit" disabled>导出目标选择</button>
                     <p id="recording-target-status" class="field-help" role="status">加载画面后可选定目标。</p>
                     <p class="field-help">导出文件可供录像跟踪使用。这里记录人工选择，不运行跟踪，也不证明角色身份或归属。</p>

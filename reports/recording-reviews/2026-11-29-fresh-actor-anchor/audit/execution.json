@@ -1,0 +1,20 @@
+{
+  "completed_at_utc": "2026-11-29T12:28:48.034918+00:00",
+  "completed_notification_received": true,
+  "elapsed_seconds": 0.934701482001401,
+  "exit_code": 0,
+  "frozen_inputs_checked_sha256": {
+    "audit_saved_fresh_anchor.py": "ce4c288c811ff6034fb5013143e0fbf93874034115fc41d6d23175225ae301b7",
+    "registered-protocol.json": "36fba77e14ee3483603494296eaf4da2058537f2fdd807717561dd433333d07a",
+    "root-completion-notification.json": "0f10630003059da0045395a994ee6cddaa28a19249f3816e7d8a6c2d3fa0482e",
+    "saved_actor_arithmetic.py": "bff91ca6fe36263045c81a536937a80e4715cd97f861045add304492410906ef"
+  },
+  "kind": "independent_saved_fresh_anchor_audit_execution",
+  "model_invoked": false,
+  "source_commit": "6d76214460d078c53a28a5f35ec7d5c331702bea",
+  "started_at_utc": "2026-11-29T12:28:47.099999+00:00",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "68ed72155fbe6b7951aeb5615e4db90d15df691c2e19e008d73b28498a9ed9e7",
+  "strategy_replayed": false,
+  "summary_expected_sha256": "7ae1f6eeb1cade6c5ee29fc281641f9bf65e1fa96368ab1b60fbc840db00a10e"
+}

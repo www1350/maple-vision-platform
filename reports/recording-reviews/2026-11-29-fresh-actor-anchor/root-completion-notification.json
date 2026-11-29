@@ -1,0 +1,16 @@
+{
+  "case_was_not_restarted_after_chat_interruption": true,
+  "execution_exit_code": 0,
+  "independent_audit_may_begin": true,
+  "kind": "root_completed_fresh_actor_anchor_notification",
+  "notified_at": "2026-11-29T12:28:05.645562+00:00",
+  "one_registered_execution_completed": true,
+  "output_inventory_sha256": "c9d3299acbcf6f9ab7f3ce9763dd6d608044836c9785b12fd86c83c7946f0216",
+  "protocol_sha256": "36fba77e14ee3483603494296eaf4da2058537f2fdd807717561dd433333d07a",
+  "run_completed_at": "2026-11-29T12:07:41.036415+00:00",
+  "run_status": "completed",
+  "schema_version": 1,
+  "source_commit": "6d76214460d078c53a28a5f35ec7d5c331702bea",
+  "source_tree": "2f11338e116304adab9a3bdf06f287676db12796",
+  "summary_sha256": "7ae1f6eeb1cade6c5ee29fc281641f9bf65e1fa96368ab1b60fbc840db00a10e"
+}

@@ -23,6 +23,9 @@ from .actor_selection import (
     ActorAnchor,
     ActorSelectionConfig,
     ActorSelector,
+    actor_initialization_spec,
+    actor_selection_id,
+    validate_fresh_actor_belief,
 )
 from .catalog import canonical_json, strict_json
 from .desktop_observation import DetectorOnlyPerception, FramePerception
@@ -113,11 +116,7 @@ def _identity(
             "config": movement_config.to_dict(),
         }
     if actor_selection is not None:
-        identity["actor_selection"] = {
-            "algorithm_version": ACTOR_SELECTION_ALGORITHM_VERSION,
-            "specification": actor_selection,
-            "retain_multiple_player_hypotheses": True,
-        }
+        identity["actor_selection"] = actor_selection_identity(actor_selection)
     window_id = _sha(_canonical_bytes(identity))
     perception: FramePerception = (
         implementation
@@ -175,13 +174,14 @@ def _assert_source_unchanged(root: Path, manifest: dict[str, Any]) -> None:
 
 
 def _actor_selection_spec(manifest: dict[str, Any], value: object) -> dict[str, Any]:
+    fields = {"schema_version", "kind", "source", "anchor", "config"}
     if (
         not isinstance(value, dict)
-        or set(value) != {"schema_version", "kind", "source", "anchor", "config"}
-        or type(value["schema_version"]) is not int
-        or value["schema_version"] != 1
-        or value["kind"] != "recording_actor_selection"
-        or _canonical_bytes(value["source"]) != _canonical_bytes(_source_identity(manifest))
+        or type(value.get("schema_version")) is not int
+        or value["schema_version"] not in {1, 2}
+        or set(value) != fields | ({"initialization"} if value["schema_version"] == 2 else set())
+        or value.get("kind") != "recording_actor_selection"
+        or _canonical_bytes(value.get("source")) != _canonical_bytes(_source_identity(manifest))
     ):
         raise ValueError("actor selection source or format differs from the recording")
     anchor = ActorAnchor.from_dict(value["anchor"])
@@ -194,13 +194,194 @@ def _actor_selection_spec(manifest: dict[str, Any], value: object) -> dict[str, 
         raise ValueError("actor selection anchor frame identity differs from source pixels")
     if anchor.bbox[2] > manifest["width"] or anchor.bbox[3] > manifest["height"]:
         raise ValueError("actor selection bbox exceeds source dimensions")
-    return {
-        "schema_version": 1,
+    result = {
+        "schema_version": value["schema_version"],
         "kind": "recording_actor_selection",
         "source": _source_identity(manifest),
         "anchor": anchor.to_dict(),
         "config": config.to_dict(),
     }
+    if value["schema_version"] == 2:
+        initialization = actor_initialization_spec(value["initialization"])
+        if initialization is None:
+            raise ValueError("actor schema 2 requires explicit initialization")
+        result["initialization"] = initialization
+    return result
+
+
+def actor_selection_identity(specification: dict[str, Any]) -> dict[str, object]:
+    """Canonical tracking identity; the initializer version lives in its spec."""
+    return {
+        "algorithm_version": ACTOR_SELECTION_ALGORITHM_VERSION,
+        "specification": specification,
+        "retain_multiple_player_hypotheses": True,
+    }
+
+
+def recording_actor_selection_id(specification: dict[str, Any], state_config: StateConfig) -> str:
+    return actor_selection_id(
+        ActorAnchor.from_dict(specification["anchor"]),
+        ActorSelectionConfig.from_dict(specification["config"]),
+        state_config,
+        initialization=specification.get("initialization"),
+    )
+
+
+_DISCARDED_ACTOR_HISTORY = ["tracks", "velocities", "fields", "accepted_watermarks", "movement"]
+_ACTOR_INITIALIZATION_EVENT_FIELDS = {
+    "schema_version",
+    "kind",
+    "initialization",
+    "selection_specification_sha256",
+    "selection_id",
+    "source_id",
+    "source_sequence",
+    "timestamp_ms",
+    "rgb_sha256",
+    "status",
+    "reason",
+    "before_belief",
+    "before_belief_sha256",
+    "after_belief_sha256",
+    "observation_sha256",
+    "before_epoch",
+    "after_epoch",
+    "discarded_history",
+    "movement_restarted",
+    "perception_calls_for_frame",
+    "new_perception_calls_for_initialization",
+    "selection_status",
+    "selection_reason",
+    "read_only",
+    "actionable",
+    "owner_identity_verified",
+}
+
+
+def validate_actor_initialization_rows(
+    manifest: dict[str, Any], report: dict[str, Any], rows: list[dict[str, Any]]
+) -> None:
+    """Validate saved reset evidence without inference or state recomputation."""
+
+    def same(actual: object, expected: object, field: str) -> None:
+        if _canonical_bytes(actual) != _canonical_bytes(expected):
+            raise ValueError("actor initialization evidence differs: " + field)
+
+    analysis = report.get("actor_selection_analysis")
+    if analysis is None:
+        if any("actor_initialization" in row for row in rows):
+            raise ValueError("actor initialization requires an explicit selection")
+        return
+    if not isinstance(analysis, dict):
+        raise ValueError("invalid actor initialization analysis")
+    specification = _actor_selection_spec(manifest, analysis.get("specification"))
+    same(analysis.get("algorithm_version"), ACTOR_SELECTION_ALGORITHM_VERSION, "selector version")
+    initialization = specification.get("initialization")
+    if initialization is None:
+        if (
+            "initialization_events" in analysis
+            or "initialization_events_sha256" in analysis
+            or any("actor_initialization" in row for row in rows)
+        ):
+            raise ValueError("legacy actor selection cannot declare a fresh-state event")
+        return
+    same(analysis.get("schema_version"), 2, "analysis version")
+    same(
+        analysis.get("identity_scope"),
+        "explicit_anchor_fresh_epoch_then_uninterrupted_geometric_track",
+        "identity scope",
+    )
+    config = StateConfig.from_dict(report.get("state_config"))
+    selection_id = recording_actor_selection_id(specification, config)
+    anchor = specification["anchor"]
+    events = []
+    prior_selection: dict[str, Any] | None = None
+    try:
+        for row in rows:
+            belief, selected = row["belief"], row["actor_selection"]
+            observation = belief["observation"]
+            for key, expected in (
+                ("selection_id", selection_id),
+                ("source_id", observation["source_id"]),
+                ("source_sequence", observation["sequence"]),
+                ("timestamp_ms", observation["timestamp_ms"]),
+                ("now_ms", belief["now_ms"]),
+                ("epoch", belief["epoch"]),
+                ("belief_sha256", _sha(_canonical_bytes(belief))),
+                ("read_only", True),
+                ("actionable", False),
+                ("owner_identity_verified", False),
+                ("action_execution", "none"),
+            ):
+                same(selected.get(key), expected, "selection " + key)
+            at_anchor = row["source_sequence"] == anchor["source_sequence"]
+            same("actor_initialization" in row, at_anchor, "exact anchor event presence")
+            if not at_anchor:
+                prior_selection = selected
+                continue
+            event = row["actor_initialization"]
+            if not isinstance(event, dict) or set(event) != _ACTOR_INITIALIZATION_EVENT_FIELDS:
+                raise ValueError("invalid actor initialization event schema")
+            before = event["before_belief"]
+            for key, expected in (
+                ("schema_version", 1),
+                ("kind", "recording_actor_anchor_initialization"),
+                ("initialization", initialization),
+                ("selection_specification_sha256", _sha(_canonical_bytes(specification))),
+                ("selection_id", selection_id),
+                ("source_id", observation["source_id"]),
+                ("source_sequence", anchor["source_sequence"]),
+                ("timestamp_ms", anchor["timestamp_ms"]),
+                ("rgb_sha256", anchor["rgb_sha256"]),
+                ("before_belief_sha256", _sha(_canonical_bytes(before))),
+                ("after_belief_sha256", _sha(_canonical_bytes(belief))),
+                ("observation_sha256", _sha(_canonical_bytes(observation))),
+                ("before_epoch", before["epoch"]),
+                ("after_epoch", belief["epoch"]),
+                ("perception_calls_for_frame", 1),
+                ("new_perception_calls_for_initialization", 0),
+                ("selection_status", selected["status"]),
+                ("selection_reason", selected["reason"]),
+                ("read_only", True),
+                ("actionable", False),
+                ("owner_identity_verified", False),
+            ):
+                same(event.get(key), expected, "event " + key)
+            same(before["observation"], observation, "unfiltered current observation")
+            same(
+                observation["source_id"],
+                f"recording-window:{report['tracking_window_id']}",
+                "source",
+            )
+            same(observation["sequence"], anchor["source_sequence"], "current sequence")
+            same(observation["timestamp_ms"], anchor["timestamp_ms"], "current timestamp")
+            same(row["frame_rgb_sha256"], anchor["rgb_sha256"], "current pixels")
+            if event["status"] == "rebuilt":
+                same(event["reason"], "fresh_state_initialized", "rebuild reason")
+                same(event["discarded_history"], _DISCARDED_ACTOR_HISTORY, "discarded history")
+                same(event["movement_restarted"], "movement_analysis" in report, "movement reset")
+                if prior_selection is not None and prior_selection["status"] == "invalidated":
+                    raise ValueError("fresh actor state cannot revive an invalidated selection")
+                validate_fresh_actor_belief(before, belief, config)
+            elif event["status"] == "rejected":
+                same(before, belief, "rejected request retained original belief")
+                same(event["discarded_history"], [], "no history discarded on rejection")
+                same(event["movement_restarted"], False, "no movement reset on rejection")
+                same(selected["status"], "invalidated", "rejected selection")
+                same(event["reason"], selected["reason"], "rejection reason")
+            else:
+                raise ValueError("unsupported actor initialization status")
+            events.append(event)
+            prior_selection = selected
+        same(len(events), 1, "single initialization event")
+        same(analysis.get("initialization_events"), events, "reported initialization events")
+        same(
+            analysis.get("initialization_events_sha256"),
+            _sha(_canonical_bytes(events)),
+            "events SHA",
+        )
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("invalid saved actor initialization evidence") from exc
 
 
 def build_recording_actor_selection(
@@ -211,6 +392,7 @@ def build_recording_actor_selection(
     reviewer: str,
     subject: str,
     config: ActorSelectionConfig | None = None,
+    initialization: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Build a source-bound target selection without writing to the recording."""
     recording = Path(recording)
@@ -225,14 +407,16 @@ def build_recording_actor_selection(
     anchor = ActorAnchor(
         source_sequence, item["timestamp_ms"], item["rgb_sha256"], bbox, reviewer, subject
     )
+    normalized = actor_initialization_spec(initialization)
     specification = _actor_selection_spec(
         manifest,
         {
-            "schema_version": 1,
+            "schema_version": 1 if normalized is None else 2,
             "kind": "recording_actor_selection",
             "source": _source_identity(manifest),
             "anchor": anchor.to_dict(),
             "config": (config or ActorSelectionConfig()).to_dict(),
+            **({"initialization": normalized} if normalized is not None else {}),
         },
     )
     _assert_source_unchanged(recording, manifest)
@@ -248,6 +432,7 @@ def create_recording_actor_selection(
     reviewer: str,
     subject: str,
     config: ActorSelectionConfig | None = None,
+    initialization: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Bind an explicitly reviewed target box to one actual source frame."""
     recording, output = Path(recording), Path(output)
@@ -262,6 +447,7 @@ def create_recording_actor_selection(
         reviewer=reviewer,
         subject=subject,
         config=config,
+        initialization=initialization,
     )
     publish_new(output, _canonical_bytes(specification) + b"\n", 64 * 1024, "actor selection")
     return specification
@@ -289,6 +475,7 @@ def _tracked_frames(
             ActorAnchor.from_dict(actor_selection["anchor"]),
             ActorSelectionConfig.from_dict(actor_selection["config"]),
             state_config=config,
+            initialization=actor_selection.get("initialization"),
         )
         if actor_selection is not None
         else None
@@ -302,6 +489,32 @@ def _tracked_frames(
             source_id=f"recording-window:{window_id}",
         )
         belief = estimator.update(observation, now_ms=frame.timestamp_ms)
+        before_initialization: BeliefState | None = None
+        initialization_issue = ""
+        if (
+            actor_selection is not None
+            and actor_selection.get("initialization") is not None
+            and observation.sequence == actor_selection["anchor"]["source_sequence"]
+        ):
+            assert selector is not None
+            before_initialization = belief
+            initialization_issue = selector.prepare_fresh_anchor(
+                belief, rgb_sha256=item["rgb_sha256"]
+            )
+            if not initialization_issue:
+                estimator = TemporalStateEstimator(
+                    config,
+                    retain_detection_hypotheses=detector_only,
+                    retain_multiple_player_hypotheses=True,
+                    epoch_base=belief.epoch,
+                )
+                # Reuse this immutable observation; never call perception twice.
+                belief = estimator.update(observation, now_ms=frame.timestamp_ms)
+                movement = (
+                    MovementHypothesisEstimator(movement_config)
+                    if movement_config is not None
+                    else None
+                )
         row: dict[str, object] = {
             "schema_version": 1,
             "session_id": manifest["session_id"],
@@ -324,6 +537,39 @@ def _tracked_frames(
         selected = selector.update(belief, rgb_sha256=item["rgb_sha256"]) if selector else None
         if selected is not None:
             row["actor_selection"] = selected.to_dict()
+        if before_initialization is not None:
+            assert actor_selection is not None and selected is not None
+            before = before_initialization.to_dict()
+            after = belief.to_dict()
+            rebuilt = not initialization_issue
+            row["actor_initialization"] = {
+                "schema_version": 1,
+                "kind": "recording_actor_anchor_initialization",
+                "initialization": actor_selection["initialization"],
+                "selection_specification_sha256": _sha(_canonical_bytes(actor_selection)),
+                "selection_id": selected.selection_id,
+                "source_id": observation.source_id,
+                "source_sequence": observation.sequence,
+                "timestamp_ms": observation.timestamp_ms,
+                "rgb_sha256": item["rgb_sha256"],
+                "status": "rebuilt" if rebuilt else "rejected",
+                "reason": "fresh_state_initialized" if rebuilt else initialization_issue,
+                "before_belief": before,
+                "before_belief_sha256": _sha(_canonical_bytes(before)),
+                "after_belief_sha256": _sha(_canonical_bytes(after)),
+                "observation_sha256": _sha(_canonical_bytes(after["observation"])),
+                "before_epoch": before_initialization.epoch,
+                "after_epoch": belief.epoch,
+                "discarded_history": list(_DISCARDED_ACTOR_HISTORY) if rebuilt else [],
+                "movement_restarted": rebuilt and movement is not None,
+                "perception_calls_for_frame": 1,
+                "new_perception_calls_for_initialization": 0,
+                "selection_status": selected.status,
+                "selection_reason": selected.reason,
+                "read_only": True,
+                "actionable": False,
+                "owner_identity_verified": False,
+            }
         if movement is not None:
             row["movement"] = movement.update(belief, actor_selection=selected).to_dict()
         yield row, frame, belief
@@ -489,6 +735,7 @@ class _Summary:
     movement_states: Counter[str] = field(default_factory=Counter)
     selection_statuses: Counter[str] = field(default_factory=Counter)
     selection_reasons: Counter[str] = field(default_factory=Counter)
+    initialization_events: list[dict[str, Any]] = field(default_factory=list)
     preview_images: list[Image.Image] = field(default_factory=list)
     preview_mapping: list[dict[str, object]] = field(default_factory=list)
 
@@ -514,6 +761,9 @@ class _Summary:
         if isinstance(selection, dict):
             self.selection_statuses[str(selection["status"])] += 1
             self.selection_reasons[str(selection["reason"])] += 1
+        initialization = row.get("actor_initialization")
+        if isinstance(initialization, dict):
+            self.initialization_events.append(strict_json(canonical_json(initialization)))
         if sample:
             image = _overlay(frame, belief, row, detector_only=detector_only)
             self.preview_images.append(image)
@@ -659,7 +909,7 @@ def _report(
         }
     if actor_selection is not None:
         result["retain_multiple_player_hypotheses"] = True
-        result["actor_selection_analysis"] = {
+        analysis: dict[str, object] = {
             "schema_version": 1,
             "algorithm_version": ACTOR_SELECTION_ALGORITHM_VERSION,
             "specification": actor_selection,
@@ -670,6 +920,14 @@ def _report(
             "owner_identity_verified": False,
             "actionable": False,
         }
+        if actor_selection.get("initialization") is not None:
+            analysis.update(
+                schema_version=2,
+                identity_scope="explicit_anchor_fresh_epoch_then_uninterrupted_geometric_track",
+                initialization_events=summary.initialization_events,
+                initialization_events_sha256=_sha(_canonical_bytes(summary.initialization_events)),
+            )
+        result["actor_selection_analysis"] = analysis
     return result
 
 

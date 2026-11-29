@@ -187,6 +187,7 @@ function stopSavedResultPlay() {
 function clearSavedResult() {
   stopSavedResultPlay(); savedResultRevision++; savedResultFrameRevision++;
   savedResultDetail = null; savedResultFrame = null; savedResultImage = null;
+  text("saved-result-initialization", ""); show("saved-result-initialization", false);
   show("saved-result-detail", false); show("saved-result-canvas", false);
   el("saved-result-canvas").getContext("2d").clearRect(0, 0, el("saved-result-canvas").width, el("saved-result-canvas").height);
   delete el("saved-result-canvas").dataset.sourceSequence; delete el("saved-result-canvas").dataset.frameRgbSha256;
@@ -228,6 +229,13 @@ async function chooseSavedResult() {
   el("saved-result-overlay").value = result.tracking_report.frames_with_tracks ? "tracks" : "detections";
   const source = result.source;
   text("saved-results-source", source.source_name + " · 源帧 " + source.source_start_frame + "–" + source.source_end_frame + " · " + source.width + " × " + source.height);
+  const actorSpecification = result.tracking_report.actor_selection_analysis?.specification;
+  const initialization = actorSpecification?.initialization;
+  const freshSegment = initialization?.mode === "fresh_current_observation" &&
+    initialization.algorithm_version === "manual-anchor-fresh-state-v1";
+  text("saved-result-initialization", freshSegment ? "观察起点为源帧 " + actorSpecification.anchor.source_sequence +
+    "：从本帧开始新观察段；不承接此前人物轨迹。" : "");
+  show("saved-result-initialization", freshSegment);
   const range = el("saved-result-range"); range.max = result.frames.length - 1; range.value = 0;
   el("saved-result-source-frame").min = source.source_start_frame;
   el("saved-result-source-frame").max = source.source_end_frame;
@@ -770,25 +778,34 @@ function loadRecordingImage(url,frame,version) {
 function recordingTargetEdited() {
   recordingTargetRevision++; recordingTargetRequest=null;
   el("recording-target-confirm").checked=false;
-  if (recordingTargetDraft) text("recording-target-status","目标说明已变更，请重新核对并确认。");
+  if (recordingTargetDraft) text("recording-target-status","目标设置已变更，请重新核对并确认。");
   updateRecordingTargetControls();
 }
 async function exportRecordingTarget() {
   updateRecordingTargetControls();
   if (el("recording-target-export").disabled) return;
   const draft=recordingTargetDraft, frame=recordingDisplayedFrame, revision=recordingTargetRevision;
+  const fresh=el("recording-target-fresh").checked;
   const body={source_sequence:frame.source_sequence,rgb_sha256:frame.rgb_sha256,bbox:[...draft.bbox],
     reviewer:el("recording-target-reviewer").value.trim(),subject:el("recording-target-subject").value.trim(),user_confirmed:true};
+  if (fresh) body.initialization={mode:"fresh_current_observation",algorithm_version:"manual-anchor-fresh-state-v1"};
   const request={revision,draft,frame}; recordingTargetRequest=request;
   const current=()=>recordingTargetRequest===request && revision===recordingTargetRevision &&
     draft===recordingTargetDraft && frame===recordingDisplayedFrame && frame.viewer===selectedRecording &&
     el("recording-target-confirm").checked && el("recording-target-reviewer").value.trim()===body.reviewer &&
-    el("recording-target-subject").value.trim()===body.subject;
+    el("recording-target-subject").value.trim()===body.subject && el("recording-target-fresh").checked===fresh;
   text("recording-target-status","正在核对源像素并生成目标选择…"); updateRecordingTargetControls();
   try {
     const document=await api("recordings/"+frame.session_id+"/actor-selection",body);
     if (!current()) return;
-    if (document.source?.session_id!==frame.session_id || document.anchor?.source_sequence!==body.source_sequence ||
+    const initialization=document.initialization;
+    const modeMatches=fresh
+      ? document.schema_version===2 && initialization && !Array.isArray(initialization) &&
+        Object.keys(initialization).length===2 && initialization.mode===body.initialization.mode &&
+        initialization.algorithm_version===body.initialization.algorithm_version
+      : document.schema_version===1 && !Object.prototype.hasOwnProperty.call(document,"initialization");
+    if (!modeMatches || document.kind!=="recording_actor_selection" ||
+        document.source?.session_id!==frame.session_id || document.anchor?.source_sequence!==body.source_sequence ||
         document.anchor.rgb_sha256!==body.rgb_sha256 || JSON.stringify(document.anchor.bbox)!==JSON.stringify(body.bbox) ||
         document.anchor.reviewer!==body.reviewer || document.anchor.subject!==body.subject) {
       throw new Error("返回的目标选择与当前画面不符，请重新核对。");
@@ -1022,10 +1039,11 @@ bind("recording-target-zoom","click",()=>{
 });
 bind("recording-target-reviewer","input",recordingTargetEdited);
 bind("recording-target-subject","input",recordingTargetEdited);
+bind("recording-target-fresh","change",recordingTargetEdited);
 bind("recording-target-confirm","change",()=>{
   recordingTargetRevision++; recordingTargetRequest=null;
   if (recordingTargetDraft) text("recording-target-status",el("recording-target-confirm").checked
-    ? "已确认当前人物框和说明，可导出目标选择。":"请核对人物框和目标说明后确认。");
+    ? "已确认当前人物框、说明和观察模式，可导出目标选择。":"请核对人物框、目标说明和观察模式后确认。");
   updateRecordingTargetControls();
 });
 bind("recording-target-form","submit",exportRecordingTarget);

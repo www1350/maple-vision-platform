@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from PIL import Image, ImageDraw
-from playwright.sync_api import Download, Page, Route, expect, sync_playwright
+from playwright.sync_api import APIResponse, Download, Page, Route, expect, sync_playwright
 
 from maple_vision.catalog import canonical_json
 from maple_vision.input_bindings import load_input_profile
@@ -158,6 +158,85 @@ def download_actor_box(page: Page) -> dict[str, object]:
         return json.loads(path.read_text(encoding="utf-8"))
 
 
+def verify_actor_initialization_ui(page: Page, legacy: dict[str, object]) -> None:
+    """Bind opt-in mode to the current confirmation and the downloaded response."""
+    mode = page.locator("#recording-target-fresh")
+    initialization = {
+        "mode": "fresh_current_observation",
+        "algorithm_version": "manual-anchor-fresh-state-v1",
+    }
+    expect(mode).not_to_be_checked()
+    assert legacy["schema_version"] == 1 and "initialization" not in legacy
+    mode.check()
+    expect(page.locator("#recording-target-confirm")).not_to_be_checked()
+    expect(page.locator("#recording-target-export")).to_be_disabled()
+    confirm_actor_box(page)
+    fresh = download_actor_box(page)
+    assert fresh == {**legacy, "schema_version": 2, "initialization": initialization}
+
+    # Changing the mode twice must still invalidate an in-flight response even if
+    # the checkbox is back to the value originally submitted.
+    pending: list[tuple[Route, APIResponse]] = []
+    pattern = "**/api/recordings/*/actor-selection"
+
+    def hold(route: Route) -> None:
+        pending.append((route, route.fetch()))
+
+    rejected_downloads: list[Download] = []
+
+    def record_download(download: Download) -> None:
+        rejected_downloads.append(download)
+
+    page.on("download", record_download)
+    page.route(pattern, hold)
+    confirm_actor_box(page)
+    page.click("#recording-target-export")
+    deadline = time.monotonic() + 5
+    while not pending and time.monotonic() < deadline:
+        page.wait_for_timeout(20)
+    assert pending, "mode-bound selection request was not intercepted"
+    mode.uncheck()
+    mode.check()
+    expect(page.locator("#recording-target-confirm")).not_to_be_checked()
+    route, response = pending.pop()
+    assert response.status == 200
+    route.fulfill(response=response)
+    page.wait_for_timeout(150)
+    assert not rejected_downloads, "changing the mode did not invalidate the old response"
+    expect(page.locator("#recording-target-export")).to_be_disabled()
+    page.unroute(pattern)
+
+    # Source/frame/bbox may all be correct while the server returns a different
+    # initialization contract. Refuse both silent downgrade and silent upgrade.
+    for requested_fresh in (True, False):
+        mode.set_checked(requested_fresh)
+        confirm_actor_box(page)
+
+        def wrong_mode(route: Route) -> None:
+            response = route.fetch()
+            assert response.status == 200
+            document = response.json()
+            if requested_fresh:
+                assert document["initialization"] == initialization
+                document["schema_version"] = 1
+                del document["initialization"]
+            else:
+                assert document["schema_version"] == 1
+                document["schema_version"] = 2
+                document["initialization"] = initialization
+            route.fulfill(response=response, json=document)
+
+        page.route(pattern, wrong_mode)
+        page.click("#recording-target-export")
+        expect(page.locator("#recording-target-status")).to_contain_text("导出失败")
+        expect(page.locator("#recording-target-confirm")).not_to_be_checked()
+        expect(page.locator("#recording-target-export")).to_be_disabled()
+        assert not rejected_downloads, "a different initialization mode was downloaded"
+        page.unroute(pattern)
+    page.remove_listener("download", record_download)
+    expect(mode).not_to_be_checked()
+
+
 def verify_actor_selection_ui(page: Page, url: str, screenshots: Path | None) -> None:
     """Exercise real pointer events, downloads, source clocks and stale responses."""
     expected_box = [32, 24, 44, 52]
@@ -176,6 +255,7 @@ def verify_actor_selection_ui(page: Page, url: str, screenshots: Path | None) ->
     assert selection["anchor"]["timestamp_ms"] == 140  # Local clock, not coverage's 260 ms.
     assert selection["anchor"]["bbox"] == expected_box
     assert selection["anchor"]["rgb_sha256"] == detail["frames"][1]["rgb_sha256"]
+    verify_actor_initialization_ui(page, selection)
 
     # Delay a previously requested image, then select a different frame before it arrives.
     pending_images: list[Route] = []
@@ -276,6 +356,7 @@ def verify_saved_recording_results(page: Page, url: str, screenshots: Path | Non
     expect(page.locator("#saved-result-score-metrics")).to_contain_text("33.33%")
     expect(page.locator("#saved-result-score-metrics")).to_contain_text("无可评分分母")
     expect(page.locator("#saved-results-checks")).to_contain_text("未运行模型")
+    expect(page.locator("#saved-result-initialization")).to_be_hidden()
     # Compare the real rendered canvas after toggling saved overlays and references.
     overlaid = canvas.evaluate("canvas => canvas.toDataURL()")
     page.select_option("#saved-result-overlay", "none")
@@ -363,6 +444,31 @@ def verify_saved_recording_results(page: Page, url: str, screenshots: Path | Non
     expect(canvas).to_have_attribute("data-source-sequence", "5")
     expect(page.locator("#saved-result-zoom")).to_have_attribute("aria-pressed", "false")
     page.set_viewport_size({"width": 1280, "height": 850})
+    fresh = next(
+        result for result in catalog["results"] if result["title"] == "新观察段 · 独立绘制示例"
+    )
+    fresh_detail = page.request.get(url + "/api/recording-results/" + fresh["id"]).json()
+    assert fresh_detail["checks"]["inference_performed"] is False
+    assert fresh_detail["checks"]["metrics_recomputed"] is False
+    page.select_option("#saved-results-select", fresh["id"])
+    expect(page.locator("#saved-result-initialization")).to_be_visible()
+    expect(page.locator("#saved-result-initialization")).to_contain_text("观察起点为源帧 5")
+    expect(page.locator("#saved-result-initialization")).to_contain_text(
+        "从本帧开始新观察段；不承接此前人物轨迹"
+    )
+    expect(page.locator("#saved-result-source-json")).to_contain_text(
+        fresh_detail["tracking_report"]["tracking_window_id"]
+    )
+    expect(canvas).to_be_visible()
+    expect(canvas).to_have_attribute("data-source-sequence", "5")
+    if screenshots is not None:
+        page.screenshot(path=str(screenshots / "saved-fresh-segment-result.png"), full_page=True)
+    page.select_option("#saved-results-select", identity)
+    expect(page.locator("#saved-result-source-json")).to_contain_text(
+        detail["tracking_report"]["tracking_window_id"]
+    )
+    expect(page.locator("#saved-result-initialization")).to_be_hidden()
+    expect(canvas).to_be_visible()
 
 
 def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[str, object]:
@@ -651,9 +757,13 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             "source_bound_actor_selection_download": True,
             "actor_selection_stale_image_and_response_rejected": True,
             "actor_selection_mobile_and_zoom_coordinates": True,
+            "actor_initialization_opt_in_and_default_v1": True,
+            "actor_initialization_stale_mode_response_rejected": True,
+            "actor_initialization_response_upgrade_and_downgrade_rejected": True,
             "saved_recording_result_source_overlay_and_benchmark": True,
             "saved_recording_result_misses_unknowns_and_stale_image": True,
             "saved_recording_result_display_performs_inference": False,
+            "saved_fresh_segment_mode_visible_without_inference": True,
             "separated_trial_evidence_lanes": 4,
             "mobile_width": 390,
             "horizontal_overflow": overflow,
@@ -680,6 +790,26 @@ def main() -> None:
         )
         archive = fixture_module["_archive"](root / "authored-result-fixture", benchmark=True)
         shutil.copytree(archive["root"], root / "recording-results")
+        tests = Path(__file__).resolve().parents[1] / "tests"
+        sys.path.insert(0, str(tests))
+        try:
+            fresh_module = runpy.run_path(str(tests / "test_recording_result_fresh_anchor.py"))
+        finally:
+            sys.path.pop(0)
+        fresh_archive = fresh_module["_fresh_archive"](root / "authored-fresh-result-fixture")
+        shutil.copytree(fresh_archive["root"], root / "recording-results" / "fresh")
+        catalog = archive["catalog"]
+        catalog["entries"].append(
+            {
+                "title": "新观察段 · 独立绘制示例",
+                "recording": "fresh/source",
+                "replay": "fresh/replay",
+                "benchmarks": [],
+            }
+        )
+        (root / "recording-results" / "index.json").write_text(
+            canonical_json(catalog) + "\n", encoding="utf-8"
+        )
         recordings = root / "recordings"
         recordings.mkdir()
         first = recording_window(recordings, "window-zero", 0, [100, 140], True)
