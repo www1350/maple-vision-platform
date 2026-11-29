@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "saved_prediction_box_extent_diagnostic",
+  "created_at": "2026-11-29T06:51:13.533234+00:00",
+  "protocol_sha256": "fcf5ffa9388442972861a40ca459ecceb62db744a04d012f5fac494762469056",
+  "records": [
+    {
+      "reference_id": "forest_ii_002160",
+      "source_sequence": 2160,
+      "class_id": "player",
+      "prediction": {
+        "bbox": [
+          372.6629638671875,
+          198.47370147705078,
+          405.7509994506836,
+          246.73389434814453
+        ],
+        "class_id": "player",
+        "confidence": 0.27248579263687134
+      },
+      "closest_same_class_reference": {
+        "bbox": [
+          381,
+          211,
+          402,
+          240
+        ],
+        "class_id": "player",
+        "object_id": "p_green"
+      },
+      "iou": 0.38137942117666335,
+      "registered_iou_threshold": 0.5,
+      "counts_as_match": false,
+      "width_ratio": 1.5756207420712425,
+      "height_ratio": 1.6641445817618534,
+      "center_distance_source_pixels": 3.6940383922655258,
+      "saved_report_sha256": "8e17f5d52f68487eaa5623b45c8172bd327ff7e029f46d955ebd52e4b83cca51"
+    },
+    {
+      "reference_id": "forest_ii_002190",
+      "source_sequence": 2190,
+      "class_id": "player",
+      "prediction": {
+        "bbox": [
+          441.8242073059082,
+          135.1955246925354,
+          478.16089630126953,
+          177.8903365135193
+        ],
+        "class_id": "player",
+        "confidence": 0.5423643589019775
+      },
+      "closest_same_class_reference": {
+        "bbox": [
+          452,
+          140,
+          475,
+          166
+        ],
+        "class_id": "player",
+        "object_id": "p_upper"
+      },
+      "iou": 0.3854612526946157,
+      "registered_iou_threshold": 0.5,
+      "counts_as_match": false,
+      "width_ratio": 1.5798560432765796,
+      "height_ratio": 1.6421081469609187,
+      "center_distance_source_pixels": 4.98543379340007,
+      "saved_report_sha256": "1a846d60e99d5f48164c18eed0f4fc91a9a958ac6cfdd33ca050e541f1996333"
+    }
+  ],
+  "new_inference_performed": false,
+  "registered_metrics_modified": false,
+  "matching_threshold_changed": false,
+  "scope": "Descriptive nearest-box geometry of already saved selected-validation predictions only; not a substitute score, identity claim or causal proof."
+}

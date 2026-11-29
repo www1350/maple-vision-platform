@@ -1,5 +1,9 @@
 # Spread recording references — new development candidate
 
+The registered attempt has now completed and **failed development screening**.
+The frozen protocol and references remain unchanged. See the
+[actual result and independent audit](../../recording-reviews/2026-11-29-spread-candidate/README.md).
+
 This is a separately registered experiment after the closed source-groups-v1
 candidate failed development validation. It changes the available appearance,
 temporal distribution, position, ROI scale and sample weighting together. It is

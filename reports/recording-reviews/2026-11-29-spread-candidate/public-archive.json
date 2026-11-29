@@ -1,0 +1,351 @@
+{
+  "schema_version": 1,
+  "kind": "recording_spread_public_archive",
+  "frozen_implementation_commit": "61f629e9ed49ef734cdf3e13878353dbdd23d3ae",
+  "protocol_sha256": "fcf5ffa9388442972861a40ca459ecceb62db744a04d012f5fac494762469056",
+  "summary_sha256": "e0b7b375de534a8e12c7fbb162fcae396d1ec76db23c4140fbc1317099bdf427",
+  "files": [
+    {
+      "path": "summary.json",
+      "source_category": "completed_run",
+      "bytes": 347022,
+      "sha256": "e0b7b375de534a8e12c7fbb162fcae396d1ec76db23c4140fbc1317099bdf427"
+    },
+    {
+      "path": "attempt-start.json",
+      "source_category": "completed_run",
+      "bytes": 22370,
+      "sha256": "f97a55a2ba21f8f4be95d00cdd53d970d478c72d316ea7b3891f06de380896aa"
+    },
+    {
+      "path": "training-receipt.json",
+      "source_category": "completed_run",
+      "bytes": 155570,
+      "sha256": "7bb03c85c2429c7a23a3f86af6199e26e620d00a7b84f504c6743f6b78320f81"
+    },
+    {
+      "path": "training/training.json",
+      "source_category": "completed_run",
+      "bytes": 176049,
+      "sha256": "6bb09e890a26478d38fddaf9612f12a23adeb7dc3bae669add9429673ac9d7ac"
+    },
+    {
+      "path": "training/run/results.csv",
+      "source_category": "completed_run",
+      "bytes": 23687,
+      "sha256": "45d5f5e7286d1de9b84abf771c9aa5984de864e7caf62d656e8fdd82ac15387c"
+    },
+    {
+      "path": "model/manifest.json",
+      "source_category": "completed_run",
+      "bytes": 240,
+      "sha256": "546376a656dfe512361b168d8b008ef67c1fe21e87fc355b10cc94e17686eca7"
+    },
+    {
+      "path": "model/export.json",
+      "source_category": "completed_run",
+      "bytes": 612,
+      "sha256": "e98b0a9edda13d5b6f655d0feccea28a38fb7f2e00fc249a84b4e39b42ab3c84"
+    },
+    {
+      "path": "evaluation/forest_i_000120/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 12118,
+      "sha256": "17793cf28eb20f13801fffa01c204f92873dc4ddc203d404de46b73d025409c1"
+    },
+    {
+      "path": "evaluation/forest_i_000120/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 6451,
+      "sha256": "e41b42ee6f1fcc1b85dbc98a4c0d9cd4d1231da552650c45a980d144e4aa396b"
+    },
+    {
+      "path": "evaluation/forest_i_000300/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 13238,
+      "sha256": "e345812ddf60edba54bfa1661aca34f353eaebf8055430647bfd34f2f0784ed4"
+    },
+    {
+      "path": "evaluation/forest_i_000300/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 6436,
+      "sha256": "27993265a9690467980845c0854d0c220ecd0309ad7468d2b9e013c59d91be4a"
+    },
+    {
+      "path": "evaluation/forest_i_000360/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 13842,
+      "sha256": "8232a2d190d694482fa33cdc1d762aea238c86a25972245913ce9331dbf55304"
+    },
+    {
+      "path": "evaluation/forest_i_000360/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 6454,
+      "sha256": "88899b48173d4dea3045e0521be9c0cc4e7c1646d90de66eac7f42c610c220fa"
+    },
+    {
+      "path": "evaluation/forest_i_000780/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 13050,
+      "sha256": "8c65d5e3d32beb5039316d6bfb482c85c4f8164ffe33c2eb4b85f20fa10d7d6b"
+    },
+    {
+      "path": "evaluation/forest_i_000780/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 6459,
+      "sha256": "aae0f6af19c05f2cf312ed541328f7a76d123a03c436b70b2e3785630a101178"
+    },
+    {
+      "path": "evaluation/forest_i_000900/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 14309,
+      "sha256": "c956746b640b883206799ec4903a260ee000ae5cba04ae573add02f46cb15b84"
+    },
+    {
+      "path": "evaluation/forest_i_000900/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 6447,
+      "sha256": "1e073f52aaaad17b774eac5dfd06041a1cafb96c73e99c67b60503f28c6e63d6"
+    },
+    {
+      "path": "evaluation/forest_i_001380/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 17593,
+      "sha256": "bb61ed21c7621dc548221f03817fcde000271d1bc42a7f9a37252fd61d7e73ee"
+    },
+    {
+      "path": "evaluation/forest_i_001380/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 7632,
+      "sha256": "e5b03286b3d28f1b8a51e835797a9ae2f049cb3c7a8cd6d94deb8cfb50eda13c"
+    },
+    {
+      "path": "evaluation/forest_i_001444/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 18277,
+      "sha256": "0d3df48beac6b6e20f8784b8d89d960e66726aff3130d123ed491339c9edb4b4"
+    },
+    {
+      "path": "evaluation/forest_i_001444/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 7647,
+      "sha256": "f30cd98ba3a99f4413a58cd7e56dd43c8e22d39361c66656cb1cb70e5ae8d667"
+    },
+    {
+      "path": "evaluation/forest_i_001500/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 16434,
+      "sha256": "3146d645984de63933e16af02ff1472176cd7be8fe3e2581861ccdd0dd2a51ce"
+    },
+    {
+      "path": "evaluation/forest_i_001500/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 7646,
+      "sha256": "baeec401e344aba75163fe66afbe819a1b7b821945205f5cb80ebd4a620bfef4"
+    },
+    {
+      "path": "evaluation/forest_i_001560/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 14974,
+      "sha256": "6923018d9484e9fe6503856bd424ad39067d57bec11cef4e54ff067d5fcaad05"
+    },
+    {
+      "path": "evaluation/forest_i_001560/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 6456,
+      "sha256": "012405ed133a590a66854d3d79fee3ce541abf9ac6e515f5050611a02cf05c06"
+    },
+    {
+      "path": "evaluation/forest_i_001800/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 17174,
+      "sha256": "7ca3d98cd3149b3898d54a136b8dc84109a4b02958da31dba563ff916b9376cc"
+    },
+    {
+      "path": "evaluation/forest_i_001800/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 7631,
+      "sha256": "c0d2349a1e859ae8797e552edc80badf095a4fa547776d2dc6bc674b4ed8cc82"
+    },
+    {
+      "path": "evaluation/forest_i_001920/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 16691,
+      "sha256": "cf3dc7f7b4b2ff079df7b142e8501e462468633589da383c4e1373b8dedf1129"
+    },
+    {
+      "path": "evaluation/forest_i_001920/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 7646,
+      "sha256": "27ddc335b07ff70ee9afa51df4f044864c97f82f3b558c62295ed10872bc8a67"
+    },
+    {
+      "path": "evaluation/forest_i_multiplayer/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 83111,
+      "sha256": "14019060151ea046ca8579015586720a543e35cdb92f540d6c9f330546eca51e"
+    },
+    {
+      "path": "evaluation/forest_i_multiplayer/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 13699,
+      "sha256": "40bdf3205008d17ea9f71373e8bc5363bdca8c72001c7093ef9bb6272d62da06"
+    },
+    {
+      "path": "evaluation/forest_ii_002145/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 8918,
+      "sha256": "954f9a299be3ae71ea72fa816c9af37abaac1f5e864a340ef4df763aeb8d050e"
+    },
+    {
+      "path": "evaluation/forest_ii_002145/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 5250,
+      "sha256": "484ff87a30c7d1e1b389bb85dd93c6a391482be3a4f72fdefdc81d31691de72d"
+    },
+    {
+      "path": "evaluation/forest_ii_002160/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 9169,
+      "sha256": "8e17f5d52f68487eaa5623b45c8172bd327ff7e029f46d955ebd52e4b83cca51"
+    },
+    {
+      "path": "evaluation/forest_ii_002160/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 5260,
+      "sha256": "a88f3a09d6b881a479cd31f32b953e5f7798d164ebd13abac58754275ac4ca65"
+    },
+    {
+      "path": "evaluation/forest_ii_002175/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 8919,
+      "sha256": "e009e69cee0c47edc51127e0d69f7499d718cd3664f1da1d2f7799fffa85b82e"
+    },
+    {
+      "path": "evaluation/forest_ii_002175/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 5250,
+      "sha256": "48edf4a7adc018089815fd00137feb28d4ef9a36296334ce87f96fba60dde384"
+    },
+    {
+      "path": "evaluation/forest_ii_002190/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 9126,
+      "sha256": "1a846d60e99d5f48164c18eed0f4fc91a9a958ac6cfdd33ca050e541f1996333"
+    },
+    {
+      "path": "evaluation/forest_ii_002190/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 5267,
+      "sha256": "6350c625f83a1f589b42fa44425c74d1161aad6d0435de7cf5874bcdb2a8db58"
+    },
+    {
+      "path": "evaluation/forest_ii_complete/benchmark.json",
+      "source_category": "completed_run",
+      "bytes": 173732,
+      "sha256": "aa65171e1f24664f6c306bfddd01a2fb525c18cad0b32dc5b3f1791d9e342812"
+    },
+    {
+      "path": "evaluation/forest_ii_complete/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 36293,
+      "sha256": "b52de511cb7c614778d5b094017cf3093abf887724fa10c0f5be1271116df0fc"
+    },
+    {
+      "path": "evaluation/legacy-85/actor.json",
+      "source_category": "completed_run",
+      "bytes": 101548,
+      "sha256": "80af13d726c923a046952410add7f7cd3ee129460c43bc1fa4235e49a568b947"
+    },
+    {
+      "path": "evaluation/legacy-85/candidates.json",
+      "source_category": "completed_run",
+      "bytes": 88517,
+      "sha256": "74a2979374d6d22057a50e53abf2710d2ee467b719302d5585664f8e6d728088"
+    },
+    {
+      "path": "evaluation/legacy-85/tracking/report.json",
+      "source_category": "completed_run",
+      "bytes": 31733,
+      "sha256": "1d126b54acd40a897e89ebb8f86884b0a6f1c78fff8c4ae03921de95c1c0ac54"
+    },
+    {
+      "path": "audit/audit_spread_candidate_result.py",
+      "source_category": "independent_audit",
+      "bytes": 40417,
+      "sha256": "d094ba95d6f6806875ccfa8728ab71a4dc551f59ef21b92e443b52ceddf6a189"
+    },
+    {
+      "path": "audit/stored_metric_helpers.py",
+      "source_category": "independent_audit",
+      "bytes": 39267,
+      "sha256": "435110e9664fc733d9b20b5f7a84fb70f6cec1378feb2c59404064f892d09c5b"
+    },
+    {
+      "path": "audit/result-audit.json",
+      "source_category": "independent_audit",
+      "bytes": 34949,
+      "sha256": "df752ae27fd844fbacde3862b0796a621411ed45712345f363c57bef3a48e77a"
+    },
+    {
+      "path": "evidence/preflight.json",
+      "source_category": "root_read_only_receipt",
+      "bytes": 22917,
+      "sha256": "868b19717a3ce0ca42326a6d99d45cb5cfaf599b50b56900be4546df43e173db"
+    },
+    {
+      "path": "evidence/completion-notification.json",
+      "source_category": "root_read_only_receipt",
+      "bytes": 697,
+      "sha256": "34d7bd40f5a49418d13712ad259173493af3e127c2e536abfbf5f71abe25bdc9"
+    },
+    {
+      "path": "evidence/registration-remote-commit.json",
+      "source_category": "root_read_only_receipt",
+      "bytes": 1367,
+      "sha256": "9aa92642dfcc80832697930836229e43f9eac16dcc8a08539fa5eb80bc722491"
+    },
+    {
+      "path": "evidence/input-scale-summary.json",
+      "source_category": "root_read_only_receipt",
+      "bytes": 24694,
+      "sha256": "10507f81f634cb00d191ed2cc0181f2b4dc05889f79c45bbbe93a9971f49cda7"
+    },
+    {
+      "path": "evidence/saved-validation-box-diagnostic.json",
+      "source_category": "root_read_only_receipt",
+      "bytes": 2314,
+      "sha256": "9607260975c505a4129b683efb89264be45a3d13ae58cc4aa149e993e3549409"
+    },
+    {
+      "path": "evidence/frozen-budget-receipt.json",
+      "source_category": "independent_preflight_review",
+      "bytes": 8063,
+      "sha256": "9adcff732359d4454aabbca4119811734cb01e2210f11aa45bdfff55c9ce00bd"
+    },
+    {
+      "path": "audit/README.md",
+      "source_category": "independent_audit",
+      "bytes": 4503,
+      "sha256": "b2d24b52dac7b5e205d18a92f645f860bd293d856d982531214c7c1825724420"
+    },
+    {
+      "path": "audit/RESULT.md",
+      "source_category": "independent_audit",
+      "bytes": 4522,
+      "sha256": "792dde5e14c41f9b21f165f3b9b49b63dcb1d2addccc63ab4d4000c742bce80f"
+    },
+    {
+      "path": "audit/public-files-sha256.json",
+      "source_category": "independent_audit",
+      "bytes": 787,
+      "sha256": "a5c8829b7add21cf7cf34450ebda443bc1269819199b6df9b6f3160dce33f4a3"
+    }
+  ],
+  "all_copies_byte_identical": true,
+  "raw_pixels_included": false,
+  "model_weights_included": false,
+  "new_training_or_inference_performed": false,
+  "scope": "Numeric metadata copy of the completed failed development candidate; original private result unchanged.",
+  "private_preflight_and_collection_audits_retained_in_private_package": true
+}

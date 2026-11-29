@@ -58,7 +58,7 @@ from .recordings import _load_frame, _validated_manifest
 from .state_estimation import StateConfig
 
 MAX_CATALOG_BYTES = 64 * 1024
-MAX_RESULTS = 16
+MAX_RESULTS = 32
 MAX_DISPLAY_BYTES = 256 * 1024 * 1024
 _KINDS = {
     "recording_candidate_benchmark",

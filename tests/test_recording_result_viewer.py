@@ -607,6 +607,16 @@ def _snapshot(root):
     }
 
 
+def _catalog_with_entries(archive, count):
+    catalog = deepcopy(archive["catalog"])
+    template = catalog["entries"][0]
+    catalog["entries"] = [
+        {**deepcopy(template), "title": f"{TITLE} {index + 1:02d}"} for index in range(count)
+    ]
+    _write(archive["root"] / "index.json", catalog)
+    return catalog
+
+
 def test_saved_trace_is_viewed_without_inference_or_writes(scored_archive, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("Opening saved results must not run inference or scoring")
@@ -697,6 +707,86 @@ def test_normal_workbench_startup_opens_fixed_workspace_catalog(scored_archive):
         assert http.post("/api/recording-results/reload", json={}).json()["ready"]
         assert http.get("/api/content").status_code == 200
     assert _snapshot(scored_archive["root"]) == before
+
+
+@pytest.mark.parametrize("count", [18, 32])
+def test_multiple_saved_results_are_reachable_and_read_only(scored_archive, count):
+    expected = _catalog_with_entries(scored_archive, count)
+    before = _snapshot(scored_archive["root"])
+    with TestClient(create_app(scored_archive["workspace"]), base_url=ORIGIN) as http:
+        catalog = http.get("/api/recording-results").json()
+        assert catalog["ready"], catalog["error"]
+        assert len(catalog["results"]) == count
+        assert len({item["id"] for item in catalog["results"]}) == count
+        assert [item["title"] for item in catalog["results"]] == [
+            item["title"] for item in expected["entries"]
+        ]
+        for item in catalog["results"]:
+            prefix = f"/api/recording-results/{item['id']}"
+            detail = http.get(prefix)
+            assert detail.status_code == 200, detail.text
+            assert detail.json()["title"] == item["title"]
+            assert detail.json()["checks"]["inference_performed"] is False
+            assert detail.json()["checks"]["metrics_recomputed"] is False
+            frame = http.get(prefix + "/frames/2")
+            assert frame.status_code == 200, frame.text
+            assert frame.json()["tracking"]["source_sequence"] == 7
+            assert frame.json()["benchmarks"][0]["diagnostic"]["outcome"] == "missed_visible_target"
+        for item in (catalog["results"][0], catalog["results"][-1]):
+            prefix = f"/api/recording-results/{item['id']}"
+            picture = http.get(prefix + "/frames/2/image")
+            assert picture.status_code == 200, picture.text
+            assert (
+                picture.content
+                == (scored_archive["root"] / "source/frames/000002.png").read_bytes()
+            )
+            preview = http.get(prefix + "/preview")
+            assert preview.status_code == 200, preview.text
+            assert preview.content == (scored_archive["root"] / "replay/preview.gif").read_bytes()
+        assert http.post("/api/recording-results/reload", json={}).json() == catalog
+    assert _snapshot(scored_archive["root"]) == before
+
+
+def test_thirty_three_results_are_rejected_and_clear_the_previous_catalog(archive):
+    _catalog_with_entries(archive, 32)
+    service = RecordingResults(archive["root"])
+    assert service.catalog()["ready"]
+    assert len(service.catalog()["results"]) == 32
+    _catalog_with_entries(archive, 33)
+    rejected = service.reload()
+    assert rejected["configured"]
+    assert rejected["ready"] is False
+    assert rejected["results"] == []
+    assert "entry count" in rejected["error"]
+
+
+def test_multiple_results_still_enforce_the_cumulative_byte_budget(scored_archive, monkeypatch):
+    _catalog_with_entries(scored_archive, 18)
+    root = scored_archive["root"]
+    before = _snapshot(root)
+    entry_bytes = sum(
+        (root / path).stat().st_size
+        for path in (
+            "replay/report.json",
+            "replay/tracks.jsonl",
+            "replay/preview.gif",
+            "score.json",
+            "labels.json",
+        )
+    )
+    with TestClient(create_app(scored_archive["workspace"]), base_url=ORIGIN) as http:
+        assert http.get("/api/recording-results").json()["ready"]
+        # All files fit individually; the eighteenth entry crosses the combined
+        # budget. A small limit exercises the guard without a large allocation.
+        monkeypatch.setattr(
+            "maple_vision.recording_result_viewer.MAX_DISPLAY_BYTES", 17 * entry_bytes
+        )
+        rejected = http.post("/api/recording-results/reload", json={}).json()
+        assert rejected["ready"] is False
+        assert rejected["results"] == []
+        assert "budget" in rejected["error"]
+        assert http.get("/api/content").status_code == 200
+    assert _snapshot(root) == before
 
 
 def test_missing_catalog_does_not_scan_sibling_directories_or_stop_workbench(tmp_path):

@@ -1,0 +1,300 @@
+{
+  "kind": "spread_candidate_frozen_inputs_independent_budget_verification",
+  "started_at": "2026-11-29T06:35:42.939066+00:00",
+  "completed_at": "2026-11-29T06:35:52.266381+00:00",
+  "validated": true,
+  "hashes": {
+    "protocol": "fcf5ffa9388442972861a40ca459ecceb62db744a04d012f5fac494762469056",
+    "preflight": "868b19717a3ce0ca42326a6d99d45cb5cfaf599b50b56900be4546df43e173db",
+    "runner": "0dfa62b0ed0dc1579c1357d923e22ed74ed402ecc6647292ea36dc50d36e5b91"
+  },
+  "collection_manifest_sha256": "6979015820a29041dcdd14d30485429967adb3753721ba0b27e44c90eceb17d0",
+  "assignment_sha256": "be29ffd9ab08ce111f002fcbe981085f946d4d4ec24df147aab1099ad7d2ed11",
+  "canonical_input_manifest_sha256": "218d23b0bc5f4779ce5b13f8f610973b8459648f2816260bf0261ca9946dee7d",
+  "collection_pixels_labels_and_canonical_pixels_revalidated": true,
+  "bound_source_window_pixels_revalidated": true,
+  "registered_references_in_collection": 19,
+  "selected_scoring_references": 17,
+  "registered_unselected_references": [
+    "forest_i_000480",
+    "forest_i_001200"
+  ],
+  "selected_roi_views": 24,
+  "selected_split_frames": {
+    "train": 14,
+    "val": 10
+  },
+  "class_counts": {
+    "train": {
+      "player": 21,
+      "actor_caption": 21
+    },
+    "val": {
+      "player": 20,
+      "actor_caption": 22
+    }
+  },
+  "complete_pair_coverage": {
+    "train": {
+      "complete_pair_frames": 14,
+      "partial_pair_frames": 0,
+      "complete_reference_pairs": 21
+    },
+    "val": {
+      "complete_pair_frames": 7,
+      "partial_pair_frames": 3,
+      "complete_reference_pairs": 10
+    }
+  },
+  "partial_known_pairs_excluded_from_complete_denominator": {
+    "val": 8
+  },
+  "partial_association_frames": [
+    {
+      "reference_id": "forest_ii_002145",
+      "source_sequence": 2145,
+      "explicit_partial_pairs_not_in_complete_denominator": 3
+    },
+    {
+      "reference_id": "forest_ii_002175",
+      "source_sequence": 2175,
+      "explicit_partial_pairs_not_in_complete_denominator": 2
+    },
+    {
+      "reference_id": "forest_ii_002190",
+      "source_sequence": 2190,
+      "explicit_partial_pairs_not_in_complete_denominator": 3
+    }
+  ],
+  "references": [
+    {
+      "reference_id": "forest_i_000120",
+      "split": "train",
+      "selected_source_sequences": [
+        120
+      ],
+      "full_window_frames": 5,
+      "calls_track_plus_benchmark": 10
+    },
+    {
+      "reference_id": "forest_i_000300",
+      "split": "train",
+      "selected_source_sequences": [
+        300
+      ],
+      "full_window_frames": 5,
+      "calls_track_plus_benchmark": 10
+    },
+    {
+      "reference_id": "forest_i_000360",
+      "split": "train",
+      "selected_source_sequences": [
+        360
+      ],
+      "full_window_frames": 5,
+      "calls_track_plus_benchmark": 10
+    },
+    {
+      "reference_id": "forest_i_000780",
+      "split": "train",
+      "selected_source_sequences": [
+        780
+      ],
+      "full_window_frames": 5,
+      "calls_track_plus_benchmark": 10
+    },
+    {
+      "reference_id": "forest_i_000900",
+      "split": "train",
+      "selected_source_sequences": [
+        900
+      ],
+      "full_window_frames": 5,
+      "calls_track_plus_benchmark": 10
+    },
+    {
+      "reference_id": "forest_i_001380",
+      "split": "train",
+      "selected_source_sequences": [
+        1380
+      ],
+      "full_window_frames": 9,
+      "calls_track_plus_benchmark": 18
+    },
+    {
+      "reference_id": "forest_i_001444",
+      "split": "train",
+      "selected_source_sequences": [
+        1444
+      ],
+      "full_window_frames": 9,
+      "calls_track_plus_benchmark": 18
+    },
+    {
+      "reference_id": "forest_i_001500",
+      "split": "train",
+      "selected_source_sequences": [
+        1500
+      ],
+      "full_window_frames": 9,
+      "calls_track_plus_benchmark": 18
+    },
+    {
+      "reference_id": "forest_i_001560",
+      "split": "train",
+      "selected_source_sequences": [
+        1560
+      ],
+      "full_window_frames": 5,
+      "calls_track_plus_benchmark": 10
+    },
+    {
+      "reference_id": "forest_i_001800",
+      "split": "train",
+      "selected_source_sequences": [
+        1800
+      ],
+      "full_window_frames": 9,
+      "calls_track_plus_benchmark": 18
+    },
+    {
+      "reference_id": "forest_i_001920",
+      "split": "train",
+      "selected_source_sequences": [
+        1920
+      ],
+      "full_window_frames": 9,
+      "calls_track_plus_benchmark": 18
+    },
+    {
+      "reference_id": "forest_i_multiplayer",
+      "split": "train",
+      "selected_source_sequences": [
+        705,
+        720,
+        734
+      ],
+      "full_window_frames": 30,
+      "calls_track_plus_benchmark": 60
+    },
+    {
+      "reference_id": "forest_ii_002145",
+      "split": "val",
+      "selected_source_sequences": [
+        2145
+      ],
+      "full_window_frames": 1,
+      "calls_track_plus_benchmark": 2
+    },
+    {
+      "reference_id": "forest_ii_002160",
+      "split": "val",
+      "selected_source_sequences": [
+        2160
+      ],
+      "full_window_frames": 1,
+      "calls_track_plus_benchmark": 2
+    },
+    {
+      "reference_id": "forest_ii_002175",
+      "split": "val",
+      "selected_source_sequences": [
+        2175
+      ],
+      "full_window_frames": 1,
+      "calls_track_plus_benchmark": 2
+    },
+    {
+      "reference_id": "forest_ii_002190",
+      "split": "val",
+      "selected_source_sequences": [
+        2190
+      ],
+      "full_window_frames": 1,
+      "calls_track_plus_benchmark": 2
+    },
+    {
+      "reference_id": "forest_ii_complete",
+      "split": "val",
+      "selected_source_sequences": [
+        1995,
+        2000,
+        2010,
+        2015,
+        2100,
+        2130
+      ],
+      "full_window_frames": 211,
+      "calls_track_plus_benchmark": 422
+    }
+  ],
+  "full_scoring_reference_window_frames": 320,
+  "legacy_window_frames": 85,
+  "expected_stages": 37,
+  "expected_detect_calls": 895,
+  "stage_detect_calls": {
+    "forest_i_000120/track": 5,
+    "forest_i_000120/benchmark": 5,
+    "forest_i_000300/track": 5,
+    "forest_i_000300/benchmark": 5,
+    "forest_i_000360/track": 5,
+    "forest_i_000360/benchmark": 5,
+    "forest_i_000780/track": 5,
+    "forest_i_000780/benchmark": 5,
+    "forest_i_000900/track": 5,
+    "forest_i_000900/benchmark": 5,
+    "forest_i_001380/track": 9,
+    "forest_i_001380/benchmark": 9,
+    "forest_i_001444/track": 9,
+    "forest_i_001444/benchmark": 9,
+    "forest_i_001500/track": 9,
+    "forest_i_001500/benchmark": 9,
+    "forest_i_001560/track": 5,
+    "forest_i_001560/benchmark": 5,
+    "forest_i_001800/track": 9,
+    "forest_i_001800/benchmark": 9,
+    "forest_i_001920/track": 9,
+    "forest_i_001920/benchmark": 9,
+    "forest_i_multiplayer/track": 30,
+    "forest_i_multiplayer/benchmark": 30,
+    "forest_ii_002145/track": 1,
+    "forest_ii_002145/benchmark": 1,
+    "forest_ii_002160/track": 1,
+    "forest_ii_002160/benchmark": 1,
+    "forest_ii_002175/track": 1,
+    "forest_ii_002175/benchmark": 1,
+    "forest_ii_002190/track": 1,
+    "forest_ii_002190/benchmark": 1,
+    "forest_ii_complete/track": 211,
+    "forest_ii_complete/benchmark": 211,
+    "legacy/track": 85,
+    "legacy/candidates": 85,
+    "legacy/actor": 85
+  },
+  "expected_optimizer_steps": 800,
+  "expected_microbatches": 800,
+  "expected_accumulate": 1,
+  "expected_input_observations": {
+    "train": 2800,
+    "epoch_validation": 2000,
+    "final_validation": 10
+  },
+  "legacy_full_visibility_counts": {
+    "visible": 60,
+    "uncertain": 25
+  },
+  "legacy_post_anchor_visibility_counts": {
+    "visible": 48,
+    "uncertain": 25
+  },
+  "legacy_anchor_source_sequence": 2231,
+  "registered_output_absent_at_audit_finish": false,
+  "counts_are_expected_budgets_not_observed_training_or_inference": true,
+  "reported_preflight_model_constructors": 0,
+  "reported_preflight_training_attempts": 0,
+  "reported_preflight_detect_calls": 0,
+  "this_review_model_constructors": 0,
+  "this_review_training_attempts": 0,
+  "this_review_detect_calls": 0,
+  "candidate_runner_or_full_preflight_reexecuted": false
+}
