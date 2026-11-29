@@ -67,7 +67,42 @@
         </section>
         <section id="view-recordings" class="view hidden">
           <div class="page-title"><div><h1>真实录像复核</h1><p class="subtitle">逐帧查看已校验的本地录像、跨窗口连续覆盖和人工可见事件。</p></div><span class="scope-pill">只读真实像素</span></div>
-          <div id="recordings-empty" class="notice hidden">本次工作台未登记录像。使用 --recordings 指定只读会话目录；可用 --recording-events 附加可见事件，--recording-coverage 附加跨窗口覆盖报告。</div>
+          <section class="panel saved-results" aria-labelledby="saved-results-heading">
+            <div class="panel-heading"><h2 id="saved-results-heading">已有分析结果</h2><button id="saved-results-reload" class="button subtle" type="button">重新读取结果</button></div>
+            <div class="saved-results-body">
+              <p class="field-help">将完整结果包解压到下方目录，保留 index.json 与子目录，再点击「重新读取结果」。安装版正常入口即可查看。</p>
+              <p id="saved-results-location" class="field-help saved-results-location"></p>
+              <p id="saved-results-status" class="notice" role="status">进入本页后读取已登记结果。</p>
+              <div id="saved-results-workspace" class="hidden">
+                <label for="saved-results-select">录像分析结果</label><select id="saved-results-select"></select>
+                <p id="saved-results-source" class="field-help"></p>
+                <p id="saved-results-checks" class="field-help">源像素与文件绑定已校验；本次未运行模型、重推理或重新计算整份评分。下方评分来自保存的报告。</p>
+                <div id="saved-result-detail" class="hidden">
+                  <div class="saved-results-grid">
+                    <div class="replay-area">
+                      <div class="saved-results-tools"><label for="saved-result-overlay">叠加图层<select id="saved-result-overlay"><option value="tracks">保存的轨迹</option><option value="detections">保存的检测框</option><option value="none">原始画面</option></select></label><label class="saved-result-check"><input id="saved-result-references" type="checkbox" checked>显示人工参考框</label><button id="saved-result-zoom" class="button subtle" type="button" aria-pressed="false">放大 2×</button></div>
+                      <div id="saved-result-viewport" class="saved-result-viewport"><canvas id="saved-result-canvas" class="hidden" aria-label="原始录像帧与保存的检测轨迹叠加"></canvas><p id="saved-result-frame-empty" class="frame-placeholder">读取画面中…</p></div>
+                      <p class="field-help">蓝框：保存的选定目标；绿框：当前轨迹；橙框：身份不确定；灰虚线：保留假设。紫色虚线是独立人工参考，红色虚线是未匹配的已提供参考。</p>
+                      <div class="timeline-controls"><button id="saved-result-prev" class="icon-button" type="button" aria-label="上一分析帧">‹</button><button id="saved-result-play" class="icon-button" type="button" aria-label="播放已有分析帧">▷</button><input id="saved-result-range" type="range" min="0" max="0" value="0" aria-label="已有分析结果时间轴"><button id="saved-result-next" class="icon-button" type="button" aria-label="下一分析帧">›</button></div>
+                      <p id="saved-result-frame-caption" class="field-help" role="status"></p>
+                      <form id="saved-result-seek" class="saved-results-tools"><label for="saved-result-source-frame">源帧号<input id="saved-result-source-frame" type="number" step="1" required></label><button class="button subtle" type="submit">跳转</button></form>
+                      <div class="saved-results-tools"><label for="saved-result-filter">定位问题<select id="saved-result-filter"><option value="any">全部问题</option><option value="miss">参考漏检 / 错人</option><option value="unknown">未知 / 目标失效</option></select></label><button id="saved-result-issue-prev" class="button subtle" type="button">上一个</button><button id="saved-result-issue-next" class="button subtle" type="button">下一个</button></div>
+                      <p id="saved-result-issue-status" class="field-help" role="status"></p>
+                      <details id="saved-result-preview-details"><summary>打开保存的采样 GIF</summary><p class="field-help">这是原分析包中的采样预览，可能跳帧；上方时间轴覆盖完整轨迹。</p><img id="saved-result-preview" class="hidden" alt="保存的录像分析采样 GIF"><p id="saved-result-preview-status" class="field-help"></p></details>
+                    </div>
+                    <div class="result-area">
+                      <h3>当前帧状态</h3><dl id="saved-result-frame-metrics" class="result-metrics"></dl><p id="saved-result-frame-status" class="notice" role="status"></p>
+                      <label for="saved-result-benchmark">保存的评分报告</label><select id="saved-result-benchmark"></select><p id="saved-result-benchmark-scope" class="field-help"></p><dl id="saved-result-score-metrics" class="result-metrics"></dl>
+                      <details><summary>当前帧诊断与人工复核</summary><pre id="saved-result-frame-json" class="json-view" tabindex="0"></pre></details>
+                      <details><summary>保存的评分与原验证记录</summary><p class="field-help">verification 是原报告生成时的记录。本次只读检查不重新执行其中的模型推理。</p><pre id="saved-result-benchmark-json" class="json-view" tabindex="0"></pre></details>
+                      <details><summary>结果来源、模型身份与显示校验</summary><pre id="saved-result-source-json" class="json-view" tabindex="0"></pre></details>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div id="recordings-empty" class="notice hidden">本次未额外登记可框选的原始录像。已有分析结果可在上方浏览；原始录像的注册与事件复核见工程文档。</div>
           <div id="recordings-workspace" class="workspace-grid hidden">
             <section class="panel setup-panel" aria-labelledby="recordings-heading">
               <div class="panel-heading"><h2 id="recordings-heading">已校验证据</h2><span id="recording-count" class="count">0</span></div>

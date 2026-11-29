@@ -85,6 +85,28 @@
 #recording-target-confirm{width:16px;height:16px;min-width:16px;margin:2px 0 0;padding:0;accent-color:var(--green)}
 .recording-target-form .button-row{margin-top:12px}
 .recording-target-form .button-row .button{white-space:normal;min-width:76px}
+.saved-results{margin-bottom:24px;min-width:0}
+.saved-results-body{padding:0 22px 22px}
+.saved-results-location{font-family:ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
+.saved-results-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,2fr);gap:24px;margin-top:20px}
+.saved-results-grid h3{font-size:13px;margin:0 0 12px}
+.saved-results-tools{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:12px 0}
+.saved-results-tools label{flex:1;min-width:110px;font-size:11px}
+.saved-results-tools select,.saved-results-tools input{margin-top:4px}
+.saved-results-tools .button{white-space:normal}
+.saved-results-tools .saved-result-check{display:flex;gap:6px;align-items:center;align-self:center}
+#saved-result-references{width:16px;height:16px;min-width:16px;padding:0;margin:0;accent-color:var(--green)}
+.saved-result-viewport{width:100%;min-height:120px;max-height:65vh;overflow:auto;border-radius:7px;background:#15201e;position:relative}
+#saved-result-canvas{display:block;width:100%;height:auto;max-width:none}
+.saved-result-viewport.zoomed #saved-result-canvas{width:200%}
+.saved-results details{margin-top:16px;font-size:11px;overflow-wrap:anywhere}
+.saved-results summary{cursor:pointer;color:#45654e;padding:5px 0}
+#saved-result-preview{display:block;width:100%;height:auto}
+#saved-result-source-frame{max-width:180px}
+.saved-results .result-metrics{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
+.saved-results .result-metrics dd{font-size:12px}
+@media(max-width:1050px){.saved-results-grid{grid-template-columns:minmax(0,1fr)}.saved-results-body{padding:0 16px 16px}}
+@media(max-width:420px){.saved-results-tools{gap:8px}.saved-results-tools .button{padding:9px 10px}.saved-results .panel-heading{gap:8px}.saved-results .panel-heading .button{white-space:normal}}
 .timeline-controls{display:flex;align-items:center;gap:8px;margin-top:12px}
 .timeline-controls input{flex:1;min-width:0;accent-color:var(--green);height:4px}
 .result-area{min-width:0}

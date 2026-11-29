@@ -92,7 +92,21 @@ def verify_workbench(executable, workspace, output, environment):
                 with urlopen(origin + path, timeout=5) as reply:
                     raw = reply.read()
                 require(bool(raw), f"installed workbench served an empty asset: {path}")
+                if path == "/":
+                    require(b'id="saved-results-workspace"' in raw, "saved-result UI is missing")
                 assets[path] = hashlib.sha256(raw).hexdigest()
+            saved_results = request_json(origin, "/api/recording-results")
+            require(
+                saved_results["configured"] is False
+                and saved_results["results"] == []
+                and saved_results["inference_performed"] is False
+                and Path(saved_results["location"]) == workspace / "recording-results",
+                "normal installed entry did not expose its fixed result directory",
+            )
+            require(
+                request_json(origin, "/api/recording-results/reload", {}) == saved_results,
+                "empty result reload changed normal installed behavior",
+            )
             profile = {
                 "schema_version": 1,
                 "profile_id": "Installed synthetic preview / throwing star",
@@ -178,6 +192,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "trace_sha256": hashlib.sha256(trace_path.read_bytes()).hexdigest(),
                 "action_replay_verified": True,
                 "served_assets_sha256": assets,
+                "saved_recording_result_viewer_available": True,
                 "transport": "real_loopback_http",
                 "browser_clicks_tested": False,
             }

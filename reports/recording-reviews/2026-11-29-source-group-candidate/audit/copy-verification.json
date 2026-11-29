@@ -1,0 +1,76 @@
+{
+  "cli_refusal_checks": [
+    {
+      "check": "main_missing_notification",
+      "exit_code": 2,
+      "expected_refusal_observed": true
+    },
+    {
+      "check": "main_refuses_overwrite",
+      "exit_code": 2,
+      "expected_refusal_observed": true
+    },
+    {
+      "check": "supplement_missing_notification",
+      "exit_code": 2,
+      "expected_refusal_observed": true
+    },
+    {
+      "check": "supplement_refuses_overwrite",
+      "exit_code": 2,
+      "expected_refusal_observed": true
+    }
+  ],
+  "final_audit_semantically_equal": true,
+  "frozen_repository_commit": "e4216fcf9dd732cdfd93a6db56d84cfcb11b211e",
+  "full_numeric_audit_executions_using_public_copy": 1,
+  "initial_audit_semantically_equal": true,
+  "kind": "public_audit_copy_reproducibility_check",
+  "main_checks_performed": 12407,
+  "model_inference_calls": 0,
+  "model_loads": 0,
+  "normalized_final_sha256": "572b38c53a2bc7afe4dbc8ff72ce6be25c0098393bbf17f842b1fc6ece589963",
+  "only_ignored_json_pointers": [
+    "/created_at_utc",
+    "/auditor_script_sha256",
+    "/supplement/created_at_utc",
+    "/supplement/initial_audit_sha256",
+    "/supplement/script_sha256"
+  ],
+  "original_files_unchanged": {
+    "audit_collection_candidate_result.py": "67843959d28cbd88c5d61ec10edf89c9c711be5b910fde65c0fe08eba5c55567",
+    "audit_collection_candidate_supplement.py": "86845196fd02548fbe64e9f4277b71dfa074b546918cc35c881d8b9a1c67f338",
+    "source-group-candidate-independent-audit-final-v2.json": "3af6f339c9470f724ae975bf06c8097c08be1bc464a67d476d1781176a0b1b0e",
+    "source-group-candidate-independent-audit-final.json": "bba923fcd4ffdec3561eb5e15677e48406dd533da25938cf70ff5cc4235c1fdc",
+    "source-group-candidate-independent-audit.json": "98df2221ce032029de02fb856f5ef585b45ad7b6cd8c9915709705d7c3ccb14f"
+  },
+  "passed": true,
+  "private_pixels_weights_or_paths_embedded": false,
+  "public_files_sha256": {
+    "audit_collection_candidate_result.py": "a9a3275456f6c5b68be6c3ab1e16978bc86121d67d6ca0f6ac19fe5c9fc30e7f",
+    "audit_collection_candidate_supplement.py": "25d389e3847867fd9b081054c1a2a893be22024d6d4ec66854e693b81514aa63",
+    "independent-audit-final.json": "eb7c69270c34193e7df9d6a6d9287a1ccd187526060b240406e53c63510df69d",
+    "independent-audit.json": "0eaf4b638b979b2ab04c3e5194976e5c33cf103c92c99c666bb633afd46d1a90"
+  },
+  "public_path_changes": [
+    "All input/output locations are explicit CLI arguments; root also accepts repository alias.",
+    "The audit checks the immutable original registered-output string while allowing an explicitly supplied relocated read-only archive.",
+    "Supplement accepts root, run, initial-audit and output; both commands require completed-result notification and refuse existing outputs."
+  ],
+  "quality_metrics_denominators_budgets_model_hashes_and_limitations_unchanged": true,
+  "repository_worktree_clean": true,
+  "ruff": {
+    "format": {
+      "exit_code": 0,
+      "message": "2 files already formatted"
+    },
+    "lint": {
+      "exit_code": 0,
+      "message": "All checks passed!"
+    }
+  },
+  "schema_version": 1,
+  "supplement_checks_performed": 44,
+  "supplement_executions_using_public_copy": 1,
+  "training_runs": 0
+}

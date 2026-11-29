@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "kind": "recording_result_catalog",
+  "entries": [
+    {
+      "title": "Ⅰ 训练参考 · 30帧",
+      "recording": "source-i",
+      "replay": "evaluation/train-tracking",
+      "benchmarks": [
+        {
+          "report": "evaluation/train-benchmark.json",
+          "labels": "train-projection/projected-annotations.json",
+          "collection": "collection",
+          "projection": "train-projection"
+        }
+      ]
+    },
+    {
+      "title": "Ⅱ 开发验证 · 回放211帧 / 评分6帧",
+      "recording": "source-ii-training",
+      "replay": "evaluation/val-tracking",
+      "benchmarks": [
+        {
+          "report": "evaluation/val-benchmark.json",
+          "labels": "val-projection/projected-annotations.json",
+          "collection": "collection",
+          "projection": "val-projection"
+        }
+      ]
+    },
+    {
+      "title": "Ⅱ 已有开发对照 · 85帧",
+      "recording": "source-ii-evaluation",
+      "replay": "evaluation/legacy-tracking",
+      "benchmarks": [
+        {
+          "report": "evaluation/legacy-candidates.json",
+          "labels": "candidate-labels.json"
+        },
+        {
+          "report": "evaluation/legacy-actor.json",
+          "labels": "legacy-actor-labels.json"
+        }
+      ]
+    }
+  ]
+}

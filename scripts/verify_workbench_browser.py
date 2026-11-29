@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import json
+import runpy
 import shutil
 import socket
 import subprocess
@@ -260,6 +261,110 @@ def verify_actor_selection_ui(page: Page, url: str, screenshots: Path | None) ->
     page.set_viewport_size({"width": 1280, "height": 850})
 
 
+def verify_saved_recording_results(page: Page, url: str, screenshots: Path | None) -> None:
+    """Browse independently authored archives through the normal workspace entry."""
+    catalog = page.request.get(url + "/api/recording-results").json()
+    assert catalog["ready"] and catalog["inference_performed"] is False
+    identity = catalog["results"][0]["id"]
+    detail = page.request.get(url + "/api/recording-results/" + identity).json()
+    assert detail["checks"]["inference_performed"] is False
+    assert detail["checks"]["metrics_recomputed"] is False
+    canvas = page.locator("#saved-result-canvas")
+    expect(canvas).to_be_visible()
+    expect(canvas).to_have_attribute("data-source-sequence", "5")
+    expect(page.locator("#saved-result-frame-caption")).to_contain_text("原片 250 ms · 窗口 0 ms")
+    expect(page.locator("#saved-result-score-metrics")).to_contain_text("33.33%")
+    expect(page.locator("#saved-result-score-metrics")).to_contain_text("无可评分分母")
+    expect(page.locator("#saved-results-checks")).to_contain_text("未运行模型")
+    # Compare the real rendered canvas after toggling saved overlays and references.
+    overlaid = canvas.evaluate("canvas => canvas.toDataURL()")
+    page.select_option("#saved-result-overlay", "none")
+    page.locator("#saved-result-references").uncheck()
+    plain = canvas.evaluate("canvas => canvas.toDataURL()")
+    assert overlaid != plain, "the stored trace/reference overlay was not rendered"
+    assert canvas.evaluate(
+        "canvas => Array.from(canvas.getContext('2d').getImageData(16, 30, 1, 1).data)"
+    ) == [40, 130, 225, 255]
+    page.select_option("#saved-result-overlay", "tracks")
+    tracks_only = canvas.evaluate("canvas => canvas.toDataURL()")
+    assert tracks_only != plain, "the saved track layer was not rendered"
+    page.select_option("#saved-result-overlay", "none")
+    page.locator("#saved-result-references").check()
+    references_only = canvas.evaluate("canvas => canvas.toDataURL()")
+    assert references_only != plain, "the independent reference layer was not rendered"
+    assert references_only != tracks_only, "reference and prediction layers were conflated"
+    page.select_option("#saved-result-overlay", "tracks")
+    page.select_option("#saved-result-filter", "miss")
+    page.click("#saved-result-issue-next")
+    expect(canvas).to_have_attribute("data-source-sequence", "6")
+    expect(page.locator("#saved-result-frame-caption")).to_contain_text("原片 300 ms · 窗口 50 ms")
+    expect(page.locator("#saved-result-frame-status")).to_contain_text("目标已失效")
+    expect(page.locator("#saved-result-issue-status")).to_contain_text("漏掉可见目标")
+    page.click("#saved-result-issue-next")
+    expect(canvas).to_have_attribute("data-source-sequence", "7")
+    page.click("#saved-result-issue-next")
+    expect(page.locator("#saved-result-issue-status")).to_have_text("后续没有此类问题标记。")
+    seek = page.locator("#saved-result-source-frame")
+    seek.fill("5")
+    seek.press("Enter")
+    expect(canvas).to_have_attribute("data-source-sequence", "5")
+    page.click("#saved-result-play")
+    expect(canvas).to_have_attribute("data-source-sequence", "7")
+    expect(page.locator("#saved-result-play")).to_have_text("▷")
+
+    # A delayed old image must not replace a newer frame or restore old diagnostics.
+    pending: list[Route] = []
+    pattern = "**/api/recording-results/*/frames/1/image"
+    page.route(pattern, lambda route: pending.append(route))
+    seek.fill("6")
+    seek.press("Enter")
+    expect(canvas).not_to_be_visible()
+    deadline = time.monotonic() + 5
+    while not pending and time.monotonic() < deadline:
+        page.wait_for_timeout(20)
+    assert pending, "saved source image was not intercepted"
+    seek.fill("7")
+    seek.press("Enter")
+    expect(canvas).to_be_visible()
+    expect(canvas).to_have_attribute("data-source-sequence", "7")
+    route = pending.pop()
+    route.fulfill(response=page.request.get(route.request.url))
+    page.wait_for_timeout(100)
+    page.unroute(pattern)
+    expect(canvas).to_have_attribute("data-source-sequence", "7")
+    expect(page.locator("#saved-result-frame-caption")).to_contain_text("原片 350 ms · 窗口 100 ms")
+
+    page.locator("#saved-result-preview-details summary").click()
+    expect(page.locator("#saved-result-preview")).to_be_visible()
+    expect(page.locator("#saved-result-preview-status")).to_contain_text("3 个采样帧")
+    if screenshots is not None:
+        screenshots.mkdir(parents=True, exist_ok=True)
+        page.screenshot(
+            path=str(screenshots / "saved-recording-result-desktop.png"), full_page=True
+        )
+    page.locator("#saved-result-preview-details summary").click()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.click("#saved-result-zoom")
+    expect(page.locator("#saved-result-zoom")).to_have_attribute("aria-pressed", "true")
+    assert page.locator("#saved-result-viewport").evaluate(
+        "viewport => viewport.scrollWidth > viewport.clientWidth"
+    )
+    assert page.locator("#saved-result-viewport").evaluate(
+        "viewport => { viewport.scrollLeft = viewport.scrollWidth; "
+        "return viewport.scrollLeft > 0; }"
+    )
+    page.click("#saved-result-prev")
+    expect(canvas).to_have_attribute("data-source-sequence", "6")
+    assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
+    if screenshots is not None:
+        page.screenshot(path=str(screenshots / "saved-recording-result-mobile.png"), full_page=True)
+    page.click("#saved-results-reload")
+    expect(canvas).to_be_visible()
+    expect(canvas).to_have_attribute("data-source-sequence", "5")
+    expect(page.locator("#saved-result-zoom")).to_have_attribute("aria-pressed", "false")
+    page.set_viewport_size({"width": 1280, "height": 850})
+
+
 def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[str, object]:
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -291,6 +396,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         expect(page.locator("#recording-frame-caption")).to_contain_text("源帧 3 · 窗口帧 1")
         try:
             verify_actor_selection_ui(page, url, screenshots)
+            verify_saved_recording_results(page, url, screenshots)
         except Exception:
             if screenshots is not None:
                 screenshots.mkdir(parents=True, exist_ok=True)
@@ -545,6 +651,9 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             "source_bound_actor_selection_download": True,
             "actor_selection_stale_image_and_response_rejected": True,
             "actor_selection_mobile_and_zoom_coordinates": True,
+            "saved_recording_result_source_overlay_and_benchmark": True,
+            "saved_recording_result_misses_unknowns_and_stale_image": True,
+            "saved_recording_result_display_performs_inference": False,
             "separated_trial_evidence_lanes": 4,
             "mobile_width": 390,
             "horizontal_overflow": overflow,
@@ -566,6 +675,11 @@ def main() -> None:
         parser.error("a local Chromium or Chrome executable is required")
     with tempfile.TemporaryDirectory(prefix="maple-browser-") as folder:
         root = Path(folder)
+        fixture_module = runpy.run_path(
+            str(Path(__file__).resolve().parents[1] / "tests/test_recording_result_viewer.py")
+        )
+        archive = fixture_module["_archive"](root / "authored-result-fixture", benchmark=True)
+        shutil.copytree(archive["root"], root / "recording-results")
         recordings = root / "recordings"
         recordings.mkdir()
         first = recording_window(recordings, "window-zero", 0, [100, 140], True)

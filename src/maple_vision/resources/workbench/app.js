@@ -27,6 +27,10 @@ let recordingFrameRevision = 0, recordingDisplayedFrame = null;
 let recordingTargetRevision = 0, recordingTargetDraft = null, recordingTargetPointer = null;
 let recordingTargetSelecting = false, recordingTargetRequest = null;
 let trialEvidenceLoaded = false;
+let savedResultsLoaded = false, savedResultsLoadRevision = 0, savedResultRevision = 0;
+let savedResultFrameRevision = 0, savedResultDetail = null, savedResultFrame = null;
+let savedResultImage = null, savedResultPlayTimer = null, savedResultPlaying = false;
+let savedResultPlayRevision = 0;
 
 async function api(path, body) {
   const options = body === undefined ? {} : {
@@ -132,14 +136,331 @@ bind("route-target", "change", clearRoute);
 bind("route-form", "submit", queryRoute);
 function chooseView(view) {
   if (!["runs","recordings","trial","simulator","routes","keys","content"].includes(view)) view = "runs";
-  activeView = view; stopPlay(); stopRecordingPlay();
+  activeView = view; stopPlay(); stopRecordingPlay(); stopSavedResultPlay();
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
   document.querySelectorAll("[data-view]").forEach(e=>e.classList.toggle("active", e.dataset.view===view));
   text("view-label", {runs:"任务与回放", recordings:"真实录像复核", trial:"试用验收账本", simulator:"单步模拟器", routes:"地图路线", keys:"角色键位", content:"内容与模型"}[view]);
   if (view === "recordings" && !recordingsLoaded) loadRecordings().catch(fail);
+  if (view === "recordings" && !savedResultsLoaded) loadSavedResults().catch(fail);
   if (view === "trial" && !trialEvidenceLoaded) loadTrialEvidence().catch(fail);
 }
+
+const savedIssueNames = {
+  no_detections:"本帧没有保存的检测框", observation_unknown:"视觉观测未知或过期",
+  target_unavailable:"选定目标等待或已失效", movement_unknown:"运动状态未知",
+  unmatched_reference:"已提供的人工参考未匹配", wrong_other_actor:"选中了其他人物",
+  localization_mismatch:"目标定位不匹配", missed_visible_target:"漏掉可见目标",
+  selected_when_not_visible:"参考不可见时仍选中", ambiguous_reference_match:"参考匹配有歧义",
+  movement_reference_mismatch:"运动候选与人工参考不一致"
+};
+const savedStateNames = {
+  known:"可用观测", unknown:"未知", stale:"过期", conflicted:"冲突",
+  waiting:"等待选定目标", selected:"已选定（保存结果）", invalidated:"目标已失效",
+  evaluation:"有本轮人工参考", excluded:"本轮排除的参考", reviewed:"已人工复核",
+  near_rope:"靠近绳索候选", climbing_candidate:"攀爬候选", platform_arrival_candidate:"到达平台候选",
+  correct_target:"匹配参考目标", correct_abstention_not_visible:"参考不可见，保持未选定",
+  unreviewed:"未人工审核", reference_uncertain:"人工参考不确定", ...savedIssueNames
+};
+const savedBenchmarkNames = {
+  recording_candidate_benchmark:"人物与名字候选评分",
+  recording_assigned_candidate_benchmark:"按冻结分配的候选评分",
+  recording_actor_benchmark:"选定人物身份评分", recording_movement_benchmark:"运动候选评分"
+};
+function savedMetrics(id, values) {
+  el(id).replaceChildren(...values.map(([name, value]) => {
+    const item = document.createElement("div"); item.className = "metric";
+    const title = document.createElement("dt"), result = document.createElement("dd");
+    title.textContent = name; result.textContent = value === null || value === undefined ? "无可评分分母" : String(value);
+    item.append(title, result); return item;
+  }));
+}
+function savedPercent(value) { return typeof value === "number" ? (100 * value).toFixed(2) + "%" : null; }
+function stopSavedResultPlay() {
+  savedResultPlayRevision++;
+  savedResultPlaying = false;
+  if (savedResultPlayTimer !== null) clearTimeout(savedResultPlayTimer);
+  savedResultPlayTimer = null;
+  el("saved-result-play").textContent = "▷";
+  el("saved-result-play").setAttribute("aria-label", "播放已有分析帧");
+}
+function clearSavedResult() {
+  stopSavedResultPlay(); savedResultRevision++; savedResultFrameRevision++;
+  savedResultDetail = null; savedResultFrame = null; savedResultImage = null;
+  show("saved-result-detail", false); show("saved-result-canvas", false);
+  el("saved-result-canvas").getContext("2d").clearRect(0, 0, el("saved-result-canvas").width, el("saved-result-canvas").height);
+  delete el("saved-result-canvas").dataset.sourceSequence; delete el("saved-result-canvas").dataset.frameRgbSha256;
+  el("saved-result-preview-details").open = false;
+  el("saved-result-preview").removeAttribute("src"); show("saved-result-preview", false);
+  el("saved-result-viewport").classList.remove("zoomed");
+  el("saved-result-zoom").setAttribute("aria-pressed", "false");
+  el("saved-result-zoom").textContent = "放大 2×";
+}
+async function loadSavedResults(reload = false) {
+  const request = ++savedResultsLoadRevision;
+  clearSavedResult(); show("saved-results-workspace", false);
+  text("saved-results-status", "正在读取结果目录并检查源像素与文件绑定…");
+  el("saved-results-reload").disabled = true;
+  try {
+    const data = await api("recording-results" + (reload ? "/reload" : ""), reload ? {} : undefined);
+    if (request !== savedResultsLoadRevision) return;
+    savedResultsLoaded = true; text("saved-results-location", data.location);
+    el("saved-results-status").classList.toggle("error", Boolean(data.error));
+    text("saved-results-status", data.error ? "结果未载入：" + data.error : data.ready ?
+      "已载入 " + data.results.length + " 份只读结果。可查看原始画面、保存的叠加轨迹和评分。" :
+      "尚无结果包。将完整 recording-results 文件夹复制到上方位置，再重新读取。");
+    options("saved-results-select", data.results.map(item => [item.id, item.title + " · " + item.frames + " 帧"]));
+    show("saved-results-workspace", data.ready);
+    if (data.ready) await chooseSavedResult();
+  } catch (error) {
+    if (request === savedResultsLoadRevision) text("saved-results-status", "读取失败：" + error.message);
+  } finally {
+    if (request === savedResultsLoadRevision) el("saved-results-reload").disabled = false;
+  }
+}
+async function chooseSavedResult() {
+  const identity = el("saved-results-select").value;
+  clearSavedResult(); const revision = savedResultRevision;
+  if (!identity) return;
+  const result = await api("recording-results/" + identity);
+  if (revision !== savedResultRevision) return;
+  savedResultDetail = result;
+  el("saved-result-overlay").value = result.tracking_report.frames_with_tracks ? "tracks" : "detections";
+  const source = result.source;
+  text("saved-results-source", source.source_name + " · 源帧 " + source.source_start_frame + "–" + source.source_end_frame + " · " + source.width + " × " + source.height);
+  const range = el("saved-result-range"); range.max = result.frames.length - 1; range.value = 0;
+  el("saved-result-source-frame").min = source.source_start_frame;
+  el("saved-result-source-frame").max = source.source_end_frame;
+  options("saved-result-benchmark", result.benchmarks.length ? result.benchmarks.map((item, index) => [String(index), savedBenchmarkNames[item.kind] || item.kind]) : [["", "未附评分报告"]]);
+  el("saved-result-benchmark").disabled = !result.benchmarks.length;
+  text("saved-result-source-json", pretty({source, detector:result.tracking_report.detector_metadata,
+    tracking_window_id:result.tracking_report.tracking_window_id, display_checks:result.checks,
+    limitations:result.tracking_report.limitations}));
+  show("saved-result-detail", true); displaySavedBenchmark();
+  await loadSavedResultFrame(0);
+}
+function currentSavedBenchmark() {
+  const value = el("saved-result-benchmark").value;
+  return value === "" || !savedResultDetail ? null : savedResultDetail.benchmarks[Number(value)];
+}
+function displaySavedBenchmark() {
+  const benchmark = currentSavedBenchmark();
+  const values = [];
+  if (benchmark) {
+    const report = benchmark.report;
+    if (report.class_metrics_on_complete_frames) {
+      values.push(["复核帧 / 全部回放帧", [report.reviewed_frames,report.frames_processed].map(v => v ?? "—").join(" / ")]);
+      for (const [name, metrics] of Object.entries(report.class_metrics_on_complete_frames)) {
+        values.push([name + " 完整复核 TP / FP / FN", [metrics.micro?.tp, metrics.micro?.fp, metrics.micro?.fn].map(v => v ?? "—").join(" / ")]);
+        values.push([name + " 完整复核精确率", savedPercent(metrics.micro?.precision)]);
+        values.push([name + " 完整复核召回", savedPercent(metrics.micro?.recall)]);
+        const known = report.known_reference_coverage?.[name];
+        if (known) values.push([name + " 已提供参考命中", known.matched_objects + " / " + known.reference_objects]);
+      }
+      if (report.pair_metrics_on_complete_frames) values.push(["完整复核配对 正确 / 提出 / 参考", [report.pair_metrics_on_complete_frames.correct, report.pair_metrics_on_complete_frames.proposed_pairs, report.pair_metrics_on_complete_frames.reference_pairs].join(" / ")]);
+    } else if (report.metrics) {
+      for (const [key, name] of [["target_recall","目标召回"],["visible_selection_coverage","目标可见时选择覆盖"],["selection_coverage","可判定参考的选择覆盖"],["not_visible_selection_rate","目标不可见时仍选择比例"]]) values.push([name,savedPercent(report.metrics[key])]);
+      values.push(["正确目标 / 可见参考", [report.metrics.correct_target_frames, report.metrics.visible_target_frames].map(v => v ?? "—").join(" / ")]);
+      values.push(["错人 / 定位不符 / 歧义", [report.outcomes?.wrong_other_actor, report.outcomes?.localization_mismatch, report.outcomes?.ambiguous_reference_match].map(v => v ?? "—").join(" / ")]);
+      values.push(["参考可见 / 不可见 / 不确定 / 未审", [report.coverage?.visible, report.coverage?.not_visible, report.coverage?.uncertain, report.coverage?.unreviewed].map(v => v ?? "—").join(" / ")]);
+    } else if (report.predicates) {
+      for (const [key, metrics] of Object.entries(report.predicates)) values.push([key + " recall", savedPercent(metrics.recall)]);
+    }
+    const projection = benchmark.kind === "recording_assigned_candidate_benchmark" ?
+      (benchmark.checks.projection_assignment_revalidated ? " 冻结集合、分配与投影已重新核对。" : " 未提供完整集合，本次未重验完整分配与投影。") : "";
+    text("saved-result-benchmark-scope", "显示保存的评分；未审或不确定参考不算成功。" + projection);
+    text("saved-result-benchmark-json", pretty({saved_report:report, report_sha256:benchmark.report_sha256, current_display_checks:benchmark.checks}));
+  } else {
+    text("saved-result-benchmark-scope", "这份结果只有轨迹；没有人工评分，不能据检测框数量推导准确率。");
+    text("saved-result-benchmark-json", "未附评分报告。");
+  }
+  savedMetrics("saved-result-score-metrics", values);
+  displaySavedFrameStatus(); drawSavedResult();
+}
+function savedResultUrl(suffix) { return "/api/recording-results/" + savedResultDetail.id + suffix; }
+async function loadSavedResultFrame(index) {
+  if (!savedResultDetail) return;
+  index = Math.min(savedResultDetail.frames.length - 1, Math.max(0, Number(index)));
+  if (!Number.isInteger(index)) return;
+  const revision = savedResultRevision, frameRevision = ++savedResultFrameRevision;
+  const identity = savedResultDetail.id;
+  savedResultFrame = null; savedResultImage = null;
+  delete el("saved-result-canvas").dataset.sourceSequence; delete el("saved-result-canvas").dataset.frameRgbSha256;
+  show("saved-result-canvas", false); show("saved-result-frame-empty", true);
+  text("saved-result-frame-empty", "读取画面与保存的轨迹中…");
+  text("saved-result-frame-caption", "正在读取源帧 " + savedResultDetail.frames[index].source_sequence);
+  el("saved-result-range").value = index;
+  el("saved-result-source-frame").value = savedResultDetail.frames[index].source_sequence;
+  el("saved-result-zoom").disabled = true;
+  displaySavedFrameStatus();
+  try {
+    const framePath = "recording-results/" + identity + "/frames/" + index;
+    const picture = new Image();
+    const loaded = new Promise((resolve, reject) => {
+      picture.onload = () => resolve(picture);
+      picture.onerror = () => reject(new Error("原始帧读取失败；源像素可能已改变，请重新读取结果。"));
+      picture.src = "/api/" + framePath + "/image";
+    });
+    const [frame] = await Promise.all([api(framePath), loaded]);
+    if (revision !== savedResultRevision || frameRevision !== savedResultFrameRevision) return;
+    savedResultFrame = frame; savedResultImage = picture;
+    show("saved-result-frame-empty", false); show("saved-result-canvas", true);
+    el("saved-result-zoom").disabled = false;
+    const row = frame.tracking;
+    text("saved-result-frame-caption", "源帧 " + row.source_sequence + " · 窗口第 " + row.sequence + " 帧 · 原片 " + row.source_timestamp_ms + " ms · 窗口 " + row.timestamp_ms + " ms");
+    displaySavedFrameStatus(); drawSavedResult();
+  } catch (error) {
+    if (revision !== savedResultRevision || frameRevision !== savedResultFrameRevision) return;
+    stopSavedResultPlay(); text("saved-result-frame-empty", error.message);
+    text("saved-result-frame-caption", "未显示这帧；请检查结果包并重新读取。");
+  }
+}
+function displaySavedFrameStatus() {
+  if (!savedResultFrame) {
+    savedMetrics("saved-result-frame-metrics", []); text("saved-result-frame-status", "读取当前帧中…");
+    text("saved-result-frame-json", ""); text("saved-result-issue-status", ""); return;
+  }
+  const row = savedResultFrame.tracking, observation = row.belief.observation;
+  const state = row.actor_selection?.status;
+  savedMetrics("saved-result-frame-metrics", [["检测框", observation.detections.length], ["轨迹假设", row.belief.tracks.length],
+    ["观测", savedStateNames[observation.status] || observation.status], ["选定目标", state ? savedStateNames[state] || state : "未启用目标选择"]]);
+  const info = [];
+  if (!row.actor_selection && observation.detections.length && !row.belief.tracks.length) info.push("保存了 " + observation.detections.length + " 个候选框，未形成轨迹；未启用目标选择。");
+  if (row.actor_selection) info.push((savedStateNames[state] || state) + " · " + row.actor_selection.reason);
+  if (row.movement) info.push((savedStateNames[row.movement.state] || row.movement.state) + " · " + (row.movement.reasons || []).join("、"));
+  const benchmarkIndex = Number(el("saved-result-benchmark").value);
+  const benchmark = savedResultFrame.benchmarks[benchmarkIndex];
+  if (benchmark) {
+    const diagnostic = benchmark.diagnostic;
+    info.push(savedStateNames[diagnostic.outcome] || savedStateNames[diagnostic.review_status] || diagnostic.review_status || "有保存的逐帧诊断");
+    if (benchmark.display_comparison) info.push("已提供参考未匹配 " + benchmark.display_comparison.unmatched_reference_ids.length + " 个（按原报告阈值做显示对照）");
+  }
+  if (!info.length) info.push("按保存轨迹显示；检测缺失不能证明目标不存在。");
+  text("saved-result-frame-status", info.join("；"));
+  const issues = savedResultFrame.issues.map(key => savedIssueNames[key] || key);
+  text("saved-result-issue-status", issues.length ? issues.join("；") : "本帧没有已登记的问题标记；这不等于已人工确认正确。");
+  text("saved-result-frame-json", pretty({tracking:row, benchmark:benchmark || null, issues:savedResultFrame.issues}));
+}
+function drawSavedResult() {
+  if (!savedResultImage || !savedResultFrame) return;
+  const canvas = el("saved-result-canvas"), picture = savedResultImage;
+  const scale = Math.min(1, 1600 / picture.naturalWidth);
+  canvas.width = Math.round(picture.naturalWidth * scale); canvas.height = Math.round(picture.naturalHeight * scale);
+  const context = canvas.getContext("2d"); context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const fontSize = Math.max(9, Math.min(15, canvas.width / 80));
+  const box = (coordinates, color, caption, dashed = false) => {
+    if (!Array.isArray(coordinates)) return;
+    const [x1,y1,x2,y2] = coordinates.map(value => value * scale);
+    context.strokeStyle = color; context.lineWidth = Math.max(1.5, canvas.width / 700);
+    context.setLineDash(dashed ? [5,3] : []); context.strokeRect(x1,y1,x2-x1,y2-y1); context.setLineDash([]);
+    context.font = fontSize + "px sans-serif";
+    const captionWidth = Math.min(canvas.width, context.measureText(caption).width + 5);
+    const labelX = Math.max(0, Math.min(x1, canvas.width-captionWidth)), labelY = Math.max(fontSize+3, y1);
+    context.fillStyle = "#102222dc"; context.fillRect(labelX,labelY-fontSize-3,captionWidth,fontSize+3);
+    context.fillStyle = color; context.fillText(caption,labelX+2,labelY-2,canvas.width-labelX);
+  };
+  const row = savedResultFrame.tracking, overlay = el("saved-result-overlay").value;
+  if (overlay === "detections") {
+    for (const detection of row.belief.observation.detections) box(detection.bbox,"#51e598",detection.class_id + " " + detection.confidence.toFixed(2));
+  } else if (overlay === "tracks") {
+    for (const track of row.belief.tracks) {
+      const selected = row.actor_selection?.status === "selected" && row.actor_selection.actor_track_id === track.track_id;
+      const color = selected ? "#64baff" : !track.observed_this_frame ? "#b8c2c8" : track.identity_uncertain ? "#ffbd59" : "#51e598";
+      box(track.bbox,color,(selected ? "TARGET " : "") + track.track_id + " " + track.class_id,!track.observed_this_frame);
+    }
+  }
+  if (el("saved-result-references").checked) {
+    const benchmark = savedResultFrame.benchmarks[Number(el("saved-result-benchmark").value)], reference = benchmark?.reference;
+    if (reference) {
+      if (reference.actor_bbox) box(reference.actor_bbox,"#e5a0ff","REF target",true);
+      for (const actor of reference.other_actors || []) box(actor.bbox,"#e5a0ff","REF " + actor.actor_id,true);
+      if (reference.split === "evaluation") for (const object of reference.objects || []) {
+        const missed = benchmark.display_comparison?.unmatched_reference_ids.includes(object.object_id);
+        box(object.bbox,missed ? "#ff7e82" : "#e5a0ff",(missed ? "MISS " : "REF ") + object.object_id,true);
+      }
+    }
+  }
+  canvas.dataset.sourceSequence = row.source_sequence; canvas.dataset.frameRgbSha256 = row.frame_rgb_sha256;
+}
+function savedFrameHasIssue(frame) {
+  const filter = el("saved-result-filter").value;
+  return frame.issues.some(issue => filter === "any" || (filter === "unknown" ?
+    ["observation_unknown","target_unavailable","movement_unknown"].includes(issue) :
+    ["unmatched_reference","wrong_other_actor","localization_mismatch","missed_visible_target","selected_when_not_visible","ambiguous_reference_match","movement_reference_mismatch"].includes(issue)));
+}
+async function moveSavedIssue(direction) {
+  stopSavedResultPlay(); if (!savedResultDetail) return;
+  const index = Number(el("saved-result-range").value), frames = savedResultDetail.frames;
+  for (let next = index + direction; next >= 0 && next < frames.length; next += direction) {
+    if (savedFrameHasIssue(frames[next])) { await loadSavedResultFrame(next); return; }
+  }
+  text("saved-result-issue-status", direction > 0 ? "后续没有此类问题标记。" : "之前没有此类问题标记。");
+}
+async function advanceSavedResult(playRevision) {
+  if (playRevision !== savedResultPlayRevision || !savedResultPlaying || !savedResultDetail) return;
+  const revision = savedResultRevision, index = Number(el("saved-result-range").value);
+  if (index >= savedResultDetail.frames.length - 1) { stopSavedResultPlay(); return; }
+  await loadSavedResultFrame(index + 1);
+  if (playRevision !== savedResultPlayRevision || !savedResultPlaying || revision !== savedResultRevision || !savedResultFrame) return;
+  scheduleSavedResult();
+}
+function scheduleSavedResult() {
+  const playRevision = savedResultPlayRevision;
+  const index = Number(el("saved-result-range").value), frames = savedResultDetail.frames;
+  const delay = frames[index + 1] ? Math.min(2000, Math.max(40, frames[index + 1].timestamp_ms - frames[index].timestamp_ms)) : 100;
+  savedResultPlayTimer = setTimeout(() => {
+    if (playRevision !== savedResultPlayRevision) return;
+    savedResultPlayTimer = null;
+    advanceSavedResult(playRevision).catch(fail);
+  }, delay);
+}
+bind("saved-results-reload", "click", () => loadSavedResults(true));
+bind("saved-results-select", "change", chooseSavedResult);
+bind("saved-result-benchmark", "change", displaySavedBenchmark);
+bind("saved-result-overlay", "change", drawSavedResult);
+bind("saved-result-references", "change", drawSavedResult);
+bind("saved-result-range", "input", () => { stopSavedResultPlay(); return loadSavedResultFrame(el("saved-result-range").value); });
+bind("saved-result-prev", "click", () => { stopSavedResultPlay(); return loadSavedResultFrame(Number(el("saved-result-range").value)-1); });
+bind("saved-result-next", "click", () => { stopSavedResultPlay(); return loadSavedResultFrame(Number(el("saved-result-range").value)+1); });
+bind("saved-result-issue-prev", "click", () => moveSavedIssue(-1));
+bind("saved-result-issue-next", "click", () => moveSavedIssue(1));
+bind("saved-result-filter", "change", displaySavedFrameStatus);
+bind("saved-result-seek", "submit", () => {
+  stopSavedResultPlay(); if (!savedResultDetail) return;
+  const index = savedResultDetail.frames.findIndex(frame => frame.source_sequence === Number(el("saved-result-source-frame").value));
+  if (index < 0) { text("saved-result-issue-status", "此源帧不在当前结果中。"); return; }
+  return loadSavedResultFrame(index);
+});
+bind("saved-result-zoom", "click", () => {
+  if (!savedResultImage) return;
+  const zoomed = el("saved-result-viewport").classList.toggle("zoomed");
+  el("saved-result-zoom").setAttribute("aria-pressed", String(zoomed));
+  el("saved-result-zoom").textContent = zoomed ? "还原大小" : "放大 2×";
+});
+bind("saved-result-play", "click", () => {
+  if (savedResultPlaying) { stopSavedResultPlay(); return; }
+  if (!savedResultFrame || Number(el("saved-result-range").value) >= savedResultDetail.frames.length-1) return;
+  savedResultPlaying = true; el("saved-result-play").textContent = "Ⅱ";
+  el("saved-result-play").setAttribute("aria-label", "暂停已有分析帧"); scheduleSavedResult();
+});
+el("saved-result-preview-details").addEventListener("toggle", () => {
+  if (!el("saved-result-preview-details").open || !savedResultDetail) {
+    el("saved-result-preview").removeAttribute("src"); show("saved-result-preview", false); return;
+  }
+  const revision = savedResultRevision, image = new Image();
+  text("saved-result-preview-status", "读取保存的采样预览中…");
+  image.onload = () => {
+    if (revision !== savedResultRevision || !el("saved-result-preview-details").open) return;
+    const previous = el("saved-result-preview");
+    image.id = previous.id; image.alt = previous.alt; image.className = previous.className;
+    previous.replaceWith(image); show("saved-result-preview", true);
+    text("saved-result-preview-status", "保存的 " + savedResultDetail.tracking_report.preview_frames + " 个采样帧；本次未重新生成。");
+  };
+  image.onerror = () => {
+    if (revision === savedResultRevision) text("saved-result-preview-status", "采样预览读取失败；请重新读取结果。");
+  };
+  image.src = savedResultUrl("/preview");
+});
 
 async function loadTrialEvidence() {
   const data = await api("trial-evidence");
