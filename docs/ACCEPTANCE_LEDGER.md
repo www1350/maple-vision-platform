@@ -1,8 +1,8 @@
-# 本地验收记录后端（D07）
+# 本地验收记录（D07）
 
 这是 [统一验收计划](USER_ACCEPTANCE_PLAN.md) 中 D07 的记录后端，供后续工作流调用。它读取现有 [v1 机器计划](../engineering/user-acceptance-v1.json)，保存计划、版本与环境绑定、开发方评估和用户原文选择，并可导出本地 JSON。
 
-**当前不邀请用户验收，也不要求用户操作。** 后端已有下述开发 CLI；尚未提供验收界面、HTTP 接口、D08 原始证据打包或完整发布资格验证器。它没有模型、游戏输入或网络调用。所有返回和导出中的 `ready_for_user_acceptance` 始终为 false；登记齐全不能打开用户验收。
+**当前不邀请用户验收，也不要求用户操作。** 后端已有下述开发 CLI，后续增量已接通[中文验收界面、HTTP 服务及有界本地反馈预览](ACCEPTANCE_WORKBENCH.md)。完整发布资格验证器和实际任务的完整自动素材接线尚未完成。账本自身没有模型、游戏输入或网络调用。所有返回和导出中的 `ready_for_user_acceptance` 始终为 false；登记齐全不能打开用户验收。
 
 ## 记录什么
 
@@ -13,7 +13,7 @@
 | 字段 | 内容 |
 |---|---|
 | `release_configuration` | 完整保留机器计划同名对象的每个字段，包括 release_id、source_commit、package_identity、模型/内容/运行时、支持矩阵和协议身份；未知值保持 null 或空列表。 |
-| `environment` | 调用方实际采集的环境快照；草稿为 null，不虚构支持的 Windows、客户端或硬件。 |
+| `environment` | 调用方实际采集的环境快照；底层默认草稿为 null，工作台采集本机事实，不虚构支持的 Windows、客户端或硬件。 |
 | `support_combination` | 本次实际使用的支持组合快照，尚未确定时为 null。 |
 | `window_identity` | 相应窗口身份快照，尚未确定时为 null。 |
 | `key_profile` | 相应确认键位档案，尚未确定时为 null。 |
@@ -46,7 +46,7 @@
 | `get(ledger_id)` | 读取一致的数据库快照，检查历史链和证据当前身份。 |
 | `record_developer_result(ledger_id, item_id, status, *, expected_revision, evidence=(), note="", failure=None)` | 追加一个 D/G/V 评估。 |
 | `record_user_result(ledger_id, case_id, choice, *, user_confirmed, expected_revision, evidence=(), note="", failure=None)` | 追加一个明确的 UA 选择。 |
-| `export(ledger_id, output)` | 以不覆盖方式原子写出本地 JSON；返回路径、SHA、字节数和快照 revision。 |
+| `export(ledger_id, output, *, expected_revision=None)` | 以不覆盖方式原子写出本地 JSON；可限定 revision，返回路径、SHA、字节数和快照 revision。 |
 
 结果包含 `ledger_id`、`revision`、完整 `plan_snapshot`/`plan_raw_json`、`binding`、`history`、分开的 `developer` 与 `user_cases`、`recorded_failures`、`evidence_issues` 和 `readiness`。更新必须提供上次读取的 `expected_revision`；两个调用方基于同一版本提交时，只有一个能成功，另一个收到 `AcceptanceConflict`，须重读后决定是否再提交。
 
@@ -86,7 +86,7 @@ updated = ledger.record_developer_result(
     "G08",
     "blocked",
     expected_revision=draft["revision"],
-    note="目前只有 D07 记录后端；最终中文验收界面和完整交付尚未完成。",
+    note="完整发布资格和实际任务自动证据接线尚未完成。",
 )
 receipt = ledger.export(updated["ledger_id"], Path("workspace/acceptance-draft.json"))
 assert updated["ready_for_user_acceptance"] is False
@@ -106,7 +106,7 @@ assert updated["ready_for_user_acceptance"] is False
 
 一次读取按每个相对路径取得一个字节快照，并与全部历史引用比较，不能用同一路径在不同时间的两个内容同时满足旧记录和新记录。
 
-导出的 JSON 包含完整计划原文、绑定、全部记录和证据清单，以及快照内容摘要。文件先写临时文件，再以不覆盖方式发布；已有输出保持原样。**导出不复制证据原始字节，不是 D08 失败素材 ZIP**，也不会上传或自动分享。大图、录像、隐私预览和完整素材搬运仍属于后续工作。
+导出的 JSON 包含完整计划原文、绑定、全部记录和证据清单，以及快照内容摘要。文件先写临时文件，再以不覆盖方式发布；已有输出保持原样。**该 JSON 不复制证据原始字节，不是 D08 失败素材 ZIP**，也不会上传或自动分享。[独立反馈流程](ACCEPTANCE_WORKBENCH.md)已能处理选定的已登记图片／文字，完整实际任务和录像素材接线仍待完成。
 
 记录 SHA 链用于发现不一致、意外改写、删行和错误关联，不提供外部签名或可信时间戳。能够修改数据库并重算全部内容的人仍可伪造一套自洽记录；本模块不把这种本地一致性当作真实用户身份、真实效果或发布证明。
 

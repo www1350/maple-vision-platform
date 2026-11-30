@@ -202,6 +202,8 @@ def _package_files(checkout: Path) -> dict[str, bytes]:
             or path.parent == PurePosixPath("src/maple_vision/resources")
             and path.suffix == ".yaml"
             or path.parent == PurePosixPath("src/maple_vision/resources/workbench")
+            or path.parent == PurePosixPath("src/maple_vision/resources/acceptance")
+            and path.suffix == ".json"
             or path.parent.parent == PurePosixPath("src/maple_vision/resources/practice")
             and path.suffix == ".json"
         )
@@ -211,6 +213,7 @@ def _package_files(checkout: Path) -> dict[str, bytes]:
         "maple_vision/__init__.py",
         "maple_vision/cli.py",
         "maple_vision/owned_window.py",
+        "maple_vision/resources/acceptance/user-acceptance-v1.json",
         "maple_vision/resources/practice/classes/throwing_star.json",
         "maple_vision/resources/practice/maps/dead-forest-drill.json",
         "maple_vision/resources/practice/missions/dead-forest-layered-hunt.json",
@@ -480,6 +483,29 @@ def build_player_bundle(wheel: Path, verification: Path, output: Path, checkout:
         for key, value in expected_workbench.items()
     ):
         raise ValueError("Installed default workbench did not verify the required bundled route")
+    acceptance = workbench.get("acceptance_and_feedback")
+    expected_acceptance = {
+        "scope": "authored_saved_evidence_not_player_acceptance",
+        "passed": True,
+        "packaged_plan_sha256": _sha(
+            _tracked_read(
+                checkout,
+                "src/maple_vision/resources/acceptance/user-acceptance-v1.json",
+                256 * 1024,
+            )
+        ),
+        "developer_items": 30,
+        "user_cases": 15,
+        "unqualified_user_write_rejected": True,
+        "user_cases_unexecuted": True,
+        "preview_matches_zip": True,
+        "ready_for_user_acceptance": False,
+    }
+    if not isinstance(acceptance, dict) or any(
+        key not in acceptance or _canonical(acceptance[key]) != _canonical(value)
+        for key, value in expected_acceptance.items()
+    ):
+        raise ValueError("Installed acceptance and feedback checks must match the packaged plan")
     requirements = {name: _tracked_read(checkout, name, 64 * 1024) for name in _REQUIREMENTS}
     requirement_hashes = {name: _sha(raw) for name, raw in requirements.items()}
     if report.get("player_requirements_sha256") != requirement_hashes:

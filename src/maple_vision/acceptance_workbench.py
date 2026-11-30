@@ -1,0 +1,500 @@
+"""Saved-state D07 workbench operations, with no model, replay or game input.
+
+Only the server supplies binding facts. An explicit recorded observation never
+establishes release qualification; current ordinary drafts remain unqualified.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from .acceptance_ledger import (
+    MAX_EXPORT_BYTES,
+    MAX_PLAN_BYTES,
+    AcceptanceConflict,
+    AcceptanceLedger,
+)
+from .acceptance_resources import materialize_packaged_plan, observed_binding
+from .catalog import canonical_json, strict_json
+from .feedback_bundle import FeedbackConflict, FeedbackStore
+from .local_files import publish_new, read_regular
+
+MAX_WORKBENCH_EVIDENCE = 128
+FEEDBACK_EXTENSIONS = {".png", ".txt", ".log", ".json", ".jsonl"}
+BindingProvider = Callable[[dict[str, Any]], dict[str, Any]]
+
+
+def _sha(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _id(value: str, length: int = 32) -> str:
+    if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{" + str(length) + "}", value) is None:
+        raise ValueError("invalid saved acceptance identity")
+    return value
+
+
+class AcceptanceWorkbench:
+    """A durable local UI boundary around the existing append-only ledger.
+
+    ``binding_provider`` is a trusted server integration seam, not HTTP input.
+    Tests use explicitly authored context; production uses observed facts and
+    retains unknown release/package/support identities.
+    """
+
+    def __init__(
+        self,
+        root: Path,
+        *,
+        binding_provider: BindingProvider | None = None,
+        installed_bundle: Path | None = None,
+    ) -> None:
+        root = Path(root).absolute()
+        if any(path.is_symlink() for path in (root, *root.parents)):
+            raise ValueError("acceptance workspace cannot traverse a symlink")
+        plan_path = materialize_packaged_plan(root)
+        self.ledger = AcceptanceLedger(root, plan_path)
+        self.root = self.ledger.root
+        self._plan_sha256 = _sha(read_regular(plan_path, MAX_PLAN_BYTES, "acceptance plan"))
+        self._binding_provider = binding_provider or (
+            lambda plan: observed_binding(plan, bundle_root=installed_bundle)
+        )
+
+    def _context_binding(self) -> dict[str, Any]:
+        return self.ledger.binding_preview(self._binding_provider(self.ledger.plan_snapshot()))
+
+    def _reader(self, ledger_id: str) -> AcceptanceLedger:
+        """Open an old record against its own captured plan, for read/export only."""
+        raw = self.ledger.saved_plan_bytes(ledger_id)
+        digest = _sha(raw)
+        if digest == self._plan_sha256:
+            return self.ledger
+        parent = self.root / "plans"
+        if self.root.resolve() != self.root or parent.resolve() != parent or not parent.is_dir():
+            raise ValueError("saved acceptance plan directory changed")
+        target = parent / (digest + ".json")
+        try:
+            publish_new(target, raw, MAX_PLAN_BYTES, "historical acceptance plan")
+        except FileExistsError:
+            if read_regular(target, MAX_PLAN_BYTES, "historical acceptance plan") != raw:
+                raise ValueError("saved historical acceptance plan changed") from None
+        return AcceptanceLedger(self.root, target, read_only=True)
+
+    def catalog(self, *, offset: int = 0, limit: int = 25) -> dict[str, Any]:
+        return {
+            "schema_version": 1,
+            "plan": self.ledger.plan_snapshot(),
+            "context": {
+                "binding": self._context_binding(),
+                "mode": "development",
+                "title": "研发记录 · 统一验收尚未开放",
+                "ready_for_user_acceptance": False,
+                "user_action_required_now": False,
+            },
+            **self.ledger.list_summaries(offset=offset, limit=limit),
+            "ready_for_user_acceptance": False,
+            "user_action_required_now": False,
+        }
+
+    @staticmethod
+    def _evidence_id(ledger_id: str, reference: dict[str, Any]) -> str:
+        return _sha(canonical_json({"ledger_id": ledger_id, **reference}).encode("utf-8"))
+
+    def _references(self, snapshot: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        references = {}
+        for entry in snapshot["history"]:
+            for reference in entry["evidence"]:
+                token = self._evidence_id(snapshot["ledger_id"], reference)
+                references[token] = reference
+                if len(references) > MAX_WORKBENCH_EVIDENCE:
+                    raise ValueError(
+                        "saved acceptance evidence exceeds the workbench inventory limit"
+                    )
+        return references
+
+    def _evidence(self, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+        identities: dict[str, tuple[str, int] | None] = {}
+        result = []
+        for token, reference in self._references(snapshot).items():
+            name = reference["path"]
+            if name not in identities:
+                try:
+                    raw = self.ledger.read_evidence(name)
+                    identities[name] = (_sha(raw), len(raw))
+                except (OSError, ValueError):
+                    identities[name] = None
+            available = identities[name] == (reference["sha256"], reference["bytes"])
+            result.append(
+                {
+                    "id": token,
+                    "label": name,
+                    "sha256": reference["sha256"],
+                    "bytes": reference["bytes"],
+                    "available": available,
+                    "download_url": (
+                        f"/api/acceptance/ledgers/{snapshot['ledger_id']}/evidence/{token}"
+                        if available
+                        else None
+                    ),
+                }
+            )
+        return result
+
+    def _matched_evidence(self, reference: dict[str, Any]) -> bytes:
+        try:
+            raw = self.ledger.read_evidence(reference["path"])
+        except OSError as exc:
+            raise ValueError("已保存的证据无法读取，请核查原始文件。") from exc
+        if (_sha(raw), len(raw)) != (reference["sha256"], reference["bytes"]):
+            raise ValueError("已保存的证据发生变化，请重新核查。")
+        return raw
+
+    def _detail(self, snapshot: dict[str, Any]) -> dict[str, Any]:
+        binding = snapshot["binding"]
+        unresolved = set(snapshot["readiness"]["unresolved_binding_fields"])
+        reasons = []
+        plan_matches = snapshot["plan_sha256"] == self._plan_sha256
+        if not plan_matches:
+            reasons.append("该记录绑定历史验收计划，仅供查看与导出；请按当前计划创建新记录。")
+        for name, label in (
+            ("release_id", "发布标识"),
+            ("source_commit", "源码版本"),
+            ("package_identity", "交付包身份"),
+        ):
+            if "release_configuration." + name in unresolved:
+                reasons.append(label + "尚未确认，当前不能填写实际用户结果。")
+        if "environment" in unresolved:
+            reasons.append("实际运行环境尚未记录。")
+        if canonical_json(binding) != canonical_json(self._context_binding()):
+            reasons.append("当前版本或环境与该记录的固定绑定不同，请创建新记录。")
+        if snapshot["evidence_issues"]:
+            reasons.append("已有证据缺失或发生变化，请先核查原始证据。")
+        return {
+            "ledger": snapshot,
+            "submission": {
+                "can_record_user": not reasons,
+                "plan_matches_current": plan_matches,
+                "reasons": reasons,
+                "evidence": self._evidence(snapshot),
+                "scope": "explicit_local_observations_not_release_qualification",
+                "release_qualification_validated": False,
+                "ready_for_user_acceptance": False,
+                "user_action_required_now": False,
+            },
+        }
+
+    def create(self) -> dict[str, Any]:
+        return self._detail(self.ledger.create(self._context_binding()))
+
+    def get(self, ledger_id: str) -> dict[str, Any]:
+        return self._detail(self._reader(ledger_id).get(ledger_id))
+
+    def record_user(
+        self,
+        ledger_id: str,
+        *,
+        case_id: str,
+        choice: str,
+        user_confirmed: bool,
+        expected_revision: int,
+        note: str = "",
+        evidence_ids: Sequence[str] = (),
+    ) -> dict[str, Any]:
+        if user_confirmed is not True or type(user_confirmed) is not bool:
+            raise ValueError("请先明确确认本次选择，再保存记录。")
+        detail = self.get(ledger_id)
+        snapshot = detail["ledger"]
+        if snapshot["revision"] != expected_revision:
+            raise AcceptanceConflict("验收记录已更新，请重新读取后确认本次选择。")
+        if not detail["submission"]["can_record_user"]:
+            raise ValueError("当前绑定或证据不完整，不能记录实际用户结果。")
+        if not isinstance(evidence_ids, (list, tuple)) or len(evidence_ids) > 16:
+            raise ValueError("一次最多选择 16 份已有证据。")
+        for token in evidence_ids:
+            _id(token, 64)
+        if len(set(evidence_ids)) != len(evidence_ids):
+            raise ValueError("不能重复选择同一份证据。")
+        references = self._references(snapshot)
+        paths = []
+        expected_evidence = []
+        for token in evidence_ids:
+            reference = references.get(token)
+            if reference is None:
+                raise ValueError("证据不属于当前验收记录。")
+            self._matched_evidence(reference)
+            paths.append(reference["path"])
+            expected_evidence.append(reference)
+        snapshot = self.ledger.record_user_result(
+            ledger_id,
+            case_id,
+            choice,
+            user_confirmed=True,
+            expected_revision=expected_revision,
+            evidence=paths,
+            note=note,
+            expected_evidence=expected_evidence,
+        )
+        return self._detail(snapshot)
+
+    def evidence_bytes(self, ledger_id: str, evidence_id: str) -> bytes:
+        _id(evidence_id, 64)
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        reference = self._references(snapshot).get(evidence_id)
+        if reference is None:
+            raise KeyError(evidence_id)
+        return self._matched_evidence(reference)
+
+    def _feedback_store(
+        self, snapshot: dict[str, Any]
+    ) -> tuple[FeedbackStore, dict[str, dict[str, Any]], int]:
+        if snapshot["plan_sha256"] != self._plan_sha256:
+            raise FeedbackConflict(
+                "该记录属于历史验收计划，可查看与导出原记录；新反馈需使用当前计划。"
+            )
+        if snapshot["evidence_issues"]:
+            raise FeedbackConflict("已登记的证据缺失或发生变化，请先核查原始文件。")
+        if canonical_json(snapshot["binding"]) != canonical_json(self._context_binding()):
+            raise FeedbackConflict("当前版本或环境与该记录不同，请重新选择对应记录。")
+        references: dict[str, dict[str, Any]] = {}
+        unsupported = set()
+        for reference in self._references(snapshot).values():
+            name = reference["path"]
+            if Path(name).suffix.lower() not in FEEDBACK_EXTENSIONS:
+                unsupported.add(name)
+                continue
+            previous = references.get(name)
+            if previous is not None and previous != reference:
+                raise FeedbackConflict("同一证据路径存在不同版本，请先核查历史记录。")
+            references[name] = reference
+        return (
+            FeedbackStore(
+                self.root, self.root / "feedback" / snapshot["ledger_id"], list(references)
+            ),
+            references,
+            len(unsupported),
+        )
+
+    @staticmethod
+    def _registered_source(
+        source: dict[str, Any], references: dict[str, dict[str, Any]]
+    ) -> dict[str, Any]:
+        reference = references.get(source["source_path"])
+        if reference is None or (source["sha256"], source["bytes"]) != (
+            reference["sha256"],
+            reference["bytes"],
+        ):
+            raise FeedbackConflict("素材与已登记的证据不同，请重新核查。")
+        return source
+
+    def feedback_inventory(self, ledger_id: str) -> dict[str, Any]:
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        store, references, excluded = self._feedback_store(snapshot)
+        inventory = store.inventory()
+        for source in inventory["sources"]:
+            self._registered_source(source, references)
+        return {
+            **inventory,
+            "configured": True,
+            "ledger_id": snapshot["ledger_id"],
+            "ledger_revision": snapshot["revision"],
+            "excluded_unsupported_sources": excluded,
+            "context_scope": "acceptance_record_only",
+            "user_action_required_now": False,
+        }
+
+    def feedback_source(
+        self, ledger_id: str, source_id: str, expected_sha256: str
+    ) -> dict[str, Any]:
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        store, references, _ = self._feedback_store(snapshot)
+        result = store.source_detail(source_id, expected_sha256)
+        self._registered_source(result, references)
+        return result
+
+    def feedback_source_bytes(
+        self, ledger_id: str, source_id: str, expected_sha256: str
+    ) -> tuple[bytes, str]:
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        store, references, _ = self._feedback_store(snapshot)
+        source = self._registered_source(store.source_identity(source_id), references)
+        if expected_sha256 != source["sha256"]:
+            raise FeedbackConflict("请求的素材版本与已登记的证据不同。")
+        return store.read_source(source_id, expected_sha256)
+
+    @staticmethod
+    def _feedback_context(
+        snapshot: dict[str, Any],
+        sources: Sequence[dict[str, Any]],
+        *,
+        at_revision: int | None = None,
+    ) -> dict[str, Any]:
+        revision = snapshot["revision"] if at_revision is None else at_revision
+        selected = {(source["source_path"], source["sha256"]) for source in sources}
+        return {
+            "context_scope": "acceptance_record_only",
+            "ledger_id": snapshot["ledger_id"],
+            "ledger_revision": revision,
+            "plan_sha256": snapshot["plan_sha256"],
+            "binding_sha256": snapshot["binding_sha256"],
+            "entry_revisions": [
+                entry["revision"]
+                for entry in snapshot["history"]
+                if entry["revision"] <= revision
+                and any(
+                    (reference["path"], reference["sha256"]) in selected
+                    for reference in entry["evidence"]
+                )
+            ],
+        }
+
+    def feedback_preview(
+        self,
+        ledger_id: str,
+        *,
+        expected_revision: int,
+        selections: Sequence[dict[str, Any]],
+    ) -> dict[str, Any]:
+        # Keep the ledger revision fixed while the immutable preview is published.
+        with self.ledger.locked_snapshot(
+            ledger_id, expected_revision=expected_revision
+        ) as snapshot:
+            store, references, _ = self._feedback_store(snapshot)
+            sources = [
+                self._registered_source(store.source_identity(row["source_id"]), references)
+                for row in selections
+            ]
+            if any(
+                row["expected_sha256"] != source["sha256"]
+                for row, source in zip(selections, sources, strict=True)
+            ):
+                raise FeedbackConflict("选择的素材版本与已登记的证据不同。")
+            result = store.preview(selections, context=self._feedback_context(snapshot, sources))
+        return {**result, "ledger_revision": expected_revision}
+
+    def _checked_feedback_preview(
+        self,
+        snapshot: dict[str, Any],
+        store: FeedbackStore,
+        references: dict[str, dict[str, Any]],
+        preview_id: str,
+        *,
+        require_current_revision: bool = False,
+    ) -> dict[str, Any]:
+        preview = store.get_preview(preview_id)
+        context = preview["context"]
+        if context is None or context["ledger_id"] != snapshot["ledger_id"]:
+            raise FeedbackConflict("反馈预览不属于当前记录。")
+        revision = context["ledger_revision"]
+        if revision > snapshot["revision"] or (
+            require_current_revision and revision != snapshot["revision"]
+        ):
+            raise FeedbackConflict("验收记录已更新，请重新读取并生成新的反馈预览。")
+        sources = [
+            self._registered_source(store.source_identity(row["source_id"]), references)
+            for row in preview["files"]
+        ]
+        expected = self._feedback_context(snapshot, sources, at_revision=revision)
+        if context != expected:
+            raise FeedbackConflict("反馈预览与固定的记录版本或证据来源不一致。")
+        return preview
+
+    def feedback_get_preview(self, ledger_id: str, preview_id: str) -> dict[str, Any]:
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        store, references, _ = self._feedback_store(snapshot)
+        result = self._checked_feedback_preview(snapshot, store, references, preview_id)
+        return {**result, "ledger_revision": result["context"]["ledger_revision"]}
+
+    def feedback_preview_bytes(
+        self, ledger_id: str, preview_id: str, file_id: str
+    ) -> tuple[bytes, str]:
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        store, references, _ = self._feedback_store(snapshot)
+        self._checked_feedback_preview(snapshot, store, references, preview_id)
+        return store.read_preview_asset(preview_id, file_id)
+
+    def feedback_export(
+        self,
+        ledger_id: str,
+        *,
+        preview_id: str,
+        expected_preview_sha256: str,
+        confirmed: bool,
+    ) -> dict[str, Any]:
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        store, references, _ = self._feedback_store(snapshot)
+        preview = self._checked_feedback_preview(
+            snapshot, store, references, preview_id, require_current_revision=True
+        )
+        revision = preview["context"]["ledger_revision"]
+        # A concurrent append cannot commit between the context check and publication,
+        # including when the local database uses WAL mode.
+        with self.ledger.locked_snapshot(ledger_id, expected_revision=revision) as current:
+            store, references, _ = self._feedback_store(current)
+            self._checked_feedback_preview(
+                current, store, references, preview_id, require_current_revision=True
+            )
+            exported = store.export(preview_id, expected_preview_sha256, confirmed)
+        identity = exported["export_id"]
+        return {
+            **exported,
+            "filename": "maple-vision-feedback-" + identity + ".zip",
+            "download_url": f"/api/acceptance/ledgers/{ledger_id}/feedback/exports/{identity}",
+            "ledger_revision": revision,
+        }
+
+    def feedback_export_bytes(self, ledger_id: str, export_id: str) -> tuple[bytes, str]:
+        # A previously published bundle stays downloadable after a later history append
+        # or source change; read_export verifies its frozen bytes and receipt directly.
+        self._reader(ledger_id).get(ledger_id)
+        store = FeedbackStore(self.root, self.root / "feedback" / ledger_id, [])
+        return store.read_export(export_id)
+
+    def _export_directory(self) -> Path:
+        if self.root.is_symlink() or self.root.resolve() != self.root:
+            raise ValueError("acceptance workspace changed")
+        target = self.root / "exports"
+        if target.resolve() != target or target.exists() and not target.is_dir():
+            raise ValueError("acceptance export directory must be a local directory")
+        target.mkdir(exist_ok=True)
+        return target
+
+    def export(self, ledger_id: str, *, expected_revision: int) -> dict[str, Any]:
+        identity = uuid4().hex
+        target = self._export_directory()
+        exported = self._reader(ledger_id).export(
+            ledger_id, target / (identity + ".json"), expected_revision=expected_revision
+        )
+        receipt = {key: value for key, value in exported.items() if key != "path"} | {
+            "export_id": identity,
+            "filename": "maple-vision-acceptance-" + identity + ".json",
+            "download_url": "/api/acceptance/exports/" + identity,
+        }
+        publish_new(
+            target / (identity + ".receipt.json"),
+            (canonical_json(receipt) + "\n").encode("utf-8"),
+            8192,
+            "acceptance export receipt",
+        )
+        return receipt
+
+    def export_bytes(self, export_id: str) -> tuple[bytes, str]:
+        _id(export_id)
+        directory = self._export_directory()
+        receipt_path = directory / (export_id + ".receipt.json")
+        if not receipt_path.exists():
+            raise KeyError(export_id)
+        receipt = strict_json(read_regular(receipt_path, 8192, "export receipt").decode("utf-8"))
+        if not isinstance(receipt, dict) or receipt.get("export_id") != export_id:
+            raise ValueError("invalid saved export receipt")
+        filename = "maple-vision-acceptance-" + export_id + ".json"
+        if receipt.get("filename") != filename:
+            raise ValueError("saved export filename changed")
+        raw = read_regular(directory / (export_id + ".json"), MAX_EXPORT_BYTES, "acceptance export")
+        if (_sha(raw), len(raw)) != (receipt.get("sha256"), receipt.get("bytes")):
+            raise ValueError("saved acceptance export changed")
+        return raw, filename

@@ -28,7 +28,7 @@ video = ["opencv-python>=4.7,<6"]
 training = ["ultralytics>=8.3,<9", "onnx>=1.17,<2", "onnxruntime>=1.32,<2"]
 
 [tool.setuptools.package-data]
-maple_vision = ["py.typed", "resources/*.yaml", "resources/workbench/*", "resources/practice/*/*.json"]
+maple_vision = ["py.typed", "resources/*.yaml", "resources/workbench/*", "resources/practice/*/*.json", "resources/acceptance/*.json"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,248 @@
+// Authored development fixtures exercise the production acceptance/feedback state.
+// This proves local UI guards, not actual user acceptance or release qualification.
+// Usage: node this-file.mjs [path/to/production/app.js]
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+
+const appPath = process.argv[2] || "src/maple_vision/resources/workbench/app.js";
+const source = readFileSync(appPath, "utf8");
+function segment(start, end) {
+  const begin = source.indexOf(start), finish = source.indexOf(end, begin + start.length);
+  assert.ok(begin >= 0 && finish > begin, `Missing production boundary: ${start}`);
+  return source.slice(begin, finish);
+}
+const production = segment("let acceptanceCatalog =", "async function api(") +
+  segment("const acceptanceStatusNames =", "function setupForm()");
+
+function harness() {
+  const elements = new Map(), handlers = new Map(), requests = [], downloads = [], errors = [];
+  class Element {
+    constructor(tag = "div") {
+      this.tagName = tag.toLowerCase(); this.children = []; this.dataset = {}; this.attributes = new Map();
+      this.value = ""; this.checked = false; this.disabled = false; this.type = ""; this._text = "";
+      const classes = new Set();
+      this.classList = {add: value => classes.add(value), remove: value => classes.delete(value),
+        contains: value => classes.has(value), toggle(value, force) {
+          const included = force === undefined ? !classes.has(value) : force;
+          if (included) classes.add(value); else classes.delete(value); return included;
+        }};
+    }
+    set textContent(value) { this.children = []; this._text = String(value ?? ""); }
+    get textContent() { return this._text + this.children.map(child => child.textContent).join(""); }
+    set innerHTML(value) { throw new Error(`Unsafe HTML insertion: ${value}`); }
+    append(...children) {
+      for (const child of children) {
+        const node = typeof child === "string" ? Object.assign(new Element("#text"), {_text:child}) : child;
+        node.parentElement = this; this.children.push(node);
+      }
+    }
+    replaceChildren(...children) { this.children = []; this._text = ""; this.append(...children); }
+    setAttribute(key, value) { this.attributes.set(key, String(value)); }
+    removeAttribute(key) { this.attributes.delete(key); }
+    addEventListener(type, handler) { this.attributes.set(`handler:${type}`, handler); }
+    click() { if (this.tagName === "a") downloads.push(this.href); }
+    getBoundingClientRect() { return {left:10, top:20, width:320, height:192}; }
+    getContext() { return {drawImage() {}, fillRect() {}, strokeRect() {}}; }
+    setPointerCapture() {}
+    querySelectorAll(selector) {
+      const disabled = node => node.disabled || (node.parentElement && node.parentElement.tagName === "fieldset" && node.parentElement.disabled) ||
+        (node.parentElement ? disabledAncestor(node.parentElement) : false);
+      function disabledAncestor(node) { return (node.tagName === "fieldset" && node.disabled) || Boolean(node.parentElement && disabledAncestor(node.parentElement)); }
+      const selectors = selector.split(",").map(part => part.trim());
+      const matches = node => selectors.some(part => {
+        const tag = part.match(/^[a-z]+/)?.[0];
+        return (!tag || node.tagName === tag) && (!part.includes(":checked") || node.checked) &&
+          (!part.includes(":not(:disabled)") || !disabled(node));
+      });
+      return this.children.flatMap(child => [...(matches(child) ? [child] : []), ...child.querySelectorAll(selector)]);
+    }
+  }
+  function el(id) {
+    if (!elements.has(id)) elements.set(id, new Element(id === "acceptance-evidence-fieldset" ? "fieldset" : "div"));
+    return elements.get(id);
+  }
+  el("acceptance-evidence-fieldset").append(el("acceptance-evidence-list"));
+  function request(kind, path, body) {
+    return new Promise((resolve, reject) => requests.push({kind, path, body, resolve, reject}));
+  }
+  const context = vm.createContext({
+    activeView:"acceptance", el, pretty: value => JSON.stringify(value, null, 2),
+    text(id, value) { el(id).textContent = value; },
+    show(id, visible) { el(id).classList.toggle("hidden", !visible); },
+    bind(id, type, handler) { handlers.set(`${id}:${type}`, handler); },
+    fail(error) { errors.push(error); },
+    api(path, body) { return request("json", path, body); },
+    fetch(path) { return request("bytes", path); },
+    document:{createElement: tag => new Element(tag), createTextNode: value => Object.assign(new Element("#text"), {_text:value})},
+    Option: class extends Element { constructor(title, value) { super("option"); this.textContent = title; this.value = value; } },
+    URL:{createObjectURL: () => "blob:authored-fixture", revokeObjectURL() {}},
+    Image:class {}, location:{hash:""},
+  });
+  vm.runInContext(production, context, {filename:appPath});
+  function run(code) { return vm.runInContext(code, context); }
+  function assign(name, value) { context.injected = value; run(`${name} = injected`); delete context.injected; }
+  function snapshot(code) { return JSON.parse(JSON.stringify(run(code))); }
+  async function settle() { for (let index = 0; index < 8; index++) await Promise.resolve(); assert.deepEqual(errors, []); }
+  return {el, run, assign, snapshot, requests, downloads, handlers, settle};
+}
+
+function detail(id = "authored-a", canRecord = true) {
+  const cases = [{id:"UA01", title:"Authored UI fixture <img src=x>", user_action:"Read an authored fixture",
+    expected_and_pass:"No release claim", blocking_observations:["Stop on mismatch"], automatic_records:["Local fixture only"]}];
+  return {ledger:{ledger_id:id, created_at_utc:"2026-11-30T00:00:00Z", revision:7,
+    binding:{release_configuration:{release_id:"authored-ui-fixture"},environment:{},support_combination:{}},
+    plan_snapshot:{user_cases:cases,deliveries:[],developer_gates:[],full_v8_coverage:[],current_blockers:[]},
+    user_cases:[{id:"UA01",title:cases[0].title,choice:null,status:"not_run",effective_status:"not_run"}],
+    history:[],developer:{deliveries:[],developer_gates:[],full_v8_coverage:[]},evidence_issues:[],
+    readiness:{ready_for_user_acceptance:false,blockers:["release_qualification_validator_not_implemented"]},ready_for_user_acceptance:false},
+    submission:{can_record_user:canRecord,reasons:canRecord ? [] : ["当前发布与环境尚未完整绑定。"],
+      evidence:[{id:"authored-evidence",label:"Authored evidence <script>",bytes:4,sha256:"a".repeat(64),available:true}]}};
+}
+function installDetail(h, value = detail()) {
+  h.assign("fixture", value); h.run("renderAcceptanceDetail(fixture); acceptanceCatalog = {ledgers:[], pagination:{offset:0,limit:20,total:0}};");
+}
+function installFeedback(h) {
+  h.run('activeView = "feedback"; feedbackLedgerId = "authored-a"; feedbackLedgerRevision = 7;');
+  h.assign("feedbackInventory", {sources:[{source_id:"source-a",kind:"text",local_label:"authored.txt",bytes:12,sha256:"b".repeat(64)}]});
+  h.run('feedbackDraft("source-a").included = true; feedbackDraft("source-a").line_numbers = [1];');
+}
+function preview() {
+  return {preview_id:"preview-authored",preview_sha256:"c".repeat(64),manifest:{scope:"authored-test-only"},
+    files:[{file_id:"file-a",archive_path:"files/001.txt",media_type:"text/plain",bytes:5},
+      {file_id:"file-b",archive_path:"files/002.txt",media_type:"text/plain",bytes:6}]};
+}
+
+async function incompleteBindingNeverWritesUserResults() {
+  const h = harness(); installDetail(h, detail("authored-a", false));
+  for (const choice of ["未执行", "符合", "不符合", "无法判断"]) {
+    h.el("acceptance-choice").value = choice; h.el("acceptance-confirm").checked = true; h.el("acceptance-note").value = "fixture";
+    await h.run("submitAcceptanceResult()");
+    assert.equal(h.el("acceptance-submit").disabled, true);
+  }
+  assert.equal(h.requests.length, 0); assert.match(h.el("acceptance-submission-status").textContent, /尚未完整绑定/);
+}
+async function fourChoicesRequireNewExplicitConfirmation() {
+  const h = harness(); installDetail(h);
+  for (const choice of ["未执行", "符合", "不符合", "无法判断"]) {
+    h.el("acceptance-choice").value = choice; h.el("acceptance-note").value = "Authored observation only";
+    h.el("acceptance-evidence-list").querySelectorAll("input")[0].checked = true;
+    h.el("acceptance-confirm").checked = true; h.run("acceptanceDraftEdited()");
+    assert.equal(h.el("acceptance-confirm").checked, false); assert.equal(h.el("acceptance-submit").disabled, true);
+    h.el("acceptance-confirm").checked = true;
+    const pending = h.run("submitAcceptanceResult()"), request = h.requests.at(-1);
+    assert.equal(request.body.choice, choice); assert.equal(request.body.user_confirmed, true); assert.equal(request.body.expected_revision, 7);
+    assert.deepEqual([...request.body.evidence_ids], ["authored-evidence"]);
+    assert.deepEqual(Object.keys(request.body).sort(), ["case_id","choice","evidence_ids","expected_revision","note","user_confirmed"]);
+    request.resolve(detail()); await pending; assert.equal(h.el("acceptance-confirm").checked, false);
+    assert.equal(h.run("acceptanceDetail.ledger.ready_for_user_acceptance"), false);
+  }
+  assert.equal(h.requests.length, 4);
+  assert.equal(h.el("acceptance-case-title").textContent, "Authored UI fixture <img src=x>");
+}
+async function staleLedgerResponseCannotReplaceCurrentRecord() {
+  const h = harness();
+  h.el("acceptance-select").value = "authored-a"; const first = h.run("selectAcceptanceLedger()");
+  h.el("acceptance-select").value = "authored-b"; const second = h.run("selectAcceptanceLedger()");
+  h.requests[1].resolve(detail("authored-b")); await second;
+  h.requests[0].resolve(detail("authored-a")); await first;
+  assert.equal(h.run("acceptanceLedgerId"), "authored-b"); assert.equal(h.run("acceptanceDetail.ledger.ledger_id"), "authored-b");
+  assert.equal(h.el("acceptance-confirm").checked, false);
+}
+async function historicalPlanCanBeReadAndExportedWithoutNewResults() {
+  const h = harness(), historical = detail("historical", false), current = detail("current");
+  historical.ledger.plan_snapshot.user_cases[0].title = "Historical frozen step";
+  historical.submission.plan_matches_current = false;
+  historical.submission.reasons = ["历史计划仅可查看与导出。"];
+  const pending = h.run('loadAcceptance("historical")');
+  h.requests[0].resolve({plan:current.ledger.plan_snapshot,context:{binding:{}},
+    ledgers:[{ledger_id:"historical",created_at_utc:"2026-11-29T00:00:00Z",plan_matches_current:false}],
+    pagination:{offset:0,limit:20,total:1}});
+  await h.settle();
+  assert.equal(h.requests[1].path, "acceptance/ledgers/historical");
+  h.requests[1].resolve(historical); await pending;
+  assert.equal(h.el("acceptance-select").children[0].disabled, false);
+  assert.equal(h.el("acceptance-case-title").textContent, "Historical frozen step");
+  assert.match(h.el("acceptance-record-label").textContent, /历史计划，只读/);
+  assert.equal(h.el("acceptance-submit").disabled, true); assert.equal(h.el("acceptance-export").disabled, false);
+  await h.run("submitAcceptanceResult()"); assert.equal(h.requests.length, 2);
+}
+async function revisionConflictNeedsExplicitReread() {
+  const h = harness(); installDetail(h); h.el("acceptance-confirm").checked = true;
+  const pending = h.run("submitAcceptanceResult()"); h.requests[0].reject(Object.assign(new Error("authored conflict"), {status:409})); await pending;
+  assert.equal(h.run("acceptanceNeedsRefresh"), true); assert.equal(h.el("acceptance-confirm").checked, false);
+  assert.equal(h.el("acceptance-submit").disabled, true); assert.match(h.el("acceptance-record-status").textContent, /重新读取/);
+  await h.run("submitAcceptanceResult()"); assert.equal(h.requests.length, 1, "Conflicting mutations are never automatically retried");
+}
+async function navigationCannotCompleteOldRecordDownload() {
+  const h = harness(); installDetail(h); h.run("updateAcceptanceControls()");
+  const pending = h.run("exportAcceptanceRecord()"); h.run('leaveAcceptanceView(); activeView = "runs";');
+  h.requests[0].resolve({download_url:"/api/acceptance/exports/authored-export",filename:"authored.json"}); await pending;
+  assert.deepEqual(h.downloads, []);
+}
+async function previewNeedsEveryFileAndNewConfirmationAfterEdits() {
+  const h = harness(); installFeedback(h); h.assign("feedbackPreview", preview());
+  h.run('feedbackViewedFiles.add("file-a"); updateFeedbackControls();');
+  assert.equal(h.el("feedback-confirm").disabled, true);
+  h.run('feedbackViewedFiles.add("file-b"); updateFeedbackControls();'); assert.equal(h.el("feedback-confirm").disabled, false);
+  h.el("feedback-confirm").checked = true; h.run("updateFeedbackControls()"); assert.equal(h.el("feedback-export").disabled, false);
+  h.run("feedbackDraftEdited()");
+  assert.equal(h.run("feedbackPreview"), null); assert.equal(h.el("feedback-confirm").checked, false); assert.equal(h.el("feedback-export").disabled, true);
+}
+async function stalePreviewFileCannotCountAsReviewed() {
+  const h = harness(); installFeedback(h); h.assign("feedbackPreview", preview());
+  const first = h.run('viewFeedbackPreviewFile("file-a")'), second = h.run('viewFeedbackPreviewFile("file-b")');
+  h.requests[1].resolve({ok:true,text:async () => "second file"}); await second;
+  h.requests[0].resolve({ok:true,text:async () => "stale first file"}); await first;
+  assert.equal(h.el("feedback-preview-text").textContent, "second file");
+  assert.deepEqual(h.snapshot("[...feedbackViewedFiles]"), ["file-b"]); assert.equal(h.el("feedback-confirm").disabled, true);
+}
+async function editedDraftRejectsPendingPreview() {
+  const h = harness(); installFeedback(h);
+  const pending = h.run("generateFeedbackPreview()"); assert.equal(h.requests.length, 1);
+  h.run('feedbackDraft("source-a").line_numbers = [2]; feedbackDraftEdited();');
+  h.requests[0].resolve(preview()); await pending;
+  assert.equal(h.run("feedbackPreview"), null); assert.equal(h.el("feedback-export").disabled, true);
+  assert.equal(h.requests.length, 1, "An obsolete generated preview is not opened");
+}
+async function sourceConflictInvalidatesPreviewAndExport() {
+  const h = harness(); installFeedback(h); h.assign("feedbackPreview", preview());
+  const pending = h.run('viewFeedbackPreviewFile("file-a")');
+  h.requests[0].resolve({ok:false,status:409,statusText:"Conflict",json:async () => ({detail:"source changed"})}); await pending;
+  assert.equal(h.run("feedbackNeedsRefresh"), true); assert.equal(h.run("feedbackPreview"), null);
+  assert.equal(h.el("feedback-confirm").disabled, true); assert.equal(h.el("feedback-generate").disabled, true);
+  assert.equal(h.el("feedback-export").disabled, true); assert.equal(h.requests.length, 1);
+  assert.match(h.el("feedback-status").textContent, /记录或素材已经变化/);
+}
+async function navigationCannotCompleteOldFeedbackDownload() {
+  const h = harness(); installFeedback(h); h.assign("feedbackPreview", preview());
+  h.run('feedbackViewedFiles = new Set(["file-a", "file-b"]);'); h.el("feedback-confirm").checked = true;
+  const pending = h.run("exportFeedback()"); h.run('leaveFeedbackView(); activeView = "runs";');
+  h.requests[0].resolve({download_url:"/api/acceptance/ledgers/authored-a/feedback/exports/authored-preview",filename:"authored.zip"}); await pending;
+  assert.deepEqual(h.downloads, []); assert.equal(h.el("feedback-confirm").checked, false);
+}
+async function masksUseNaturalPixelCoordinates() {
+  const h = harness(); h.el("feedback-image-canvas").width = 640; h.el("feedback-image-canvas").height = 384;
+  assert.deepEqual(h.snapshot("feedbackCanvasPoint({clientX:170, clientY:116})"), {x:320,y:192});
+  assert.deepEqual(h.snapshot("feedbackCanvasPoint({clientX:-20, clientY:999})"), {x:0,y:384});
+  h.run("feedbackMaskPointer = {x:10.8, y:20.4}");
+  assert.deepEqual(h.snapshot("feedbackPointerRectangle({x:2.3,y:5.9})"), {x:2,y:5,width:9,height:16});
+}
+async function downloadsStayWithinTheirLocalRecord() {
+  const h = harness();
+  assert.equal(h.run('safeAcceptanceDownload("/api/acceptance/exports/authored")'), "/api/acceptance/exports/authored");
+  for (const path of ["https://example.test/package", "//example.test/package", "/api/acceptance/exports/../other", "/api/acceptance/exports/a?other=1"]) {
+    h.assign("testPath", path); assert.throws(() => h.run("safeAcceptanceDownload(testPath)"));
+  }
+  assert.throws(() => h.run('safeFeedbackDownload("/api/acceptance/ledgers/other/feedback/exports/a", "authored-a")'));
+}
+
+const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExplicitConfirmation,
+  staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
+  revisionConflictNeedsExplicitReread, navigationCannotCompleteOldRecordDownload,
+  previewNeedsEveryFileAndNewConfirmationAfterEdits, stalePreviewFileCannotCountAsReviewed, editedDraftRejectsPendingPreview,
+  sourceConflictInvalidatesPreviewAndExport, navigationCannotCompleteOldFeedbackDownload, masksUseNaturalPixelCoordinates,
+  downloadsStayWithinTheirLocalRecord];
+const results = [];
+for (const test of tests) { await test(); results.push({test:test.name,passed:true}); }
+console.log(JSON.stringify({source:appPath,scope:"authored_ui_state_only",ready_for_user_acceptance:false,tests:results}, null, 2));

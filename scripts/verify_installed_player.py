@@ -7,6 +7,7 @@ installed. It does not supply a checkout examples directory or train a model.
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import platform
@@ -14,7 +15,9 @@ import socket
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
@@ -42,6 +45,135 @@ def wait_job(origin, identity, process):
         require(result["state"] in {"queued", "running"}, f"unexpected task state: {result}")
         time.sleep(0.05)
     raise RuntimeError("installed workbench task did not finish within 90 seconds")
+
+
+def verify_installed_acceptance(origin, workspace):
+    """Read installed plan/UI service and export authored saved evidence without a model."""
+    from maple_vision.acceptance_ledger import AcceptanceLedger
+
+    catalog = request_json(origin, "/api/acceptance")
+    require(len(catalog["plan"]["user_cases"]) == 15, "installed complete user plan missing")
+    require(
+        sum(
+            len(catalog["plan"][key])
+            for key in ("deliveries", "developer_gates", "full_v8_coverage")
+        )
+        == 30,
+        "installed full development plan missing",
+    )
+    draft = request_json(origin, "/api/acceptance/ledgers", {})
+    ledger = draft["ledger"]
+    require(
+        not draft["submission"]["can_record_user"],
+        "unqualified installed draft accepts user results",
+    )
+    require(ledger["ready_for_user_acceptance"] is False, "installed draft falsely qualified")
+    require(
+        ledger["binding"]["environment"]["package"]["version"], "installed version not observed"
+    )
+    base = "/api/acceptance/ledgers/" + ledger["ledger_id"]
+    try:
+        request_json(
+            origin,
+            base + "/user-results",
+            {
+                "case_id": "UA01",
+                "choice": "无法判断",
+                "user_confirmed": True,
+                "expected_revision": 0,
+                "note": "Authored unqualified write rejection check",
+            },
+        )
+    except HTTPError as error:
+        require(error.code == 422, "unexpected unqualified submission status")
+    else:
+        raise ValueError("unqualified installed UI accepted a user result")
+    root = workspace / "acceptance"
+    proof = root / "authored-feedback.json"
+    proof.write_text(
+        json.dumps({"result": "blocked", "password": "MUST-NOT-EXPORT"}), encoding="utf-8"
+    )
+    stored = AcceptanceLedger(root, root / "plans" / (ledger["plan_sha256"] + ".json"))
+    stored.record_developer_result(
+        ledger["ledger_id"],
+        "G08",
+        "blocked",
+        expected_revision=0,
+        note="Authored installed HTTP engineering check, not player acceptance",
+        evidence=[proof.name],
+    )
+    current = request_json(origin, base)
+    require(current["ledger"]["revision"] == 1, "installed service missed saved developer record")
+    require(
+        all(row["choice"] == "未执行" for row in current["ledger"]["user_cases"]),
+        "engineering check wrote user results",
+    )
+    exported = request_json(origin, base + "/exports", {"expected_revision": 1})
+    with urlopen(origin + exported["download_url"], timeout=5) as response:
+        record_bytes = response.read()
+    require(
+        hashlib.sha256(record_bytes).hexdigest() == exported["sha256"],
+        "installed record download differs",
+    )
+    inventory = request_json(origin, base + "/feedback")
+    require(len(inventory["sources"]) == 1, "installed feedback source is missing")
+    source = inventory["sources"][0]
+    preview = request_json(
+        origin,
+        base + "/feedback/previews",
+        {
+            "expected_revision": 1,
+            "selections": [
+                {
+                    "source_id": source["source_id"],
+                    "expected_sha256": source["sha256"],
+                    "json_fields": [{"line": 1, "pointer": "/result"}],
+                }
+            ],
+        },
+    )
+    file = preview["files"][0]
+    with urlopen(
+        origin + base + "/feedback/previews/" + preview["preview_id"] + "/files/" + file["file_id"],
+        timeout=5,
+    ) as response:
+        selected_bytes = response.read()
+    bundle = request_json(
+        origin,
+        base + "/feedback/exports",
+        {
+            "preview_id": preview["preview_id"],
+            "expected_preview_sha256": preview["preview_sha256"],
+            "confirmed": True,
+        },
+    )
+    with urlopen(origin + bundle["download_url"], timeout=5) as response:
+        zip_bytes = response.read()
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
+        require(
+            len(archive.namelist()) == 2, "installed feedback included unexpected original files"
+        )
+        require(
+            archive.read(file["archive_path"]) == selected_bytes,
+            "installed feedback differs from preview",
+        )
+        require(
+            all(b"MUST-NOT-EXPORT" not in archive.read(name) for name in archive.namelist()),
+            "installed feedback included private field",
+        )
+    return {
+        "scope": "authored_saved_evidence_not_player_acceptance",
+        "passed": True,
+        "packaged_plan_sha256": ledger["plan_sha256"],
+        "developer_items": 30,
+        "user_cases": 15,
+        "unqualified_user_write_rejected": True,
+        "user_cases_unexecuted": True,
+        "record_download_sha256": hashlib.sha256(record_bytes).hexdigest(),
+        "feedback_download_sha256": hashlib.sha256(zip_bytes).hexdigest(),
+        "preview_matches_zip": True,
+        "ready_for_user_acceptance": False,
+    }
 
 
 def verify_workbench(executable, workspace, output, environment):
@@ -94,7 +226,10 @@ def verify_workbench(executable, workspace, output, environment):
                 require(bool(raw), f"installed workbench served an empty asset: {path}")
                 if path == "/":
                     require(b'id="saved-results-workspace"' in raw, "saved-result UI is missing")
+                    require(b'id="acceptance-form"' in raw, "acceptance UI is missing")
+                    require(b'id="feedback-preview-section"' in raw, "local feedback UI is missing")
                 assets[path] = hashlib.sha256(raw).hexdigest()
+            acceptance = verify_installed_acceptance(origin, workspace)
             saved_results = request_json(origin, "/api/recording-results")
             require(
                 saved_results["configured"] is False
@@ -193,6 +328,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "action_replay_verified": True,
                 "served_assets_sha256": assets,
                 "saved_recording_result_viewer_available": True,
+                "acceptance_and_feedback": acceptance,
                 "transport": "real_loopback_http",
                 "browser_clicks_tested": False,
             }

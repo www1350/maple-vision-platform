@@ -149,6 +149,9 @@ def inputs(tmp_path, monkeypatch):
     checkout = tmp_path / "checkout"
     checkout.mkdir()
     (checkout / ".gitignore").write_text("artifacts/\ndist/\n")
+    (checkout / ".gitattributes").write_text(
+        "src/maple_vision/resources/acceptance/*.json text eol=lf\n", encoding="utf-8"
+    )
     (checkout / "pyproject.toml").write_text(f'''[project]
 name = "maple-vision-platform"
 version = "{VERSION}"
@@ -161,6 +164,9 @@ maple-vision-practice = "maple_vision.owned_window:main"
     package.mkdir(parents=True)
     for name in ("__init__.py", "cli.py", "owned_window.py"):
         (package / name).write_text("# Self-authored packaging fixture; never executed.\n")
+    plan = package / "resources/acceptance/user-acceptance-v1.json"
+    plan.parent.mkdir(parents=True)
+    plan.write_bytes((ROOT / "engineering/user-acceptance-v1.json").read_bytes())
     for name in (
         "classes/throwing_star.json",
         "maps/dead-forest-drill.json",
@@ -233,6 +239,17 @@ maple-vision-practice = "maple_vision.owned_window:main"
                 "action_replay_verified": True,
                 "transport": "real_loopback_http",
                 "browser_clicks_tested": False,
+                "acceptance_and_feedback": {
+                    "scope": "authored_saved_evidence_not_player_acceptance",
+                    "passed": True,
+                    "packaged_plan_sha256": sha(plan.read_bytes()),
+                    "developer_items": 30,
+                    "user_cases": 15,
+                    "unqualified_user_write_rejected": True,
+                    "user_cases_unexecuted": True,
+                    "preview_matches_zip": True,
+                    "ready_for_user_acceptance": False,
+                },
             },
             "installed_native_first_use": {
                 "status": "passed",
@@ -260,6 +277,23 @@ def build(case):
     return build_player_bundle(
         case["wheel"], case["verification"], case["output"], case["checkout"]
     )
+
+
+@pytest.mark.parametrize("change", ["missing", "failed", "wrong_plan", "false_ready"])
+def test_installed_acceptance_evidence_is_required(inputs, change):
+    checks = inputs["report"]["checks"]["installed_player_workbench"]
+    if change == "missing":
+        checks.pop("acceptance_and_feedback")
+    elif change == "failed":
+        checks["acceptance_and_feedback"]["passed"] = False
+    elif change == "wrong_plan":
+        checks["acceptance_and_feedback"]["packaged_plan_sha256"] = "f" * 64
+    else:
+        checks["acceptance_and_feedback"]["ready_for_user_acceptance"] = True
+    write_json(inputs["verification"], inputs["report"])
+    with pytest.raises(ValueError, match="acceptance and feedback"):
+        build(inputs)
+    assert not inputs["output"].exists()
 
 
 def extract(case, tmp_path):
@@ -518,6 +552,8 @@ def test_launch_requires_completed_exact_install_and_keeps_user_data_outside_bun
         str(tmp_path / "user-profile/MapleVision/preview"),
         "--port",
         str(port),
+        "--installed-bundle",
+        str(root),
     ]
     assert not (tmp_path / "user-profile").exists()
     assert starter.command(root, "practice", None, port) == [
@@ -677,6 +713,9 @@ def test_windows_crlf_checkout_uses_git_clean_filters_and_actual_wheel_bytes(inp
     ).stdout
     assert b"\r\n" not in committed
     assert b"\r\n" in (checkout / "src/maple_vision/cli.py").read_bytes()
+    assert (
+        checkout / "src/maple_vision/resources/acceptance/user-acceptance-v1.json"
+    ).read_bytes() == (ROOT / "engineering/user-acceptance-v1.json").read_bytes()
     assert git(checkout, "status", "--porcelain") == ""
     create_wheel(checkout, inputs["wheel"])
     inputs["report"]["wheel_sha256"] = sha(inputs["wheel"].read_bytes())

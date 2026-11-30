@@ -13,6 +13,9 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .acceptance_ledger import AcceptanceConflict
+from .acceptance_workbench import AcceptanceWorkbench
+from .feedback_bundle import MAX_SELECTION_BYTES, FeedbackConflict
 from .input_bindings import (
     MAX_INPUT_BINDINGS_BYTES,
     MAX_INPUT_CONFIRMATION_BYTES,
@@ -49,6 +52,55 @@ class StrictModel(BaseModel):
 
 class RecordingResultReloadInput(StrictModel):
     """The only readable directory comes from the server's fixed workspace."""
+
+
+class AcceptanceCreateInput(StrictModel):
+    """The server supplies the complete plan and observed context."""
+
+
+class AcceptanceRevisionInput(StrictModel):
+    expected_revision: Annotated[int, Field(ge=0, le=10_000)]
+
+
+class AcceptanceUserResultInput(AcceptanceRevisionInput):
+    case_id: Annotated[str, Field(pattern=r"^UA(?:0[1-9]|1[0-5])$")]
+    choice: Literal["符合", "不符合", "无法判断", "未执行"]
+    user_confirmed: bool
+    note: Annotated[str, Field(max_length=2048)] = ""
+    evidence_ids: Annotated[list[RecordingIdentifier], Field(max_length=16)] = []
+
+
+class FeedbackRectangleInput(StrictModel):
+    x: Annotated[int, Field(ge=0, le=8192)]
+    y: Annotated[int, Field(ge=0, le=8192)]
+    width: Annotated[int, Field(ge=1, le=8192)]
+    height: Annotated[int, Field(ge=1, le=8192)]
+
+
+class FeedbackFieldInput(StrictModel):
+    line: Annotated[int, Field(ge=1, le=4096)]
+    pointer: Annotated[str, Field(max_length=512)]
+
+
+class FeedbackSelectionInput(StrictModel):
+    source_id: RecordingIdentifier
+    expected_sha256: RecordingIdentifier
+    rectangles: Annotated[list[FeedbackRectangleInput], Field(max_length=128)] = []
+    line_numbers: Annotated[list[Annotated[int, Field(ge=1, le=4096)]], Field(max_length=512)] = []
+    json_fields: Annotated[list[FeedbackFieldInput], Field(max_length=256)] = []
+    redact_literals: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=1024)]], Field(max_length=64)
+    ] = []
+
+
+class FeedbackPreviewInput(AcceptanceRevisionInput):
+    selections: Annotated[list[FeedbackSelectionInput], Field(min_length=1, max_length=32)]
+
+
+class FeedbackExportInput(StrictModel):
+    preview_id: Identifier
+    expected_preview_sha256: RecordingIdentifier
+    confirmed: bool
 
 
 class SceneInput(StrictModel):
@@ -429,6 +481,9 @@ def create_app(
     recording_coverages: Sequence[Path] | None = None,
     trial_evidence_root: Path | None = None,
     trial_evidence_ledger: Path | None = None,
+    *,
+    acceptance_service: AcceptanceWorkbench | None = None,
+    installed_bundle: Path | None = None,
 ) -> FastAPI:
     if (trial_evidence_root is None) != (trial_evidence_ledger is None):
         raise ValueError("trial evidence root and ledger must be supplied together")
@@ -436,18 +491,21 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         manager = Workbench(root, examples)
-        app.state.manager = manager
-        app.state.recordings = _recording_catalog(recordings, recording_events)
-        app.state.recording_results = RecordingResults(Path(root) / "recording-results")
-        app.state.recording_coverages = _recording_coverages(
-            app.state.recordings, recording_coverages
-        )
-        app.state.trial_evidence = (
-            None
-            if trial_evidence_root is None or trial_evidence_ledger is None
-            else verify_trial_evidence(trial_evidence_ledger, trial_evidence_root)
-        )
         try:
+            app.state.manager = manager
+            app.state.recordings = _recording_catalog(recordings, recording_events)
+            app.state.recording_results = RecordingResults(Path(root) / "recording-results")
+            app.state.acceptance = acceptance_service or AcceptanceWorkbench(
+                Path(root) / "acceptance", installed_bundle=installed_bundle
+            )
+            app.state.recording_coverages = _recording_coverages(
+                app.state.recordings, recording_coverages
+            )
+            app.state.trial_evidence = (
+                None
+                if trial_evidence_root is None or trial_evidence_ledger is None
+                else verify_trial_evidence(trial_evidence_ledger, trial_evidence_root)
+            )
             yield
         finally:
             manager.close()
@@ -466,6 +524,10 @@ def create_app(
 
     def recording_results() -> RecordingResults:
         service: RecordingResults = api.state.recording_results
+        return service
+
+    def acceptance() -> AcceptanceWorkbench:
+        service: AcceptanceWorkbench = api.state.acceptance
         return service
 
     def recording(identity: str) -> dict[str, Any]:
@@ -500,6 +562,10 @@ def create_app(
                 path = request.url.path
                 if path == "/api/input-profile":
                     limit = MAX_INPUT_BINDINGS_BYTES
+                elif re.fullmatch("/api/acceptance/ledgers/[0-9a-f]{32}/user-results", path):
+                    limit = 16 * 1024
+                elif re.fullmatch("/api/acceptance/ledgers/[0-9a-f]{32}/feedback/previews", path):
+                    limit = MAX_SELECTION_BYTES + 4096
                 elif path in {"/api/jobs", "/api/input-profile/confirmation"} or re.fullmatch(
                     "/api/sessions/[0-9a-f]{32}/key-step", path
                 ):
@@ -537,7 +603,10 @@ def create_app(
     @api.exception_handler(ValueError)
     async def invalid(_: Request, exc: ValueError) -> JSONResponse:
         return JSONResponse(
-            {"detail": str(exc)}, status_code=409 if isinstance(exc, Conflict) else 422
+            {"detail": str(exc)},
+            status_code=409
+            if isinstance(exc, (Conflict, AcceptanceConflict, FeedbackConflict))
+            else 422,
         )
 
     resources = files("maple_vision").joinpath("resources", "workbench")
@@ -583,6 +652,110 @@ def create_app(
     def trial_evidence() -> dict[str, Any]:
         result: dict[str, Any] | None = api.state.trial_evidence
         return {"configured": False} if result is None else {"configured": True, **result}
+
+    @api.get("/api/acceptance")
+    def acceptance_catalog(
+        offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    ) -> dict[str, Any]:
+        return acceptance().catalog(offset=offset, limit=limit)
+
+    @api.post("/api/acceptance/ledgers", status_code=201)
+    def create_acceptance_record(config: AcceptanceCreateInput) -> dict[str, Any]:
+        return acceptance().create()
+
+    @api.get("/api/acceptance/ledgers/{identity}")
+    def saved_acceptance_record(identity: Identifier) -> dict[str, Any]:
+        return acceptance().get(identity)
+
+    @api.post("/api/acceptance/ledgers/{identity}/user-results")
+    def save_acceptance_user_result(
+        identity: Identifier, config: AcceptanceUserResultInput
+    ) -> dict[str, Any]:
+        return acceptance().record_user(identity, **config.model_dump())
+
+    @api.get("/api/acceptance/ledgers/{identity}/evidence/{evidence_id}")
+    def saved_acceptance_evidence(
+        identity: Identifier, evidence_id: RecordingIdentifier
+    ) -> Response:
+        raw = acceptance().evidence_bytes(identity, evidence_id)
+        return Response(
+            raw,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": 'attachment; filename="evidence-' + evidence_id + '.bin"'
+            },
+        )
+
+    @api.post("/api/acceptance/ledgers/{identity}/exports", status_code=201)
+    def export_acceptance_record(
+        identity: Identifier, config: AcceptanceRevisionInput
+    ) -> dict[str, Any]:
+        return acceptance().export(identity, expected_revision=config.expected_revision)
+
+    @api.get("/api/acceptance/exports/{identity}")
+    def download_acceptance_record(identity: Identifier) -> Response:
+        raw, filename = acceptance().export_bytes(identity)
+        return Response(
+            raw,
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="' + filename + '"'},
+        )
+
+    @api.get("/api/acceptance/ledgers/{identity}/feedback")
+    def saved_feedback_inventory(identity: Identifier) -> dict[str, Any]:
+        return acceptance().feedback_inventory(identity)
+
+    @api.get("/api/acceptance/ledgers/{identity}/feedback/sources/{source_id}")
+    def saved_feedback_source(
+        identity: Identifier, source_id: RecordingIdentifier, expected_sha256: RecordingIdentifier
+    ) -> dict[str, Any]:
+        return acceptance().feedback_source(identity, source_id, expected_sha256)
+
+    @api.get("/api/acceptance/ledgers/{identity}/feedback/sources/{source_id}/content")
+    def saved_feedback_source_content(
+        identity: Identifier, source_id: RecordingIdentifier, expected_sha256: RecordingIdentifier
+    ) -> Response:
+        raw, media_type = acceptance().feedback_source_bytes(identity, source_id, expected_sha256)
+        return Response(raw, media_type=media_type)
+
+    @api.post("/api/acceptance/ledgers/{identity}/feedback/previews", status_code=201)
+    def create_feedback_preview(
+        identity: Identifier, config: FeedbackPreviewInput
+    ) -> dict[str, Any]:
+        return acceptance().feedback_preview(identity, **config.model_dump())
+
+    @api.get("/api/acceptance/ledgers/{identity}/feedback/previews/{preview_id}")
+    def saved_feedback_preview(identity: Identifier, preview_id: Identifier) -> dict[str, Any]:
+        return acceptance().feedback_get_preview(identity, preview_id)
+
+    @api.get("/api/acceptance/ledgers/{identity}/feedback/previews/{preview_id}/files/{file_id}")
+    def saved_feedback_preview_content(
+        identity: Identifier,
+        preview_id: Identifier,
+        file_id: Annotated[str, Field(pattern=r"^file-[0-9]{4}$")],
+    ) -> Response:
+        raw, media_type = acceptance().feedback_preview_bytes(identity, preview_id, file_id)
+        return Response(raw, media_type=media_type)
+
+    @api.post("/api/acceptance/ledgers/{identity}/feedback/exports", status_code=201)
+    def export_feedback_preview(
+        identity: Identifier, config: FeedbackExportInput
+    ) -> dict[str, Any]:
+        return acceptance().feedback_export(identity, **config.model_dump())
+
+    @api.get("/api/acceptance/ledgers/{identity}/feedback/exports/{export_id}")
+    def download_feedback_export(identity: Identifier, export_id: Identifier) -> Response:
+        raw, media_type = acceptance().feedback_export_bytes(identity, export_id)
+        return Response(
+            raw,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": 'attachment; filename="maple-vision-feedback-'
+                + export_id
+                + '.zip"'
+            },
+        )
 
     @api.get("/api/recordings")
     def recording_sessions() -> list[dict[str, Any]]:
