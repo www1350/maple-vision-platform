@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "kind": "saved_actor_text_geometry_audit_protocol",
+  "protocol_id": "actor-text-saved-geometry-audit-v1-20261130",
+  "registered_before_private_archive_restoration": true,
+  "registered_before_saved_data_audit": true,
+  "base_commit": "e38b0fca24314256c3aa944bfdeed9a7f8eae6aa",
+  "parent_experiment": {
+    "protocol_id": "actor-text-evidence-v1-20261130",
+    "protocol_sha256": "e5d75ca8f04af59158e1631378adff725142c70c385545e0b76431015fe24a72",
+    "amendment_sha256": "ca37d56f15c1b227851bcee9888d76cee6da3fc9b962f1b7df66f6ca6b29c004",
+    "implementation_commit": "1858f5531ebff1b405b917fb35a046b31958e646",
+    "status": "closed_results_preserved"
+  },
+  "input_archive": {
+    "sha256": "81a0761e7e436b16ead71bc0d8108dc88814fa6e9ebb80a25e04b969780ab0e6",
+    "bytes": 439952,
+    "restore_only_this_archive": true,
+    "raw_pixels_available": "not_assumed_before_inventory"
+  },
+  "source_frames": {
+    "forest_i_multiplayer": [705, 720, 734],
+    "forest_ii_complete": [1980, 2040, 2100],
+    "legacy-85": [2231, 2249]
+  },
+  "coverage": {
+    "primary_crop_records": 10,
+    "oracle_crop_records": 46,
+    "recomputation_crop_records_for_identity_only": 10,
+    "source_frames": 8,
+    "reference_lines": 46,
+    "reference_exact_text": "all_null_preserved",
+    "duplicates": "explicitly_identify_by_source_frame_crop_and_input_hash_not_independent_samples",
+    "retain_frame_without_model_caption": 1980,
+    "primary_and_oracle_metrics_remain_separate": true
+  },
+  "known_before_audit_from_closed_public_report": {
+    "primary_parser_accepted": 5,
+    "primary_parser_rejected": 5,
+    "oracle_parser_accepted": 41,
+    "oracle_parser_rejected": 5,
+    "word_rows_outside_native_parent_line": 22,
+    "maximum_processed_pixel_overhang": 12,
+    "these_counts_have_not_been_reverified_for_this_protocol": true
+  },
+  "questions": [
+    "Do saved native TSV hierarchy and rows identify the recorded line/word conflicts independently of the production parser?",
+    "Are each native row's coordinates inside the processed image and inside the content rectangle excluding fixed padding?",
+    "Does the fixed affine inverse preserve the same containment relation without clipping, rounding or changing native boxes?",
+    "Which source/crop/processed identities and existing manual regions can be bound using only archived bytes, and what remains unknown?"
+  ],
+  "method": {
+    "independent_bounded_parser": true,
+    "use_production_ocr_or_parser": false,
+    "retain_native_boxes_and_hierarchy": true,
+    "retain_all_native_rows_in_private_diagnostic": true,
+    "per_word_output": "native line and word boxes, four signed overhangs, processed/content bounds, exact rational source coordinates, source and TSV row identities",
+    "native_tsv_semantics": "unsupported_or_unknown_without_independent_producer_contract_evidence",
+    "geometry_conflict_is_not_text_accuracy": true,
+    "word_union_must_not_replace_native_line": true,
+    "no_new_tolerance_or_threshold_search": true,
+    "no_new_text_transcription_or_identity_labels": true,
+    "no_hidden_missing_record_or_unreviewed_negative": true,
+    "pixel_verification": "only_if_original_pixel_bytes_are_present_and_bound_in_this_small_archive_otherwise_unknown",
+    "schema_preflight": "inventory_and_field_shapes_only_before_implementation_freeze_no_geometry_classification"
+  },
+  "budgets": {
+    "actual_saved_data_audit_runs": 1,
+    "new_ocr_calls": 0,
+    "new_model_calls": 0,
+    "state_updates": 0,
+    "selector_updates": 0,
+    "observation_replays": 0,
+    "native_version_queries": 0,
+    "new_recordings_or_video_archives": 0,
+    "archive_compressed_bytes": 16777216,
+    "archive_total_uncompressed_bytes": 67108864,
+    "archive_members": 512,
+    "member_bytes": 8388608,
+    "native_tsv_bytes": 8388608,
+    "native_tsv_rows_per_crop": 4096
+  },
+  "freeze_and_validation": {
+    "protocol_commit_before_archive_read": true,
+    "implementation_commit_before_actual_audit": true,
+    "authored_synthetic_tests_before_actual_audit": true,
+    "independent_review_before_actual_audit": true,
+    "input_bytes_unchanged_before_after": true,
+    "create_only_outputs": true,
+    "on_failure": "preserve_failure_and_stop_the_fixed_run_no_silent_retry_no_budget_extension"
+  },
+  "deliverables": [
+    "Pure bounded saved-artifact reader and authored adversarial tests",
+    "Private record-level geometry diagnostic and source-binding limitations",
+    "Public allowlisted aggregates, failure reasons and provenance without raw text, raw TSV, image pixels or private paths",
+    "New private result archive preserving the original input archive unchanged",
+    "Follow-up implementation decision without retrospective changes to old experiment outcomes"
+  ],
+  "success_meaning": "Complete accountable geometry/source diagnostic for the fixed archived records, including unknown or unsupported conclusions; not improved OCR/identity accuracy",
+  "failure_meaning": "Missing or mismatched source/record identities, invalid bounded input, unreconciled coverage, or an incomplete diagnostic; historical results remain unchanged",
+  "release": {
+    "owner_identity_verified": false,
+    "model_promoted": false,
+    "actionable": false,
+    "action_execution": "none",
+    "ready_for_user_acceptance": false,
+    "legacy_protocols_results_defaults_unchanged": true
+  }
+}
