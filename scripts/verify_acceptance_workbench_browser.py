@@ -218,7 +218,10 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-choice")).to_be_disabled()
     expect(page.locator("#acceptance-submit")).to_be_disabled()
     expect(page.locator("#acceptance-history-count")).to_have_text("0")
-    detail = json.loads(page.locator("#acceptance-detail-json").inner_text())
+    detail_json = page.locator("#acceptance-detail-json")
+    page.locator("details").filter(has=detail_json).locator("summary").click()
+    expect(detail_json).to_be_visible()
+    detail = json.loads(detail_json.inner_text())
     require(detail["ready_for_user_acceptance"] is False, "ordinary draft falsely ready")
     require(
         all(item["choice"] == "未执行" for item in detail["user_cases"]),
