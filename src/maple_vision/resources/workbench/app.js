@@ -31,6 +31,15 @@ let savedResultsLoaded = false, savedResultsLoadRevision = 0, savedResultRevisio
 let savedResultFrameRevision = 0, savedResultDetail = null, savedResultFrame = null;
 let savedResultImage = null, savedResultPlayTimer = null, savedResultPlaying = false;
 let savedResultPlayRevision = 0;
+let acceptanceCatalog = null, acceptanceDetail = null, acceptanceLedgerId = "", acceptanceCaseId = "";
+let acceptanceRequestRevision = 0, acceptanceBusy = false, acceptanceNeedsRefresh = false;
+let acceptanceOffset = 0, acceptanceLoaded = false;
+let feedbackLedgerId = "", feedbackLedgerRevision = null, feedbackInventory = null;
+let feedbackRequestRevision = 0, feedbackSourceRevision = 0, feedbackPreviewRevision = 0;
+let feedbackBusy = false, feedbackNeedsRefresh = false, feedbackLoaded = false, feedbackSourceLoading = false;
+let feedbackSelectedSource = "", feedbackSourceDetail = null, feedbackImage = null, feedbackMaskPointer = null;
+let feedbackDrafts = new Map(), feedbackPreview = null, feedbackViewedFiles = new Set(), feedbackActiveFile = "";
+let feedbackPreviewObjectUrl = "", feedbackPreviewFileLoading = false;
 
 async function api(path, body) {
   const options = body === undefined ? {} : {
@@ -41,7 +50,9 @@ async function api(path, body) {
     let msg = response.statusText;
     try { const data = await response.json(); msg = typeof data.detail === "string" ? data.detail : pretty(data.detail); }
     catch { /* A transport rejection can have an empty body. */ }
-    throw new Error(msg || String(response.status));
+    const error = new Error(msg || String(response.status));
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }
@@ -135,15 +146,19 @@ bind("route-source", "change", clearRoute);
 bind("route-target", "change", clearRoute);
 bind("route-form", "submit", queryRoute);
 function chooseView(view) {
-  if (!["runs","recordings","trial","simulator","routes","keys","content"].includes(view)) view = "runs";
+  if (!["runs","recordings","trial","acceptance","feedback","simulator","routes","keys","content"].includes(view)) view = "runs";
+  if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
+  if (activeView === "feedback" && view !== "feedback") leaveFeedbackView();
   activeView = view; stopPlay(); stopRecordingPlay(); stopSavedResultPlay();
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
   document.querySelectorAll("[data-view]").forEach(e=>e.classList.toggle("active", e.dataset.view===view));
-  text("view-label", {runs:"任务与回放", recordings:"真实录像复核", trial:"试用验收账本", simulator:"单步模拟器", routes:"地图路线", keys:"角色键位", content:"内容与模型"}[view]);
+  text("view-label", {runs:"任务与回放", recordings:"真实录像复核", trial:"试用验收账本", acceptance:"本次验收", feedback:"本地反馈", simulator:"单步模拟器", routes:"地图路线", keys:"角色键位", content:"内容与模型"}[view]);
   if (view === "recordings" && !recordingsLoaded) loadRecordings().catch(fail);
   if (view === "recordings" && !savedResultsLoaded) loadSavedResults().catch(fail);
   if (view === "trial" && !trialEvidenceLoaded) loadTrialEvidence().catch(fail);
+  if (view === "acceptance" && !acceptanceLoaded) loadAcceptance().catch(fail);
+  if (view === "feedback" && !feedbackLoaded) loadFeedback().catch(fail);
 }
 
 const savedIssueNames = {
@@ -492,6 +507,629 @@ async function loadTrialEvidence() {
   text("trial-status", data.verified ? "四栏已复验" : "未通过");
   text("trial-json", pretty(data));
 }
+
+const acceptanceStatusNames = {not_run:"未执行", passed:"符合", failed:"不符合", blocked:"受阻", unknown:"无法判断", evidence_unverified:"证据待核对"};
+const acceptanceBlockerNames = {
+  release_qualification_validator_not_implemented:"最终发布资格尚未完成独立核验。",
+  developer_records_incomplete:"开发方仍有待完成或待复验项目。",
+  binding_incomplete:"版本、环境或支持条件尚未完整绑定。",
+  evidence_missing_or_changed:"部分已登记证据已变化或不可读取。"
+};
+function acceptanceNode(tag, value = "", className = "") {
+  const node = document.createElement(tag); node.textContent = value;
+  if (className) node.className = className;
+  return node;
+}
+function acceptanceList(id, values) {
+  el(id).replaceChildren(...values.map(value => acceptanceNode("li", String(value))));
+}
+function acceptanceBadge(status, value) {
+  const tone = {passed:"success", failed:"failed", blocked:"failed", unknown:"unknown", evidence_unverified:"unverified"}[status] || "cancelled";
+  return acceptanceNode("span", value || acceptanceStatusNames[status] || status, "badge " + tone);
+}
+function acceptanceDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value || "时间未记录") : date.toLocaleString("zh-CN");
+}
+function acceptanceError(error, target = "acceptance-record-status") {
+  el(target).classList.add("error");
+  if (error.status === 409) {
+    acceptanceNeedsRefresh = true;
+    text(target, "这份记录或证据已发生变化。本次提交未被自动重试，请重新读取，核对最新内容后再明确提交。");
+  } else text(target, "操作未完成：" + error.message);
+  el("acceptance-confirm").checked = false;
+}
+function leaveAcceptanceView() {
+  acceptanceRequestRevision++; acceptanceBusy = false; acceptanceLoaded = false;
+  el("acceptance-confirm").checked = false;
+  updateAcceptanceControls();
+}
+function acceptanceCurrent(request, id = acceptanceLedgerId) {
+  return request === acceptanceRequestRevision && activeView === "acceptance" && id === acceptanceLedgerId;
+}
+function renderAcceptanceContext() {
+  const ledger = acceptanceDetail?.ledger;
+  const binding = ledger?.binding || acceptanceCatalog?.context?.binding || {};
+  const release = binding.release_configuration || {}, environment = binding.environment || {};
+  const system = environment.os?.system || environment.system || environment.platform?.system;
+  const python = environment.python?.version || environment.python_version;
+  const packageVersion = environment.package?.version || environment.package_version || environment.application_version;
+  const values = [["发布版本", release.release_id || "尚未绑定正式发布"],
+    ["运行系统", system || (Object.keys(environment).length ? "已采集，详见环境记录" : "尚未采集")],
+    ["Python / 安装版本", [python, packageVersion].filter(Boolean).join(" / ") || "详见版本记录"],
+    ["支持组合", binding.support_combination?.title || binding.support_combination?.id || "尚未确认"]];
+  el("acceptance-context").replaceChildren(...values.map(([name, value]) => {
+    const item = document.createElement("div"); item.append(acceptanceNode("dt", name), acceptanceNode("dd", String(value))); return item;
+  }));
+  text("acceptance-context-json", pretty({binding, plan_sha256:ledger?.plan_sha256,
+    context:acceptanceCatalog?.context, readiness:ledger?.readiness}));
+  const plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
+  const blockers = ledger?.readiness?.blockers?.map(key => acceptanceBlockerNames[key] || key) || [];
+  const planned = (plan?.current_blockers || []).filter(item => item.resolved !== true).map(item => item.description);
+  acceptanceList("acceptance-blockers", [...new Set([...blockers, ...planned])]);
+  text("acceptance-readiness", "统一验收尚未开放");
+  text("acceptance-scope", "当前仍在研发，最终发布资格未确认。完整 v8 范围保持不变；查看或保存本地记录不会启动任务，也不会把开发检查写成用户确认。");
+}
+function renderAcceptanceDeveloperPlan() {
+  const ledger = acceptanceDetail?.ledger, plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
+  const container = el("acceptance-developer-plan"); container.replaceChildren();
+  const userPlan = el("acceptance-user-plan"); userPlan.replaceChildren(); show("acceptance-plan-only", Boolean(plan) && !ledger);
+  if (!plan) return;
+  if (!ledger) {
+    for (const item of plan.user_cases) {
+      const section = acceptanceNode("details", "", "acceptance-plan-group");
+      section.append(acceptanceNode("summary", item.id + " · " + item.title));
+      for (const [heading, value] of [["届时怎么做", item.user_action], ["预期与通过条件", item.expected_and_pass]]) {
+        const content = acceptanceNode("div", "", "acceptance-instruction");
+        content.append(acceptanceNode("h3", heading), acceptanceNode("p", value)); section.append(content);
+      }
+      for (const [heading, values] of [["遇到这些现象应停止", item.blocking_observations], ["软件应自动记录什么", item.automatic_records]]) {
+        section.append(acceptanceNode("h3", heading));
+        const list = acceptanceNode("ul", "", "acceptance-list"); list.append(...(values || []).map(value => acceptanceNode("li", value))); section.append(list);
+      }
+      userPlan.append(section);
+    }
+    text("acceptance-user-plan-count", plan.user_cases.length + " 项");
+  }
+  let count = 0;
+  for (const [key, title] of [["deliveries", "交付物"], ["developer_gates", "开发方交付前检查"], ["full_v8_coverage", "完整 v8 能力范围"]]) {
+    const rows = plan[key] || []; count += rows.length;
+    const section = document.createElement("details"); section.className = "acceptance-plan-group";
+    section.append(acceptanceNode("summary", title + " · " + rows.length + " 项"));
+    const current = new Map((ledger?.developer?.[key] || []).map(row => [row.id, row]));
+    for (const item of rows) {
+      const entry = acceptanceNode("article", "", "acceptance-plan-item"), header = document.createElement("header");
+      header.append(acceptanceNode("span", item.id, "section-number"), acceptanceNode("strong", item.title),
+        acceptanceBadge(current.get(item.id)?.effective_status || "not_run", current.get(item.id)?.effective_status === "passed" ? "已登记通过" : undefined));
+      entry.append(header);
+      const requirement = item.acceptance_requirement || item.required_evidence;
+      if (requirement) entry.append(acceptanceNode("p", requirement));
+      if (item.pass_conditions?.length) {
+        const list = acceptanceNode("ul", "", "acceptance-list");
+        list.append(...item.pass_conditions.map(value => acceptanceNode("li", value))); entry.append(list);
+      }
+      section.append(entry);
+    }
+    container.append(section);
+  }
+  text("acceptance-developer-count", count + " 项");
+}
+function renderAcceptanceHistory() {
+  const history = acceptanceDetail?.ledger.history || [], container = el("acceptance-history");
+  container.replaceChildren(); text("acceptance-history-count", history.length);
+  if (!history.length) { container.append(acceptanceNode("p", "尚无提交记录。全部用户步骤仍为未执行。", "field-help")); return; }
+  for (const entry of [...history].reverse()) {
+    const article = acceptanceNode("article", "", "acceptance-history-entry"), header = document.createElement("header");
+    header.append(acceptanceNode("strong", entry.item_id), acceptanceNode("span", entry.kind === "user" ? "明确用户选择" : "开发方记录"),
+      acceptanceBadge(entry.status, entry.choice || (entry.status === "passed" ? "已登记通过" : undefined)),
+      acceptanceNode("time", acceptanceDate(entry.recorded_at_utc || entry.created_at_utc)));
+    article.append(header);
+    if (entry.note) article.append(acceptanceNode("p", entry.note));
+    if (entry.failure) article.append(acceptanceNode("p", "保留的失败：" + entry.failure.message));
+    article.append(acceptanceNode("p", "第 " + entry.revision + " 条记录 · " + entry.evidence.length + " 份关联证据", "field-help"));
+    container.append(article);
+  }
+}
+function chooseAcceptanceCase(id) {
+  acceptanceCaseId = id;
+  const ledger = acceptanceDetail?.ledger;
+  const item = ledger?.plan_snapshot.user_cases.find(row => row.id === id);
+  if (!item) return;
+  const current = ledger.user_cases.find(row => row.id === id);
+  el("acceptance-steps").querySelectorAll("button").forEach(button => {
+    if (button.dataset.caseId === id) button.setAttribute("aria-current", "step"); else button.removeAttribute("aria-current");
+  });
+  text("acceptance-case-id", id); text("acceptance-case-title", item.title);
+  const badge = acceptanceBadge(current?.effective_status || "not_run", current?.choice || "未执行");
+  el("acceptance-case-state").className = badge.className; text("acceptance-case-state", badge.textContent);
+  if (current?.effective_status === "evidence_unverified") text("acceptance-case-state", "证据待核对");
+  text("acceptance-case-action", item.user_action); text("acceptance-case-expected", item.expected_and_pass);
+  acceptanceList("acceptance-case-blocking", item.blocking_observations || []);
+  acceptanceList("acceptance-case-records", item.automatic_records || []);
+  el("acceptance-choice").value = current?.choice || "未执行";
+  el("acceptance-note").value = ""; el("acceptance-confirm").checked = false;
+  el("acceptance-evidence-list").querySelectorAll("input").forEach(input => { input.checked = false; });
+  updateAcceptanceControls();
+}
+function renderAcceptanceDetail(data) {
+  acceptanceDetail = data; acceptanceLedgerId = data.ledger.ledger_id;
+  acceptanceNeedsRefresh = false;
+  show("acceptance-detail", true); show("acceptance-empty", false);
+  const historical = data.submission.plan_matches_current === false;
+  text("acceptance-record-label", "记录 " + acceptanceLedgerId.slice(0, 8) + " · 创建于 " + acceptanceDate(data.ledger.created_at_utc) + (historical ? " · 历史计划，只读" : ""));
+  el("acceptance-record-status").classList.remove("error");
+  text("acceptance-record-status", historical ? "已读取这份记录当时的完整计划和 " + data.ledger.history.length + " 条历史。可查看与导出；当前计划的新结果请另建记录。" : "已读取保存的计划和 " + data.ledger.history.length + " 条历史。所有结果均保留原始状态。");
+  const issues = data.ledger.evidence_issues || [];
+  show("acceptance-evidence-issues", issues.length > 0);
+  text("acceptance-evidence-issues", issues.length ? issues.length + " 处证据已变化或不可读取。原记录仍保留，导出及新结果需先核对证据。" : "");
+  text("acceptance-detail-json", pretty(data.ledger));
+  const steps = el("acceptance-steps"); steps.replaceChildren();
+  for (const item of data.ledger.user_cases) {
+    const button = document.createElement("button"); button.type = "button"; button.className = "acceptance-step"; button.dataset.caseId = item.id;
+    const title = acceptanceNode("span", "", "acceptance-step-title");
+    title.append(acceptanceNode("span", item.id, "acceptance-step-id"), document.createTextNode(item.title));
+    button.append(title, acceptanceBadge(item.effective_status, item.effective_status === "evidence_unverified" ? "证据待核对" : item.choice));
+    button.addEventListener("click", () => { if (!acceptanceBusy) chooseAcceptanceCase(item.id); }); steps.append(button);
+  }
+  text("acceptance-case-count", data.ledger.user_cases.length);
+  const evidenceList = el("acceptance-evidence-list"); evidenceList.replaceChildren();
+  for (const evidence of data.submission.evidence) {
+    const row = document.createElement("label"), input = document.createElement("input"); input.type = "checkbox"; input.value = evidence.id;
+    input.dataset.available = String(evidence.available); input.disabled = !evidence.available;
+    input.addEventListener("change", acceptanceDraftEdited);
+    row.append(input, acceptanceNode("span", evidence.label + (evidence.available ? " · " + evidence.bytes + " 字节" : " · 已变化或不可读取")));
+    evidenceList.append(row);
+  }
+  show("acceptance-evidence-empty", data.submission.evidence.length === 0);
+  renderAcceptanceContext(); renderAcceptanceDeveloperPlan(); renderAcceptanceHistory();
+  const selectedCase = data.ledger.user_cases.some(row => row.id === acceptanceCaseId) ? acceptanceCaseId : data.ledger.user_cases[0]?.id;
+  if (selectedCase) chooseAcceptanceCase(selectedCase);
+}
+function updateAcceptanceControls() {
+  const submission = acceptanceDetail?.submission, blocked = acceptanceBusy || acceptanceNeedsRefresh;
+  el("acceptance-refresh").disabled = acceptanceBusy;
+  el("acceptance-create").disabled = acceptanceBusy || !acceptanceCatalog;
+  el("acceptance-select").disabled = acceptanceBusy || !(acceptanceCatalog?.ledgers?.length);
+  const canRecord = Boolean(submission?.can_record_user) && !blocked;
+  for (const id of ["acceptance-choice", "acceptance-note", "acceptance-confirm", "acceptance-evidence-fieldset"]) el(id).disabled = !canRecord;
+  el("acceptance-steps").querySelectorAll("button").forEach(button => { button.disabled = acceptanceBusy; });
+  const choice = el("acceptance-choice").value, evidenceCount = el("acceptance-evidence-list").querySelectorAll("input:checked:not(:disabled)").length;
+  const noteNeeded = ["不符合", "无法判断"].includes(choice);
+  el("acceptance-submit").disabled = !canRecord || !el("acceptance-confirm").checked || (choice === "符合" && !evidenceCount) || (noteNeeded && !el("acceptance-note").value.trim());
+  el("acceptance-export").disabled = blocked || !acceptanceDetail || Boolean(acceptanceDetail.ledger.evidence_issues.length);
+  const reasons = submission?.reasons || [];
+  text("acceptance-submission-status", acceptanceNeedsRefresh ? "请先重新读取最新记录。" : !submission?.can_record_user ?
+    reasons.join(" ") || "当前版本与环境尚未完整绑定，暂不可填写用户结果。" :
+    "请只记录实际观察。符合需关联至少一份已有证据；不符合或无法判断需说明现象。");
+  const page = acceptanceCatalog?.pagination;
+  el("acceptance-prev-page").disabled = acceptanceBusy || !page || page.offset === 0;
+  el("acceptance-next-page").disabled = acceptanceBusy || !page || page.offset + page.limit >= page.total;
+}
+function acceptanceDraftEdited() { el("acceptance-confirm").checked = false; updateAcceptanceControls(); }
+async function readAcceptanceDetail(id, request) {
+  acceptanceLedgerId = id; acceptanceDetail = null;
+  show("acceptance-detail", false); updateAcceptanceControls();
+  const data = await api("acceptance/ledgers/" + encodeURIComponent(id));
+  if (!acceptanceCurrent(request, id)) return;
+  renderAcceptanceDetail(data);
+}
+async function loadAcceptance(preferredId = acceptanceLedgerId) {
+  const request = ++acceptanceRequestRevision; acceptanceBusy = true; acceptanceNeedsRefresh = false;
+  acceptanceDetail = null; show("acceptance-detail", false); el("acceptance-confirm").checked = false;
+  updateAcceptanceControls(); text("acceptance-status", "正在读取本地计划、记录和证据状态…");
+  el("acceptance-status").classList.remove("error");
+  try {
+    const data = await api("acceptance?offset=" + acceptanceOffset + "&limit=20");
+    if (request !== acceptanceRequestRevision || activeView !== "acceptance") return;
+    acceptanceCatalog = data; acceptanceLoaded = true;
+    const select = el("acceptance-select"); select.replaceChildren();
+    for (const row of data.ledgers) {
+      select.append(new Option(acceptanceDate(row.created_at_utc) + " · " + row.ledger_id.slice(0, 8) + (row.plan_matches_current ? "" : " · 历史计划，只读"), row.ledger_id));
+    }
+    const selectedId = data.ledgers.some(row => row.ledger_id === preferredId) ? preferredId :
+      (data.ledgers.find(row => row.plan_matches_current === true) || data.ledgers[0])?.ledger_id;
+    if (!data.ledgers.length) select.append(new Option("暂无本地记录", ""));
+    if (selectedId) select.value = selectedId;
+    acceptanceLedgerId = selectedId || "";
+    show("acceptance-empty", !selectedId);
+    text("acceptance-status", "统一验收尚未开放。可查阅完整计划和已有记录，当前不要求你进行测试。");
+    renderAcceptanceContext(); renderAcceptanceDeveloperPlan();
+    const page = data.pagination;
+    show("acceptance-pages", page.total > page.limit);
+    text("acceptance-page-label", "第 " + (page.total ? page.offset + 1 : 0) + "–" + Math.min(page.offset + page.limit, page.total) + " 条，共 " + page.total + " 条");
+    if (selectedId) await readAcceptanceDetail(selectedId, request);
+  } catch (error) { if (request === acceptanceRequestRevision) acceptanceError(error, "acceptance-status"); }
+  finally { if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); } }
+}
+async function selectAcceptanceLedger() {
+  const id = el("acceptance-select").value, request = ++acceptanceRequestRevision;
+  if (!id) return;
+  acceptanceBusy = true; acceptanceNeedsRefresh = false; acceptanceCaseId = "";
+  el("acceptance-confirm").checked = false;
+  try { await readAcceptanceDetail(id, request); }
+  catch (error) { if (acceptanceCurrent(request, id)) acceptanceError(error, "acceptance-status"); }
+  finally { if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); } }
+}
+async function createAcceptanceLedger() {
+  if (acceptanceBusy || !acceptanceCatalog) return;
+  const request = ++acceptanceRequestRevision; acceptanceBusy = true; updateAcceptanceControls();
+  try {
+    const data = await api("acceptance/ledgers", {});
+    if (request !== acceptanceRequestRevision || activeView !== "acceptance") return;
+    acceptanceOffset = 0; acceptanceCaseId = "";
+    await loadAcceptance(data.ledger.ledger_id);
+  } catch (error) { if (request === acceptanceRequestRevision) acceptanceError(error, "acceptance-status"); }
+  finally { if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); } }
+}
+async function submitAcceptanceResult() {
+  updateAcceptanceControls();
+  if (el("acceptance-submit").disabled || !acceptanceDetail) return;
+  const id = acceptanceLedgerId, caseId = acceptanceCaseId, request = ++acceptanceRequestRevision;
+  const body = {case_id:caseId, choice:el("acceptance-choice").value, note:el("acceptance-note").value.trim(),
+    user_confirmed:el("acceptance-confirm").checked === true, expected_revision:acceptanceDetail.ledger.revision,
+    evidence_ids:Array.from(el("acceptance-evidence-list").querySelectorAll("input:checked:not(:disabled)"), input => input.value)};
+  acceptanceBusy = true; updateAcceptanceControls();
+  try {
+    const data = await api("acceptance/ledgers/" + encodeURIComponent(id) + "/user-results", body);
+    if (!acceptanceCurrent(request, id)) return;
+    renderAcceptanceDetail(data);
+    text("acceptance-record-status", caseId + " 的明确选择已保存。原有记录和失败历史保持可查。");
+  } catch (error) { if (acceptanceCurrent(request, id)) acceptanceError(error); }
+  finally { if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); } }
+}
+function safeAcceptanceDownload(path) {
+  if (typeof path !== "string" || !/^\/api\/acceptance\/exports\/[A-Za-z0-9_-]+$/.test(path)) throw new Error("导出地址不属于本地验收服务。");
+  return path;
+}
+async function exportAcceptanceRecord() {
+  if (el("acceptance-export").disabled || !acceptanceDetail) return;
+  const id = acceptanceLedgerId, request = ++acceptanceRequestRevision, revision = acceptanceDetail.ledger.revision;
+  acceptanceBusy = true; el("acceptance-confirm").checked = false; updateAcceptanceControls();
+  try {
+    const result = await api("acceptance/ledgers/" + encodeURIComponent(id) + "/exports", {expected_revision:revision});
+    if (!acceptanceCurrent(request, id)) return;
+    const link = acceptanceNode("a", "下载已生成的记录", "acceptance-export-link");
+    link.href = safeAcceptanceDownload(result.download_url); link.download = result.filename;
+    text("acceptance-record-status", "记录已在本机生成，保留完整计划和历史；证据素材另由本地反馈流程选择。");
+    el("acceptance-record-status").append(document.createElement("br"), link); link.click();
+  } catch (error) { if (acceptanceCurrent(request, id)) acceptanceError(error); }
+  finally { if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); } }
+}
+bind("acceptance-refresh", "click", () => loadAcceptance());
+bind("acceptance-create", "click", createAcceptanceLedger);
+bind("acceptance-select", "change", selectAcceptanceLedger);
+bind("acceptance-form", "submit", submitAcceptanceResult);
+bind("acceptance-choice", "change", acceptanceDraftEdited);
+bind("acceptance-note", "input", acceptanceDraftEdited);
+bind("acceptance-confirm", "change", updateAcceptanceControls);
+bind("acceptance-export", "click", exportAcceptanceRecord);
+bind("acceptance-prev-page", "click", () => { acceptanceOffset = Math.max(0, acceptanceOffset - 20); return loadAcceptance(""); });
+bind("acceptance-next-page", "click", () => { acceptanceOffset += 20; return loadAcceptance(""); });
+
+const feedbackKindNames = {png:"图片", text:"文字记录", json:"结构化记录", jsonl:"逐行记录"};
+function feedbackBase() { return "acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId) + "/feedback"; }
+function feedbackCurrent(request, ledger = feedbackLedgerId) {
+  return request === feedbackRequestRevision && activeView === "feedback" && ledger === feedbackLedgerId;
+}
+function feedbackDraft(id = feedbackSelectedSource) {
+  if (!feedbackDrafts.has(id)) feedbackDrafts.set(id, {included:false, rectangles:[], line_numbers:[], json_fields:[], redact_literals:[]});
+  return feedbackDrafts.get(id);
+}
+function feedbackSource(id = feedbackSelectedSource) { return feedbackInventory?.sources.find(source => source.source_id === id); }
+function clearFeedbackPreviewImage() {
+  el("feedback-preview-image").removeAttribute("src");
+  if (feedbackPreviewObjectUrl) URL.revokeObjectURL(feedbackPreviewObjectUrl);
+  feedbackPreviewObjectUrl = "";
+}
+function invalidateFeedbackPreview(message = "选择已更新，请重新生成预览。") {
+  feedbackPreviewRevision++; feedbackPreview = null; feedbackViewedFiles = new Set(); feedbackActiveFile = "";
+  feedbackPreviewFileLoading = false; el("feedback-confirm").checked = false;
+  clearFeedbackPreviewImage(); show("feedback-preview-section", false);
+  text("feedback-export-status", ""); text("feedback-preview-status", message);
+}
+function leaveFeedbackView() {
+  feedbackRequestRevision++; feedbackSourceRevision++; feedbackLoaded = false;
+  feedbackBusy = false; feedbackSourceLoading = false; feedbackMaskPointer = null;
+  invalidateFeedbackPreview(); updateFeedbackControls();
+}
+function feedbackError(error, target = "feedback-status") {
+  el(target).classList.add("error");
+  if (error.status === 409) {
+    feedbackNeedsRefresh = true; invalidateFeedbackPreview();
+    const message = "记录或素材已经变化。请重新读取并核对最新内容，再选择和生成预览；本次操作不会自动重试。";
+    text(target, message); text("feedback-status", message); el("feedback-status").classList.add("error");
+  } else text(target, "操作未完成：" + error.message);
+  el("feedback-confirm").checked = false;
+  updateFeedbackControls();
+}
+async function feedbackBytes(path) {
+  const response = await fetch("/api/" + path, {cache:"no-store"});
+  if (!response.ok) {
+    let message = response.statusText;
+    try { const data = await response.json(); message = typeof data.detail === "string" ? data.detail : pretty(data.detail); } catch { /* The server can reject before emitting JSON. */ }
+    const error = new Error(message || String(response.status)); error.status = response.status; throw error;
+  }
+  return response;
+}
+async function feedbackDecodeImage(blob) {
+  const url = URL.createObjectURL(blob), image = new Image();
+  try {
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error("图片无法读取。")); image.src = url; });
+    return image;
+  } finally { URL.revokeObjectURL(url); }
+}
+function renderFeedbackSources() {
+  const container = el("feedback-sources"); container.replaceChildren();
+  for (const source of feedbackInventory?.sources || []) {
+    const row = acceptanceNode("div", "", "feedback-source-row"); row.dataset.sourceId = source.source_id;
+    const include = document.createElement("input"); include.type = "checkbox"; include.checked = feedbackDraft(source.source_id).included;
+    include.setAttribute("aria-label", "加入素材：" + source.local_label);
+    include.addEventListener("change", () => {
+      if (feedbackBusy || feedbackNeedsRefresh) return;
+      feedbackDraft(source.source_id).included = include.checked;
+      if (feedbackSelectedSource === source.source_id) el("feedback-include").checked = include.checked;
+      feedbackDraftEdited();
+    });
+    const button = acceptanceNode("button", "", "feedback-source-open"); button.type = "button";
+    if (source.source_id === feedbackSelectedSource) button.setAttribute("aria-current", "true");
+    button.append(acceptanceNode("strong", source.local_label), acceptanceNode("small", (feedbackKindNames[source.kind] || source.kind) + " · " + source.bytes + " 字节"));
+    button.addEventListener("click", () => { if (!feedbackBusy && !feedbackNeedsRefresh) selectFeedbackSource(source.source_id).catch(fail); });
+    row.append(include, button); container.append(row);
+  }
+  text("feedback-source-count", feedbackInventory?.sources.length || 0);
+}
+function feedbackDraftEdited() {
+  invalidateFeedbackPreview(); updateFeedbackControls();
+  text("feedback-status", "选择已更新。生成预览后，请核对每一份将要打包的文件。");
+  el("feedback-status").classList.remove("error");
+}
+function updateFeedbackControls() {
+  const blocked = feedbackBusy || feedbackNeedsRefresh, sources = feedbackInventory?.sources || [];
+  el("feedback-refresh").disabled = feedbackBusy || !feedbackLedgerId;
+  el("feedback-choose-ledger").disabled = feedbackBusy;
+  el("feedback-sources").querySelectorAll("button, input").forEach(node => { node.disabled = blocked; });
+  const editingDisabled = blocked || feedbackSourceLoading || !feedbackSourceDetail;
+  for (const id of ["feedback-include", "feedback-literals", "feedback-mask-x", "feedback-mask-y", "feedback-mask-width", "feedback-mask-height", "feedback-mask-add"]) el(id).disabled = editingDisabled;
+  el("feedback-field-list").querySelectorAll("input").forEach(input => { input.disabled = editingDisabled || input.dataset.blocked === "true"; });
+  el("feedback-mask-list").querySelectorAll("button").forEach(button => { button.disabled = editingDisabled; });
+  el("feedback-mask-clear").disabled = editingDisabled || !feedbackDrafts.get(feedbackSelectedSource)?.rectangles.length;
+  let included = 0, incomplete = 0, masks = 0, selectedParts = 0;
+  for (const source of sources) {
+    const draft = feedbackDraft(source.source_id); if (!draft.included) continue;
+    included++; masks += draft.rectangles.length; selectedParts += draft.line_numbers.length + draft.json_fields.length;
+    if (source.kind !== "png" && !draft.line_numbers.length && !draft.json_fields.length) incomplete++;
+  }
+  text("feedback-selection-summary", included ? "已加入 " + included + " 份素材 · " + masks + " 处图片遮挡 · " + selectedParts + " 项文字内容" + (incomplete ? "；其中 " + incomplete + " 份文字素材还未选择具体内容。" : "。") : "尚未选择素材。每份素材均需明确勾选加入。");
+  el("feedback-generate").disabled = blocked || feedbackSourceLoading || !included || incomplete > 0;
+  const files = feedbackPreview?.files || [], allViewed = files.length > 0 && files.every(file => feedbackViewedFiles.has(file.file_id));
+  el("feedback-confirm").disabled = blocked || feedbackPreviewFileLoading || !allViewed;
+  el("feedback-export").disabled = blocked || feedbackPreviewFileLoading || !allViewed || !el("feedback-confirm").checked;
+  el("feedback-preview-files").querySelectorAll("button").forEach(button => { button.disabled = feedbackBusy || feedbackNeedsRefresh; });
+  text("feedback-review-progress", feedbackViewedFiles.size + " / " + files.length + " 已打开");
+}
+async function loadFeedback() {
+  const request = ++feedbackRequestRevision; feedbackSourceRevision++; feedbackLedgerId = acceptanceLedgerId;
+  feedbackLedgerRevision = null; feedbackInventory = null; feedbackDrafts = new Map(); feedbackSelectedSource = "";
+  feedbackSourceDetail = null; feedbackImage = null; feedbackMaskPointer = null; feedbackNeedsRefresh = false;
+  feedbackBusy = Boolean(feedbackLedgerId); feedbackLoaded = false; feedbackSourceLoading = false;
+  invalidateFeedbackPreview(); show("feedback-workspace", false); show("feedback-empty", true); show("feedback-editor", false);
+  el("feedback-status").classList.remove("error");
+  text("feedback-record-label", feedbackLedgerId ? "本地记录 " + feedbackLedgerId.slice(0, 8) : "尚未选择记录");
+  text("feedback-status", feedbackLedgerId ? "正在核对所选记录和已有素材…" : "先在“本次验收”中选择或创建一份本地记录。当前不要求提交反馈。");
+  text("feedback-empty", "选定记录后，可查看本机已经登记、允许用于反馈的素材。"); updateFeedbackControls();
+  if (!feedbackLedgerId) { feedbackLoaded = true; return; }
+  try {
+    const [detail, inventory] = await Promise.all([api("acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId)), api(feedbackBase())]);
+    if (!feedbackCurrent(request)) return;
+    feedbackLedgerRevision = detail.ledger.revision; feedbackInventory = inventory; feedbackLoaded = true;
+    renderFeedbackSources();
+    const hasSources = inventory.sources.length > 0; show("feedback-workspace", hasSources); show("feedback-empty", !hasSources);
+    const excluded = Number.isInteger(inventory.excluded_unsupported_sources) && inventory.excluded_unsupported_sources > 0 ? " 另有 " + inventory.excluded_unsupported_sources + " 份已登记证据的格式不在当前图片、文字和结构化记录范围内，未列入反馈素材。" : "";
+    text("feedback-empty", "这份记录尚无可用于反馈的已保存素材。这里不会临时录制、重放或生成测试证据。" + excluded);
+    text("feedback-status", (hasSources ? "已读取 " + inventory.sources.length + " 份已有素材，尚未加入任何内容。选择完成后再生成预览。" : "记录已读取；暂无可选择的反馈素材。当前不要求你采集或提交内容。") + excluded);
+    if (hasSources) await selectFeedbackSource(inventory.sources[0].source_id, request);
+  } catch (error) { if (feedbackCurrent(request)) feedbackError(error); }
+  finally { if (feedbackCurrent(request)) { feedbackBusy = false; updateFeedbackControls(); } }
+}
+async function selectFeedbackSource(id, request = feedbackRequestRevision) {
+  const source = feedbackSource(id); if (!source) return;
+  const selection = ++feedbackSourceRevision, ledger = feedbackLedgerId;
+  feedbackSelectedSource = id; feedbackSourceDetail = null; feedbackImage = null; feedbackMaskPointer = null; feedbackSourceLoading = true;
+  show("feedback-editor", false); text("feedback-source-status", "正在读取本地素材…");
+  el("feedback-source-status").classList.remove("error"); renderFeedbackSources(); updateFeedbackControls();
+  const current = () => feedbackCurrent(request, ledger) && selection === feedbackSourceRevision && id === feedbackSelectedSource;
+  try {
+    const suffix = "?expected_sha256=" + encodeURIComponent(source.sha256), sourcePath = feedbackBase() + "/sources/" + encodeURIComponent(id);
+    const data = await api(sourcePath + suffix); if (!current()) return;
+    if (source.kind === "png") {
+      const response = await feedbackBytes(sourcePath + "/content" + suffix), blob = await response.blob();
+      if (!current()) return;
+      const image = await feedbackDecodeImage(blob); if (!current()) return;
+      if (image.naturalWidth !== data.width || image.naturalHeight !== data.height) throw new Error("图片尺寸与保存记录不一致，请重新读取。");
+      feedbackImage = image;
+    }
+    feedbackSourceDetail = data; renderFeedbackEditor();
+    text("feedback-source-status", source.kind === "png" ? "原图仅在本机编辑。请遮挡不希望出现在反馈中的区域。" : "原记录仅在本机查看。只有勾选的内容会进入待检查的输出文件。");
+  } catch (error) { if (current()) feedbackError(error, "feedback-source-status"); }
+  finally { if (current()) { feedbackSourceLoading = false; updateFeedbackControls(); } }
+}
+function renderFeedbackEditor() {
+  const source = feedbackSource(), draft = feedbackDraft(), data = feedbackSourceDetail;
+  if (!source || !data) return;
+  show("feedback-editor", true); show("feedback-image-editor", source.kind === "png"); show("feedback-text-editor", source.kind !== "png");
+  text("feedback-source-label", source.local_label); el("feedback-include").checked = draft.included;
+  if (source.kind === "png") { drawFeedbackImage(); renderFeedbackMasks(); return; }
+  el("feedback-literals").value = draft.redact_literals.join("\n");
+  const list = el("feedback-field-list"); list.replaceChildren();
+  for (const item of data.fields || data.lines || []) {
+    const isField = Object.hasOwn(item, "pointer"), row = acceptanceNode("label", "", "feedback-field-row" + (item.selectable ? "" : " feedback-field-blocked"));
+    const input = document.createElement("input"); input.type = "checkbox"; input.dataset.blocked = String(!item.selectable); input.disabled = !item.selectable;
+    input.checked = isField ? draft.json_fields.some(field => field.line === item.line && field.pointer === item.pointer) : draft.line_numbers.includes(item.line);
+    const content = document.createElement("span");
+    content.append(acceptanceNode("strong", "第 " + item.line + " 行" + (isField ? " · " + item.label : "")));
+    content.append(acceptanceNode("code", item.selectable ? (isField ? JSON.stringify(item.value) : item.text) : "受保护内容 · 不会加入反馈"));
+    input.addEventListener("change", () => {
+      if (feedbackBusy || feedbackNeedsRefresh || !item.selectable) return;
+      if (isField) {
+        draft.json_fields = draft.json_fields.filter(field => field.line !== item.line || field.pointer !== item.pointer);
+        if (input.checked) draft.json_fields.push({line:item.line, pointer:item.pointer});
+      } else {
+        draft.line_numbers = draft.line_numbers.filter(line => line !== item.line);
+        if (input.checked) draft.line_numbers.push(item.line);
+      }
+      feedbackDraftEdited();
+    });
+    row.append(input, content); list.append(row);
+  }
+  if (!list.children.length) list.append(acceptanceNode("p", "没有可选择的文字内容。", "field-help"));
+}
+function drawFeedbackImage(extra = null) {
+  if (!feedbackImage) return;
+  const canvas = el("feedback-image-canvas"); canvas.width = feedbackImage.naturalWidth; canvas.height = feedbackImage.naturalHeight;
+  const context = canvas.getContext("2d"); context.drawImage(feedbackImage, 0, 0);
+  for (const rectangle of [...feedbackDraft().rectangles, ...(extra ? [extra] : [])]) {
+    context.fillStyle = "#000"; context.fillRect(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
+    context.strokeStyle = "#e7b26a"; context.lineWidth = Math.max(1, canvas.width / 500);
+    context.strokeRect(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
+  }
+}
+function renderFeedbackMasks() {
+  const rectangles = feedbackDraft().rectangles, container = el("feedback-mask-list"); container.replaceChildren();
+  text("feedback-mask-count", rectangles.length ? rectangles.length + " 处遮挡 · 图片 " + feedbackImage.naturalWidth + " × " + feedbackImage.naturalHeight + " 像素" : "尚未添加遮挡 · 图片 " + feedbackImage.naturalWidth + " × " + feedbackImage.naturalHeight + " 像素");
+  rectangles.forEach((rectangle, index) => {
+    const row = document.createElement("li"), button = acceptanceNode("button", "移除", "feedback-mask-remove"); button.type = "button";
+    button.setAttribute("aria-label", "移除第 " + (index + 1) + " 处遮挡");
+    button.addEventListener("click", () => {
+      if (feedbackBusy || feedbackNeedsRefresh) return;
+      rectangles.splice(index, 1); feedbackDraftEdited(); renderFeedbackMasks(); drawFeedbackImage(); updateFeedbackControls();
+    });
+    row.append(acceptanceNode("span", "X " + rectangle.x + "，Y " + rectangle.y + " · " + rectangle.width + " × " + rectangle.height), button); container.append(row);
+  });
+}
+function feedbackCanvasPoint(event) {
+  const canvas = el("feedback-image-canvas"), bounds = canvas.getBoundingClientRect();
+  return {x:Math.max(0, Math.min(canvas.width, (event.clientX - bounds.left) * canvas.width / bounds.width)),
+    y:Math.max(0, Math.min(canvas.height, (event.clientY - bounds.top) * canvas.height / bounds.height))};
+}
+function feedbackPointerRectangle(point) {
+  const x = Math.floor(Math.min(feedbackMaskPointer.x, point.x)), y = Math.floor(Math.min(feedbackMaskPointer.y, point.y));
+  return {x, y, width:Math.ceil(Math.max(feedbackMaskPointer.x, point.x)) - x, height:Math.ceil(Math.max(feedbackMaskPointer.y, point.y)) - y};
+}
+function addFeedbackRectangle(rectangle) {
+  if (feedbackBusy || feedbackNeedsRefresh || !feedbackImage) return;
+  if (!Object.values(rectangle).every(Number.isInteger) || rectangle.x < 0 || rectangle.y < 0 || rectangle.width < 1 || rectangle.height < 1 || rectangle.x + rectangle.width > feedbackImage.naturalWidth || rectangle.y + rectangle.height > feedbackImage.naturalHeight) {
+    text("feedback-source-status", "遮挡区域需为图片范围内的整数像素，宽度和高度至少为 1。 "); return;
+  }
+  feedbackDraft().rectangles.push(rectangle); feedbackDraftEdited(); drawFeedbackImage(); renderFeedbackMasks(); updateFeedbackControls();
+  text("feedback-source-status", "已添加遮挡。生成预览后，请核对实际图片中的覆盖范围。");
+}
+function feedbackSelections() {
+  return (feedbackInventory?.sources || []).filter(source => feedbackDraft(source.source_id).included).map(source => {
+    const draft = feedbackDraft(source.source_id), item = {source_id:source.source_id, expected_sha256:source.sha256};
+    if (source.kind === "png") item.rectangles = draft.rectangles.map(rectangle => ({...rectangle}));
+    else {
+      if (source.kind === "text") item.line_numbers = [...draft.line_numbers]; else item.json_fields = draft.json_fields.map(field => ({...field}));
+      item.redact_literals = [...draft.redact_literals];
+    }
+    return item;
+  });
+}
+async function generateFeedbackPreview() {
+  updateFeedbackControls(); if (el("feedback-generate").disabled) return;
+  invalidateFeedbackPreview(); const request = feedbackRequestRevision, revision = feedbackPreviewRevision, ledger = feedbackLedgerId;
+  const selections = feedbackSelections(); feedbackBusy = true; updateFeedbackControls();
+  text("feedback-status", "正在根据已选内容生成本地脱敏文件…"); el("feedback-status").classList.remove("error");
+  try {
+    const result = await api(feedbackBase() + "/previews", {expected_revision:feedbackLedgerRevision, selections});
+    if (!feedbackCurrent(request, ledger) || revision !== feedbackPreviewRevision) return;
+    if (!Array.isArray(result.files) || !result.files.length || !result.manifest) throw new Error("预览缺少实际文件或打包清单，不能导出。");
+    feedbackPreview = result; feedbackViewedFiles = new Set(); feedbackActiveFile = "";
+    show("feedback-preview-section", true); text("feedback-preview-manifest", pretty(result.manifest));
+    text("feedback-preview-status", "反馈包将包含 " + result.files.length + " 份处理后的文件和一份打包清单。请逐份打开检查，核对内容后再确认本地导出。");
+    el("feedback-preview-status").classList.remove("error");
+    text("feedback-status", "本地预览已生成。下面显示的是实际输出文件；尚未导出或发送。");
+    renderFeedbackPreviewFiles(); await viewFeedbackPreviewFile(result.files[0].file_id);
+  } catch (error) { if (feedbackCurrent(request, ledger) && revision === feedbackPreviewRevision) feedbackError(error); }
+  finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; updateFeedbackControls(); } }
+}
+function renderFeedbackPreviewFiles() {
+  const container = el("feedback-preview-files"); container.replaceChildren();
+  for (const file of feedbackPreview?.files || []) {
+    const button = acceptanceNode("button", "", "feedback-preview-file"); button.type = "button"; button.dataset.fileId = file.file_id;
+    button.append(acceptanceNode("strong", file.archive_path), acceptanceNode("span", feedbackViewedFiles.has(file.file_id) ? "已打开" : "待查看", "badge " + (feedbackViewedFiles.has(file.file_id) ? "success" : "cancelled")));
+    if (file.file_id === feedbackActiveFile) button.setAttribute("aria-current", "true");
+    button.addEventListener("click", () => { if (!feedbackBusy && !feedbackNeedsRefresh) viewFeedbackPreviewFile(file.file_id).catch(fail); }); container.append(button);
+  }
+}
+async function viewFeedbackPreviewFile(id) {
+  const preview = feedbackPreview, file = preview?.files.find(item => item.file_id === id); if (!file) return;
+  const request = feedbackRequestRevision, revision = ++feedbackPreviewRevision, ledger = feedbackLedgerId;
+  feedbackActiveFile = id; feedbackPreviewFileLoading = true; el("feedback-confirm").checked = false;
+  clearFeedbackPreviewImage(); show("feedback-preview-viewport", false); show("feedback-preview-image", false); show("feedback-preview-text", false);
+  renderFeedbackPreviewFiles(); updateFeedbackControls(); text("feedback-preview-file-status", "正在读取实际输出文件…"); el("feedback-preview-file-status").classList.remove("error");
+  const current = () => feedbackCurrent(request, ledger) && revision === feedbackPreviewRevision && feedbackPreview === preview && id === feedbackActiveFile;
+  try {
+    const response = await feedbackBytes(feedbackBase() + "/previews/" + encodeURIComponent(preview.preview_id) + "/files/" + encodeURIComponent(id));
+    if (!current()) return;
+    if (file.media_type === "image/png") {
+      const blob = await response.blob(); if (!current()) return;
+      await feedbackDecodeImage(blob); if (!current()) return;
+      feedbackPreviewObjectUrl = URL.createObjectURL(blob); el("feedback-preview-image").src = feedbackPreviewObjectUrl; show("feedback-preview-image", true);
+    } else {
+      const value = await response.text(); if (!current()) return;
+      text("feedback-preview-text", value); show("feedback-preview-text", true);
+    }
+    feedbackViewedFiles.add(id); show("feedback-preview-viewport", true);
+    text("feedback-preview-file-status", file.archive_path + " · " + file.bytes + " 字节 · 与将要打包的文件一致"); renderFeedbackPreviewFiles();
+  } catch (error) { if (current()) feedbackError(error, "feedback-preview-file-status"); }
+  finally { if (current()) { feedbackPreviewFileLoading = false; updateFeedbackControls(); } }
+}
+function safeFeedbackDownload(path, ledgerId) {
+  const prefix = "/api/acceptance/ledgers/" + encodeURIComponent(ledgerId) + "/feedback/exports/";
+  if (typeof path !== "string" || !path.startsWith(prefix) || !/^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length))) throw new Error("导出地址不属于当前记录的本地反馈服务。");
+  return path;
+}
+async function exportFeedback() {
+  updateFeedbackControls(); if (el("feedback-export").disabled || !feedbackPreview) return;
+  const request = feedbackRequestRevision, revision = feedbackPreviewRevision, ledger = feedbackLedgerId, preview = feedbackPreview;
+  feedbackBusy = true; updateFeedbackControls(); text("feedback-export-status", "正在生成本地反馈包…"); el("feedback-export-status").classList.remove("error");
+  try {
+    const result = await api(feedbackBase() + "/exports", {preview_id:preview.preview_id, expected_preview_sha256:preview.preview_sha256, confirmed:true});
+    if (!feedbackCurrent(request, ledger) || revision !== feedbackPreviewRevision || preview !== feedbackPreview) return;
+    const link = acceptanceNode("a", "下载已确认的反馈包", "acceptance-export-link");
+    link.href = safeFeedbackDownload(result.download_url, ledger); link.download = result.filename || "maple-feedback.zip";
+    text("feedback-export-status", "反馈包已在本机生成，包含刚才检查的实际文件和打包清单。没有上传或发送。");
+    el("feedback-export-status").append(document.createElement("br"), link); link.click();
+  } catch (error) { if (feedbackCurrent(request, ledger) && revision === feedbackPreviewRevision) feedbackError(error, "feedback-export-status"); }
+  finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; el("feedback-confirm").checked = false; updateFeedbackControls(); } }
+}
+bind("feedback-choose-ledger", "click", () => { location.hash = "acceptance"; });
+bind("feedback-refresh", "click", loadFeedback);
+bind("feedback-include", "change", () => { feedbackDraft().included = el("feedback-include").checked; renderFeedbackSources(); feedbackDraftEdited(); });
+bind("feedback-literals", "input", () => { feedbackDraft().redact_literals = [...new Set(el("feedback-literals").value.split(/\r?\n/).filter(value => value.length))]; feedbackDraftEdited(); });
+bind("feedback-mask-form", "submit", () => addFeedbackRectangle(Object.fromEntries(["x", "y", "width", "height"].map(key => [key, Number(el("feedback-mask-" + key).value)]))));
+bind("feedback-mask-clear", "click", () => { feedbackDraft().rectangles = []; feedbackMaskPointer = null; feedbackDraftEdited(); drawFeedbackImage(); renderFeedbackMasks(); updateFeedbackControls(); });
+bind("feedback-generate", "click", generateFeedbackPreview);
+bind("feedback-confirm", "change", updateFeedbackControls);
+bind("feedback-export", "click", exportFeedback);
+el("feedback-image-canvas").addEventListener("pointerdown", event => {
+  if (event.button !== 0 || feedbackBusy || feedbackNeedsRefresh || feedbackSourceLoading || !feedbackImage) return;
+  invalidateFeedbackPreview(); updateFeedbackControls();
+  feedbackMaskPointer = {...feedbackCanvasPoint(event), pointerId:event.pointerId};
+  el("feedback-image-canvas").setPointerCapture(event.pointerId); event.preventDefault();
+});
+el("feedback-image-canvas").addEventListener("pointermove", event => {
+  if (!feedbackMaskPointer || event.pointerId !== feedbackMaskPointer.pointerId) return;
+  drawFeedbackImage(feedbackPointerRectangle(feedbackCanvasPoint(event))); event.preventDefault();
+});
+el("feedback-image-canvas").addEventListener("pointerup", event => {
+  if (!feedbackMaskPointer || event.pointerId !== feedbackMaskPointer.pointerId) return;
+  const rectangle = feedbackPointerRectangle(feedbackCanvasPoint(event)); feedbackMaskPointer = null;
+  if (rectangle.width > 0 && rectangle.height > 0) addFeedbackRectangle(rectangle); else drawFeedbackImage();
+  event.preventDefault();
+});
+el("feedback-image-canvas").addEventListener("pointercancel", () => { feedbackMaskPointer = null; drawFeedbackImage(); });
+
 function setupForm() {
   const kind = el("run-kind").value, run = kind === "run";
   show("run-config-fields",run); show("run-source-fields",!run);

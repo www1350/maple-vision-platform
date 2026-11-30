@@ -15,10 +15,11 @@ jobs:
   test:
     name: Python 3.12 / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # Two main Windows runs reached 20 minutes during the full suite without an
-    # assertion failure. Keep the suite intact and leave time for wheel/native
-    # installation acceptance; Linux retains its previous bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 30 || 20 }}
+    # Run 46469986732 reached the 30-minute Windows job limit with the full
+    # suite still advancing (3670 passed / 63 skipped, no assertion failures).
+    # Keep its order and every check; allow the suite plus installed wheel,
+    # native first-use and player packaging to finish. Linux keeps its bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +71,7 @@ jobs:
         run: |
           node --check src/maple_vision/resources/workbench/app.js
           node scripts/verify_recording_result_playback.mjs
+          node scripts/verify_acceptance_workbench_state.mjs
       - name: Native Windows desktop acceptance in isolated processes
         if: runner.os == 'Windows'
         shell: pwsh
@@ -118,6 +120,7 @@ jobs:
           sudo apt-get install -y fonts-noto-cjk
           python -m pip install playwright==1.62.0
           python scripts/verify_workbench_browser.py --output artifacts/workbench-browser.json --screenshots artifacts/workbench-browser
+          python scripts/verify_acceptance_workbench_browser.py --output artifacts/acceptance-workbench-browser.json --screenshots artifacts/acceptance-workbench-browser
       - name: Test evidence
         if: always()
         uses: actions/upload-artifact@v4

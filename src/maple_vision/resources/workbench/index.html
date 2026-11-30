@@ -16,6 +16,8 @@
       <nav>
         <button class="nav-item active" data-view="runs" type="button"><span aria-hidden="true">▤</span> 任务与回放</button>
         <button class="nav-item" data-view="recordings" type="button"><span aria-hidden="true">▶</span> 真实录像复核</button>
+        <button class="nav-item" data-view="acceptance" type="button"><span aria-hidden="true">☑</span> 本次验收</button>
+        <button class="nav-item" data-view="feedback" type="button"><span aria-hidden="true">▧</span> 本地反馈</button>
         <button class="nav-item" data-view="trial" type="button"><span aria-hidden="true">✓</span> 试用验收账本</button>
         <button class="nav-item" data-view="simulator" type="button"><span aria-hidden="true">◇</span> 单步模拟器</button>
         <button class="nav-item" data-view="routes" type="button"><span aria-hidden="true">↱</span> 地图路线</button>
@@ -145,6 +147,92 @@
           <div id="trial-workspace" class="hidden">
             <div id="trial-lanes" class="content-grid"></div>
             <section class="panel"><div class="panel-heading"><h2>完整复验结果与限制</h2><span id="trial-status" class="badge success"></span></div><pre id="trial-json" class="json-view" tabindex="0"></pre></section>
+          </div>
+        </section>
+        <section id="view-acceptance" class="view hidden">
+          <div class="page-title"><div><p class="eyebrow">计划 · 条件 · 记录</p><h1>本次验收</h1><p class="subtitle">查看完整交付计划，保留明确选择、原始失败和每次复验记录。</p></div><span class="scope-pill">完整 v8 范围</span></div>
+          <p id="acceptance-status" class="notice" role="status" aria-live="polite">正在读取本地验收计划…</p>
+          <section class="panel acceptance-overview" aria-labelledby="acceptance-overview-heading">
+            <div class="panel-heading"><h2 id="acceptance-overview-heading">当前交付条件</h2><span id="acceptance-readiness" class="badge cancelled">统一验收尚未开放</span></div>
+            <div class="acceptance-panel-body">
+              <p id="acceptance-scope" class="acceptance-scope-note">当前仍在研发。这里可查看计划与已有记录，不要求你开始验收；开发记录不会自动成为用户确认。</p>
+              <dl id="acceptance-context" class="acceptance-context"></dl>
+              <details id="acceptance-blockers-details"><summary>查看尚未满足的交付条件</summary><ul id="acceptance-blockers" class="acceptance-list"></ul></details>
+              <details><summary>版本、环境与计划来源</summary><pre id="acceptance-context-json" class="json-view" tabindex="0"></pre></details>
+            </div>
+          </section>
+          <div class="acceptance-toolbar panel">
+            <label for="acceptance-select">本地记录<select id="acceptance-select" disabled><option value="">暂无记录</option></select></label>
+            <div class="acceptance-toolbar-actions"><button id="acceptance-refresh" class="button subtle" type="button">重新读取</button><button id="acceptance-create" class="button primary" type="button" disabled>新建本地记录</button></div>
+            <p class="field-help">新记录固定保存当前计划和已知环境，所有用户项目从“未执行”开始。创建记录不会启动任何任务。</p>
+            <div id="acceptance-pages" class="acceptance-pagination hidden"><button id="acceptance-prev-page" class="button subtle" type="button">上一页记录</button><span id="acceptance-page-label"></span><button id="acceptance-next-page" class="button subtle" type="button">下一页记录</button></div>
+          </div>
+          <div id="acceptance-empty" class="notice hidden">尚无本地验收记录。完整计划可在下方查看；研发阶段无需填写用户结果。</div>
+          <section id="acceptance-detail" class="hidden">
+            <div class="acceptance-record-heading"><div><h2>本次记录</h2><p id="acceptance-record-label" class="field-help"></p></div><button id="acceptance-export" class="button subtle" type="button" disabled>导出记录 JSON</button></div>
+            <p id="acceptance-record-status" class="notice" role="status" aria-live="polite"></p>
+            <p id="acceptance-evidence-issues" class="notice error hidden" role="alert"></p>
+            <div class="acceptance-grid">
+              <aside class="panel acceptance-step-panel" aria-labelledby="acceptance-steps-heading"><div class="panel-heading"><h2 id="acceptance-steps-heading">用户验收步骤</h2><span id="acceptance-case-count" class="count">15</span></div><div id="acceptance-steps" class="acceptance-steps"></div></aside>
+              <section class="panel acceptance-case-panel" aria-labelledby="acceptance-case-title">
+                <div class="panel-heading"><span id="acceptance-case-id" class="section-number"></span><h2 id="acceptance-case-title">选择一个步骤</h2><span id="acceptance-case-state" class="badge cancelled">未执行</span></div>
+                <div class="acceptance-panel-body">
+                  <div class="acceptance-instruction"><h3>届时怎么做</h3><p id="acceptance-case-action"></p></div>
+                  <div class="acceptance-instruction"><h3>预期与通过条件</h3><p id="acceptance-case-expected"></p></div>
+                  <div class="acceptance-instruction"><h3>遇到这些现象应停止</h3><ul id="acceptance-case-blocking" class="acceptance-list"></ul></div>
+                  <details><summary>软件应自动记录什么</summary><ul id="acceptance-case-records" class="acceptance-list"></ul></details>
+                  <form id="acceptance-form" class="acceptance-form">
+                    <h3>记录明确选择</h3>
+                    <p id="acceptance-submission-status" class="field-help" role="status"></p>
+                    <label for="acceptance-choice">本次观察结果</label><select id="acceptance-choice" disabled><option>未执行</option><option>符合</option><option>不符合</option><option>无法判断</option></select>
+                    <label for="acceptance-note">补充现象</label><textarea id="acceptance-note" rows="3" maxlength="2000" disabled placeholder="只描述本次实际观察；无法判断或不符合时，请说明原因。"></textarea>
+                    <fieldset id="acceptance-evidence-fieldset" disabled><legend>关联已有证据</legend><p id="acceptance-evidence-empty" class="field-help">尚无可关联证据。</p><div id="acceptance-evidence-list" class="acceptance-evidence-list"></div></fieldset>
+                    <label class="acceptance-check"><input id="acceptance-confirm" type="checkbox" disabled><span>我已核对当前步骤、结果和证据，确认保存这一条记录。</span></label>
+                    <button id="acceptance-submit" class="button primary" type="submit" disabled>确认并保存结果</button>
+                    <p class="field-help">保存只追加本次记录，旧失败和复验历史都会保留。记录结果不代表发布资格已经通过。</p>
+                  </form>
+                </div>
+              </section>
+            </div>
+            <section class="panel acceptance-history-panel" aria-labelledby="acceptance-history-heading"><div class="panel-heading"><h2 id="acceptance-history-heading">记录历史</h2><span id="acceptance-history-count" class="count">0</span></div><div id="acceptance-history" class="acceptance-panel-body"></div></section>
+            <details class="acceptance-technical"><summary>本次记录的完整来源与诊断</summary><pre id="acceptance-detail-json" class="json-view" tabindex="0"></pre></details>
+          </section>
+          <section id="acceptance-plan-only" class="panel acceptance-plan-panel hidden" aria-labelledby="acceptance-user-plan-heading"><div class="panel-heading"><h2 id="acceptance-user-plan-heading">后续统一验收的完整步骤</h2><span id="acceptance-user-plan-count" class="count">15 项</span></div><div class="acceptance-panel-body"><p class="field-help">先查看每一步要做什么、预期结果和自动记录内容。当前无需执行这些步骤，也无需为了查阅计划而创建记录。</p><div id="acceptance-user-plan"></div></div></section>
+          <section class="panel acceptance-plan-panel" aria-labelledby="acceptance-plan-heading"><div class="panel-heading"><h2 id="acceptance-plan-heading">完整交付范围与开发验证</h2><span id="acceptance-developer-count" class="count">30 项</span></div><div id="acceptance-developer-plan" class="acceptance-panel-body"></div></section>
+        </section>
+        <section id="view-feedback" class="view hidden">
+          <div class="page-title"><div><p class="eyebrow">选择 · 脱敏 · 本地保存</p><h1>本地反馈</h1><p class="subtitle">从已保存的证据中明确选择内容，逐份查看处理结果，再导出反馈包。</p></div><span class="scope-pill">仅保存在本机</span></div>
+          <p id="feedback-status" class="notice" role="status" aria-live="polite">先在“本次验收”中选择一份本地记录。</p>
+          <div class="feedback-toolbar panel"><div><h2 id="feedback-record-label">尚未选择记录</h2><p class="field-help">这里只处理已有证据，不会采集画面、运行模型或重新执行任务。当前不要求你提交反馈。</p></div><div class="feedback-toolbar-actions"><button id="feedback-choose-ledger" class="button subtle" type="button">选择本地记录</button><button id="feedback-refresh" class="button subtle" type="button" disabled>重新读取并清空选择</button></div></div>
+          <div id="feedback-empty" class="notice">选定记录后，可查看本机已经登记、允许用于反馈的素材。</div>
+          <div id="feedback-workspace" class="hidden">
+            <div class="feedback-edit-grid">
+              <aside class="panel feedback-source-panel" aria-labelledby="feedback-sources-heading"><div class="panel-heading"><span class="section-number">01</span><h2 id="feedback-sources-heading">选择已有素材</h2><span id="feedback-source-count" class="count">0</span></div><p class="field-help feedback-panel-intro">所有素材默认不加入。勾选仅加入当前反馈草稿，原文件保持不变。</p><div id="feedback-sources" class="feedback-sources"></div></aside>
+              <section class="panel feedback-editor-panel" aria-labelledby="feedback-editor-heading"><div class="panel-heading"><span class="section-number">02</span><h2 id="feedback-editor-heading">选择内容与遮挡区域</h2></div><div class="acceptance-panel-body">
+                <p id="feedback-source-status" class="field-help" role="status" aria-live="polite">点击一份素材，查看可选择的内容。</p>
+                <div id="feedback-editor" class="hidden">
+                  <h3 id="feedback-source-label" class="feedback-source-label"></h3>
+                  <label class="acceptance-check"><input id="feedback-include" type="checkbox"><span>将这份素材加入反馈草稿</span></label>
+                  <div id="feedback-image-editor" class="hidden">
+                    <p class="field-help">在原图上拖动框选要遮挡的区域，也可输入像素坐标。下方黑框是编辑示意，生成后的实际文件在第 3 步检查。</p>
+                    <div class="feedback-image-viewport"><canvas id="feedback-image-canvas" aria-label="原始证据图片和待遮挡区域"></canvas></div>
+                    <form id="feedback-mask-form" class="feedback-mask-form"><label>X<input id="feedback-mask-x" type="number" min="0" step="1" value="0"></label><label>Y<input id="feedback-mask-y" type="number" min="0" step="1" value="0"></label><label>宽度<input id="feedback-mask-width" type="number" min="1" step="1" value="1"></label><label>高度<input id="feedback-mask-height" type="number" min="1" step="1" value="1"></label><button id="feedback-mask-add" class="button subtle" type="submit">添加遮挡</button></form>
+                    <div class="feedback-mask-heading"><span id="feedback-mask-count" class="field-help">尚未添加遮挡</span><button id="feedback-mask-clear" class="button subtle" type="button" disabled>清空遮挡</button></div><ol id="feedback-mask-list" class="feedback-mask-list"></ol>
+                  </div>
+                  <div id="feedback-text-editor" class="hidden"><p class="field-help">只导出逐项勾选的行或字段；受保护内容不能加入。输出文件中的最终文字会在第 3 步显示。</p><div id="feedback-field-list" class="feedback-field-list"></div><label for="feedback-literals" class="feedback-literal-label">额外隐藏的文字（可选，每行一项，按原文精确匹配）</label><textarea id="feedback-literals" rows="3" maxlength="4000" placeholder="例如画面记录中的角色昵称。保留原文大小写与空格。"></textarea></div>
+                </div>
+              </div></section>
+            </div>
+            <div class="feedback-generate panel"><div><h2>生成待检查的反馈文件</h2><p id="feedback-selection-summary" class="field-help">尚未选择素材。</p><p class="field-help">仅生成本地预览；修改素材、选项或遮挡后，需要重新生成并确认。</p></div><button id="feedback-generate" class="button primary" type="button" disabled>生成脱敏预览</button></div>
+            <section id="feedback-preview-section" class="panel feedback-preview-section hidden" aria-labelledby="feedback-preview-heading"><div class="panel-heading"><span class="section-number">03</span><h2 id="feedback-preview-heading">检查将要导出的实际内容</h2><span id="feedback-review-progress" class="count">0 / 0 已打开</span></div><div class="acceptance-panel-body">
+              <p id="feedback-preview-status" class="notice" role="status" aria-live="polite"></p>
+              <div id="feedback-preview-files" class="feedback-preview-files" aria-label="待导出的文件"></div>
+              <p id="feedback-preview-file-status" class="field-help" role="status" aria-live="polite"></p>
+              <div id="feedback-preview-viewport" class="feedback-preview-viewport hidden"><img id="feedback-preview-image" alt="将被打包的实际脱敏图片" class="hidden"><pre id="feedback-preview-text" class="feedback-preview-text hidden" tabindex="0"></pre></div>
+              <details class="acceptance-technical"><summary>查看一同打包的清单与处理说明</summary><pre id="feedback-preview-manifest" class="json-view" tabindex="0"></pre></details>
+              <div class="feedback-export-controls"><label class="acceptance-check"><input id="feedback-confirm" type="checkbox" disabled><span>我已逐份核对上述实际输出和打包清单，确认其中只包含我希望保存的内容。</span></label><button id="feedback-export" class="button primary" type="button" disabled>确认并导出本地反馈包</button><p class="field-help">反馈包只保存在本机。此操作不会上传、发送反馈或填写验收结果。</p></div>
+              <p id="feedback-export-status" class="field-help" role="status" aria-live="polite"></p>
+            </div></section>
           </div>
         </section>
         <section id="view-simulator" class="view hidden">

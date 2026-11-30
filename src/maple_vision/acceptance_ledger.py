@@ -303,19 +303,28 @@ class AcceptanceLedger:
     It is not a directory of arbitrary paths to be executed or uploaded.
     """
 
-    def __init__(self, root: Path, plan_path: Path) -> None:
+    def __init__(self, root: Path, plan_path: Path, *, read_only: bool = False) -> None:
         root, plan_path = Path(root).absolute(), Path(plan_path).absolute()
+        if type(read_only) is not bool:
+            raise ValueError("read_only must be a boolean")
         if root.is_symlink() or root.exists() and not root.is_dir():
             raise ValueError("acceptance workspace must be a real directory")
+        if read_only and not root.is_dir():
+            raise ValueError("read-only acceptance workspace must already exist")
         root.mkdir(parents=True, exist_ok=True)
         self.root = root.resolve()
+        self._read_only = read_only
         self.plan_path = plan_path
         self._plan_raw = read_regular(plan_path, MAX_PLAN_BYTES, "acceptance plan")
         self._plan = _plan(self._plan_raw)
         self._plan_sha = _sha(self._plan_raw)
         self.database = self.root / "acceptance.sqlite"
-        with self._db(write=True) as db:
+        with self._db(write=not read_only) as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            if read_only:
+                if version != 1:
+                    raise ValueError("read-only acceptance database requires an existing schema")
+                return
             if version not in {0, 1}:
                 raise ValueError("unsupported acceptance database version")
             if (
@@ -336,9 +345,16 @@ class AcceptanceLedger:
 
     @contextmanager
     def _db(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+        if self._read_only and write:
+            raise ValueError("historical acceptance reader cannot write records")
         if self.database.is_symlink() or self.database.exists() and not self.database.is_file():
             raise ValueError("acceptance database must be a regular local file")
-        db = sqlite3.connect(self.database, timeout=10)
+        if self._read_only:
+            if not self.database.is_file():
+                raise ValueError("read-only acceptance database must already exist")
+            db = sqlite3.connect(self.database.as_uri() + "?mode=ro", timeout=10, uri=True)
+        else:
+            db = sqlite3.connect(self.database, timeout=10)
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA foreign_keys=ON")
@@ -664,6 +680,92 @@ class AcceptanceLedger:
             header, history = self._load(db, ledger_id)
         return self._view(header, history)
 
+    def plan_snapshot(self) -> dict[str, Any]:
+        """Return the complete captured plan without creating a ledger or result."""
+        self._check_plan()
+        return _object(strict_json(self._plan_raw.decode("utf-8")), "acceptance plan")
+
+    def saved_plan_bytes(self, ledger_id: str) -> bytes:
+        """Resolve an original plan for an explicit historical reader.
+
+        This does not relax get/record/export's current-plan contract. The caller
+        must use a reader bound to these bytes so normal identity and history
+        validation still runs before exposing the saved record.
+        """
+        self._check_plan()
+        _digest(ledger_id, "ledger ID", 32)
+        with self._db() as db:
+            row = db.execute(
+                "SELECT plan_raw, plan_sha256 FROM acceptance_ledgers WHERE id=?", (ledger_id,)
+            ).fetchone()
+        if row is None:
+            raise KeyError(ledger_id)
+        raw = _text(row["plan_raw"], "saved plan JSON", MAX_PLAN_BYTES).encode("utf-8")
+        if len(raw) > MAX_PLAN_BYTES or _sha(raw) != _digest(row["plan_sha256"], "plan SHA256"):
+            raise ValueError("saved acceptance plan differs from its identity")
+        _plan(raw)
+        return raw
+
+    def binding_preview(self, binding: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Validate and detach proposed context without manufacturing any record."""
+        self._check_plan()
+        if binding is None:
+            binding = {key: None for key in _BINDING_FIELDS}
+            binding["release_configuration"] = self._plan["release_configuration"]
+        return _binding(binding, self._plan)
+
+    def list_summaries(self, *, offset: int = 0, limit: int = 25) -> dict[str, Any]:
+        """Page saved identities; a summary does not claim history/evidence validation."""
+        self._check_plan()
+        _integer(offset, "ledger offset", 1_000_000)
+        _integer(limit, "ledger page limit", 100, minimum=1)
+        with self._db() as db:
+            total = db.execute("SELECT COUNT(*) FROM acceptance_ledgers").fetchone()[0]
+            rows = db.execute(
+                "SELECT id, created_at, revision, plan_sha256, binding_sha256 "
+                "FROM acceptance_ledgers ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                (limit, offset),
+            ).fetchall()
+        summaries = []
+        for row in rows:
+            summaries.append(
+                {
+                    "ledger_id": _digest(row["id"], "ledger ID", 32),
+                    "created_at_utc": _text(row["created_at"], "created time", 80),
+                    "revision": _integer(row["revision"], "ledger revision", MAX_RECORDS),
+                    "plan_sha256": _digest(row["plan_sha256"], "plan SHA256"),
+                    "binding_sha256": _digest(row["binding_sha256"], "binding SHA256"),
+                    "plan_matches_current": row["plan_sha256"] == self._plan_sha,
+                    "integrity_checked": False,
+                }
+            )
+        return {
+            "ledgers": summaries,
+            "pagination": {"offset": offset, "limit": limit, "total": total},
+        }
+
+    def read_evidence(self, name: str) -> bytes:
+        """Read a bounded workspace file; callers must bind it to a saved reference."""
+        return self._evidence_bytes(name)
+
+    @contextmanager
+    def locked_snapshot(
+        self, ledger_id: str, *, expected_revision: int
+    ) -> Iterator[dict[str, Any]]:
+        """Reserve writes while publishing output bound to this revision.
+
+        BEGIN IMMEDIATE also excludes concurrent writers in WAL mode, where a
+        read transaction alone would let a newer revision commit during export.
+        """
+        self._check_plan()
+        _integer(expected_revision, "expected_revision", MAX_RECORDS)
+        with self._db(write=True) as db:
+            header, history = self._load(db, ledger_id)
+            if header["revision"] != expected_revision:
+                raise AcceptanceConflict("acceptance record changed; prepare a new preview")
+            yield self._view(header, history)
+            self._check_plan()
+
     def _record(
         self,
         ledger_id: str,
@@ -677,6 +779,7 @@ class AcceptanceLedger:
         note: str,
         failure: dict[str, Any] | None,
         expected_revision: int,
+        expected_evidence: Sequence[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         self._check_plan()
         _integer(expected_revision, "expected_revision", MAX_RECORDS)
@@ -702,6 +805,8 @@ class AcceptanceLedger:
                 if history
                 else header["identity_sha256"],
             }
+            if expected_evidence is not None and entry["evidence"] != list(expected_evidence):
+                raise AcceptanceConflict("selected acceptance evidence changed; review it again")
             self._validate_entry(entry, header["binding"])
             raw = _encoded(entry, MAX_ENTRY_BYTES, "acceptance record")
             db.execute(
@@ -763,6 +868,7 @@ class AcceptanceLedger:
         evidence: Sequence[str] = (),
         note: str = "",
         failure: dict[str, Any] | None = None,
+        expected_evidence: Sequence[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Require explicit user input; no job/CI result is mapped to a user verdict."""
         if not isinstance(choice, str) or choice not in USER_CHOICES:
@@ -778,11 +884,18 @@ class AcceptanceLedger:
             note=note,
             failure=failure,
             expected_revision=expected_revision,
+            expected_evidence=expected_evidence,
         )
 
-    def export(self, ledger_id: str, output: Path) -> dict[str, Any]:
+    def export(
+        self, ledger_id: str, output: Path, *, expected_revision: int | None = None
+    ) -> dict[str, Any]:
         """Atomically create a local JSON snapshot; no evidence bytes or upload included."""
         snapshot = self.get(ledger_id)
+        if expected_revision is not None:
+            _integer(expected_revision, "expected_revision", MAX_RECORDS)
+            if snapshot["revision"] != expected_revision:
+                raise AcceptanceConflict("acceptance record changed; reload before export")
         if snapshot["evidence_issues"]:
             raise ValueError("cannot export verified records with missing or changed evidence")
         output = Path(output).absolute()

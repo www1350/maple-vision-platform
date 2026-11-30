@@ -806,6 +806,11 @@ def _parser() -> argparse.ArgumentParser:
         help="read-only four-lane trial evidence ledger inside --trial-evidence-root",
     )
     bench.add_argument("--port", type=int, default=8765)
+    bench.add_argument(
+        "--installed-bundle",
+        type=Path,
+        help="bind local engineering bundle and installation receipts; not release approval",
+    )
     world = map_commands.add_parser("route", help="plan a weighted route between maps")
     world.add_argument("path", type=Path)
     world.add_argument("--map-pack", action="store_true")
@@ -1929,6 +1934,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     recording_coverages=args.recording_coverage,
                     trial_evidence_root=args.trial_evidence_root,
                     trial_evidence_ledger=args.trial_evidence_ledger,
+                    installed_bundle=args.installed_bundle,
                 ),
                 host="127.0.0.1",
                 port=args.port,

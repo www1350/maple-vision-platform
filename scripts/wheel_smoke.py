@@ -196,8 +196,36 @@ def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> 
         require(installed["inference_not_installed"], "isolated smoke unexpectedly contains ORT")
         checks["installed_package"] = installed
         acceptance_root = scratch / "acceptance"
-        acceptance_plan = scratch / "user-acceptance-v1.json"
-        shutil.copyfile(checkout / "engineering/user-acceptance-v1.json", acceptance_plan)
+        packaged_plan = strict_json(
+            execute(
+                [
+                    str(python),
+                    "-c",
+                    "import json,sys,hashlib; from pathlib import Path; "
+                    "from maple_vision.acceptance_resources import "
+                    "materialize_packaged_plan,observed_binding; "
+                    "p=materialize_packaged_plan(Path(sys.argv[1])); raw=p.read_bytes(); "
+                    "b=observed_binding(json.loads(raw)); "
+                    "print(json.dumps({'path':str(p),'sha256':hashlib.sha256(raw).hexdigest(), "
+                    "'environment':b['environment'],'release_id':b['release_configuration']['release_id']}))",
+                    str(acceptance_root),
+                ]
+            )
+        )
+        acceptance_plan = Path(packaged_plan["path"])
+        require(acceptance_plan.is_relative_to(scratch), "installed plan escaped smoke workspace")
+        require(
+            packaged_plan["sha256"]
+            == hashlib.sha256(
+                (checkout / "engineering/user-acceptance-v1.json").read_bytes()
+            ).hexdigest(),
+            "installed complete acceptance plan differs from canonical source",
+        )
+        require(
+            packaged_plan["release_id"] is None
+            and packaged_plan["environment"]["package"]["version"] == installed["version"],
+            "local observation fabricated a final release or lost installed version",
+        )
         draft = cli("acceptance", "create", str(acceptance_root), "--plan", str(acceptance_plan))
         require(draft["revision"] == 0 and draft["history"] == [], "acceptance draft is not empty")
         require(
@@ -247,6 +275,9 @@ def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> 
             "installed acceptance export hash differs",
         )
         checks["acceptance_records"] = {
+            "plan_from_installed_resources": True,
+            "packaged_plan_sha256": packaged_plan["sha256"],
+            "observed_environment": packaged_plan["environment"],
             "developer_items": 30,
             "user_cases": 15,
             "revision": saved["revision"],
@@ -254,7 +285,7 @@ def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> 
             "export_sha256": exported["sha256"],
             "user_results_not_run": True,
             "ready_for_user_acceptance": False,
-            "scope": "authored_developer_backend_not_final_acceptance_ui",
+            "scope": "authored_installed_plan_and_developer_ledger_not_user_acceptance",
         }
         practice = binaries / (
             "maple-vision-practice.exe" if os.name == "nt" else "maple-vision-practice"

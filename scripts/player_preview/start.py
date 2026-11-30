@@ -46,6 +46,8 @@ def command(root: Path, mode: str, workspace: Path | None, port: int) -> list[st
         str(workspace),
         "--port",
         str(port),
+        "--installed-bundle",
+        str(root),
     ]
 
 
