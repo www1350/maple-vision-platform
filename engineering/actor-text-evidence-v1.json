@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "kind": "actor_text_development_diagnostic_protocol",
+  "protocol_id": "actor-text-evidence-v1-20261130",
+  "created_before_candidate_ocr": true,
+  "candidate_count": 1,
+  "parameter_search": false,
+  "hypothesis": "Line-preserving local OCR may provide additional caption evidence beyond similar body appearance. This diagnostic does not infer nickname roles, ownership, re-identification or successful text recognition from confidence alone.",
+  "source_scope": "All eight frames are development-exposed and come from the same two historical source videos; no independent-session claim.",
+  "inputs": [
+    {
+      "recording_name": "forest_i_multiplayer",
+      "role": "primary_development",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "manifest_raw_sha256": "6d9fbc773bcdcc47fb9814ea0b37641e5fd32da5e85eb8366aa2317bac81ab96",
+      "tracking_report_sha256": "f901b7811db40ae63a0be9b822332cc750fe272132518e95e59dd11491f42a16",
+      "tracks_sha256": "ee19ef86064b41feb2fd060ff043ef50d430defb1d016cbf62c8edb578f0b402",
+      "frames": [
+        {
+          "source_sequence": 705,
+          "sequence": 0,
+          "rgb_sha256": "761c2d2ddb3fd782a0969ff8ca8639e4e187c7c4e921171ddb74fba208cdcf4a",
+          "file_sha256": "8b0a6b51370e1d3370301323ec62bb4bc0afd0c64903eb6d61d3a1892e47519b",
+          "timestamp_ms": 0,
+          "pts": 14100
+        },
+        {
+          "source_sequence": 720,
+          "sequence": 15,
+          "rgb_sha256": "575668a38beb06f9c1e4cd15d2563693b6897d160089eacc8eced51b07782d96",
+          "file_sha256": "27b586fdde2297d720a1bddfe615246ad9273698874130df35c203b9472bc186",
+          "timestamp_ms": 500,
+          "pts": 14400
+        },
+        {
+          "source_sequence": 734,
+          "sequence": 29,
+          "rgb_sha256": "46e490aec6778ede4efca03eee66cb76c847de86cae351fea297e59f5ee20e82",
+          "file_sha256": "af26e3648fb8d66c9db411dc441cc4a4b2d20a47b6c88c9e2d0812cc316601cc",
+          "timestamp_ms": 967,
+          "pts": 14680
+        }
+      ]
+    },
+    {
+      "recording_name": "forest_ii_complete",
+      "role": "primary_development",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "manifest_raw_sha256": "c0223a4dc47884ad09d1c569db997bfa01ac307a61e3e796a29fa9f7b2844b59",
+      "tracking_report_sha256": "da7eebefea937d7ddb511cca1e70df0c9cea7c37bed25dd13ca4f90c73edd403",
+      "tracks_sha256": "cb81d85c735fefb9fee97e0887d346dbd4d83987a7fb8bc5738f248356af1bbe",
+      "frames": [
+        {
+          "source_sequence": 1980,
+          "sequence": 0,
+          "rgb_sha256": "aeea18f5e2cadbe7f75a5bf853c0a24c661d775a8bfef0eab05dd29c61385ec2",
+          "file_sha256": "e675284250b7430cdb7f476cf078e36bf7f18c3499a457070ab14f284f17c361",
+          "timestamp_ms": 0,
+          "pts": 39600
+        },
+        {
+          "source_sequence": 2040,
+          "sequence": 60,
+          "rgb_sha256": "3b29738db4c2447e9d22d3b3f86a5474e49d1d2aac6d1d1229b5a330f6f7b496",
+          "file_sha256": "0773e312a40efb0042091519679181b64aa895565be0b0f111deb891bf4d5a16",
+          "timestamp_ms": 2000,
+          "pts": 40800
+        },
+        {
+          "source_sequence": 2100,
+          "sequence": 120,
+          "rgb_sha256": "8f5d788f27799054091670c0c46d0bf8596b15e5450a26640f07e8049ff88881",
+          "file_sha256": "66f5ab3b1ccc54c07c5abd32383b1f5b0612bd0e619bcd2c2b56db64b151fc10",
+          "timestamp_ms": 4000,
+          "pts": 42000
+        }
+      ]
+    },
+    {
+      "recording_name": "legacy-85",
+      "role": "known_failure_diagnostic",
+      "source_sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040",
+      "manifest_raw_sha256": "eaf796d2cf3da46f58544f29d019f8e14daa2cad33fae712d7d638a8be128cbe",
+      "tracking_report_sha256": "f8cf7e873aece10eed771e4e086785280f1652e4c883cea16097cf098020eaa9",
+      "tracks_sha256": "5b21db7a15ba2d91e53afe931ac59d431320a95fb719b5fa604c050226faebfc",
+      "frames": [
+        {
+          "source_sequence": 2231,
+          "sequence": 11,
+          "rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+          "file_sha256": "8c4e7c5017eff1a0064801b26969e363390367bd3481ac2fdcbb5fb670287382",
+          "timestamp_ms": 367,
+          "pts": 44620
+        },
+        {
+          "source_sequence": 2249,
+          "sequence": 29,
+          "rgb_sha256": "e04a7ff74cae5192747fc1ae8ca0108a468d2f7ddb50b66b9888282261f42f75",
+          "file_sha256": "3a750f00c6bff46a53971c2e1d52b85f0cabea463b3be5144b8d970f3230c54b",
+          "timestamp_ms": 967,
+          "pts": 44980
+        }
+      ]
+    }
+  ],
+  "frame_count": 8,
+  "runtime": {
+    "engine": "Tesseract",
+    "binary_sha256": "74b76a5b994adcc18be362bf64ed5118082b2401d5d9a35242e92fc4c62e2b4b",
+    "observed_version": "tesseract 5.5.0",
+    "traineddata_repository": "https://github.com/tesseract-ocr/tessdata_best",
+    "traineddata_commit": "e12c65a915945e4c28e237a9b52bc4a8f39a0cec",
+    "traineddata_sha256": {
+      "chi_sim": "4fef2d1306c8e87616d4d3e4c6c67faf5d44be3342290cf8f2f0f6e3aa7e735b",
+      "eng": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba"
+    },
+    "oem": 1,
+    "language": "chi_sim+eng",
+    "psm": 6,
+    "OMP_THREAD_LIMIT": "1",
+    "full_dynamic_library_attestation": false
+  },
+  "preprocessing": {
+    "scale": 4,
+    "resampling": "nearest",
+    "channels": "RGB",
+    "invert": "255-minus-each-channel",
+    "white_border_processed_pixels": 10,
+    "coordinate_rounding": "outward floor/ceil crops; words back-projected without pretending extra source detail"
+  },
+  "bounds": {
+    "max_caption_crops_per_frame": 16,
+    "max_processed_pixels_per_frame": 4194304,
+    "timeout_seconds_per_call": 5,
+    "manual_line_crops_maximum": 128,
+    "exceeding_budget": "unknown for entire frame, no confidence-based top-k"
+  },
+  "execution_budget": {
+    "primary_extraction_passes": 1,
+    "primary_fresh_instance_recomputation_passes": 1,
+    "primary_frame_extractions_total": 16,
+    "label_semantic_read_after_all_primary_predictions_and_recomputations": true,
+    "manual_crop_oracle_passes": 1,
+    "no_old_yolo_inference": true,
+    "no_old_state_or_selector_replay": true,
+    "ocr_inference_calls_counted_separately": true,
+    "native_engine_metadata_commands_counted_separately": true
+  },
+  "evaluation": {
+    "primary_inputs": "Every saved raw actor_caption candidate; all raw players retained for geometric ambiguity. Missing caption remains missing.",
+    "references": "Separately reviewed partial text/line/body evidence from the eight fixed frames, reviewed without candidate outputs. Unreadable or occluded text remains null.",
+    "manual_crops": "Separate diagnostic only; never added to model-crop end-to-end results.",
+    "metrics": [
+      "frames and caption candidates",
+      "OCR calls and failures",
+      "blank versus nonempty lines",
+      "word confidence distribution as uncalibrated scores",
+      "body-caption ambiguous or unpaired counts",
+      "exact text matches only where reference independently legible",
+      "unreadable, occluded and unreviewed counts"
+    ],
+    "not_measured": [
+      "real owner identity",
+      "cross-occlusion identity recovery",
+      "independent-session accuracy",
+      "game-client task success"
+    ],
+    "retains_all_fixed_frames": true,
+    "no_threshold_pass_claim": true
+  },
+  "release": {
+    "model_promoted": false,
+    "action_execution": "none",
+    "ready_for_user_acceptance": false,
+    "legacy_experiments_unchanged": true
+  },
+  "method_sources": [
+    "https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html",
+    "https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html",
+    "https://github.com/tesseract-ocr/tessdata_best/tree/e12c65a915945e4c28e237a9b52bc4a8f39a0cec"
+  ]
+}
