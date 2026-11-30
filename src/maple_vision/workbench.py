@@ -2,6 +2,7 @@
 
 import base64
 import json
+import platform
 import re
 import sqlite3
 import threading
@@ -29,6 +30,12 @@ from .mission_program import MissionProgram, load_mission_program
 from .navigation_graph import WorldMapGraph, load_world_graph
 from .onnx_detector import OnnxDetector
 from .runtime_pipeline import RuntimeConfig
+from .saved_run_evidence import (
+    SavedRunEvidenceConflict,
+    capture_saved_run,
+    collect_saved_projection_assets,
+    project_saved_run,
+)
 from .scene import SceneRenderer
 from .sim_types import CLASS_SPECS, SimAction
 from .simulation import Simulator
@@ -93,6 +100,9 @@ class Workbench:
                     CREATE TABLE IF NOT EXISTS sims (
                         id TEXT PRIMARY KEY, version INTEGER NOT NULL, initial TEXT NOT NULL,
                         current TEXT NOT NULL, saved TEXT);
+                    CREATE TABLE IF NOT EXISTS run_evidence_registrations (
+                        job_id TEXT PRIMARY KEY, state TEXT NOT NULL, attempts INTEGER NOT NULL,
+                        manifest_sha256 TEXT, receipt TEXT, error TEXT, updated TEXT NOT NULL);
                 """)
                 columns = {row["name"] for row in db.execute("PRAGMA table_info(key_steps)")}
                 if "profile_id" not in columns:
@@ -100,11 +110,18 @@ class Workbench:
                 db.execute(
                     "UPDATE jobs SET state='interrupted' WHERE state IN ('queued','running')"
                 )
+                db.execute(
+                    "UPDATE run_evidence_registrations "
+                    "SET state='error',error=COALESCE(error,'registration interrupted'),updated=? "
+                    "WHERE state='registering'",
+                    (datetime.now(UTC).isoformat(),),
+                )
         except BaseException:
             self.guard.close()
             raise
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="maple-lab")
         self.lock = threading.Lock()
+        self.registration_lock = threading.Lock()
 
     @contextmanager
     def db(self) -> Iterator[sqlite3.Connection]:
@@ -147,6 +164,7 @@ class Workbench:
 
     def submit(self, kind: str, config: dict[str, Any]) -> str:
         config = dict(config)
+        created = datetime.now(UTC).isoformat()
         if kind == "run":
             self.check_selection(config["job"], config["map_id"], config["model"])
             if config.get("input_profile") is not None:
@@ -180,6 +198,24 @@ class Workbench:
             )
             if config["max_steps"] > 2500:
                 raise ValueError("workbench accepts up to 2500 steps per episode")
+            config["_submission_context"] = {
+                "schema_version": 1,
+                "captured_at": created,
+                "scope": "local_workbench_submit_time",
+                "environment": {
+                    "system": platform.system(),
+                    "release": platform.release(),
+                    "machine": platform.machine(),
+                    "python": platform.python_version(),
+                    "implementation": platform.python_implementation(),
+                },
+                "selection": {
+                    "job": config["job"],
+                    "map_id": config["map_id"],
+                    "model": config["model"],
+                    "mission": config.get("mission", "standard"),
+                },
+            }
         elif kind in {"replay", "reinfer", "export_bundle", "verify_bundle"}:
             source = self.job(config["source"])
             expected = "export_bundle" if kind == "verify_bundle" else "run"
@@ -197,7 +233,7 @@ class Workbench:
                 raise Conflict("the workbench queue is full")
             db.execute(
                 "INSERT INTO jobs VALUES (?,?, 'queued',?,?,NULL,NULL)",
-                (identity, kind, datetime.now(UTC).isoformat(), json.dumps(config)),
+                (identity, kind, created, json.dumps(config)),
             )
             db.commit()
             self.executor.submit(self.execute, identity)
@@ -269,12 +305,197 @@ class Workbench:
                 db.execute(
                     "UPDATE jobs SET state='finished',outcome=? WHERE id=?", (outcome, identity)
                 )
+            if kind == "run":
+                try:
+                    self.register_run_evidence(identity)
+                except Exception:
+                    # Completion and evidence registration are deliberately separate states.
+                    pass
         except Exception as exc:
             with self.db() as db:
                 db.execute(
                     "UPDATE jobs SET state='error',error=? WHERE id=?",
                     (f"{type(exc).__name__}: {exc}"[:1000], identity),
                 )
+
+    def register_run_evidence(self, identity: str) -> dict[str, Any]:
+        # The owner database lock guarantees one Workbench process. Serialize the
+        # remaining worker/HTTP entry points so a stale retry cannot reopen a
+        # registration that another caller already made immutable.
+        with self.registration_lock:
+            return self._register_run_evidence(identity)
+
+    def _register_run_evidence(self, identity: str) -> dict[str, Any]:
+        row = self.job(identity)
+        if row["kind"] != "run" or row["state"] != "finished":
+            raise Conflict("only a completed run can be registered as saved evidence")
+        now = datetime.now(UTC).isoformat()
+        with self.db() as db:
+            existing = db.execute(
+                "SELECT * FROM run_evidence_registrations WHERE job_id=?", (identity,)
+            ).fetchone()
+            if existing is not None and existing["state"] == "registered":
+                receipt = json.loads(existing["receipt"])
+                captured = capture_saved_run(
+                    self.root / identity / "run", identity, row["config"].get("_submission_context")
+                )
+                if captured.receipt != receipt:
+                    raise SavedRunEvidenceConflict("registered run bytes or receipt changed")
+                return self.evidence_registration(identity)
+            attempts = 1 if existing is None else existing["attempts"] + 1
+            db.execute(
+                """
+                INSERT INTO run_evidence_registrations
+                    (job_id,state,attempts,manifest_sha256,receipt,error,updated)
+                VALUES (?, 'registering', ?, NULL, NULL, NULL, ?)
+                ON CONFLICT(job_id) DO UPDATE SET
+                    state='registering', attempts=excluded.attempts,
+                    manifest_sha256=NULL, receipt=NULL, error=NULL, updated=excluded.updated
+                """,
+                (identity, attempts, now),
+            )
+        try:
+            captured = capture_saved_run(
+                self.root / identity / "run", identity, row["config"].get("_submission_context")
+            )
+        except Exception as exc:
+            with self.db() as db:
+                db.execute(
+                    "UPDATE run_evidence_registrations "
+                    "SET state='error',error=?,updated=? "
+                    "WHERE job_id=? AND state='registering'",
+                    (
+                        f"{type(exc).__name__}: {exc}"[:1000],
+                        datetime.now(UTC).isoformat(),
+                        identity,
+                    ),
+                )
+            raise
+        with self.db() as db:
+            db.execute(
+                """UPDATE run_evidence_registrations
+                   SET state='registered',manifest_sha256=?,receipt=?,error=NULL,updated=?
+                   WHERE job_id=? AND state!='registered'""",
+                (
+                    captured.receipt["source_manifest"]["sha256"],
+                    captured.receipt_json,
+                    datetime.now(UTC).isoformat(),
+                    identity,
+                ),
+            )
+        return self.evidence_registration(identity)
+
+    def evidence_registration(self, identity: str) -> dict[str, Any]:
+        job = self.job(identity)
+        source_id = identity
+        denominator = 1
+        if job["kind"] != "run":
+            source_id = job["config"]["source"]
+            while self.job(source_id)["kind"] != "run":
+                source_id = self.job(source_id)["config"]["source"]
+            denominator = 0
+        with self.db() as db:
+            row = db.execute(
+                "SELECT * FROM run_evidence_registrations WHERE job_id=?", (source_id,)
+            ).fetchone()
+        if row is None:
+            return {
+                "state": "unregistered",
+                "attempt_id": source_id,
+                "referenced_by_job_id": identity,
+                "attempt_denominator_contribution": denominator,
+            }
+        result = dict(row)
+        result["attempt_id"] = source_id
+        result["referenced_by_job_id"] = identity
+        result["attempt_denominator_contribution"] = denominator
+        if result["receipt"] is not None:
+            result["receipt"] = json.loads(result["receipt"])
+        return result
+
+    def saved_run_catalog(self) -> dict[str, Any]:
+        with self.db() as db:
+            counts = db.execute(
+                """SELECT COUNT(*) AS attempts,
+                          COALESCE(SUM(CASE WHEN reg.state='registered' THEN 1 ELSE 0 END),0)
+                              AS registered
+                   FROM jobs
+                   LEFT JOIN run_evidence_registrations AS reg ON reg.job_id=jobs.id
+                   WHERE jobs.kind='run' AND jobs.state='finished'"""
+            ).fetchone()
+            rows = db.execute(
+                """SELECT jobs.id AS job_id,
+                          COALESCE(reg.state,'unregistered') AS state,
+                          COALESCE(reg.attempts,0) AS attempts,
+                          reg.manifest_sha256,reg.receipt,reg.error,reg.updated
+                   FROM jobs
+                   LEFT JOIN run_evidence_registrations AS reg ON reg.job_id=jobs.id
+                   WHERE jobs.kind='run' AND jobs.state='finished'
+                   ORDER BY jobs.rowid DESC LIMIT 200"""
+            ).fetchall()
+        items = []
+        for row in rows:
+            item = dict(row)
+            receipt = None if item.pop("receipt") is None else json.loads(row["receipt"])
+            if receipt is not None:
+                item.update(
+                    attempt_id=receipt["attempt_id"],
+                    producer=receipt["producer"],
+                    result=receipt["result"],
+                    trace=receipt["trace"],
+                    screenshots=receipt["screenshots"],
+                    registration_sha256=receipt["registration_sha256"],
+                )
+            items.append(item)
+        return {
+            "schema_version": 1,
+            "kind": "saved_workbench_run_evidence_catalog",
+            "runs": items,
+            "attempt_denominator": counts["attempts"],
+            "registered_attempts": counts["registered"],
+            "derived_jobs_increase_denominator": False,
+            "ready_for_user_acceptance": False,
+        }
+
+    def saved_run_projection(
+        self,
+        identity: str,
+        *,
+        trace_offset: int = 0,
+        trace_limit: int = 16,
+        frame_sequences: list[int] | tuple[int, ...] = (),
+    ) -> dict[str, Any]:
+        registration = self.evidence_registration(identity)
+        if registration["state"] != "registered":
+            raise Conflict("saved run evidence registration is unavailable")
+        source_id = registration["attempt_id"]
+        return project_saved_run(
+            self.root / source_id / "run",
+            registration["receipt"],
+            trace_offset=trace_offset,
+            trace_limit=trace_limit,
+            frame_sequences=frame_sequences,
+        )
+
+    def saved_run_projection_assets(
+        self,
+        identity: str,
+        *,
+        trace_offset: int = 0,
+        trace_limit: int = 16,
+        frame_sequences: list[int] | tuple[int, ...] = (),
+    ) -> tuple[dict[str, Any], dict[str, bytes]]:
+        registration = self.evidence_registration(identity)
+        if registration["state"] != "registered":
+            raise Conflict("saved run evidence registration is unavailable")
+        source_id = registration["attempt_id"]
+        return collect_saved_projection_assets(
+            self.root / source_id / "run",
+            registration["receipt"],
+            trace_offset=trace_offset,
+            trace_limit=trace_limit,
+            frame_sequences=frame_sequences,
+        )
 
     def evidence_dir(self, identity: str) -> Path | None:
         job = self.job(identity)
@@ -301,7 +522,12 @@ class Workbench:
         result = None
         if row["state"] == "finished":
             result = json.loads((self.root / identity / "result.json").read_text(encoding="utf-8"))
-        return {**row, "frames": frames, "result": result}
+        return {
+            **row,
+            "frames": frames,
+            "result": result,
+            "evidence_registration": self.evidence_registration(identity),
+        }
 
     def frame(self, identity: str, name: str) -> Path:
         path = self.evidence_dir(identity)

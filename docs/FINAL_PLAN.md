@@ -8,7 +8,7 @@
 
 当前代码还包括本机工作台、独立地图/平台寻路、持续伤害与控制技能、HTTPS 知识计划、录像人工标注评测、原视频逐帧时序以及可配置地图任务。使用入口见 [工作台](WORKBENCH_NAVIGATION.md)、[职业包](CLASS_PACKAGES.md)、[录像](RECORDINGS.md)与[任务程序](MISSION_PROGRAMS.md)。各增量的远端检查和合并状态以对应 PR 为准，下文版本数字保留历史范围。
 
-**当前研发入口（2026-12-01）**　持续实现、自测、修复、回归和合并下一项，不把中间工程验证交给用户。本轮[验收工作台与本地反馈](ACCEPTANCE_WORKBENCH.md)接通 D07 UI／HTTP、安装版完整计划及环境观察，并完成 D08 已登记图片／文字的有界选择、遮挡、预览和本地导出。版本／证据／历史变化均须重新读取确认，完整真实任务素材、发布资格及 v8 余项继续开发，`ready_for_user_acceptance=false`。
+**当前研发入口（2026-12-01）**　持续实现、自测、修复、回归和合并下一项，不把中间工程验证交给用户。本轮在[验收工作台与本地反馈](ACCEPTANCE_WORKBENCH.md)上接通[已保存 structured offline run 的不可变登记和 D07/D08 投影](SAVED_RUN_EVIDENCE.md)：真实 job UUID 为 attempt ID，任务完成和登记状态分离，派生作业不增加分母，有界 trace 与精确已存 PNG 不调用回放或模型。该生产者仍是 project-owned synthetic；原生 owned route、真实任务素材、发布资格及 v8 余项继续开发，`ready_for_user_acceptance=false`。
 
 **此前研发入口（2026-11-30）**　继续完成真实感知和统一交付的剩余部分。本轮实现[保留行结构的本地文字证据](ACTOR_TEXT_EVIDENCE.md)，通过固定源帧、原始观测、运行文件和逐行坐标保存未验证文字，不推断本人身份。另实现[D07 验收记录后端](ACCEPTANCE_LEDGER.md)，冻结完整计划与上下文，持久保留开发／用户的分开记录、原失败及复验历史；账本不签发发布资格，该轮最终界面和失败素材尚未接通，后续有界实现见上文。[唯一文字诊断](../reports/recording-reviews/2026-11-30-actor-text-evidence/README.md)已结束：8 帧、10 个模型文字框，5 个通过解析、5 个几何拒绝；新实例重算一致。46 行人工参考均无可靠完整转写，姓名准确率未验证。实际实验和准确 head 的 CI 各自留证，当前继续保持 `ready_for_user_acceptance=false`。
 
