@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "kind": "recording_semantic_counterexample_review",
+  "baseline_collection_manifest_sha256": "fe53cfa710bb51d7c363b89b422ad323a16ac90e45a16ae5469599fb5f871d4f",
+  "entries": [
+    {
+      "sample_id": "c599200086a757b5069390c7ff652227455c41403672fda73af0705b6b05fb7b",
+      "reference_id": "forest_i_001444_damage_negative",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1444,
+      "region": [
+        575,
+        264,
+        610,
+        291
+      ],
+      "annotations_sha256": "743d3305c623ec0b9a9fd29eb5f1a41aa4af0774708e9e7af80d5b80634cb7ed",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "damage_glyph_negative",
+        "clipped_damage_glyph"
+      ],
+      "notes": "原图和放大ROI逐像素复核：两个上下紫色伤害字，下面一组被本ROI下边界裁切；不标作玩家或玩家文字。原有右玩家身体从y293开始，本ROI在y291结束，没有保留其身体像素；原有玩家文字也全部在ROI外。只声明本区域两类完整，绝非全帧无玩家。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "4e97ad688d813e603a66d64d3f99f424121cd89f9ce7ebacf2c0eba226446881",
+      "reference_id": "forest_i_001500_damage_negative",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1500,
+      "region": [
+        331,
+        208,
+        361,
+        240
+      ],
+      "annotations_sha256": "fec25aeaa148851e5cefb0a2c57807b528b38c71058735427531fcb01dc0e496",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "damage_glyph_negative",
+        "monster_edge_background"
+      ],
+      "notes": "原图、完整ROI和放大像素复核：紫色伤害15及背景，右下可见树形怪物边缘，不是玩家。未见人形头/帽、衣身或玩家名字组。该区域位于旧1500已审ROI外，因此类别完整性来自本次独立原像素检查，不能由旧标签缺省推出。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "3360c82405971e251047667f0db436fce42353dd6e0a499325fc68486b8c1b8e",
+      "reference_id": "forest_i_001800_damage_negative",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1800,
+      "region": [
+        420,
+        236,
+        455,
+        264
+      ],
+      "annotations_sha256": "86e317c04f439d21551f4dbf86623825ebf74ecac8e1b6e809d9aa3a7e0eb201",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "damage_glyph_negative",
+        "isolated_background"
+      ],
+      "notes": "原图和放大ROI复核：孤立紫色15及山体背景，玩家身体和所有玩家文字均在区域外。该ROI完全位于旧1800完整审核范围内，旧对象与本ROI无正面积交集。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "3ff9ad783334b43975c6843bbdd1c352dfd4e38c845ab347424299261d18c8d2",
+      "reference_id": "forest_i_001920_damage_negative",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1920,
+      "region": [
+        424,
+        255,
+        455,
+        285
+      ],
+      "annotations_sha256": "98f2afd92eeb8886782c376d54f1bf3a96d37b26b0ebf490e50e1ed0b0710967",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "damage_glyph_negative",
+        "rope_terrain_background"
+      ],
+      "notes": "原图和放大ROI复核：紫色15、红色绳和地形边缘；没有玩家身体或玩家文字。ROI向下扩出旧1920审核范围，故完整性由本次原图检查另行确认，不把旧区域外当作已审核负例。下方绿帽玩家从约y294附近开始，不在本ROI内。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "68ebae8f62b8f8050f0a7b6471bf6181bf4d52abe66e27d8c85c6623bd369131",
+      "reference_id": "forest_i_000705_caption_only",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 705,
+      "region": [
+        348,
+        187,
+        418,
+        207
+      ],
+      "annotations_sha256": "a721b9a6826a5e4da38a7a03f121748aa1f2a9871c1f1bc161cac330d62dbbb9",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "caption_only_positive",
+        "near_top_caption",
+        "blue_banner_caption"
+      ],
+      "notes": "保留旧705的c_lower完整整数框[359,187,407,202]。人物身体止于exclusive y187，本ROI从y187开始，未见其身体；玩家名字行及蓝色横条仍为actor_caption正例，绝不因身体不在ROI而置为空标签。未恢复隐藏字形，不做OCR。配对保持partial，因为配对身体不在本区域。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "82db036dc25b5f3ed0eb2f56dfe20365955910287a209b3645432377eb3f7272",
+      "reference_id": "forest_i_000900_caption_only",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 900,
+      "region": [
+        343,
+        212,
+        410,
+        233
+      ],
+      "annotations_sha256": "e10f0cb7cff9dc44097ab3cb844978b2a75075c0cd397b9fdba22c20d6ccb226",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "caption_only_positive",
+        "near_top_caption",
+        "blue_banner_caption"
+      ],
+      "notes": "保留旧900的c_lower完整整数框[353,212,400,228]。下方人物身体止于exclusive y211，本ROI从y212开始；完整可见名字及蓝色横条标为正文字。左右和下边界只有背景与绳，无新增人形或文字组。无区域内配对身体，配对保持partial。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "05769354630bcd59b6f83fa575fe3c7dda2510dc998667fca965190dd1a07927",
+      "reference_id": "forest_i_001444_caption_only",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1444,
+      "region": [
+        566,
+        320,
+        624,
+        351
+      ],
+      "annotations_sha256": "76285319427b0f375a772fd8103cb51b3fd7e1fef8478bd3118495080065964b",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "caption_only_positive",
+        "near_top_caption",
+        "occluded_caption_visible_extent"
+      ],
+      "notes": "保留旧1444已复核caption-1444-right框[572,320,620,348]及其可见范围。人物身体止于exclusive y319；ROI从y320开始。保留名字残段、第二行及下方灰条；红/金伴随物名字牌遮挡像素不标为新玩家文字，不扩大原框，不补隐藏字形。配对身体在ROI外，保持partial。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "76f1e238b9c60203a24ca3af39daddf7ce41e4cd2539469fe2c8e50b9e316f20",
+      "reference_id": "forest_i_000900_near_top_context",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 900,
+      "region": [
+        340,
+        139,
+        418,
+        233
+      ],
+      "annotations_sha256": "d5e94ba535a7928b2f6c196d4fe8ed558bd569b88cdfe0bb8789106a2f45feec",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "complete_multiplayer_context",
+        "near_top_body",
+        "stacked_body_caption"
+      ],
+      "notes": "重新查看原图和完整窄ROI，保留旧900两身体、两文字的所有原整数框及两对清楚对应。上方身体距本ROI顶4个原像素；这叫近边界上下文，未制造/宣称屏幕遮挡或截断身体。上下两个玩家全部保留；未把他人身体或名字裁留后当背景。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "91b7ce0666a151b7b1264431ffd716bef8960e1c1772163ef0ee55f0d73d9ab9",
+      "reference_id": "forest_i_001800_body_damage_context",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1800,
+      "region": [
+        420,
+        228,
+        516,
+        328
+      ],
+      "annotations_sha256": "48e0df580a5fbbf0fa7b1dc2fedbe3a79fa7f64b1960d369778e55b2ba4d14d6",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "complete_multiplayer_context",
+        "body_damage_adjacent",
+        "damage_over_caption",
+        "near_top_body"
+      ],
+      "notes": "原图及完整ROI再次检查，保留旧1800上方绿帽和下方红黑衣的全部身体/文字原框及两对对应。紫色伤害字位于背景及上方玩家文字附近/遮挡处，保持背景语义；文字现有可见外接范围不改变。白色/粉绿/橙色伴随物和名字牌不标作玩家。上方身体距ROI顶4像素，非真正截断。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    },
+    {
+      "sample_id": "b4be120fc2b31a5ae2c4c68eb8ec2c01de7d61e7ce66385f72915455438fbf43",
+      "reference_id": "forest_i_001920_body_damage_context",
+      "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+      "source_sequence": 1920,
+      "region": [
+        380,
+        184,
+        450,
+        247
+      ],
+      "annotations_sha256": "a7c16217d13503eb871ff0f9e016df48031a13782860eda29fc23e45fd09f50a",
+      "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+      "semantic_tags": [
+        "complete_player_context",
+        "body_damage_adjacent",
+        "pet_caption_distractor"
+      ],
+      "notes": "原图及完整ROI再次检查，保留旧1920唯一红黑衣玩家和文字原整数框、已有对应关系。紫色15紧邻头部上方，仍不是actor_caption；粉绿/黄色伴随物及红/金牌不另标为玩家或玩家文字。保留真实玩家文字被伴随名牌遮住时的原可见外接范围，不恢复隐藏像素。 原始对象框逐字保留；现有验证集不变；只涉及同一已知来源的新裁片，不是新独立样本/会话。"
+    }
+  ],
+  "unchanged_validation": true,
+  "independent_session_evaluation": false
+}

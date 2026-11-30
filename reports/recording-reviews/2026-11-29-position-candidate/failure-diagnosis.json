@@ -1,0 +1,166 @@
+{
+  "boundaries": {
+    "candidate_confidence_threshold": 0.25,
+    "candidate_iou_threshold": 0.5,
+    "deployment_promoted": false,
+    "new_aggregate_score_published": false,
+    "new_model_calls": 0,
+    "new_model_loads": 0,
+    "new_training": 0,
+    "old_model_reruns": 0,
+    "partial_reviews_promoted": false,
+    "reference_changes": false,
+    "run_modified": false,
+    "saved_prediction_attribution_at_existing_thresholds": true,
+    "selected_actor_min_confidence": 0.7,
+    "threshold_changes": false
+  },
+  "kind": "recording_position_saved_output_failure_diagnosis_public_summary",
+  "legacy_first_invalidation": {
+    "initialization": {
+      "additional_initialization_perception_calls": 0,
+      "after_epoch": 2,
+      "before_epoch": 1,
+      "frame_perception_calls": 1,
+      "movement_restarted": false,
+      "source_sequence": 2231
+    },
+    "new_2233_confidence": 0.978359043598175,
+    "no_threshold_or_rule_change": true,
+    "old_saved_first_invalidation": {
+      "reason": "selected_actor_low_confidence",
+      "selected_track_confidence": 0.6638759970664978,
+      "source_sequence": 2233
+    },
+    "overlap_height_source_pixels": 0.6024599075317383,
+    "overlap_iou": 0.0049538244611197985,
+    "overlapping_raw_player_confidence": 0.4794175326824188,
+    "reason": "competing_player_overlap",
+    "selected_track_at_2247_confidence": 0.9891546964645386,
+    "selected_track_confidence": 0.9812848567962646,
+    "selected_track_current_matched": true,
+    "selected_track_identity_uncertain": false,
+    "source_sequence": 2246,
+    "visual_location": "upper-player caption/icon strip below the reviewed body"
+  },
+  "new_acceptance_gate": false,
+  "next_research_hypothesis": {
+    "evidence": "Six of eight saved validation caption FPs target purple damage numerals; the first legacy invalidation is driven by an extra player hypothesis on caption/interface pixels; two caption FPs have top-edge box extent errors.",
+    "next_bounded_research": [
+      "Audit semantic counterexamples already present in the fixed train group, including damage glyphs, nameplates, detached decorative effects and clipped text. Existing comparable climbing poses and damage numerals must remain acknowledged.",
+      "Pre-register one bounded training-data coverage experiment using authorized train-group complete-class ROI reviews/negative regions that distinguish body, caption and interface glyphs, with explicit clipped-caption extent policy. Do not promote partial association reviews or import exposed validation frames as a hidden holdout.",
+      "Keep architecture, inference thresholds, selected-actor confidence/overlap policy and the comparison budget explicit and fixed; report the original aggregate metrics and the frozen failure subtypes, including any regressions.",
+      "Use a separately reviewed, previously unseen session before an accuracy or ownership acceptance claim. The current source groups are exposed development material."
+    ],
+    "not_claimed": [
+      "missing climbing pose",
+      "a causal single-factor benefit from position augmentation",
+      "successful identity verification",
+      "a threshold-relaxation success",
+      "a new acceptance result"
+    ],
+    "primary": "The remaining errors include semantic confusion between players/captions and damage/interface glyphs, plus localization of clipped top-edge captions. Position variation alone has not established those distinctions.",
+    "status": "proposal_only_not_tested"
+  },
+  "old_saved_diagnosis": {
+    "path": "recovery/fresh-anchor-next/recording-results/evidence/final/research/next-research/diagnosis.json",
+    "sha256": "df658f02b550e8b0a8756d732735694fd0b99ea5ec6d4762eeb12c5dbfea5c54"
+  },
+  "pixels_in_repository": false,
+  "private_evidence": {
+    "NOTES.md": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/NOTES.md",
+      "sha256": "201509360df4cddfb97e564315ab5c7c66b0f004a5f6e28b9fb7ff835d751568"
+    },
+    "artifacts.json": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/artifacts.json",
+      "sha256": "820f56df956f0d6c7ba172c415e2500b4c59a5f650f75b7490b42aa4fd2e1d15"
+    },
+    "caption-fp-contact-1.png": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/caption-fp-contact-1.png",
+      "sha256": "ceb11efadfbc83f21e9e0c9aaf35d165bde87f88c3c903a69111482fde20ba54"
+    },
+    "caption-fp-contact-2.png": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/caption-fp-contact-2.png",
+      "sha256": "594b3990d88ff2c36efb38f23ea31aedb8341686a23ab6a75ae6a571ac2dfeac"
+    },
+    "caption-fp-observations.json": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/caption-fp-observations.json",
+      "sha256": "259fabf74c0c34545be5c34c73726e356cef292df038c52d8ddc9f7461e1a9e1"
+    },
+    "legacy-boundary-observations.json": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/legacy-boundary-observations.json",
+      "sha256": "76ef8a587e1fdf88f63adf3498a403c86852acb92a4d31be46b10df7c0838397"
+    },
+    "legacy-first-invalidation.png": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/legacy-first-invalidation.png",
+      "sha256": "fa24f436396f818e2c62a8c502e0ba7698dcd8dd63ec5961e44686fc825f65e4"
+    },
+    "run-after.json": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/run-after.json",
+      "sha256": "52cf15defe7edbac58ade99f6781f33bf68e3dda786123961fd6f60bf38139bc"
+    },
+    "run-before.json": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/run-before.json",
+      "sha256": "a90877ff2d8d72c4a62125c6d379fcf2fe5f28ea8262ebcfd7a3fa8340529f52"
+    },
+    "summary.json": {
+      "path": "collection-work/position-candidate-v5/failure-diagnosis/summary.json",
+      "sha256": "425e5487172dc6592800bee7a463af3bf98e265ee4348a2f12dcd85d05dd044a"
+    }
+  },
+  "run_immutability": {
+    "all_sha256_unchanged": true,
+    "files": 1071
+  },
+  "run_summary_sha256": "e55d45a813c0af7d911acbe7c2cb78e57c630ef0630ae7bdc013a6d35f63db2b",
+  "saved_result_scope": {
+    "complete_pairs_correct_proposed_references": [
+      5,
+      5,
+      10
+    ],
+    "development_screening_passed": false,
+    "independent_session_evaluation": false,
+    "legacy_full_window_correct_visible": [
+      15,
+      60
+    ],
+    "legacy_post_anchor_correct_visible": [
+      14,
+      48
+    ],
+    "legacy_uncertain_frames": 25,
+    "single_factor_effect_identified": false,
+    "validation_caption_tp_fp_fn": [
+      13,
+      8,
+      9
+    ],
+    "validation_player_tp_fp_fn": [
+      12,
+      6,
+      8
+    ]
+  },
+  "schema_version": 1,
+  "scope": "Exploratory saved-output development diagnosis after the unique v5 run; no new acceptance gate.",
+  "validation_caption_false_positives": {
+    "count": 8,
+    "damage_glyph_confusions": 6,
+    "frames": [
+      1995,
+      2100,
+      2160,
+      2175,
+      2190
+    ],
+    "maximum_damage_glyph_confidence": 0.8064724206924438,
+    "top_caption_boundary_errors": 2,
+    "top_caption_ious": {
+      "2160": 0.3520377353813005,
+      "2175": 0.3272884269360689
+    },
+    "visual_duplicate_caption_diagnoses": 0
+  }
+}

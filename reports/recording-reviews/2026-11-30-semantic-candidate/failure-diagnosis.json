@@ -1,0 +1,836 @@
+{
+  "boundaries": {
+    "candidate_confidence_threshold": 0.25,
+    "candidate_iou_threshold": 0.5,
+    "deployment_promoted": false,
+    "independent_session_evaluation": false,
+    "matched_compute": false,
+    "new_acceptance_gate": false,
+    "new_model_calls": 0,
+    "new_model_loads": 0,
+    "new_training": 0,
+    "old_model_reruns": 0,
+    "partial_reviews_promoted": false,
+    "reference_changes": false,
+    "run_modified": false,
+    "selected_actor_min_confidence": 0.7,
+    "single_factor_effect_identified": false,
+    "threshold_changes": false
+  },
+  "created_at": "2026-11-29T17:38:30.862112+00:00",
+  "evidence_files": {
+    "independent_numeric_audit": "independent-audit.json",
+    "run_summary": "summary.json"
+  },
+  "interpretation": "The semantic data increment changes the saved error distribution but fails to improve the complete task. Body precision improves from12/(12+6)=66.67% to10/(10+1)=90.91%, while body recall declines from12/20=60% to10/20=50%. Caption TP rises13 to14 and FN falls9 to8, but FP remains8; caption precision is14/22=63.64% and recall14/22=63.64%. Complete-pair recall declines5/10 to3/10. The original22 train diagnostic views remain27/27 bodies and25/25 captions without FP or FN; complete train pairs are21/21 (v5:20/21). Those training results do not establish development generalization. The decisive legacy regression is an immediately subthreshold current body measurement after a valid anchor, not recurrence of the former2246 overlap trigger. Fewer damage-glyph FPs and the absence of the old2246 caption-strip body hypothesis cannot offset this0/48 result or the lower body/pair recall. The experiment also increased optimizer updates and train exposures; no isolated causal benefit or harm can be assigned to the added semantic examples. V6 remains a failed, unpromoted research candidate with unchanged original metrics. Neither v5 nor v6 establishes identity ownership, independent-session accuracy or real-client task acceptance.",
+  "kind": "recording_semantic_saved_output_failure_diagnosis_public_summary",
+  "legacy_first_invalidation": {
+    "fixed_frame_coverage": {
+      "full_correct": 1,
+      "full_visible": 60,
+      "post_anchor_correct": 0,
+      "post_anchor_visible": 48,
+      "uncertain": 25
+    },
+    "other_current_player_detections_at_failure": [
+      {
+        "detection": {
+          "bbox": [
+            449.6360855102539,
+            143.91920852661133,
+            472.07848358154297,
+            168.22886276245117
+          ],
+          "class_id": "player",
+          "confidence": 0.7420690059661865
+        },
+        "iou_with_anchor_track": 0.0,
+        "overlap_source_pixels": {
+          "height": 0,
+          "width": 22.121076583862305
+        }
+      }
+    ],
+    "reason": "selected_actor_low_confidence",
+    "retained_anchor_track_at_failure": {
+      "association": "matched",
+      "bbox": [
+        449.95740699768066,
+        223.63151359558105,
+        473.33400535583496,
+        250.9192066192627
+      ],
+      "confidence": 0.6705886721611023,
+      "identity_uncertain": false,
+      "observed_this_frame": true,
+      "track_id": "track-2-2"
+    },
+    "same_early_frame_comparison": [
+      {
+        "frame_rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+        "source_sequence": 2231,
+        "v5": {
+          "retained_anchor_track": {
+            "association": "new",
+            "bbox": [
+              451.54533195495605,
+              223.8078670501709,
+              472.30577278137207,
+              252.33220863342285
+            ],
+            "confidence": 0.9892427921295166,
+            "identity_uncertain": false,
+            "observed_this_frame": true,
+            "track_id": "track-2-3"
+          },
+          "saved_outcome": "correct_target",
+          "selected_actor_track_id": "track-2-3",
+          "selection_reason": "anchor_selected",
+          "selection_status": "selected"
+        },
+        "v6": {
+          "retained_anchor_track": {
+            "association": "new",
+            "bbox": [
+              449.75660133361816,
+              227.00092124938965,
+              472.72723960876465,
+              251.95241737365723
+            ],
+            "confidence": 0.8327318429946899,
+            "identity_uncertain": false,
+            "observed_this_frame": true,
+            "track_id": "track-2-2"
+          },
+          "saved_outcome": "correct_target",
+          "selected_actor_track_id": "track-2-2",
+          "selection_reason": "anchor_selected",
+          "selection_status": "selected"
+        }
+      },
+      {
+        "frame_rgb_sha256": "650bc74744039730bdbe0e06fafe53c28c79af214e3234a83e44e77e7452ae13",
+        "source_sequence": 2232,
+        "v5": {
+          "retained_anchor_track": {
+            "association": "matched",
+            "bbox": [
+              451.38526725769043,
+              222.97194290161133,
+              472.21109199523926,
+              252.1484260559082
+            ],
+            "confidence": 0.9895100593566895,
+            "identity_uncertain": false,
+            "observed_this_frame": true,
+            "track_id": "track-2-3"
+          },
+          "saved_outcome": "correct_target",
+          "selected_actor_track_id": "track-2-3",
+          "selection_reason": "continued_selected_actor",
+          "selection_status": "selected"
+        },
+        "v6": {
+          "retained_anchor_track": {
+            "association": "matched",
+            "bbox": [
+              449.95740699768066,
+              223.63151359558105,
+              473.33400535583496,
+              250.9192066192627
+            ],
+            "confidence": 0.6705886721611023,
+            "identity_uncertain": false,
+            "observed_this_frame": true,
+            "track_id": "track-2-2"
+          },
+          "saved_outcome": "missed_visible_target",
+          "selected_actor_track_id": null,
+          "selection_reason": "selected_actor_low_confidence",
+          "selection_status": "invalidated"
+        }
+      },
+      {
+        "frame_rgb_sha256": "1d4a4f4daea46edcf6d24d7d2021b1e3820524be9cf86d443e7317799511eab3",
+        "source_sequence": 2233,
+        "v5": {
+          "retained_anchor_track": {
+            "association": "matched",
+            "bbox": [
+              451.76383781433105,
+              222.307599067688,
+              472.90071296691895,
+              250.65388011932373
+            ],
+            "confidence": 0.978359043598175,
+            "identity_uncertain": false,
+            "observed_this_frame": true,
+            "track_id": "track-2-3"
+          },
+          "saved_outcome": "correct_target",
+          "selected_actor_track_id": "track-2-3",
+          "selection_reason": "continued_selected_actor",
+          "selection_status": "selected"
+        },
+        "v6": {
+          "retained_anchor_track": {
+            "association": "matched",
+            "bbox": [
+              450.33418464660645,
+              225.91491508483887,
+              472.474515914917,
+              249.91319465637207
+            ],
+            "confidence": 0.6365541219711304,
+            "identity_uncertain": false,
+            "observed_this_frame": true,
+            "track_id": "track-2-2"
+          },
+          "saved_outcome": "missed_visible_target",
+          "selected_actor_track_id": null,
+          "selection_reason": "selected_actor_low_confidence",
+          "selection_status": "invalidated"
+        }
+      }
+    ],
+    "selected_actor_min_confidence": 0.7,
+    "selected_actor_track_id_after_invalidation": null,
+    "source_sequence": 2232,
+    "v5_fixed_frame_coverage": {
+      "full_correct": 15,
+      "full_visible": 60,
+      "post_anchor_correct": 14,
+      "post_anchor_visible": 48,
+      "uncertain": 25
+    },
+    "v5_reason": "competing_player_overlap",
+    "v5_source_sequence": 2246,
+    "v6_at_v5_boundary": {
+      "identity_uncertain": false,
+      "observed_this_frame": true,
+      "other_current_player_detections": [
+        {
+          "detection": {
+            "bbox": [
+              451.0316638946533,
+              160.26106643676758,
+              473.2880382537842,
+              185.91254043579102
+            ],
+            "class_id": "player",
+            "confidence": 0.7561953067779541
+          },
+          "iou_with_anchor_track": 0.0,
+          "overlap_source_pixels": {
+            "height": 0,
+            "width": 21.202678680419922
+          }
+        }
+      ],
+      "retained_anchor_confidence": 0.857667088508606,
+      "selection_reason": "selected_actor_low_confidence",
+      "selection_status": "invalidated",
+      "source_sequence": 2246
+    },
+    "visual_observation": "Both runs successfully initialize from the same source2231 RGB and fresh-current-observation anchor. V6 retains anchor track track-2-2 at confidence0.8327318429946899 there, versus v5 track-2-3 at0.9892427921295166. At source2232, the next frame, v6 anchor track remains association=matched, observed_this_frame=true and identity_uncertain=false, with box[449.95740699768066,223.63151359558105,473.33400535583496,250.9192066192627]. Its saved confidence0.6705886721611023 falls below the fixed selected-actor threshold0.7. The selector invalidates with selected_actor_low_confidence and clears actor_track_id; the retained geometric track is not an active selected actor. The only other current player detection is the upper player and has IoU0 with the anchor track. This first failure is not competing-player overlap or a missing current track. At the same2232 frame v5 remains selected with confidence0.9895100593566895. At2233 the v6 retained track confidence is0.6365541219711304 versus v5 selected0.978359043598175. At the old v5 boundary2246, v6 has a current matched anchor track with confidence0.857667088508606 and no raw player hypothesis in the old caption-strip location; its only other current player has IoU0 with the anchor. Selection nevertheless stays invalidated from2232, as required by the unchanged terminal rule. At2245/2247 retained confidences are0.8006592988967896/0.7969385385513306. No policy reset, relaxed threshold, or counterfactual tracking replay was performed. V6 therefore has only the anchor frame correct:1/60 full-window visible references and0/48 strictly after the anchor; all25 uncertain reference frames and all waiting/missing visible outcomes remain in their original denominators. V5 had15/60 and14/48 and first invalidated at2246 through competing_player_overlap."
+  },
+  "next_research_hypothesis": "Preserve the v6 failure and use the saved v5 result as the prior stronger tracking comparison, without promoting either candidate. A future bounded study should investigate whole-caption extent consistency and duplicate/fragment suppression together with current-visible body confidence, using explicit complete-class training reviews and a pre-registered, matched-update comparison. Comparable white climbing bodies and damage text were already present in source-I training; do not describe these poses or glyphs as absent. Keep the selected-actor0.7 threshold, overlap rule and fixed scoring unchanged unless a separately justified future protocol explicitly studies a different system. Obtain and identify a genuinely separate authorized recording session before any independent-session acceptance evaluation. The scoped filename inventory currently verifies only the exposed I and II MP4 sources; it does not prove that no differently named file exists. This is a research proposal, not a new model run or evidence that another data increment will succeed.",
+  "private_full_diagnosis_sha256": "64310995a29830bc2a2cedfc22dc04e72763dc9cda374ead53be7df1de4c7486",
+  "private_visual_review_sha256": "417b971ea140706a30a9dc0a46ccf9d6366caaba9e20b4733acf5c88d2f24924",
+  "protocol_sha256": "7cd76e964e90df9d789965737a5148a2f06581c14f48df8783bec0129f6f0fdd",
+  "run_immutability": {
+    "after_receipt_sha256": "7e2a294cb6a36532ad3532b31ff89569e8b786f8d73d9a798e0d1c5f0ba54fe0",
+    "after_views_receipt_sha256": "02dc9468fef4af8dd438d9bce82c91a1967d8afedebfa0b99cec7252342040aa",
+    "all_file_sha256_unchanged": true,
+    "before_receipt_sha256": "19102d30c8168b35d8bfb6c54ebf89b5823c3f901108e181be17d576a2af92ab",
+    "file_count": 1230
+  },
+  "run_summary_sha256": "e410c838786607d462b6921391904d4b6873043301a7ae5408d875c80ac5591c",
+  "saved_metrics": {
+    "development_screening": {
+      "checks": {
+        "actor_caption/precision": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.6363636363636364
+        },
+        "actor_caption/recall": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.6363636363636364
+        },
+        "complete_pairs/precision": {
+          "minimum": 0.9,
+          "passed": true,
+          "value": 1.0
+        },
+        "complete_pairs/recall": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.3
+        },
+        "player/precision": {
+          "minimum": 0.9,
+          "passed": true,
+          "value": 0.9090909090909091
+        },
+        "player/recall": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.5
+        }
+      },
+      "deployment_promoted": false,
+      "each_validation_reference_detection_checks_passed": false,
+      "identity_acceptance_established": false,
+      "independent_session_evaluation": false,
+      "pair_reference_coverage": {
+        "complete_reference_frames": 7,
+        "partial_reference_frames": 3,
+        "reference_pairs": 10
+      },
+      "pair_screening_scope": "complete_association_frames_only",
+      "passed": false,
+      "scope": "previously exposed development validation screening only",
+      "unknown_pairings_counted_as_success": false
+    },
+    "development_validation": {
+      "aggregation": "sum TP/FP/FN and pair counts across every registered reference; no new matching",
+      "class_metrics_on_complete_frames": {
+        "actor_caption": {
+          "micro": {
+            "fn": 8,
+            "fp": 8,
+            "precision": 0.6363636363636364,
+            "recall": 0.6363636363636364,
+            "tp": 14
+          }
+        },
+        "player": {
+          "micro": {
+            "fn": 10,
+            "fp": 1,
+            "precision": 0.9090909090909091,
+            "recall": 0.5,
+            "tp": 10
+          }
+        }
+      },
+      "identity_verified": false,
+      "independent_session_evaluation": false,
+      "pair_metrics_on_complete_frames": {
+        "complete_reference_frames": 7,
+        "correct": 3,
+        "incorrect": 0,
+        "partial_reference_frames": 3,
+        "precision": 1.0,
+        "proposed_pairs": 3,
+        "recall": 0.3,
+        "reference_pairs": 10
+      },
+      "reviewed_roi_views": 10
+    },
+    "legacy_actor": {
+      "correct_reference_matches": 0,
+      "full_window": {
+        "correct_reference_matches": 1,
+        "uncertain_reference_frames": 25,
+        "visible_reference_frames": 60
+      },
+      "initialization": {
+        "algorithm_version": "manual-anchor-fresh-state-v1",
+        "mode": "fresh_current_observation"
+      },
+      "report": "evaluation/legacy-85/actor.json",
+      "uncertain_reference_frames": 25,
+      "visible_reference_frames": 48
+    },
+    "train_diagnostic": {
+      "aggregation": "sum TP/FP/FN and pair counts across every registered reference; no new matching",
+      "class_metrics_on_complete_frames": {
+        "actor_caption": {
+          "micro": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 25
+          }
+        },
+        "player": {
+          "micro": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 27
+          }
+        }
+      },
+      "identity_verified": false,
+      "independent_session_evaluation": false,
+      "pair_metrics_on_complete_frames": {
+        "complete_reference_frames": 14,
+        "correct": 21,
+        "incorrect": 0,
+        "partial_reference_frames": 8,
+        "precision": 1.0,
+        "proposed_pairs": 21,
+        "recall": 1.0,
+        "reference_pairs": 21
+      },
+      "reviewed_roi_views": 22
+    }
+  },
+  "schema_version": 1,
+  "scope": "Exploratory visual attribution after the unique v6 development run; no new acceptance gate.",
+  "source_execution_commit": "5739b4d5c9cd14ecdfe946a8bcccb9a97ab8b38d",
+  "v5_saved_metrics": {
+    "development_screening": {
+      "checks": {
+        "actor_caption/precision": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.6190476190476191
+        },
+        "actor_caption/recall": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.5909090909090909
+        },
+        "complete_pairs/precision": {
+          "minimum": 0.9,
+          "passed": true,
+          "value": 1.0
+        },
+        "complete_pairs/recall": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.5
+        },
+        "player/precision": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.6666666666666666
+        },
+        "player/recall": {
+          "minimum": 0.9,
+          "passed": false,
+          "value": 0.6
+        }
+      },
+      "deployment_promoted": false,
+      "each_validation_reference_detection_checks_passed": false,
+      "identity_acceptance_established": false,
+      "independent_session_evaluation": false,
+      "pair_reference_coverage": {
+        "complete_reference_frames": 7,
+        "partial_reference_frames": 3,
+        "reference_pairs": 10
+      },
+      "pair_screening_scope": "complete_association_frames_only",
+      "passed": false,
+      "scope": "previously exposed development validation screening only",
+      "unknown_pairings_counted_as_success": false
+    },
+    "development_validation": {
+      "aggregation": "sum TP/FP/FN and pair counts across every registered reference; no new matching",
+      "class_metrics_on_complete_frames": {
+        "actor_caption": {
+          "micro": {
+            "fn": 9,
+            "fp": 8,
+            "precision": 0.6190476190476191,
+            "recall": 0.5909090909090909,
+            "tp": 13
+          }
+        },
+        "player": {
+          "micro": {
+            "fn": 8,
+            "fp": 6,
+            "precision": 0.6666666666666666,
+            "recall": 0.6,
+            "tp": 12
+          }
+        }
+      },
+      "identity_verified": false,
+      "independent_session_evaluation": false,
+      "pair_metrics_on_complete_frames": {
+        "complete_reference_frames": 7,
+        "correct": 5,
+        "incorrect": 0,
+        "partial_reference_frames": 3,
+        "precision": 1.0,
+        "proposed_pairs": 5,
+        "recall": 0.5,
+        "reference_pairs": 10
+      },
+      "reviewed_roi_views": 10
+    },
+    "legacy_actor": {
+      "correct_reference_matches": 14,
+      "full_window": {
+        "correct_reference_matches": 15,
+        "uncertain_reference_frames": 25,
+        "visible_reference_frames": 60
+      },
+      "initialization": {
+        "algorithm_version": "manual-anchor-fresh-state-v1",
+        "mode": "fresh_current_observation"
+      },
+      "report": "evaluation/legacy-85/actor.json",
+      "saved_baseline_correct_reference_matches": 1,
+      "saved_baseline_visible_reference_frames": 48,
+      "scope": "fresh-current-observation provisional visible-extent development reference",
+      "uncertain_reference_frames": 25,
+      "visible_reference_frames": 48
+    },
+    "train_diagnostic": {
+      "aggregation": "sum TP/FP/FN and pair counts across every registered reference; no new matching",
+      "class_metrics_on_complete_frames": {
+        "actor_caption": {
+          "micro": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 25
+          }
+        },
+        "player": {
+          "micro": {
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 27
+          }
+        }
+      },
+      "identity_verified": false,
+      "independent_session_evaluation": false,
+      "pair_metrics_on_complete_frames": {
+        "complete_reference_frames": 14,
+        "correct": 20,
+        "incorrect": 0,
+        "partial_reference_frames": 8,
+        "precision": 1.0,
+        "proposed_pairs": 20,
+        "recall": 0.9523809523809523,
+        "reference_pairs": 21
+      },
+      "reviewed_roi_views": 22
+    }
+  },
+  "v5_summary_sha256": "e55d45a813c0af7d911acbe7c2cb78e57c630ef0630ae7bdc013a6d35f63db2b",
+  "validation_caption_false_positives": {
+    "attribution": [
+      {
+        "association_coverage_preserved": "partial",
+        "detection": {
+          "bbox": [
+            374.4763469696045,
+            259.6472911834717,
+            420.49036979675293,
+            287.25679206848145
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.5031623244285583
+        },
+        "detection_index": 4,
+        "diagnostic_id": "FP1",
+        "frame_rgb_sha256": "807d3001dbcf31ddc8276209904e76a66f28045d4b8117eddf492e5c4211a28e",
+        "matching_prediction_indices": [
+          0
+        ],
+        "nearest_caption_already_matched": true,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            375,
+            277,
+            422,
+            304
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.22509479880690828,
+          "object_id": "c_green"
+        },
+        "reference_id": "forest_ii_002145",
+        "source_sequence": 2145,
+        "visual_observation": "An additional vertically displaced hypothesis spans the lower green-player body and upper c_green text area. The complete c_green reference was already matched by prediction 0 at confidence 0.9960237145423889. This extra box has IoU 0.22509479880690828 with c_green; it is an extra body/text extent hypothesis, not another reference caption.",
+        "visual_subtype": "extra_caption_extent"
+      },
+      {
+        "association_coverage_preserved": "complete",
+        "detection": {
+          "bbox": [
+            333.0976867675781,
+            276.7868118286133,
+            380.6839084625244,
+            304.50630950927734
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.911044716835022
+        },
+        "detection_index": 1,
+        "diagnostic_id": "FP2",
+        "frame_rgb_sha256": "29fd7c8affc0033ba7a8068a5bc64394fb271af67415e4bbb9ef80f0562b9d21",
+        "matching_prediction_indices": [
+          0
+        ],
+        "nearest_caption_already_matched": true,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            329,
+            285,
+            379,
+            313
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.49097650115792923,
+          "object_id": "c_left"
+        },
+        "reference_id": "forest_ii_002160",
+        "source_sequence": 2160,
+        "visual_observation": "An additional upward-shifted extent overlaps the left player caption c_left and includes lower-body/upper-text pixels while omitting lower caption extent. c_left was already matched by prediction 0 at confidence 0.9977086186408997. This extra box has IoU 0.49097650115792923, below the unchanged 0.5 threshold.",
+        "visual_subtype": "extra_caption_extent"
+      },
+      {
+        "association_coverage_preserved": "complete",
+        "detection": {
+          "bbox": [
+            409.47765350341797,
+            102.02938604354858,
+            457.54018783569336,
+            130.74898767471313
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.7489238977432251
+        },
+        "detection_index": 3,
+        "diagnostic_id": "FP3",
+        "frame_rgb_sha256": "29fd7c8affc0033ba7a8068a5bc64394fb271af67415e4bbb9ef80f0562b9d21",
+        "matching_prediction_indices": [],
+        "nearest_caption_already_matched": false,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            398,
+            115,
+            446,
+            132
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.354804367785046,
+          "object_id": "c_top"
+        },
+        "reference_id": "forest_ii_002160",
+        "source_sequence": 2160,
+        "visual_observation": "The box spans the top-edge text/body/interface row, shifted upward and right relative to the retained c_top visible extent. Its IoU with c_top is 0.354804367785046; c_top remains unmatched. This is the same top-caption failure location that remained below 0.5 in v5.",
+        "visual_subtype": "top_caption_boundary_error"
+      },
+      {
+        "association_coverage_preserved": "complete",
+        "detection": {
+          "bbox": [
+            341.2323570251465,
+            297.2952060699463,
+            389.16285514831543,
+            312.49774742126465
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.4813140630722046
+        },
+        "detection_index": 5,
+        "diagnostic_id": "FP4",
+        "frame_rgb_sha256": "29fd7c8affc0033ba7a8068a5bc64394fb271af67415e4bbb9ef80f0562b9d21",
+        "matching_prediction_indices": [
+          0
+        ],
+        "nearest_caption_already_matched": true,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            329,
+            285,
+            379,
+            313
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.3693558709358708,
+          "object_id": "c_left"
+        },
+        "reference_id": "forest_ii_002160",
+        "source_sequence": 2160,
+        "visual_observation": "An additional lower text/banner fragment extends to the right of c_left. The same c_left reference was already matched by prediction 0. This fragment has IoU 0.3693558709358708; it is a second extra extent around that already detected caption, not a newly matched caption.",
+        "visual_subtype": "extra_caption_extent"
+      },
+      {
+        "association_coverage_preserved": "partial",
+        "detection": {
+          "bbox": [
+            566.8409061431885,
+            100.0,
+            614.6144771575928,
+            126.97727608680725
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.46968868374824524
+        },
+        "detection_index": 3,
+        "diagnostic_id": "FP5",
+        "frame_rgb_sha256": "3230520767a9d66949db0d2f4b097b496cb271a59e8c1ef88a8e79bcc7990215",
+        "matching_prediction_indices": [],
+        "nearest_caption_already_matched": false,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            334,
+            304,
+            382,
+            333
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.0,
+          "object_id": "c_left"
+        },
+        "reference_id": "forest_ii_002190",
+        "source_sequence": 2190,
+        "visual_observation": "The predicted caption box covers the cyan vertical effect and red health-bar area near the top ROI boundary, above the separately retained visible caption. It has zero overlap with every reviewed caption. The hidden body and ambiguous association remain unannotated and partial as in the original review.",
+        "visual_subtype": "effect_hud_confusion"
+      },
+      {
+        "association_coverage_preserved": "complete",
+        "detection": {
+          "bbox": [
+            471.49361419677734,
+            249.71385765075684,
+            519.1572647094727,
+            276.80860328674316
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.6676898002624512
+        },
+        "detection_index": 1,
+        "diagnostic_id": "FP6",
+        "frame_rgb_sha256": "dbd3984fcb8d0627dfeec80a83e789462a11c4252c047ac1aad201a59078fd99",
+        "matching_prediction_indices": [
+          0
+        ],
+        "nearest_caption_already_matched": true,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            473,
+            300,
+            522,
+            327
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.0,
+          "object_id": "c1"
+        },
+        "reference_id": "forest_ii_complete",
+        "source_sequence": 1995,
+        "visual_observation": "The box covers the purple 15 damage numeral above the reviewed green/orange player. The original review explicitly excludes that damage numeral, and the actual c1 caption is already matched. This is also a v5 damage-confusion location.",
+        "visual_subtype": "damage_glyph_confusion"
+      },
+      {
+        "association_coverage_preserved": "complete",
+        "detection": {
+          "bbox": [
+            472.37835693359375,
+            245.52235412597656,
+            519.3010406494141,
+            273.2539825439453
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.33295273780822754
+        },
+        "detection_index": 1,
+        "diagnostic_id": "FP7",
+        "frame_rgb_sha256": "43c651906511193cba239c05b1fd1592bc054f608799afbe1f685600a45f3e80",
+        "matching_prediction_indices": [
+          0
+        ],
+        "nearest_caption_already_matched": true,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            465,
+            273,
+            513,
+            299
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.004063604583111622,
+          "object_id": "c1"
+        },
+        "reference_id": "forest_ii_complete",
+        "source_sequence": 2000,
+        "visual_observation": "The box covers the purple 15 damage numeral and part of the player body. Its IoU with the already matched below-body c1 caption is only 0.004063604583111622. This saved damage-caption false positive was not present among the v5 caption false positives.",
+        "visual_subtype": "damage_glyph_confusion"
+      },
+      {
+        "association_coverage_preserved": "complete",
+        "detection": {
+          "bbox": [
+            471.3223819732666,
+            246.34540367126465,
+            519.0612392425537,
+            273.788049697876
+          ],
+          "class_id": "actor_caption",
+          "confidence": 0.88108229637146
+        },
+        "detection_index": 0,
+        "diagnostic_id": "FP8",
+        "frame_rgb_sha256": "b5872f4275a639801cf2deb8adfcb3bd5a8a88a8c77c461ed9898ce77b2f0feb",
+        "matching_prediction_indices": [
+          1
+        ],
+        "nearest_caption_already_matched": true,
+        "nearest_reviewed_caption": {
+          "bbox": [
+            416,
+            269,
+            467,
+            292
+          ],
+          "class_id": "actor_caption",
+          "iou": 0.0,
+          "object_id": "c1"
+        },
+        "reference_id": "forest_ii_complete",
+        "source_sequence": 2010,
+        "visual_observation": "The box covers the purple 15 damage numeral and adjacent dark effect to the right of the player/caption, with zero caption-reference overlap and confidence 0.88108229637146. This saved damage-caption false positive was not present among the v5 caption false positives.",
+        "visual_subtype": "damage_glyph_confusion"
+      }
+    ],
+    "baseline_location_comparison": "The frozen v5 diagnosis had six damage-glyph FPs at source2160 (two),2190 (two),1995 and2100. V6 has three damage-glyph FPs at1995,2000 and2010: the1995 location persists, two damage locations appear at2000/2010, and the five previous damage-region FPs at2160/2190/2100 are absent as false positives. This is a changed error distribution, not merely a fixed subset of the previous errors. Of the two v5 top-caption extent failures, source2160 persists with IoU0.354804367785046 (v5:0.3520377353813005). At2175 the erroneous box disappears because no v6 prediction covers c_top; c_top remains unmatched, so disappearance is not a corrected localization. V6 also has three extra body/text or partial-caption extent hypotheses around already matched captions and one cyan-effect/health-bar confusion. Total caption FPs remain8 despite the change in descriptive subtypes. All source pixels and original reviews match v5 exactly; partial associations remain partial.",
+    "baseline_subtype_counts": {
+      "damage_glyph_confusion": 6,
+      "top_caption_boundary_error": 2
+    },
+    "baseline_total": 8,
+    "method": "Describe saved detections under unchanged confidence 0.25 / class-aware IoU 0.5 matching. Each count equals its already saved report. Visual subtypes are exploratory descriptions, not new reference labels.",
+    "subtype_counts": {
+      "damage_glyph_confusion": 3,
+      "effect_hud_confusion": 1,
+      "extra_caption_extent": 3,
+      "top_caption_boundary_error": 1
+    },
+    "total": 8
+  },
+  "visual_review": {
+    "actually_viewed_sha256": {
+      "caption-fp-contact-1.png": "675192ad3c12f8d8796cd8fe24f8fcf53d14352f451fa11489a0d3aa5d07e8b8",
+      "caption-fp-contact-2.png": "1d4364019065ca6d9e9aeb4f7c21d4dfbbf60b6475545c149346a475f32bb875",
+      "legacy-at-v5-boundary.png": "9ea0fa434ced0ed3cc896a3cca16498f129d0c473666b7e622f0c5acfa334a4e",
+      "legacy-first-invalidation.png": "875d4fb8b62b77c449bdde3f96db5b70cc6f41a021c87459393b30e45a6d33c2",
+      "v5-at-v6-boundary.png": "9efe41a6be27061c3059763ca5d5773d9d188de5ac9ebaa424de1e7edb18a545",
+      "v5-caption-error-comparison-1.png": "dddf988891b0d3959d0f1c13e2825d7dbc5d6779f1f4cb7e8bdd75234c39bfae",
+      "v5-caption-error-comparison-2.png": "76715f6beb36475cbe3cb30ef284022c98cd03e8b4f599601f6049a7c9d579b9"
+    },
+    "pixel_transform": "Saved original RGB crops at 3x for captions and 2x for legacy, nearest-neighbor enlargement with separate raw and overlaid panels; no synthesized content.",
+    "private_pixels_copied_to_repository": false,
+    "reviewer": "/root/evidence_audit"
+  }
+}

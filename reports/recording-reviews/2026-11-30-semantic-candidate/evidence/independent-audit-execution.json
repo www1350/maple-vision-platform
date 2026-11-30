@@ -1,0 +1,26 @@
+{
+  "command": [
+    "/workspace/scratch/a180d14071a7/maple-vision-platform/.venv/bin/python",
+    "scripts/audit_recording_semantic_result.py",
+    "/workspace/scratch/da00f564c82e/maple-semantic-run-v6",
+    "/workspace/scratch/da00f564c82e/collection-work/semantic-candidate-v6-run",
+    "/workspace/scratch/da00f564c82e/collection-work/semantic-candidate-v6/registered-protocol.json",
+    "/workspace/scratch/da00f564c82e/collection-work/semantic-candidate-v6/independent-audit.json",
+    "--protocol-sha256",
+    "7cd76e964e90df9d789965737a5148a2f06581c14f48df8783bec0129f6f0fdd",
+    "--summary-sha256",
+    "e410c838786607d462b6921391904d4b6873043301a7ae5408d875c80ac5591c"
+  ],
+  "cwd": "/workspace/scratch/da00f564c82e/maple-vision-platform",
+  "audit_implementation_commit": "9b3caf9eba5083da8d123243058194cc445edc98",
+  "training_implementation_commit": "5739b4d5c9cd14ecdfe946a8bcccb9a97ab8b38d",
+  "summary_sha256": "e410c838786607d462b6921391904d4b6873043301a7ae5408d875c80ac5591c",
+  "protocol_sha256": "7cd76e964e90df9d789965737a5148a2f06581c14f48df8783bec0129f6f0fdd",
+  "started_at": "2026-11-29T17:31:19.582263+00:00",
+  "status": "completed",
+  "completed_at": "2026-11-29T17:31:29.090972+00:00",
+  "duration_seconds": 9.508180180999261,
+  "exit_code": 0,
+  "log_sha256": "da8bd0c9ace694f703a855a25e753a37d122816b26670617c2bbb6b66f302918",
+  "audit_sha256": "73b604eb830be0e67ea1492084602962d52a2e8eadd6b2a547e09526fdf930a5"
+}

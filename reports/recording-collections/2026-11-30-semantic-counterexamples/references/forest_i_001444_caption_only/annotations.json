@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+  "session_id": "83362920f615810fad0d5ecbe35867af5b5dd9c9b5d414347a3037f541a319f7",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "6d61980a0d2503df42e47b3352229131e91ed860cb044d2752dec8ab8dabe577",
+  "region": [
+    566,
+    320,
+    624,
+    351
+  ],
+  "frames": [
+    {
+      "source_sequence": 1444,
+      "frame_rgb_sha256": "4723ff38990157ce333176aeb61749ec5482233e46fe3e117264195a892e6f3f",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "caption-1444-right",
+          "class_id": "actor_caption",
+          "bbox": [
+            572,
+            320,
+            620,
+            348
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "保留旧1444已复核caption-1444-right框[572,320,620,348]及其可见范围。人物身体止于exclusive y319；ROI从y320开始。保留名字残段、第二行及下方灰条；红/金伴随物名字牌遮挡像素不标为新玩家文字，不扩大原框，不补隐藏字形。配对身体在ROI外，保持partial。 本轮为第一位审核者的原图复核，须另行独立第二审核；来源Ⅰ训练组，既有开发曝光。"
+    }
+  ]
+}

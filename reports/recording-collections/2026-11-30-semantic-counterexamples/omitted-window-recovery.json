@@ -1,0 +1,193 @@
+{
+  "inference_calls": 0,
+  "kind": "exact_original_source_recording_window_recovery",
+  "models_loaded": 0,
+  "old_artifacts_modified": false,
+  "original_import_method": "import_recording presentation_time=True; exact preserved source URI/permission/license/start_frame/max_frames",
+  "public_copy_derivation": {
+    "kind": "private_locator_redacted_public_receipt",
+    "original_private_receipt_preserved": true,
+    "removed_fields": [
+      "library_file_id"
+    ],
+    "source_receipt_sha256": "bef94576a8f5c926a020ba29fefeaaa64e8e93979a9b747703b6932959d8f320",
+    "source_video_frame_and_manifest_hashes_unchanged": true
+  },
+  "runtime": {
+    "av": "17.1.0",
+    "pillow": "13.0.0",
+    "python": "3.12.14"
+  },
+  "schema_version": 1,
+  "source_bytes": 45243557,
+  "source_file": "/workspace/scratch/da00f564c82e/semantic-work/source-recovery/Desktop 2026.11.25 - 22.50.07.01.mp4",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "windows": [
+    {
+      "baseline_manifest": "/workspace/scratch/c872debfd59b/collection-work/position-candidate-v5-run/training/input_snapshot/references/forest_i_000480/source-manifest.json",
+      "frames": [
+        {
+          "all_equal": true,
+          "file": "frames/000000.png",
+          "pts": 9520,
+          "rgb_sha256": "7f1afa26bb6d4528c8acd89950d770fb23de5c29a47f9937f41e58364194def2",
+          "sha256": "576916e548e07a4b42ccbc5d96e944462dca6c1a6a09d82abc3a561054d0ee87",
+          "source_name": "video-frame-000476"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000001.png",
+          "pts": 9540,
+          "rgb_sha256": "a4994da8bd8d0ea57e6f401ba370322419b455385b2035886beed261c00e7002",
+          "sha256": "f95be50f36ccd0f4775a2274e06ca9dc2bfad13b1954564a3d8fdb2fc8c2a31c",
+          "source_name": "video-frame-000477"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000002.png",
+          "pts": 9560,
+          "rgb_sha256": "f612d51af6e68d7b41acd036486b96eb9cb0778d37b2584856669f7c72a2378a",
+          "sha256": "47e27637511c3b08429cc49c36ebd93d03bd81a459c78f4cf1702a7741c318c5",
+          "source_name": "video-frame-000478"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000003.png",
+          "pts": 9580,
+          "rgb_sha256": "61b597069369790d2695432dcef36693193379f40e0c10f8f8f6e0d5e39c458d",
+          "sha256": "4d9bb7d4a5df8daf339ae5f4179198dd86b531424e43c5a0fdea5ea967676884",
+          "source_name": "video-frame-000479"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000004.png",
+          "pts": 9600,
+          "rgb_sha256": "2a2755bf422a743567f54b59954fb0b6ff21c340bfc5cac0d30eb6b6b18cb4a8",
+          "sha256": "8d9d1767dd6549bcf8b4679a9eafaf2ec7c91e3d7764766ed23281705814a39d",
+          "source_name": "video-frame-000480"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000005.png",
+          "pts": 9620,
+          "rgb_sha256": "e7ad9090e35f47defb4690716b337de46e258180c428e558c61a6b6053abc6b0",
+          "sha256": "0f3bddd5fb67159b0551cd88556b67911c4f8f1f8ca42cd2f22b15987a06198e",
+          "source_name": "video-frame-000481"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000006.png",
+          "pts": 9640,
+          "rgb_sha256": "bb3d9d0d256e44c823b56e7301475554aace34f672267117ce47276653af8edb",
+          "sha256": "8ce46b7578c542653252df8e89fc214dccb7c6225f25148d8cc376304b573d52",
+          "source_name": "video-frame-000482"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000007.png",
+          "pts": 9660,
+          "rgb_sha256": "878d290ebd7e795f39ff0150f21f1c23d041898bdedd144a8ba960eada5e5eb4",
+          "sha256": "4ef2485b87f433ba0c4d783a31ebd7abc7afaaca2d5bd76ccae9f0713380b495",
+          "source_name": "video-frame-000483"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000008.png",
+          "pts": 9680,
+          "rgb_sha256": "c04bf2682465776b85ec901ec606a6f95f1e1fd0d68d53e4a826524ce35bdbd1",
+          "sha256": "a0ec69c670d88a7c08044b4a04020fbe34f613b749f2513512eedbffbfcce25a",
+          "source_name": "video-frame-000484"
+        }
+      ],
+      "manifest_bytes_equal": true,
+      "manifest_sha256": "697bb8b20ae190a2fb2a9c4b928d2f1f242db1cec2395021039c11f06673ba99",
+      "recording": "/workspace/scratch/da00f564c82e/semantic-work/recovery/forest_i_000480",
+      "reference_id": "forest_i_000480",
+      "session_id": "2cc33b95369a49c0b3bdc20c23237a300dccd58bc0ee03aa574905d14734a22d",
+      "validated": true
+    },
+    {
+      "baseline_manifest": "/workspace/scratch/c872debfd59b/collection-work/position-candidate-v5-run/training/input_snapshot/references/forest_i_001200/source-manifest.json",
+      "frames": [
+        {
+          "all_equal": true,
+          "file": "frames/000000.png",
+          "pts": 23920,
+          "rgb_sha256": "00cfaa39d7695d8245adea969a0307b8c7b016b2dc40ece8faf76a22e93bb9fc",
+          "sha256": "7f40176a2b6218c1e3854af19e42e0894245b0fc92d5439dd802a1a413b3e892",
+          "source_name": "video-frame-001196"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000001.png",
+          "pts": 23940,
+          "rgb_sha256": "04c1505bf9e171e0ad3207e5691fce0df93c794ac45a4c582aadcd860e5c6f7e",
+          "sha256": "b1bb8bca1a555f9b2f530c05e5efaa13cc645f1805214e9f3273a41e948e53f9",
+          "source_name": "video-frame-001197"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000002.png",
+          "pts": 23960,
+          "rgb_sha256": "b41a6c2bbaeb48099baf7840cf398926332d786c4bf1a8ee62d8ff7896d977b6",
+          "sha256": "67c4696222bcf3b0ef08d7908e6d314ddc8b8e7400ad3494aa60fb12fa719631",
+          "source_name": "video-frame-001198"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000003.png",
+          "pts": 23980,
+          "rgb_sha256": "02fa7ea7d4f13a4a7039c3a1717dfb538a4c3489ab924d2302c4720e0aad4eae",
+          "sha256": "5c22d8975260345c3bbf1904905c137dd5c531cfd2063c9a0c35e0c068044b8f",
+          "source_name": "video-frame-001199"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000004.png",
+          "pts": 24000,
+          "rgb_sha256": "2189a9e0c4d218fb3afe35b6abe94ff379e5caf8c0ecfc1cf99c926f61f372a6",
+          "sha256": "745d8c8b041ef74c0c5922c3254bf6d3d393738fff50bc75388b1e37efecd19e",
+          "source_name": "video-frame-001200"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000005.png",
+          "pts": 24020,
+          "rgb_sha256": "5f9145aeedcfa71d847bad8413ad7e52d4e74e0452a378bc82964c87ee54107a",
+          "sha256": "241ba31c52bd49c7440f5998c319d1ff3bc717530bf325710d16f00f5cc2c249",
+          "source_name": "video-frame-001201"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000006.png",
+          "pts": 24040,
+          "rgb_sha256": "5275035c3fb6b58f65d4b55be00dc79f0896acdc82753c7f82bb6311cfa2826b",
+          "sha256": "ea28acc8017be7f3c30b6214a128229462f5cd671265b08d5e0bda9eca53c2c5",
+          "source_name": "video-frame-001202"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000007.png",
+          "pts": 24060,
+          "rgb_sha256": "b534254af4c68e152e2d148a67b4893c48dce2e9614a241c5d2245cddd4e2c2c",
+          "sha256": "e3a6f3e08b66406691516989fef5e0a79f41f0b5332eec6833b3bc262ffb4c03",
+          "source_name": "video-frame-001203"
+        },
+        {
+          "all_equal": true,
+          "file": "frames/000008.png",
+          "pts": 24080,
+          "rgb_sha256": "3037a5ea0bfd495b408259923919812755220448b99d55111cba834ce5f12f6d",
+          "sha256": "6a0d7315f4f507391fe9a0abd42b21faffb102b2f5d99a662f04007fce70c5d9",
+          "source_name": "video-frame-001204"
+        }
+      ],
+      "manifest_bytes_equal": true,
+      "manifest_sha256": "a8963f426e54a788fe8911f03ba81f1168133f37ca93a023b473eb6cb1faa68e",
+      "recording": "/workspace/scratch/da00f564c82e/semantic-work/recovery/forest_i_001200",
+      "reference_id": "forest_i_001200",
+      "session_id": "7496a152e4595a804759355e275ed3b4ae9dd73e424ec48d6538ea3cfba1b634",
+      "validated": true
+    }
+  ]
+}

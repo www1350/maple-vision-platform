@@ -43,9 +43,11 @@ def test_canvas_artifact_commands_route_exact_paths(
     assert json.loads(capsys.readouterr().out) == {"mock_routing": True}
 
 
-@pytest.mark.parametrize("canvas", [True, False])
+@pytest.mark.parametrize(
+    "contract", [None, "project_canvas320_v1", "project_canvas320_position_v1"]
+)
 def test_collection_training_requires_explicit_new_contract_and_retains_old_default(
-    monkeypatch, capsys, canvas
+    monkeypatch, capsys, contract
 ):
     calls = []
 
@@ -67,14 +69,14 @@ def test_collection_training_requires_explicit_new_contract_and_retains_old_defa
         "--image-size",
         "512",
     ]
-    if canvas:
-        arguments += ["--input-contract", "project_canvas320_v1"]
+    if contract:
+        arguments += ["--input-contract", contract]
     assert main(arguments) == 0
     args, kwargs = calls[0]
     assert args == (Path("collection"), Path("training"), Path("tiny.yaml"))
     assert kwargs["image_size"] == 512
-    if canvas:
-        assert kwargs["input_contract"] == "project_canvas320_v1"
+    if contract:
+        assert kwargs["input_contract"] == contract
     else:
         assert "input_contract" not in kwargs
     assert json.loads(capsys.readouterr().out) == {"mock_routing": True}
@@ -121,8 +123,9 @@ def test_collection_training_requires_explicit_new_contract_and_retains_old_defa
         ),
     ],
 )
+@pytest.mark.parametrize("contract", ["project_canvas320_v1", "project_canvas320_position_v1"])
 def test_recording_commands_use_explicit_canvas_detector_without_passing_labels_to_it(
-    monkeypatch, capsys, operation, target, extra
+    monkeypatch, capsys, operation, target, extra, contract
 ):
     detector = object()
     builds, calls = [], []
@@ -138,7 +141,12 @@ def test_recording_commands_use_explicit_canvas_detector_without_passing_labels_
     def wrong_path(*args, **kwargs):
         pytest.fail("explicit canvas route constructed a legacy detector")
 
-    monkeypatch.setattr("maple_vision.recording_canvas_detector.RecordingCanvasDetector", construct)
+    adapter = (
+        "RecordingPositionCanvasDetector"
+        if contract == "project_canvas320_position_v1"
+        else "RecordingCanvasDetector"
+    )
+    monkeypatch.setattr(f"maple_vision.recording_canvas_detector.{adapter}", construct)
     monkeypatch.setattr(
         "maple_vision.recording_candidates.RecordingRegionDetector.__init__", wrong_path
     )
@@ -159,7 +167,7 @@ def test_recording_commands_use_explicit_canvas_detector_without_passing_labels_
         "192",
         "244",
         "--input-contract",
-        "project_canvas320_v1",
+        contract,
     ]
     assert main(arguments) == 0
     assert builds == [

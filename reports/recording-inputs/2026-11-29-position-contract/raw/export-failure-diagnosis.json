@@ -1,0 +1,51 @@
+{
+  "actual_export_operations": 1,
+  "actual_onnx_source_calls": 0,
+  "actual_onnx_zero_calls": 1,
+  "api_result": "failed_after_generic_export_during_bundle_inventory_validation",
+  "cause": "First Ultralytics import creates settings files under the runtime directory supplied by export_yolo; placing that directory in the generic deployment artifact introduces an undeclared directory.",
+  "cold_import_probe_sha256": "655f2ff741a8fe551d22c2734aecf79880f191d6da389cc04a7d301f9f195cff",
+  "completed_training_api_remains_passed": true,
+  "error": "generic canvas export contains unexpected files",
+  "failed_staging_was_removed_by_existing_atomic_output_context": true,
+  "files": {
+    "export-execution.json": {
+      "bytes": 782,
+      "sha256": "3ccc5c4cba2005d57266f713488e8ef27fddf740534d47244fa119081cec2b87"
+    },
+    "export-execution.log": {
+      "bytes": 854,
+      "sha256": "a9342bf81923d596fbab602200808191a31961e197dc18b1383d92224ba617e9"
+    },
+    "export-launch.json": {
+      "bytes": 594,
+      "sha256": "a63cad47bd2ea70dbe774fa686fe4a0d377b190f8d9cfcdf9c62f050ccc6dc9c"
+    },
+    "export-observations.json": {
+      "bytes": 140,
+      "sha256": "4d7891a8db1d5a36d7d73e8f15e0af0bae6a23c6012d0db6a36a3f064fa3ba36"
+    },
+    "export-start.json": {
+      "bytes": 50,
+      "sha256": "4610ff01e78c9a24fefc9d51687f5801a5762e50a337b7c6e05cdb6ead8a42e8"
+    },
+    "native-verification.json": {
+      "bytes": 680,
+      "sha256": "472960af84259e254c7816465beac1b77174ad4bfa960e7b02c8f9c795696331"
+    },
+    "training/run/weights/best.pt": {
+      "bytes": 519414,
+      "sha256": "d8e103265a4efd9493615171f3ef63edb64d672b113ded1b1bd0dc1c286577f9"
+    },
+    "training/training.json": {
+      "bytes": 136863,
+      "sha256": "ef7a7b2967c3bd61b907ef02a08d5bdb9bf92ec31c9d6dff9d94c2b7cf6b88cc"
+    }
+  },
+  "kind": "position_fixture_export_failure_diagnosis",
+  "model_promoted": false,
+  "published_model_exists": false,
+  "real_recording_quality_evaluated": false,
+  "schema_version": 1,
+  "training_repeated": false
+}

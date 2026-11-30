@@ -8,11 +8,13 @@ The original project_pil_v1 runtime remains byte-identical and is not patched.
 
 import hashlib
 import importlib
+import io
 from copy import copy, deepcopy
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from PIL import Image
 
 from .catalog import canonical_json, strict_json
 from .local_files import read_regular
@@ -32,6 +34,29 @@ _TARGET_ATOL = 2e-7
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _position_target_hashes(classes: Any, boxes: Any, indices: Any) -> dict[str, str]:
+    """Hash the actual CPU target arrays with an explicit portable encoding."""
+    if (
+        any(
+            not isinstance(value, np.ndarray) or value.dtype != np.float32
+            for value in (classes, boxes, indices)
+        )
+        or classes.shape != (len(indices), 1)
+        or boxes.shape != (len(indices), 4)
+        or indices.shape != (len(indices),)
+        or any(not np.isfinite(value).all() for value in (classes, boxes, indices))
+    ):
+        raise ValueError("position input target arrays require finite float32 N1/N4/N shapes")
+    return {
+        name: _sha(np.ascontiguousarray(value, dtype="<f4").tobytes())
+        for name, value in (
+            ("cls_sha256", classes),
+            ("bboxes_sha256", boxes),
+            ("batch_idx_sha256", indices),
+        )
+    }
 
 
 def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]) -> type[Any]:
@@ -58,14 +83,26 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
         read_regular(Path(__file__), 256 * 1024, "project input runtime implementation")
     )
     evidence = deepcopy(input_receipt)
+    position = evidence.get("contract") == "project_canvas320_position_v1"
+    if position:
+        from .recording_source_canvas import (
+            position_canvas_geometry,
+            position_canvas_input_spec,
+            position_slot,
+        )
+
+        input_spec = position_canvas_input_spec()
+    else:
+        input_spec = canvas_input_spec()
     if (
         type(evidence.get("schema_version")) is not int
-        or evidence.get("schema_version") != 1
-        or evidence.get("contract") != "project_canvas320_v1"
+        or evidence.get("schema_version") != (2 if position else 1)
+        or evidence.get("contract")
+        != ("project_canvas320_position_v1" if position else "project_canvas320_v1")
         or evidence.get("kind") != "recording_collection_canvas_inputs"
         or evidence.get("validated") is not True
         or evidence.get("classes") != list(RECORDING_DETECTION_CLASSES)
-        or canonical_json(evidence.get("input_spec")) != canonical_json(canvas_input_spec())
+        or canonical_json(evidence.get("input_spec")) != canonical_json(input_spec)
     ):
         raise ValueError("project input trainer requires a validated project_canvas320_v1 receipt")
     collection = evidence["kind"] == "recording_collection_canvas_inputs"
@@ -179,6 +216,115 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
     }
     if not all(split_files.values()):
         raise ValueError("project input requires both train and validation samples")
+    variants_by_base_slot: dict[tuple[str, str], dict[str, Any]] = {}
+    all_samples = list(samples)
+    base_loader_order: dict[str, list[str]] = {}
+    if position:
+        variants = evidence.get("variants")
+        base_metadata = evidence.get("base_samples")
+        by_id = {sample["sample_id"]: sample for sample in samples}
+        expected_order = {
+            split: [by_file[name]["sample_id"] for name in sorted(split_files[split])]
+            for split in ("train", "val")
+        }
+        if (
+            not isinstance(variants, list)
+            or not isinstance(base_metadata, list)
+            or len(base_metadata) != len(samples)
+            or {item.get("base_sample_id") for item in base_metadata} != set(by_id)
+            or evidence.get("base_loader_order") != expected_order
+            or evidence.get("base_loader_order_sha256")
+            != _sha(canonical_json(expected_order).encode())
+        ):
+            raise ValueError("position input base identities or loader order differ")
+        for variant in variants:
+            base = by_id.get(variant.get("base_sample_id"))
+            slot = variant.get("slot_id")
+            expected_slots = (
+                ("center", "nw", "ne", "sw", "se")
+                if base is not None and base["split"] == "train"
+                else ("center",)
+            )
+            if (
+                base is None
+                or slot not in expected_slots
+                or (base["sample_id"], slot) in variants_by_base_slot
+                or variant.get("variant_id") != variant.get("sample_id")
+                or variant.get("image")
+                != f"variants/images/{base['split']}/{variant['sample_id']}.png"
+                or variant.get("label")
+                != f"variants/labels/{base['split']}/{variant['sample_id']}.txt"
+                or any(
+                    variant.get(key) != base[key]
+                    for key in (
+                        "reference_id",
+                        "source_sha256",
+                        "session_id",
+                        "region",
+                        "group_id",
+                        "original_split",
+                        "source_sequence",
+                        "split",
+                        "source_image",
+                        "source_image_sha256",
+                        "source_rgb_sha256",
+                        "source_crop",
+                        "source_crop_sha256",
+                        "source_crop_rgb_sha256",
+                        "width",
+                        "height",
+                        "objects",
+                        "class_counts",
+                    )
+                )
+            ):
+                raise ValueError("position input variant identity, provenance or slot differs")
+            _hash(variant["sample_id"], "position variant identity")
+            _hash(variant.get("float32_tensor_sha256"), "position variant tensor")
+            left, top, right, bottom = base["region"]
+            geometry = position_canvas_geometry(right - left, bottom - top, slot)
+            expected_targets = []
+            for target in base["targets"]:
+                x1, y1, x2, y2 = target["source_bbox"]
+                projected = [
+                    (x1 - left + geometry.pad_left) * geometry.scale_x,
+                    (y1 - top + geometry.pad_top) * geometry.scale_y,
+                    (x2 - left + geometry.pad_left) * geometry.scale_x,
+                    (y2 - top + geometry.pad_top) * geometry.scale_y,
+                ]
+                expected_targets.append(
+                    {
+                        **target,
+                        "canonical_bbox": projected,
+                        "normalized_xywh": [
+                            (projected[0] + projected[2]) / (2 * size),
+                            (projected[1] + projected[3]) / (2 * size),
+                            (projected[2] - projected[0]) / size,
+                            (projected[3] - projected[1]) / size,
+                        ],
+                    }
+                )
+            if canonical_json(variant.get("transform")) != canonical_json(
+                geometry.to_dict()
+            ) or canonical_json(variant.get("targets")) != canonical_json(expected_targets):
+                raise ValueError("position variant geometry or complete projected targets differ")
+            for field in ("image", "label"):
+                if variant[field] in expected_files:
+                    raise ValueError("position input repeats a derivative path")
+                expected_files.add(variant[field])
+            variants_by_base_slot[base["sample_id"], slot] = variant
+        expected_keys = {
+            (sample["sample_id"], slot)
+            for sample in samples
+            for slot in (
+                ("center", "nw", "ne", "sw", "se") if sample["split"] == "train" else ("center",)
+            )
+        }
+        if set(variants_by_base_slot) != expected_keys:
+            raise ValueError(
+                "position input must contain exactly the five train and center val slots"
+            )
+        all_samples.extend(variants)
     if (
         evidence["frames"] != len(samples)
         or evidence["split_frames"] != {split: len(files) for split, files in split_files.items()}
@@ -233,7 +379,7 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                 != digest
             ):
                 raise ValueError("project input native label cache changed")
-        for sample in samples:
+        for sample in all_samples:
             for field in ("image", "label"):
                 path = root / sample[field]
                 if (
@@ -263,6 +409,18 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
         ):
             raise ValueError("project input native targets differ from canonical references")
 
+    def selected_sample(filename: str, stage: str, epoch: int | None) -> dict[str, Any]:
+        base = by_file[filename]
+        if not position:
+            return base
+        if stage == "train":
+            if type(epoch) is not int or epoch < 0:
+                raise ValueError("position training requires a native nonnegative epoch")
+            slot = position_slot(base["sample_id"], epoch)
+        else:
+            slot = "center"
+        return variants_by_base_slot[base["sample_id"], slot]
+
     def check_settings(owner: Any) -> None:
         args = owner.args
         if (
@@ -282,6 +440,7 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
             or args.quantize is not None
             or args.task != "detect"
             or args.workers != 0
+            or (position and args.warmup_epochs != 0)
         ):
             raise ValueError("project input native settings changed the fixed CPU RGB contract")
 
@@ -313,6 +472,126 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
             }
             self.entry_hook: Any = None
             self.entry_error: str | None = None
+            self.training_schedule: list[dict[str, Any]] = []
+            self.model_entry_training_schedule: list[dict[str, Any]] = []
+            self.training_epoch: int | None = None
+            self.training_optimizer_updates_before: int | None = None
+
+        def replace_training_batch(
+            self, batch: dict[str, Any], epoch: int, optimizer_updates_before: int
+        ) -> dict[str, Any]:
+            """Validate the unchanged base loader, then select one stored variant.
+
+            Never shift the native network tensor. The complete reviewed ROI was
+            placed before its only resize during materialization. Substituting
+            whole verified images and all targets here keeps workers and native
+            shuffle independent of the number or names of derivative files.
+            """
+            if not position:
+                raise ValueError("position substitution requires its explicit input contract")
+            if self.entry_hook is not None or self.entry_error is not None:
+                raise ValueError("position previous model entry was missing or failed")
+            if type(epoch) is not int or epoch < 0:
+                raise ValueError("position training requires a native nonnegative epoch")
+            if type(optimizer_updates_before) is not int or optimizer_updates_before != len(
+                self.training_schedule
+            ):
+                raise ValueError("position input requires one observed optimizer update per batch")
+            if self.training_epochs:
+                previous = max(self.training_epochs)
+                if epoch not in {previous, previous + 1} or (
+                    epoch == previous + 1 and self.training_epochs[previous] != split_files["train"]
+                ):
+                    raise ValueError("position epoch order or previous base coverage differs")
+            elif epoch != 0:
+                raise ValueError("position training must start at epoch zero")
+            image = batch["img"]
+            names = [str(Path(name).resolve()) for name in batch["im_file"]]
+            if (
+                not isinstance(image, torch.Tensor)
+                or image.device.type != "cpu"
+                or image.dtype != torch.uint8
+                or tuple(image.shape) != (len(names), 3, size, size)
+                or len(names) != len(set(names))
+                or not set(names) <= split_files["train"]
+                or set(names) & self.training_epochs.get(epoch, set())
+            ):
+                raise ValueError("position base loader identity, split, shape or epoch differs")
+            classes = batch["cls"].cpu().numpy()
+            boxes = batch["bboxes"].cpu().numpy()
+            indices = batch["batch_idx"].cpu().numpy()
+            _position_target_hashes(classes, boxes, indices)
+            if (
+                np.any(indices != np.floor(indices))
+                or np.any(indices < 0)
+                or np.any(indices >= len(names))
+            ):
+                raise ValueError("position base loader target assignments differ")
+            images, selected_classes, selected_boxes, selected_indices = [], [], [], []
+            for index, name in enumerate(names):
+                base = by_file[name]
+                if (
+                    _sha(np.ascontiguousarray(image[index].numpy().transpose(1, 2, 0)).tobytes())
+                    != base["image_rgb_sha256"]
+                ):
+                    raise ValueError("position base loader pixels changed before substitution")
+                check_targets(base, classes[indices == index], boxes[indices == index])
+                variant = selected_sample(name, "train", epoch)
+                raw = read_regular(root / variant["image"], MAX_FRAME_BYTES, "position input image")
+                if _sha(raw) != variant["image_sha256"]:
+                    raise ValueError("position variant PNG changed before substitution")
+                with Image.open(io.BytesIO(raw)) as opened:
+                    if opened.mode != "RGB" or opened.size != (size, size):
+                        raise ValueError("position variant PNG dimensions or RGB mode differs")
+                    rgb = np.array(opened, dtype=np.uint8, copy=True)
+                if _sha(rgb.tobytes()) != variant["image_rgb_sha256"]:
+                    raise ValueError("position variant RGB differs from its registered input")
+                images.append(np.ascontiguousarray(rgb.transpose(2, 0, 1)))
+                variant_classes, variant_boxes = target_arrays(variant)
+                selected_classes.append(variant_classes)
+                selected_boxes.append(variant_boxes)
+                selected_indices.append(np.full(len(variant_classes), index, dtype=np.float32))
+            batch["img"] = torch.from_numpy(np.stack(images))
+            batch["cls"] = torch.from_numpy(np.concatenate(selected_classes))
+            batch["bboxes"] = torch.from_numpy(np.concatenate(selected_boxes))
+            batch["batch_idx"] = torch.from_numpy(np.concatenate(selected_indices))
+            self.training_epoch = epoch
+            self.training_optimizer_updates_before = optimizer_updates_before
+            return batch
+
+        def schedule_record(
+            self, batch: dict[str, Any], epoch: int, prior: dict[str, Any] | None = None
+        ) -> dict[str, Any]:
+            names = [str(Path(name).resolve()) for name in batch["im_file"]]
+            selected = [selected_sample(name, "train", epoch) for name in names]
+            record = {
+                "epoch_index": epoch,
+                "batch_index": (
+                    sum(row["epoch_index"] == epoch for row in self.training_schedule)
+                    if prior is None
+                    else prior["batch_index"]
+                ),
+                "global_batch_index": len(self.training_schedule)
+                if prior is None
+                else prior["global_batch_index"],
+                "optimizer_updates_before": self.training_optimizer_updates_before
+                if prior is None
+                else prior["optimizer_updates_before"],
+                "base_sample_ids": [sample["base_sample_id"] for sample in selected],
+                "slot_ids": [sample["slot_id"] for sample in selected],
+                "variant_sample_ids": [sample["sample_id"] for sample in selected],
+                "image_sha256s": [sample["image_sha256"] for sample in selected],
+                "float32_chw_sha256s": [
+                    _sha(value.detach().cpu().contiguous().numpy().tobytes())
+                    for value in batch["img"]
+                ],
+                **_position_target_hashes(
+                    batch["cls"].cpu().numpy(),
+                    batch["bboxes"].cpu().numpy(),
+                    batch["batch_idx"].cpu().numpy(),
+                ),
+            }
+            return record
 
         def arm_model_entry(self, model: Any, batch: dict[str, Any], stage: str) -> None:
             """Witness the actual network call, without altering model outputs.
@@ -328,6 +607,10 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
             expected_names = tuple(str(Path(name).resolve()) for name in batch["im_file"])
             expected_indices = (
                 np.array(batch["batch_idx"].cpu().numpy(), copy=True) if stage == "train" else None
+            )
+            expected_epoch = self.training_epoch if position and stage == "train" else None
+            expected_schedule = (
+                deepcopy(self.training_schedule[-1]) if position and stage == "train" else None
             )
 
             def observe(module: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
@@ -365,7 +648,7 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                     actual = tensor.detach().contiguous().cpu().numpy()
                     measured = self.model_entries[stage]
                     for index, name in enumerate(expected_names):
-                        sample = by_file[name]
+                        sample = selected_sample(name, stage, expected_epoch)
                         if stage == "train":
                             selected = actual_indices == index
                             check_targets(sample, classes[selected], boxes[selected])
@@ -381,6 +664,21 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                         if item["float32_chw_sha256"] != digest:
                             raise ValueError("canvas native model-entry pixels changed")
                         item["observations"] += 1
+                    if position and stage == "train":
+                        if (
+                            expected_schedule is None
+                            or type(expected_epoch) is not int
+                            or not isinstance(value, dict)
+                        ):
+                            raise ValueError("position model entry lost its epoch schedule")
+                        actual_schedule = self.schedule_record(
+                            value, expected_epoch, expected_schedule
+                        )
+                        if actual_schedule != expected_schedule:
+                            raise ValueError(
+                                "position actual model-entry schedule or targets differ"
+                            )
+                        self.model_entry_training_schedule.append(actual_schedule)
                     measured["batches"] += 1
                     measured["images"] += len(expected_names)
                 except Exception as exc:
@@ -414,7 +712,7 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                 raise ValueError("canvas native metric target identity or indices differ")
             measured = self.validation_targets[stage]
             for index, name in enumerate(names):
-                sample = by_file[name]
+                sample = selected_sample(name, stage, None)
                 selected = indices == index
                 check_targets(sample, classes[selected], boxes[selected])
                 observed = self.stages[stage]["samples"][sample["image"]]
@@ -462,7 +760,7 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                 if filename not in split_files[expected_split] or filename in seen_in_batch:
                     raise ValueError("project input batch changed source identity or split")
                 seen_in_batch.add(filename)
-                sample = by_file[filename]
+                sample = selected_sample(filename, stage, epoch)
                 _no_links(Path(name))
                 if Path(name).with_suffix(".npy").exists():
                     raise ValueError("project input cannot use a native image NPY cache")
@@ -472,6 +770,8 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                 selected = batch_indices == index
                 check_targets(sample, classes[selected], boxes[selected])
                 float_digest = _sha(normalized[index].tobytes())
+                if position and float_digest != sample["float32_tensor_sha256"]:
+                    raise ValueError("position normalized tensor differs from its registered input")
                 item = stage_receipt["samples"].setdefault(
                     sample["image"],
                     {
@@ -493,6 +793,19 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                         ),
                         "source_sequence": sample["source_sequence"],
                         "split": sample["split"],
+                        **(
+                            {
+                                key: sample[key]
+                                for key in (
+                                    "base_sample_id",
+                                    "variant_id",
+                                    "slot_id",
+                                    "image_sha256",
+                                )
+                            }
+                            if position
+                            else {}
+                        ),
                         "rgb_sha256": sample["image_rgb_sha256"],
                         "float32_chw_sha256": float_digest,
                         "observations": 0,
@@ -517,6 +830,10 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                 raise ValueError("project input normalization did not produce CPU float32")
             stage_receipt["batches"] += 1
             stage_receipt["images"] += len(names)
+            if position and stage == "train":
+                if type(epoch) is not int or self.training_epoch != epoch:
+                    raise ValueError("position normalization lost its selected epoch")
+                self.training_schedule.append(self.schedule_record(batch, epoch))
             return batch
 
         def receipt(self, trainer: Any, complete: bool) -> dict[str, Any]:
@@ -534,6 +851,34 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                     raise ValueError("project input runtime implementation changed during training")
                 expected_epochs = trainer.args.epochs
                 expected_train = len(split_files["train"]) * expected_epochs
+                if position:
+                    expected_observations: dict[str, int] = {}
+                    for filename in split_files["train"]:
+                        for epoch in range(expected_epochs):
+                            variant = selected_sample(filename, "train", epoch)
+                            expected_observations[variant["image"]] = (
+                                expected_observations.get(variant["image"], 0) + 1
+                            )
+                    observed_samples = self.stages["train"]["samples"]
+                    training_complete = (
+                        set(observed_samples) == set(expected_observations)
+                        and all(
+                            observed_samples[name]["observations"] == count
+                            for name, count in expected_observations.items()
+                        )
+                        and base_loader_order == evidence["base_loader_order"]
+                        and self.training_schedule == self.model_entry_training_schedule
+                        and len(self.training_schedule) == self.stages["train"]["batches"]
+                        and all(
+                            row["optimizer_updates_before"] == index
+                            for index, row in enumerate(self.training_schedule)
+                        )
+                    )
+                else:
+                    training_complete = all(
+                        item["observations"] == expected_epochs
+                        for item in self.stages["train"]["samples"].values()
+                    ) and len(self.stages["train"]["samples"]) == len(split_files["train"])
                 if (
                     self.validation_active
                     or self.stages["train"]["images"] != expected_train
@@ -542,11 +887,7 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                     or self.stages["epoch_validation"]["images"]
                     != len(split_files["val"]) * expected_epochs
                     or self.stages["final_validation"]["images"] != len(split_files["val"])
-                    or any(
-                        item["observations"] != expected_epochs
-                        for item in self.stages["train"]["samples"].values()
-                    )
-                    or len(self.stages["train"]["samples"]) != len(split_files["train"])
+                    or not training_complete
                     or set(self.training_epochs) != set(range(expected_epochs))
                     or any(seen != split_files["train"] for seen in self.training_epochs.values())
                     or self.entry_hook is not None
@@ -561,8 +902,8 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                         "canvas input preprocessing/model-entry coverage is incomplete"
                     )
             return {
-                "schema_version": 1,
-                "contract": "project_canvas320_v1",
+                "schema_version": 2 if position else 1,
+                "contract": evidence["contract"],
                 "measurement": "native_preprocess_and_model_entry",
                 "complete": complete,
                 "derived_manifest_sha256": evidence["manifest_sha256"],
@@ -601,7 +942,33 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
                 "validation_target_stages": deepcopy(self.validation_targets),
                 "model_entry_pending": self.entry_hook is not None,
                 "model_entry_error": self.entry_error,
-                "input_spec": canvas_input_spec(),
+                "input_spec": deepcopy(input_spec),
+                **(
+                    {
+                        "target_array_encoding": "little_endian_float32_c_order",
+                        "base_loader_order": deepcopy(base_loader_order),
+                        "base_loader_order_sha256": _sha(
+                            canonical_json(base_loader_order).encode()
+                        ),
+                        "training_schedule": deepcopy(self.training_schedule),
+                        "model_entry_training_schedule": deepcopy(
+                            self.model_entry_training_schedule
+                        ),
+                        "training_base_batch_order_sha256": _sha(
+                            canonical_json(
+                                [
+                                    {
+                                        "epoch_index": row["epoch_index"],
+                                        "base_sample_ids": row["base_sample_ids"],
+                                    }
+                                    for row in self.training_schedule
+                                ]
+                            ).encode()
+                        ),
+                    }
+                    if position
+                    else {}
+                ),
                 "scope": "reviewed preprocessing and network entries; not a global forward counter",
             }
 
@@ -636,6 +1003,13 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
         observed = [str(Path(name).resolve()) for name in dataset.im_files]
         if len(observed) != len(set(observed)) or set(observed) != split_files[mode]:
             raise ValueError("project input native loader lost or changed samples")
+        if position:
+            actual_order = [by_file[name]["sample_id"] for name in observed]
+            if actual_order != evidence["base_loader_order"][mode] or (
+                mode in base_loader_order and base_loader_order[mode] != actual_order
+            ):
+                raise ValueError("position input native base loader order changed")
+            base_loader_order[mode] = actual_order
         for filename, label in zip(observed, dataset.labels, strict=True):
             if tuple(label["shape"]) != (size, size):
                 raise ValueError("project input native dataset image shape changed")
@@ -714,6 +1088,13 @@ def build_canvas_input_trainer(derived_root: Path, input_receipt: dict[str, Any]
             for key, value in batch.items():
                 if isinstance(value, torch.Tensor):
                     batch[key] = value.to(self.device)
+            if position:
+                if self.accumulate != 1 or self.args.nbs != self.batch_size:
+                    raise ValueError("position training requires one optimizer update per batch")
+                updates = self.ema.updates
+                if type(updates) is not int or updates < 0:
+                    raise ValueError("position training requires the observed EMA update count")
+                batch = self._project_observation.replace_training_batch(batch, self.epoch, updates)
             result = self._project_observation.normalize(batch, "train", self.epoch)
             self._project_observation.arm_model_entry(self.model, result, "train")
             return result

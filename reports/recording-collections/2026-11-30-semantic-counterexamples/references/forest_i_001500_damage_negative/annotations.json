@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+  "session_id": "33999e796b1317e14b9be90233236d9ca9a0330574998ff7767aed065e20fa4a",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "a4d6298cc64ab54b63a63d8fdc257cdee4d4110d9fcc920cda488176db0a6c6d",
+  "region": [
+    331,
+    208,
+    361,
+    240
+  ],
+  "frames": [
+    {
+      "source_sequence": 1500,
+      "frame_rgb_sha256": "d193bf886dec63a5d34998a99bcdf65aa1f7e727f72f26ec775cc40a47989d9e",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "原图、完整ROI和放大像素复核：紫色伤害15及背景，右下可见树形怪物边缘，不是玩家。未见人形头/帽、衣身或玩家名字组。该区域位于旧1500已审ROI外，因此类别完整性来自本次独立原像素检查，不能由旧标签缺省推出。 本轮为第一位审核者的原图复核，须另行独立第二审核；来源Ⅰ训练组，既有开发曝光。"
+    }
+  ]
+}

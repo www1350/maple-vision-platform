@@ -1,0 +1,16 @@
+{
+  "created_files": {
+    "runtime/ultralytics/Ultralytics/settings.json": {
+      "bytes": 564,
+      "sha256": "7d7a24cd07a7dbeb61e769c19843f4d69dbac916b7cb781aca3d1f9c987c0339"
+    }
+  },
+  "export_calls": 0,
+  "finding": "First dependency import creates runtime-local configuration files; placing this runtime inside the generic export directory violates the three-file deployment inventory.",
+  "kind": "position_cold_runtime_import_diagnosis",
+  "model_constructions": 0,
+  "onnx_calls": 0,
+  "operation": "first_ultralytics_import_inside_offline_runtime_only",
+  "schema_version": 1,
+  "training_calls": 0
+}

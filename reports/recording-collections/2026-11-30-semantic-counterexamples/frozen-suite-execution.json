@@ -1,0 +1,16 @@
+{
+  "command": [
+    "/workspace/scratch/a180d14071a7/maple-vision-platform/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "--junitxml=/workspace/scratch/da00f564c82e/semantic-work/engineering/frozen-suite.xml"
+  ],
+  "cwd": "/workspace/scratch/da00f564c82e/maple-semantic-run-v6",
+  "commit": "5739b4d5c9cd14ecdfe946a8bcccb9a97ab8b38d",
+  "started_at": "2026-11-29T16:43:44.952734+00:00",
+  "completed_at": "2026-11-29T16:51:15.784718+00:00",
+  "duration_seconds": 450.83203928500006,
+  "exit_code": 0,
+  "log_sha256": "dc6f03a0ffb29aa6e581aea930268f0cf16ddb7ba49d41dff397725cf980efd6"
+}

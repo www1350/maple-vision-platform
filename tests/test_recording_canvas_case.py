@@ -687,7 +687,7 @@ def canvas_stub(tmp_path, monkeypatch):
         license="self-authored test pixels",
         fps=20,
     )
-    envelope = {"model_sha256": "a" * 64}
+    envelope = {"model_sha256": "a" * 64, "contract": "project_canvas320_v1"}
     write(tmp_path / "recording-model.json", envelope)
     raw_calls = []
 

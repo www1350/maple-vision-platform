@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+  "session_id": "e078b84476ce26b06ebd2d94aab985ec5449590bbd625909e805034f03fdc975",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "cb0037f9b27237f98a4703de0eca14b75b769efc44fde98be9050915c19e6e0f",
+  "region": [
+    340,
+    139,
+    418,
+    233
+  ],
+  "frames": [
+    {
+      "source_sequence": 900,
+      "frame_rgb_sha256": "d800f7ecc3bbade61800ceb43d5cd11a23f798962aa02d59eaa2d3f7dfd5a3aa",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "p_upper",
+          "class_id": "player",
+          "bbox": [
+            363,
+            143,
+            391,
+            171
+          ]
+        },
+        {
+          "object_id": "p_lower",
+          "class_id": "player",
+          "bbox": [
+            366,
+            188,
+            389,
+            211
+          ]
+        },
+        {
+          "object_id": "c_upper",
+          "class_id": "actor_caption",
+          "bbox": [
+            353,
+            171,
+            400,
+            188
+          ]
+        },
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            353,
+            212,
+            400,
+            228
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "p_upper",
+          "caption_id": "c_upper"
+        },
+        {
+          "player_id": "p_lower",
+          "caption_id": "c_lower"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "重新查看原图和完整窄ROI，保留旧900两身体、两文字的所有原整数框及两对清楚对应。上方身体距本ROI顶4个原像素；这叫近边界上下文，未制造/宣称屏幕遮挡或截断身体。上下两个玩家全部保留；未把他人身体或名字裁留后当背景。 本轮为第一位审核者的原图复核，须另行独立第二审核；来源Ⅰ训练组，既有开发曝光。"
+    }
+  ]
+}

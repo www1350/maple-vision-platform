@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+  "session_id": "2b7d7340c7750f621a024b837dc4616c3a67838c9d4f9414adc5ab3e49b9dd65",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "5dbfb65df7eeb9ef167adc45a3d7ee9f32d8645f0a0f340042544bb9d10f76e4",
+  "region": [
+    348,
+    187,
+    418,
+    207
+  ],
+  "frames": [
+    {
+      "source_sequence": 705,
+      "frame_rgb_sha256": "761c2d2ddb3fd782a0969ff8ca8639e4e187c7c4e921171ddb74fba208cdcf4a",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "c_lower",
+          "class_id": "actor_caption",
+          "bbox": [
+            359,
+            187,
+            407,
+            202
+          ]
+        }
+      ],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "保留旧705的c_lower完整整数框[359,187,407,202]。人物身体止于exclusive y187，本ROI从y187开始，未见其身体；玩家名字行及蓝色横条仍为actor_caption正例，绝不因身体不在ROI而置为空标签。未恢复隐藏字形，不做OCR。配对保持partial，因为配对身体不在本区域。 本轮为第一位审核者的原图复核，须另行独立第二审核；来源Ⅰ训练组，既有开发曝光。"
+    }
+  ]
+}

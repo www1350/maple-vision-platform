@@ -1,0 +1,32 @@
+{
+  "diff_check_passed": true,
+  "failed_ci_run": 46282185382,
+  "failed_source_head": "df1bb6d183a8a332819bcf8b242077658ecf26d1",
+  "failed_tests": 1,
+  "failed_windows_job": 141406635862,
+  "failure": "tests/test_position_installed_results.py::test_checked_zip_refuses_unsafe_names[a\\b]",
+  "files_sha256": {
+    "archive-repair-pytest.xml": "7bc3e2f9d99542fb5ced1bc944fe0cbcf92c4bde779ca0c18dbd580881211b71",
+    "pr103-windows-failure-evidence.zip": "b373f1692355d9584c02731a58993d3cac635443d1645a0739031e1ba6c7e718",
+    "pr103-windows-failure.log": "221fdd713c03981718512342f0911560071589d9b8ef5ba558eaef1f99970b51",
+    "windows-pytest.xml": "2d6338b03e3a970b51a68a57f48dd00d59e29ddf76b6624741c79b1a51175754"
+  },
+  "final_windows_artifact_available": false,
+  "frozen_training_or_model_or_result_changes": false,
+  "kind": "position_final_archive_windows_name_repair",
+  "local_focused_failed": 0,
+  "local_focused_passed": 174,
+  "local_focused_skipped": 0,
+  "new_model_operations": 0,
+  "passed_tests": 3421,
+  "reason": "Initial final-head Windows full suite failed before build/package; repaired head requires fresh CI",
+  "repair_commit": "b869b651308e5c59543218d3eaf284c02d392147",
+  "repair_scope": [
+    "scripts/verify_position_installed_results.py",
+    "tests/test_position_installed_results.py"
+  ],
+  "ruff_format_passed": true,
+  "ruff_lint_passed": true,
+  "schema_version": 1,
+  "skipped_tests": 65
+}

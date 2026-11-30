@@ -410,9 +410,15 @@ def _train_recording(
         "native",
         "project_pil_v1",
         "project_canvas320_v1",
+        "project_canvas320_position_v1",
     }:
-        raise ValueError("input_contract must be native, project_pil_v1 or project_canvas320_v1")
-    if input_contract == "project_canvas320_v1" and not collection:
+        raise ValueError(
+            "input_contract must be native, project_pil_v1, project_canvas320_v1 "
+            "or project_canvas320_position_v1"
+        )
+    canvas = input_contract in {"project_canvas320_v1", "project_canvas320_position_v1"}
+    position = input_contract == "project_canvas320_position_v1"
+    if canvas and not collection:
         raise ValueError(
             "project_canvas320_v1 requires an explicitly assigned recording collection"
         )
@@ -420,12 +426,14 @@ def _train_recording(
         raise ValueError("recording collections require an explicit project input contract")
     epochs = _integer(epochs, "epochs", 1, 200)
     image_size = _image_size(image_size)
-    if input_contract == "project_canvas320_v1" and image_size != 512:
+    if canvas and image_size != 512:
         raise ValueError("project_canvas320_v1 requires image_size=512")
     batch = _integer(batch, "batch", 1, 64)
     nominal_batch_size = _integer(nominal_batch_size, "nominal_batch_size", 1, 1024)
     if nominal_batch_size < batch:
         raise ValueError("nominal_batch_size must be at least batch")
+    if position and nominal_batch_size != batch:
+        raise ValueError("position canvas requires nominal_batch_size equal to batch")
     seed = _integer(seed, "seed", 0, 2**32 - 1)
     threads = _integer(threads, "threads", 1, 8)
     if batch * image_size * image_size > 16 * 1024 * 1024:
@@ -449,12 +457,12 @@ def _train_recording(
     else:
         validate_source = validate_recording_dataset
     original_summary = validate_source(dataset)
-    if input_contract == "project_canvas320_v1":
-        from .recording_canvas_inputs import _source
+    if canvas:
+        from .recording_canvas_inputs import _position_source, _source
 
         # Validate every chosen ROI and the total derived-pixel budget before
         # creating an attempt directory or importing/loading a native model.
-        canvas_summary, _, _ = _source(dataset)
+        canvas_summary, _, _ = (_position_source if position else _source)(dataset)
         if canvas_summary != original_summary:
             raise ValueError("canvas collection changed during geometry preflight")
     settings: dict[str, object] = {
@@ -490,12 +498,16 @@ def _train_recording(
         if dataset_summary != original_summary:
             raise ValueError("recording dataset changed before private training snapshot")
         training_inputs = snapshot
-        if input_contract == "project_canvas320_v1":
+        if canvas:
             from .recording_canvas_inputs import materialize_collection_canvas_inputs
 
             training_inputs = destination / "project_inputs"
-            derived_receipt = materialize_collection_canvas_inputs(
-                snapshot, training_inputs, image_size
+            derived_receipt = (
+                materialize_collection_canvas_inputs(
+                    snapshot, training_inputs, image_size, input_contract=input_contract
+                )
+                if position
+                else materialize_collection_canvas_inputs(snapshot, training_inputs, image_size)
             )
         elif input_contract == "project_pil_v1":
             from .recording_input_contract import (
@@ -522,7 +534,7 @@ def _train_recording(
                 raise ValueError("PyTorch did not apply the requested bounded CPU thread count")
             trainer_options: dict[str, Any] = {}
             if derived_receipt is not None:
-                if input_contract == "project_canvas320_v1":
+                if canvas:
                     from .recording_canvas_runtime import build_canvas_input_trainer
 
                     trainer_options["trainer"] = build_canvas_input_trainer(
@@ -609,9 +621,14 @@ def _train_recording(
                 validate_project_inputs,
             )
 
-            cleanup_project_input_caches(training_inputs)
+            if position:
+                from .recording_canvas_inputs import cleanup_position_input_caches
+
+                cleanup_position_input_caches(training_inputs)
+            else:
+                cleanup_project_input_caches(training_inputs)
             validate_inputs: Callable[[Path, Path], dict[str, Any]]
-            if input_contract == "project_canvas320_v1":
+            if canvas:
                 from .recording_canvas_inputs import validate_collection_canvas_inputs
 
                 validate_inputs = validate_collection_canvas_inputs
