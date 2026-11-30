@@ -176,7 +176,10 @@ the first read of a freshly materialized file. A post-run portability repair ign
 that unstable field on Windows only while retaining device/file ID, byte length and
 mtime before/after checks; POSIX retains the original ctime check. This repair did
 not participate in, rerun, rebind or alter the `d328ae41` execution or any saved
-result. The original implementation identity remains the audit authority.
+result. The same exact-head Windows gate also showed that Python normalizes a raw
+ZIP backslash before exposing `ZipInfo.filename`; the repaired reader validates
+`orig_filename` so POSIX archive-name rules are identical on every OS. The original
+implementation identity remains the audit authority.
 
 ## Authored verification and product relevance
 

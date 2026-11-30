@@ -354,7 +354,11 @@ def _archive(raw: bytes) -> dict[str, bytes]:
             if not 1 <= len(entries) <= MAX_MEMBERS:
                 raise ValueError("saved archive member count exceeds budget")
             for item in entries:
-                name = _relative(item.filename)
+                # ZipInfo.filename is normalized with os.sep by Python.  On Windows
+                # that would turn an unsafe raw backslash into a valid-looking slash
+                # before our POSIX archive-name check.  orig_filename preserves the
+                # decoded member name received from the central directory.
+                name = _relative(item.orig_filename)
                 if (
                     name.casefold() in seen
                     or item.is_dir()

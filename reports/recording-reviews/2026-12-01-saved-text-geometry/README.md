@@ -53,6 +53,11 @@ their intended assertions. A narrow post-run repair excludes that unstable field
 from Windows identity comparison while preserving device/file ID, size and mtime;
 the original POSIX ctime guard remains. This engineering repair did not rerun the
 audit and does not replace the frozen `d328ae41` implementation or its receipts.
+A subsequent exact-head Windows check retained one separate failure because Python
+had normalized a raw ZIP backslash before `ZipInfo.filename` validation. The reader
+now validates `orig_filename`, and the authored test constructs identical hostile
+archive bytes on both operating systems. The closed Linux audit already applied the
+same POSIX member-name rule and its registered archive contained no such member.
 
 A separate post-run read-only review found zero discrepancies in 2,754 saved
 diagnostic arithmetic/coverage checks and 534 source/inventory/status checks.

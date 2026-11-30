@@ -696,7 +696,17 @@ def test_reference_null_text_partial_coverage_and_source_identity_are_enforced(m
 )
 def test_archive_paths_cannot_escape_or_normalize_silently(name):
     fixture = authored()
-    raw = pack(fixture, additional=[(name, b"private")])
+    stored_name = name.replace("\\", "/")
+    raw = pack(fixture, additional=[(stored_name, b"private")])
+    if stored_name != name:
+        # ZipInfo normalizes backslashes while writing on Windows.  Rewrite the two
+        # equal-length local/central directory names so every OS reads the same
+        # hostile raw archive rather than testing its own ZIP writer behavior.
+        normalized = stored_name.encode()
+        hostile = name.encode()
+        assert raw.count(normalized) == 2
+        raw = raw.replace(normalized, hostile)
+        fixture["scope"]["input_archive"] = {"sha256": sha(raw), "bytes": len(raw)}
     with pytest.raises(ValueError, match="unsafe saved archive"):
         audit_saved_actor_text_archive(raw, fixture["scope"], fixture["parent"])
 
