@@ -1,6 +1,8 @@
 # 原始 v8 总纲与当前实现对照
 
-**当前增量（2026-12-01）**　第 16、19、20、22 章及 D07/D08 在既有[中文验收工作台](ACCEPTANCE_WORKBENCH.md)上新增[已保存任务的不可变证据登记](SAVED_RUN_EVIDENCE.md)：完成的 structured offline Workbench run 使用真实 UUID 和 schema 2 manifest 幂等登记，登记失败不改写任务结果，派生作业不增加分母；D07 自动显示登记状态，D08 可固定有界 trace 和恰好存在的 PNG 并沿用实际隐私预览／ZIP。当前生产者仍明确是 project-owned synthetic，原生 owned route、完整录像、发布资格和真实准入未完成。全部原始范围及未知状态保留，当前不要求用户测试。
+**当前增量（2026-12-01）**　第 16、19、20、22 章在既有[已保存任务登记](SAVED_RUN_EVIDENCE.md)之外，为[原生自有逐步路线](OWNED_ROUTE_EVIDENCE.md)增加首决策前稳定 attempt ID、明确合成 producer identity 及完成／接管后的完整执行文件封存；后续展示进入独立 `derived/`，不再改写封存 review。被动复核不运行模拟器、模型、回放或输入。该生产者尚未接入 D07/D08 统一登记，完整录像、发布资格和真实准入也未完成；`real_client_result=false`、全部原始范围及未知状态保留，当前不要求用户测试。
+
+**上一增量（2026-12-01）**　第 16、19、20、22 章及 D07/D08 在既有[中文验收工作台](ACCEPTANCE_WORKBENCH.md)上新增[已保存任务的不可变证据登记](SAVED_RUN_EVIDENCE.md)：完成的 structured offline Workbench run 使用真实 UUID 和 schema 2 manifest 幂等登记，登记失败不改写任务结果，派生作业不增加分母；D07 自动显示登记状态，D08 可固定有界 trace 和恰好存在的 PNG 并沿用实际隐私预览／ZIP。当前生产者仍明确是 project-owned synthetic，原生 owned route 当时尚无独立生产者合同。全部原始范围及未知状态保留。
 
 **此前增量（2026-11-30）**　第 8、15、16、19 章新增[逐行文字证据](ACTOR_TEXT_EVIDENCE.md)及保存 observation 的新 OCR 提取／重算接口，保持原始候选与未知状态；并未完成真实本人身份、连续定位或遮挡恢复。第 16、19、20、22 章及统一交付 D07 新增[持久验收记录后端](ACCEPTANCE_LEDGER.md)，覆盖完整计划冻结、分开的开发／用户记录、历史和本地导出；该轮未包含玩家 UI 和素材包；后续接通部分见上文，发布资格和完整实际任务素材仍待完成。[固定文字诊断](../reports/recording-reviews/2026-11-30-actor-text-evidence/README.md)已封存，原模型框 5 个解析、5 个几何拒绝，未取得姓名准确率或身份通过证据。完整范围和未知项继续保留，不换算总体百分比。
 

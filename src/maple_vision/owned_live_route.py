@@ -9,6 +9,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from PIL import Image
 
@@ -19,6 +20,12 @@ from .lab import CapabilityRunConfig, _execute_episode, _mission_platform_graphs
 from .map_pack import MapPack
 from .mission_program import load_mission_program
 from .mission_verification import MissionOracle
+from .owned_route_evidence import (
+    PRODUCER,
+    seal_owned_live_route,
+    verify_owned_live_route_evidence,
+    write_attempt_identity,
+)
 from .runtime_pipeline import RuntimeConfig
 from .scene import SceneRenderer
 from .sim_types import SimAction
@@ -69,6 +76,7 @@ class OwnedLiveRouteExecution:
         confirmed_profile, receipt = verify_input_profile_confirmation(input_confirmation)
         if confirmed_profile != input_profile:
             raise ValueError("live route confirmation disagrees with its input profile")
+        output = Path(output).absolute()
         if output.exists():
             raise FileExistsError(f"route output already exists: {output}")
         output.mkdir(parents=True)
@@ -82,6 +90,7 @@ class OwnedLiveRouteExecution:
         mission.bind_map_pack(map_pack)
         self.config = CapabilityRunConfig(seed=17, job=package.class_id, record_stride=1)
         self.output = output
+        self.attempt_id = uuid4().hex
         self.package = package
         self.map_pack = map_pack
         self.input_profile = input_profile
@@ -134,6 +143,7 @@ class OwnedLiveRouteExecution:
         self._accepted_dispatches = 0
         self._initial = self.simulator.save()
 
+        write_attempt_identity(output, self.attempt_id)
         _write_json(output / "initial-state.json", self._initial)
         _write_json(output / "runtime-config.json", self.runtime.manifest())
         _write_json(output / "map-pack.json", map_pack.manifest())
@@ -294,8 +304,10 @@ class OwnedLiveRouteExecution:
         )
         attempts = sum(self._input_reasons.values())
         self.summary = {
-            "schema_version": 1,
+            "schema_version": 2,
             "scope": "project_owned_live_closed_loop_execution",
+            "attempt_id": self.attempt_id,
+            "producer": PRODUCER,
             "status": status,
             "reason": reason,
             "execution_mode": "observe_decide_dispatch_verify_per_step",
@@ -328,8 +340,11 @@ class OwnedLiveRouteExecution:
         }
         _write_json(self.output / "summary.json", self.summary)
         self.review = {
-            "schema_version": 2,
+            "schema_version": 3,
             "scope": "project_owned_live_synthetic_route",
+            "attempt_id": self.attempt_id,
+            "producer": PRODUCER,
+            "evidence_manifest": "evidence-manifest.json",
             "status": status,
             "input_confirmation_receipt_sha256": self.input_confirmation["receipt_sha256"],
             "profile_id": self.input_profile.profile_id,
@@ -349,6 +364,7 @@ class OwnedLiveRouteExecution:
             ],
         }
         _write_json(self.output / "player-review.json", self.review)
+        seal_owned_live_route(self.output, self.attempt_id, status)
 
 
 class _PrefixVerified(Exception):
@@ -361,6 +377,15 @@ def verify_live_route_execution(
     """Recompute every recorded visual decision, dispatch and result from its pixels."""
     if review is None:
         review = json.loads((output / "player-review.json").read_text(encoding="utf-8"))
+    immutable_review = review
+    if review.get("schema_version") == 3:
+        verify_owned_live_route_evidence(output)
+        immutable_review = json.loads((output / "player-review.json").read_text(encoding="utf-8"))
+        projected = {
+            key: value for key, value in review.items() if key not in {"playback", "timeline"}
+        }
+        if projected != immutable_review:
+            raise ValueError("live route playback projection changed sealed execution fields")
     summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
     rows = [
         json.loads(line)
@@ -368,8 +393,8 @@ def verify_live_route_execution(
         if line
     ]
     if (
-        review.get("scope") != "project_owned_live_synthetic_route"
-        or review.get("execution") != summary
+        immutable_review.get("scope") != "project_owned_live_synthetic_route"
+        or immutable_review.get("execution") != summary
         or summary.get("scope") != "project_owned_live_closed_loop_execution"
         or summary.get("status") not in {"completed", "taken_over"}
         or summary.get("remaining_steps") != "not_precomputed"
@@ -383,7 +408,7 @@ def verify_live_route_execution(
         and summary["last_source_sequence"] is None
     ):
         raise ValueError("invalid empty live closed-loop route evidence")
-    sources = review.get("source_files")
+    sources = immutable_review.get("source_files")
     if not isinstance(sources, dict) or set(sources) != {
         "summary.json",
         "trace.jsonl",
@@ -431,7 +456,7 @@ def verify_live_route_execution(
         for item in records
         if item["status"] == "completed"
     ]
-    if review.get("casts") != casts or review.get("navigation") != navigation:
+    if immutable_review.get("casts") != casts or immutable_review.get("navigation") != navigation:
         raise ValueError("live route player index disagrees with executed evidence")
 
     package = ClassPackage.from_manifest(
