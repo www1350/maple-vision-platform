@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+  "session_id": "e134df661430e6df6cdcb27abb47794d205bbacb5b84711d920079446cac07ef",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "f70806fef3b26fc149d55e5b6fe17b3cb805cac17a13f6ea1797e203ee590d61",
+  "region": [
+    424,
+    255,
+    455,
+    285
+  ],
+  "frames": [
+    {
+      "source_sequence": 1920,
+      "frame_rgb_sha256": "d1f792b9c240a49c7bbeced090ad917ddff8f72d3f49cd95ecb11738e19103b2",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "原图和放大ROI复核：紫色15、红色绳和地形边缘；没有玩家身体或玩家文字。ROI向下扩出旧1920审核范围，故完整性由本次原图检查另行确认，不把旧区域外当作已审核负例。下方绿帽玩家从约y294附近开始，不在本ROI内。 本轮为第一位审核者的原图复核，须另行独立第二审核；来源Ⅰ训练组，既有开发曝光。"
+    }
+  ]
+}

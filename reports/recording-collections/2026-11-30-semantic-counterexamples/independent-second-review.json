@@ -1,0 +1,228 @@
+{
+  "all_ten_raw_and_overlay_crops_visually_inspected": true,
+  "body_objects": 5,
+  "candidate_count": 10,
+  "caption_objects": 8,
+  "entries": [
+    {
+      "annotations_sha256": "743d3305c623ec0b9a9fd29eb5f1a41aa4af0774708e9e7af80d5b80634cb7ed",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 0,
+      "caption_objects": 0,
+      "crop_sha256": "23ff216c726ea6e570af15a7f084769e920f3f901c0f8b43eb6b250842ce2db0",
+      "finding": "Visual review confirms purple damage glyphs and scenery/monster/rope pixels only, with no visible player body or player caption.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 0,
+      "reference_id": "forest_i_001444_damage_negative",
+      "region": [
+        575,
+        264,
+        610,
+        291
+      ],
+      "source_image_sha256": "69cdc1750133da33f3b287312389d1cc1cb1b170fd9b1b0319451ee73cc1b185",
+      "source_sequence": 1444,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "fec25aeaa148851e5cefb0a2c57807b528b38c71058735427531fcb01dc0e496",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 0,
+      "caption_objects": 0,
+      "crop_sha256": "493597fc3ad9449772b479c6d4a3827b4329c200ce7999763ca3d8755fcdce39",
+      "finding": "Visual review confirms purple damage glyphs and scenery/monster/rope pixels only, with no visible player body or player caption.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 0,
+      "reference_id": "forest_i_001500_damage_negative",
+      "region": [
+        331,
+        208,
+        361,
+        240
+      ],
+      "source_image_sha256": "17920d2f5fefdf2a688dd5cbbf0b4b0570624bc59f89a176823f1868cfc6f208",
+      "source_sequence": 1500,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "86e317c04f439d21551f4dbf86623825ebf74ecac8e1b6e809d9aa3a7e0eb201",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 0,
+      "caption_objects": 0,
+      "crop_sha256": "00cf84070c5cbe286995532592dd1cf0eb415a93131006148142cd41c1960554",
+      "finding": "Visual review confirms purple damage glyphs and scenery/monster/rope pixels only, with no visible player body or player caption.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 0,
+      "reference_id": "forest_i_001800_damage_negative",
+      "region": [
+        420,
+        236,
+        455,
+        264
+      ],
+      "source_image_sha256": "1a1575cd1f0bd246d38b0dce9c3043c24a152c98da6b0a53367bdeffa0f56928",
+      "source_sequence": 1800,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "98f2afd92eeb8886782c376d54f1bf3a96d37b26b0ebf490e50e1ed0b0710967",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 0,
+      "caption_objects": 0,
+      "crop_sha256": "0cadb706588d0cd011ab2932a205576aa6fc8fb0e15e75f9fbb32ac00ae75098",
+      "finding": "Visual review confirms purple damage glyphs and scenery/monster/rope pixels only, with no visible player body or player caption.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 0,
+      "reference_id": "forest_i_001920_damage_negative",
+      "region": [
+        424,
+        255,
+        455,
+        285
+      ],
+      "source_image_sha256": "62b6389a42c2bcbcfd479c896af84bf1994569c3c798e032dc417a0c183fba30",
+      "source_sequence": 1920,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "a721b9a6826a5e4da38a7a03f121748aa1f2a9871c1f1bc161cac330d62dbbb9",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 0,
+      "caption_objects": 1,
+      "crop_sha256": "c7ba3c1c5bc85470cb101f33e5b091f9e73c8bd3458d4f26f59b302d46d8198f",
+      "finding": "Player caption remains a positive object despite its body being outside the ROI; retained caption bounds match the prior review exactly.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 1,
+      "reference_id": "forest_i_000705_caption_only",
+      "region": [
+        348,
+        187,
+        418,
+        207
+      ],
+      "source_image_sha256": "8b0a6b51370e1d3370301323ec62bb4bc0afd0c64903eb6d61d3a1892e47519b",
+      "source_sequence": 705,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "e10f0cb7cff9dc44097ab3cb844978b2a75075c0cd397b9fdba22c20d6ccb226",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 0,
+      "caption_objects": 1,
+      "crop_sha256": "c68a87b707dde3134d0613707fb599dd6c61535f7e830862ea24e662b5a4498b",
+      "finding": "Player caption remains a positive object despite its body being outside the ROI; retained caption bounds match the prior review exactly.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 1,
+      "reference_id": "forest_i_000900_caption_only",
+      "region": [
+        343,
+        212,
+        410,
+        233
+      ],
+      "source_image_sha256": "cbf77b3a637448a30e42679b721c15beee63061b1aa5841af59ae59d737b57e2",
+      "source_sequence": 900,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "76285319427b0f375a772fd8103cb51b3fd7e1fef8478bd3118495080065964b",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 0,
+      "caption_objects": 1,
+      "crop_sha256": "51f847d25c3a91fc5909b031ef97fdbbe8ef9433cd777a12c0c68d3eab4d15eb",
+      "finding": "Player caption remains a positive object despite its body being outside the ROI; retained caption bounds match the prior review exactly.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 1,
+      "reference_id": "forest_i_001444_caption_only",
+      "region": [
+        566,
+        320,
+        624,
+        351
+      ],
+      "source_image_sha256": "69cdc1750133da33f3b287312389d1cc1cb1b170fd9b1b0319451ee73cc1b185",
+      "source_sequence": 1444,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "d5e94ba535a7928b2f6c196d4fe8ed558bd569b88cdfe0bb8789106a2f45feec",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 2,
+      "caption_objects": 2,
+      "crop_sha256": "478226b3490dad86b47006aecd5636696e3ce8d925c0144b42f1362a694f77dd",
+      "finding": "Visible body/caption context is fully retained with original boxes; damage numerals and pet nameplates remain background. No artificial clipped-body claim.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 4,
+      "reference_id": "forest_i_000900_near_top_context",
+      "region": [
+        340,
+        139,
+        418,
+        233
+      ],
+      "source_image_sha256": "cbf77b3a637448a30e42679b721c15beee63061b1aa5841af59ae59d737b57e2",
+      "source_sequence": 900,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "48e0df580a5fbbf0fa7b1dc2fedbe3a79fa7f64b1960d369778e55b2ba4d14d6",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 2,
+      "caption_objects": 2,
+      "crop_sha256": "3163ad34b29c283fd72a1a10e5cde9e1c7c17933ba3c40e49e79c73f13a2450f",
+      "finding": "Visible body/caption context is fully retained with original boxes; damage numerals and pet nameplates remain background. No artificial clipped-body claim.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 4,
+      "reference_id": "forest_i_001800_body_damage_context",
+      "region": [
+        420,
+        228,
+        516,
+        328
+      ],
+      "source_image_sha256": "1a1575cd1f0bd246d38b0dce9c3043c24a152c98da6b0a53367bdeffa0f56928",
+      "source_sequence": 1800,
+      "visual_review_passed": true
+    },
+    {
+      "annotations_sha256": "a7c16217d13503eb871ff0f9e016df48031a13782860eda29fc23e45fd09f50a",
+      "baseline_intersecting_objects_exactly_retained": true,
+      "body_objects": 1,
+      "caption_objects": 1,
+      "crop_sha256": "3f63c70aada13abb9c37cc8159b92556bbd27b697ac14557382bc4e462052e29",
+      "finding": "Visible body/caption context is fully retained with original boxes; damage numerals and pet nameplates remain background. No artificial clipped-body claim.",
+      "new_raw_crop_matches_original_source_pixels": true,
+      "objects": 2,
+      "reference_id": "forest_i_001920_body_damage_context",
+      "region": [
+        380,
+        184,
+        450,
+        247
+      ],
+      "source_image_sha256": "62b6389a42c2bcbcfd479c896af84bf1994569c3c798e032dc417a0c183fba30",
+      "source_sequence": 1920,
+      "visual_review_passed": true
+    }
+  ],
+  "full_original_frames_visually_inspected": [
+    1444,
+    1500,
+    1920
+  ],
+  "kind": "independent_semantic_counterexample_second_review",
+  "limitations": [
+    "Review establishes these 10 limited training crops only, not full-frame annotations or independent-session accuracy.",
+    "Source-I frame1500 and frame1920 negative regions extend beyond earlier reviewed ROIs; their completeness was separately checked against the full saved source PNG.",
+    "Existing positive boxes remain unchanged; partial caption-only associations do not become complete.",
+    "No model was loaded, trained or executed; no original source, baseline labels or results were changed."
+  ],
+  "model_calls": 0,
+  "new_source_videos": 0,
+  "passed": true,
+  "review_evidence_sha256": "4a0156a8e0d835299a75d58eb9e0a011da8ff1d132b1987dbdb17179d45e0fb6",
+  "reviewer": "delivery_v13: independent visual and retained-label review 2026-11-30",
+  "schema_version": 1,
+  "semantic_review_sha256": "236ad5d2211a4fe431a2f94d522b3fac76a109e5a11e0f84533d0f1953b50cf3",
+  "source_ii_training": false
+}

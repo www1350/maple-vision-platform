@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+  "session_id": "6a7f3d07340dae0ce1d047071a8900f04736ef5bf42d11cade3e156a305743bc",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "5f6411818d443c2f9d8d2230390b436e71c88c4fa4381ed548c146d6e8bc3fe3",
+  "region": [
+    420,
+    228,
+    516,
+    328
+  ],
+  "frames": [
+    {
+      "source_sequence": 1800,
+      "frame_rgb_sha256": "1dd0e9eb09a448a2e62868bcbb2decbecdc2bd710b455dd741473e65fe37c60f",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [
+        {
+          "object_id": "player-1800-upper-green",
+          "class_id": "player",
+          "bbox": [
+            476,
+            232,
+            495,
+            259
+          ]
+        },
+        {
+          "object_id": "caption-1800-upper-green",
+          "class_id": "actor_caption",
+          "bbox": [
+            462,
+            260,
+            510,
+            287
+          ]
+        },
+        {
+          "object_id": "player-1800-lower-red",
+          "class_id": "player",
+          "bbox": [
+            455,
+            279,
+            474,
+            309
+          ]
+        },
+        {
+          "object_id": "caption-1800-lower-red",
+          "class_id": "actor_caption",
+          "bbox": [
+            447,
+            309,
+            489,
+            326
+          ]
+        }
+      ],
+      "associations": [
+        {
+          "player_id": "player-1800-upper-green",
+          "caption_id": "caption-1800-upper-green"
+        },
+        {
+          "player_id": "player-1800-lower-red",
+          "caption_id": "caption-1800-lower-red"
+        }
+      ],
+      "association_coverage": "complete",
+      "note": "原图及完整ROI再次检查，保留旧1800上方绿帽和下方红黑衣的全部身体/文字原框及两对对应。紫色伤害字位于背景及上方玩家文字附近/遮挡处，保持背景语义；文字现有可见外接范围不改变。白色/粉绿/橙色伴随物和名字牌不标作玩家。上方身体距ROI顶4像素，非真正截断。 本轮为第一位审核者的原图复核，须另行独立第二审核；来源Ⅰ训练组，既有开发曝光。"
+    }
+  ]
+}

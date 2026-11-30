@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "semantic_frozen_engineering_verification",
+  "implementation_commit": "5739b4d5c9cd14ecdfe946a8bcccb9a97ab8b38d",
+  "implementation_tree": "befc4947ca15cd340b8524d24fb16a52ce55e923",
+  "suite": {
+    "passed": 3544,
+    "skipped": 40,
+    "failed": 0,
+    "exit_code": 0,
+    "duration_seconds": 450.83203928500006
+  },
+  "verification_receipts": {
+    "frozen-suite-execution.json": "d4451ca1bc2f34f7506da0a09c3c23e212671fc35e8c8a832d3de2101c118641",
+    "pretraining-static-verification.json": "aecaf590da725dbaa28e3f2e1a2ff5761dae4b5f7fbeee364bef39c1d8c06623"
+  },
+  "suite_log_sha256": "dc6f03a0ffb29aa6e581aea930268f0cf16ddb7ba49d41dff397725cf980efd6",
+  "suite_xml_sha256": "b1d2f293abec6c1137193e514bdf15e9e67c4429fb0f44f5ff0d13840755a835",
+  "native_windows_ci_for_this_commit": false,
+  "model_quality_acceptance": false,
+  "note": "Full suite completed after the static verification receipt; preserve the earlier receipt unchanged."
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "semantic_pretraining_static_verification",
+  "implementation_commit": "5739b4d5c9cd14ecdfe946a8bcccb9a97ab8b38d",
+  "ruff_check": true,
+  "ruff_format_check": true,
+  "formatted_files": 369,
+  "mypy_passed": true,
+  "mypy_source_files": 83,
+  "focused_semantic_tests": {
+    "passed": 91,
+    "failed": 0,
+    "skipped": 0
+  },
+  "full_suite": "running; final result stored separately",
+  "independent_input_audit": {
+    "passed": 385,
+    "failed": 0
+  },
+  "native_structural_capacity": {
+    "variants": 170,
+    "objects": 367,
+    "all_have_unclipped_anchor": true,
+    "model_constructions": 1,
+    "real_image_model_calls": 0,
+    "training_attempts": 0
+  },
+  "model_quality_measured": false,
+  "remote_push_status": "blocked_by_automatic_review_pending_current_turn_user_authorization"
+}

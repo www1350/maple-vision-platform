@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "recording_detection_annotations",
+  "domain": "authorized_recordings",
+  "reviewer": "evidence_audit: original-RGB complete-class ROI review 2026-11-30",
+  "session_id": "6a7f3d07340dae0ce1d047071a8900f04736ef5bf42d11cade3e156a305743bc",
+  "source_sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f",
+  "manifest_sha256": "5f6411818d443c2f9d8d2230390b436e71c88c4fa4381ed548c146d6e8bc3fe3",
+  "region": [
+    420,
+    236,
+    455,
+    264
+  ],
+  "frames": [
+    {
+      "source_sequence": 1800,
+      "frame_rgb_sha256": "1dd0e9eb09a448a2e62868bcbb2decbecdc2bd710b455dd741473e65fe37c60f",
+      "split": "train",
+      "complete_classes": [
+        "player",
+        "actor_caption"
+      ],
+      "objects": [],
+      "associations": [],
+      "association_coverage": "partial",
+      "note": "原图和放大ROI复核：孤立紫色15及山体背景，玩家身体和所有玩家文字均在区域外。该ROI完全位于旧1800完整审核范围内，旧对象与本ROI无正面积交集。 本轮为第一位审核者的原图复核，须另行独立第二审核；来源Ⅰ训练组，既有开发曝光。"
+    }
+  ]
+}

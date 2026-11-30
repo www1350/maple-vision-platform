@@ -129,6 +129,7 @@ def relative(name):
         and bool(path.parts)
         and path.as_posix() == name
         and "\\" not in name
+        and "\x00" not in name
         and ":" not in name
         and all(part not in {".", ".."} for part in path.parts),
         "evidence paths must remain canonical and relative",
@@ -361,7 +362,10 @@ def checked_zip(raw):
     )
     names = []
     for item in infos:
-        names.append(relative(item.filename))
+        # ZipInfo.filename normalizes Windows separators and truncates NULs.
+        # Inspect the decoded archive name before either transformation.
+        names.append(relative(item.orig_filename))
+        require(item.filename == item.orig_filename, "delivery ZIP member name was normalized")
         require(
             not item.is_dir()
             and not stat.S_ISLNK(item.external_attr >> 16)

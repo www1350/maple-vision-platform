@@ -298,7 +298,11 @@ def zip_bytes(files):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as archive:
         for name, raw in files.items():
-            archive.writestr(name, raw)
+            # Passing a string would let ZipInfo normalize Windows backslashes
+            # before the malformed archive reaches the validator under test.
+            member = zipfile.ZipInfo("fixture")
+            member.filename = member.orig_filename = name
+            archive.writestr(member, raw)
     return buffer.getvalue()
 
 
@@ -310,10 +314,28 @@ def test_checked_zip_inventory_is_read_only():
     assert driver.sha(raw) == before
 
 
-@pytest.mark.parametrize("name", ["../escape", "/absolute", "a\\b", "C:alternate", "dir/"])
+@pytest.mark.parametrize(
+    "name", ["../escape", "/absolute", "a\\b", "C:alternate", "dir/", "safe\x00hidden"]
+)
 def test_checked_zip_refuses_unsafe_names(name):
+    raw = zip_bytes({name: b"fixture"})
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        assert archive.infolist()[0].orig_filename == name
     with pytest.raises(ValueError):
-        driver.checked_zip(zip_bytes({name: b"fixture"}))
+        driver.checked_zip(raw)
+
+
+def test_checked_zip_refuses_original_name_hidden_by_windows_normalization(monkeypatch):
+    raw = zip_bytes({"folder\\file": b"fixture"})
+    monkeypatch.setattr(zipfile.os, "sep", "\\")
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        member = archive.infolist()[0]
+        assert member.orig_filename == "folder\\file"
+        assert member.filename == "folder/file"
+    with pytest.raises(ValueError, match="canonical and relative"):
+        driver.checked_zip(raw)
+    with driver.checked_zip(zip_bytes({"folder/file": b"ordinary"})) as archive:
+        assert archive.read("folder/file") == b"ordinary"
 
 
 def test_checked_zip_refuses_case_collisions_symlinks_and_corrupt_crc():
