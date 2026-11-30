@@ -210,8 +210,7 @@ class AcceptanceWorkbench:
                     not isinstance(row, dict)
                     or set(row) != {"path", "sha256", "bytes"}
                     or not isinstance(row["path"], str)
-                    or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", row["path"])
-                    is None
+                    or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", row["path"]) is None
                     or row["path"] in expected
                 ):
                     raise FeedbackConflict("已保存的任务投影清单无效。")

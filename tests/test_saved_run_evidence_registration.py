@@ -392,16 +392,8 @@ def test_d08_projection_receipt_rejects_a_windows_escape_basename(tmp_path):
             canonical_json({key: tampered[key] for key in identity_keys}).encode("utf-8")
         ).hexdigest()
         tampered["projection_id"] = projection_id
-        directory = (
-            tmp_path
-            / "acceptance"
-            / "saved-run-projections"
-            / ledger_id
-            / projection_id
-        )
+        directory = tmp_path / "acceptance" / "saved-run-projections" / ledger_id / projection_id
         directory.mkdir()
-        (directory / "receipt.json").write_text(
-            canonical_json(tampered) + "\n", encoding="utf-8"
-        )
+        (directory / "receipt.json").write_text(canonical_json(tampered) + "\n", encoding="utf-8")
         with pytest.raises(FeedbackConflict, match="投影清单无效"):
             http.app.state.acceptance.feedback_inventory(ledger_id)
