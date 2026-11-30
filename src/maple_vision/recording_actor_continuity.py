@@ -47,6 +47,7 @@ from .vision import VisualObservation
 
 CONTINUITY_REPLAY_VERSION = "saved-observation-actor-continuity-v1"
 MAX_CONTINUITY_BYTES = 64 * 1024 * 1024
+CONTINUITY_STRATEGIES = ("global_appearance", "motion_scoped_appearance")
 
 
 def _bytes(value: object) -> bytes:
@@ -112,7 +113,15 @@ def _observation(value: object) -> VisualObservation:
     )
 
 
-def _recompute(recording: Path, replay: Path, config: ActorContinuityConfig) -> dict[str, Any]:
+def _recompute(
+    recording: Path,
+    replay: Path,
+    config: ActorContinuityConfig,
+    *,
+    strategy: str = "global_appearance",
+) -> dict[str, Any]:
+    if strategy not in CONTINUITY_STRATEGIES:
+        raise ValueError("unsupported actor continuity strategy")
     manifest, manifest_raw = _manifest_snapshot(recording)
     report_raw = read_regular(replay / "report.json", MAX_REPORT_BYTES, "saved tracking report")
     tracks_raw = read_regular(replay / "tracks.jsonl", MAX_TRACK_BYTES, "saved tracking rows")
@@ -149,7 +158,12 @@ def _recompute(recording: Path, replay: Path, config: ActorContinuityConfig) -> 
         state_config=state_config,
         initialization=specification.get("initialization"),
     )
-    candidate = ActorContinuitySelector(
+    selector_type: type[ActorContinuitySelector] = ActorContinuitySelector
+    if strategy == "motion_scoped_appearance":
+        from .actor_continuity_scoped import MotionScopedActorContinuitySelector
+
+        selector_type = MotionScopedActorContinuitySelector
+    candidate = selector_type(
         anchor, config, selection_config=selection_config, state_config=state_config
     )
     estimator = TemporalStateEstimator(
@@ -235,7 +249,7 @@ def _recompute(recording: Path, replay: Path, config: ActorContinuityConfig) -> 
         if read_regular(path, limit, "continuity input") != raw:
             raise ValueError("continuity input changed during replay")
     _same(_validated_manifest(recording), manifest, "unchanged recording pixels")
-    return {
+    result = {
         "schema_version": 1,
         "kind": "recording_actor_continuity_replay",
         "algorithm_version": CONTINUITY_REPLAY_VERSION,
@@ -273,10 +287,19 @@ def _recompute(recording: Path, replay: Path, config: ActorContinuityConfig) -> 
         "model_promoted": False,
         "ready_for_user_acceptance": False,
     }
+    if strategy != "global_appearance":
+        # Preserve the complete historical default report, including absent keys.
+        result["strategy"] = strategy
+    return result
 
 
 def analyze_recording_actor_continuity(
-    recording: Path, replay: Path, output: Path, *, config: ActorContinuityConfig | None = None
+    recording: Path,
+    replay: Path,
+    output: Path,
+    *,
+    config: ActorContinuityConfig | None = None,
+    strategy: str = "global_appearance",
 ) -> dict[str, Any]:
     """Create separate, source-bound continuity evidence; never overwrite old runs."""
     recording, replay, output = Path(recording), Path(replay), Path(output)
@@ -284,7 +307,7 @@ def analyze_recording_actor_continuity(
     candidate_config = ActorContinuityConfig.from_dict(
         (config or ActorContinuityConfig()).to_dict()
     )
-    report = _recompute(recording, replay, candidate_config)
+    report = _recompute(recording, replay, candidate_config, strategy=strategy)
     publish_new(output, _bytes(report) + b"\n", MAX_CONTINUITY_BYTES, "actor continuity replay")
     return report
 
@@ -297,7 +320,9 @@ def verify_recording_actor_continuity(
     raw = read_regular(report_path, MAX_CONTINUITY_BYTES, "actor continuity replay")
     saved = _document(raw, "actor continuity replay")
     config = ActorContinuityConfig.from_dict(saved.get("config"))
-    recomputed = _recompute(recording, replay, config)
+    recomputed = _recompute(
+        recording, replay, config, strategy=saved.get("strategy", "global_appearance")
+    )
     _same(saved, recomputed, "complete recomputed continuity report")
     if read_regular(report_path, MAX_CONTINUITY_BYTES, "actor continuity replay") != raw:
         raise ValueError("continuity report changed during verification")
@@ -439,5 +464,7 @@ def benchmark_recording_actor_continuity(
         "read_only": True,
         "action_execution": "none",
     }
+    if "strategy" in prediction:
+        result["strategy"] = prediction["strategy"]
     publish_new(output, _bytes(result) + b"\n", MAX_CONTINUITY_BYTES, "continuity benchmark")
     return result

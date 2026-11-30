@@ -14,3 +14,4 @@ reports/recording-reviews/**/*.py text eol=lf
 reports/recording-reviews/**/*.md text eol=lf
 reports/recording-inputs/**/*.json text eol=lf
 engineering/actor-continuity-v1.json text eol=lf
+engineering/actor-continuity-scoped-v1.json text eol=lf

@@ -42,12 +42,22 @@ stateDiagram-v2
 
 现有两段原片已经用于开发，这个评测属于开发对照，不能作为未见会话的泛化证据。新策略也不自动改变任何模型的启用结论。
 
+## 单独登记的运动范围竞争策略
+
+全场外观比较的首个固定候选已完成并失败：源帧 2231 的模板自身分数 1.0，远处另一人物为 0.9527486693，差距 0.0472513307 低于原 0.05，直接终止；真实全窗 0/60、严格锚后 0/48，25 帧不确定保留。该候选的暂停路径没有在真实样本中进入，零错人不能算有效身份识别。原结果和冻结源码仍保留在[本轮对照](../reports/recording-reviews/2026-11-30-actor-continuity/README.md)。
+
+后续独立候选采用 `motion_scoped_appearance`：保留所有原始检测执行完整硬几何检查，仅将原关联距离门禁内的其他人物交给外观比较。锚点使用当前所选检测框，之后使用上一条连续测量的原速度预测；本次固定状态配置为 48 像素，等于边界仍纳入。低置信度候选不因置信度被移除。距离外的候选逐项记录为“未做外观比较”，不会说成已经辨别了身份。
+
+该模式的身体相似度 0.90、竞争差距 0.05、6 帧／250 毫秒暂停预算、两帧确认、冻结模板和真正丢失后终止全部保持。它是[新协议](../engineering/actor-continuity-scoped-v1.json)下的一次后续开发对照，已有窗口及前次失败都明确视为已知开发信息。默认 `global_appearance` 与旧结果格式保持；新模式有独立的算法版本、配置身份与报告策略字段。
+
 ## 研发命令
 
 以下命令给开发者使用，不是当前玩家验收步骤。输入须为已经保存的全人物、源绑定选人跟踪结果；不需要加载 Torch、ONNX 权重或再次运行模型。
 
 ```bash
 maple-vision recording actor-continuity RECORDING TRACKING --output continuity.json
+maple-vision recording actor-continuity RECORDING TRACKING \
+  --strategy motion_scoped_appearance --output continuity-scoped.json
 maple-vision recording verify-actor-continuity RECORDING TRACKING continuity.json
 maple-vision recording benchmark-actor-continuity RECORDING TRACKING continuity.json \
   --labels actor-labels.json --output continuity-benchmark.json

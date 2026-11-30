@@ -212,6 +212,11 @@ def _parser() -> argparse.ArgumentParser:
     continuity.add_argument("path", type=Path)
     continuity.add_argument("replay", type=Path)
     continuity.add_argument("--config", type=Path)
+    continuity.add_argument(
+        "--strategy",
+        choices=("global_appearance", "motion_scoped_appearance"),
+        default="global_appearance",
+    )
     continuity.add_argument("--output", type=Path, required=True)
     continuity_check = recording_commands.add_parser(
         "verify-actor-continuity", help="recompute actor continuity without calling a model"
@@ -1091,7 +1096,11 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
                 else None
             )
             continuity_result = analyze_recording_actor_continuity(
-                args.path, args.replay, args.output, config=continuity_config
+                args.path,
+                args.replay,
+                args.output,
+                config=continuity_config,
+                strategy=args.strategy,
             )
         elif args.operation == "verify-actor-continuity":
             continuity_result = verify_recording_actor_continuity(
@@ -1108,6 +1117,7 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
             )
         return {
             "kind": continuity_result["kind"],
+            "strategy": continuity_result.get("strategy", "global_appearance"),
             "output": str(
                 args.report if args.operation == "verify-actor-continuity" else args.output
             ),
