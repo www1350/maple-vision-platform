@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "kind": "actor_text_diagnostic_summary",
+  "status": "completed_with_ocr_failures",
+  "execution_completed": true,
+  "operational_success": false,
+  "source_commit": "1858f5531ebff1b405b917fb35a046b31958e646",
+  "source_tree": "6713f06fdf2ff74ebc800734409099ecb177a0c3",
+  "protocol_sha256": "e5d75ca8f04af59158e1631378adff725142c70c385545e0b76431015fe24a72",
+  "amendment_sha256": "ca37d56f15c1b227851bcee9888d76cee6da3fc9b962f1b7df66f6ca6b29c004",
+  "reference_sha256": "55d8b3b8fbf888030183def04effa49553fbbe56bcaa8c99c92912e98252dc91",
+  "metrics": {
+    "oracle": {
+      "accuracy": null,
+      "accuracy_denominator": null,
+      "accuracy_not_evaluated_due_no_matching_protocol": true,
+      "blank_unknown_captions": 13,
+      "caption_candidates": 46,
+      "caption_status_counts": {
+        "invalid_tsv": 5,
+        "success": 41
+      },
+      "caption_text_status_counts": {
+        "blank_unknown": 13,
+        "observed_unverified": 27,
+        "unknown": 6
+      },
+      "empty_machine_lines": 0,
+      "failed_or_unexecuted_caption_candidates": 5,
+      "frame_status_counts": {
+        "completed": 4,
+        "partial_failure": 4
+      },
+      "frames": 8,
+      "geometry_ambiguous_captions": 0,
+      "geometry_spatial_hypotheses": 0,
+      "geometry_uncomputed_captions": 0,
+      "geometry_unpaired_captions": 46,
+      "lines": 29,
+      "metadata_calls": 8,
+      "nonempty_machine_captions": 28,
+      "nonempty_machine_lines": 29,
+      "nonempty_machine_words": 32,
+      "ocr_calls": 46,
+      "processed_pixels": 336416,
+      "rejected_words": 1,
+      "text_correctness_verified": false,
+      "uncalibrated_word_confidence": {
+        "count": 32,
+        "maximum": 0.67723984,
+        "mean": 0.238055918125,
+        "minimum": 0.0,
+        "unset_count": 0
+      },
+      "words": 32
+    },
+    "primary": {
+      "accuracy": null,
+      "accuracy_denominator": null,
+      "accuracy_not_evaluated_due_no_matching_protocol": true,
+      "blank_unknown_captions": 0,
+      "caption_candidates": 10,
+      "caption_status_counts": {
+        "invalid_tsv": 5,
+        "success": 5
+      },
+      "caption_text_status_counts": {
+        "observed_unverified": 5,
+        "unknown": 5
+      },
+      "empty_machine_lines": 0,
+      "failed_or_unexecuted_caption_candidates": 5,
+      "frame_status_counts": {
+        "completed": 3,
+        "no_captions": 1,
+        "partial_failure": 4
+      },
+      "frames": 8,
+      "geometry_ambiguous_captions": 0,
+      "geometry_spatial_hypotheses": 9,
+      "geometry_uncomputed_captions": 0,
+      "geometry_unpaired_captions": 1,
+      "lines": 8,
+      "metadata_calls": 7,
+      "nonempty_machine_captions": 5,
+      "nonempty_machine_lines": 8,
+      "nonempty_machine_words": 9,
+      "ocr_calls": 10,
+      "processed_pixels": 214832,
+      "rejected_words": 0,
+      "text_correctness_verified": false,
+      "uncalibrated_word_confidence": {
+        "count": 9,
+        "maximum": 0.40396202000000003,
+        "mean": 0.18623517444444446,
+        "minimum": 0.0,
+        "unset_count": 0
+      },
+      "words": 9
+    },
+    "recompute": {
+      "accuracy": null,
+      "accuracy_denominator": null,
+      "accuracy_not_evaluated_due_no_matching_protocol": true,
+      "blank_unknown_captions": 0,
+      "caption_candidates": 10,
+      "caption_status_counts": {
+        "invalid_tsv": 5,
+        "success": 5
+      },
+      "caption_text_status_counts": {
+        "observed_unverified": 5,
+        "unknown": 5
+      },
+      "empty_machine_lines": 0,
+      "failed_or_unexecuted_caption_candidates": 5,
+      "frame_status_counts": {
+        "completed": 3,
+        "no_captions": 1,
+        "partial_failure": 4
+      },
+      "frames": 8,
+      "geometry_ambiguous_captions": 0,
+      "geometry_spatial_hypotheses": 9,
+      "geometry_uncomputed_captions": 0,
+      "geometry_unpaired_captions": 1,
+      "lines": 8,
+      "metadata_calls": 7,
+      "nonempty_machine_captions": 5,
+      "nonempty_machine_lines": 8,
+      "nonempty_machine_words": 9,
+      "ocr_calls": 10,
+      "processed_pixels": 214832,
+      "rejected_words": 0,
+      "text_correctness_verified": false,
+      "uncalibrated_word_confidence": {
+        "count": 9,
+        "maximum": 0.40396202000000003,
+        "mean": 0.18623517444444446,
+        "minimum": 0.0,
+        "unset_count": 0
+      },
+      "words": 9
+    }
+  },
+  "reference": {
+    "accuracy": null,
+    "accuracy_denominator": null,
+    "accuracy_not_evaluated_due_no_matching_protocol": true,
+    "frames": 8,
+    "manual_lines": 46,
+    "readability_counts": {
+      "occluded": 11,
+      "unreadable": 35
+    },
+    "transcribed_reference_lines": 0
+  },
+  "observed_native_invocations": {
+    "oracle": {
+      "metadata_calls": 8,
+      "ocr_calls": 46
+    },
+    "primary": {
+      "metadata_calls": 7,
+      "ocr_calls": 10
+    },
+    "recompute": {
+      "metadata_calls": 7,
+      "ocr_calls": 10
+    }
+  },
+  "frame_extractions": {
+    "oracle": 8,
+    "primary": 8,
+    "recompute": 8
+  },
+  "fresh_extractor_instances": 14,
+  "forbidden_old_runtime_calls": 0,
+  "source_runtime_and_input_bytes_unchanged": true,
+  "manual_oracle_included_in_primary_metrics": false,
+  "owner_identity_verified": false,
+  "model_promoted": false,
+  "ready_for_user_acceptance": false,
+  "action_execution": "none",
+  "automatic_retry": false,
+  "blind_evaluation": false,
+  "coordinator_knew_aggregate_unreadability_after_algorithm_freeze": true,
+  "private_evidence_sha256": {
+    "summary.json": "cb9ca03138fb9305e10d31a7dca4b63f6c0c065641949650e9b3cbfe98d5a7b7",
+    "execution-receipt.json": "05550480ff25e301ff16641647a9d6fd546def43af23a0b6a4edb41b36fae57b",
+    "events.jsonl": "aad9b8b5958530a6963fa5cb0ad47a84d7e42396a9a2f04c1def76384660dbbf",
+    "local-validation.json": "87ba5ce3aa8fa5942f925a531a4c5d54e407bfdfc63a8d47f304bf555bc2cd62",
+    "installed-wheel/wheel-smoke.json": "de5ac400284255b51d5bf81431bc534f5dba38a55fac30a3ae309966ee3ec8a3",
+    "diagnostic-runner-review.json": "56e2bcbf5261f51435863c8d7a7737db21042cf2945030c05a19614214a4ad80",
+    "development-records.json": "067bb56fb7278d0b1143c90a23948cf152dba584f712b80aa064c76033e7f536",
+    "independent-audit.json": "b92f70fb915ea6dfe985fafde83f4dfae7e84268985817b6175c928ab85fd67a"
+  },
+  "public_projection": "aggregate_counts_and_evidence_identities_only_no_raw_ocr_text_or_desktop_images",
+  "independent_saved_result_audit": {
+    "checks": 8139,
+    "differences": 0,
+    "sealed_files": 140,
+    "frozen_git_blob_files": 1305,
+    "full_input_window_frames_checked": 326,
+    "actual_additional_ocr_calls": 0,
+    "candidate_reexecuted": false,
+    "scope": "saved_bytes_structure_counts_and_frozen_source_not_accuracy"
+  }
+}
