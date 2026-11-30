@@ -15,10 +15,11 @@ jobs:
   test:
     name: Python 3.12 / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # Two main Windows runs reached 20 minutes during the full suite without an
-    # assertion failure. Keep the suite intact and leave time for wheel/native
-    # installation acceptance; Linux retains its previous bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 30 || 20 }}
+    # Run 46469986732 reached the 30-minute Windows job limit with the full
+    # suite still advancing (3670 passed / 63 skipped, no assertion failures).
+    # Keep its order and every check; allow the suite plus installed wheel,
+    # native first-use and player packaging to finish. Linux keeps its bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 20 }}
     strategy:
       fail-fast: false
       matrix:
