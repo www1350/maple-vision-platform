@@ -170,6 +170,14 @@ These checks are an audit budget and provenance guard, not a general security
 sandbox or a universal secret detector. The public projection is explicit and
 the complete private result is reviewed before any public copy is committed.
 
+After the sole audit had completed on the frozen Linux implementation, exact-head
+Windows CI exposed that hosted NTFS can change Python's `st_ctime_ns` view during
+the first read of a freshly materialized file. A post-run portability repair ignores
+that unstable field on Windows only while retaining device/file ID, byte length and
+mtime before/after checks; POSIX retains the original ctime check. This repair did
+not participate in, rerun, rebind or alter the `d328ae41` execution or any saved
+result. The original implementation identity remains the audit authority.
+
 ## Authored verification and product relevance
 
 The new tests use authored TSV, ZIP records and temporary source trees. They

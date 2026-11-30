@@ -105,6 +105,29 @@ def snapshots(paths):
     }
 
 
+def test_capture_identity_uses_stable_windows_fields_without_weakening_posix_ctime():
+    before = SimpleNamespace(
+        st_dev=1,
+        st_ino=2,
+        st_size=3,
+        st_mtime_ns=4,
+        st_ctime_ns=5,
+    )
+    read_touched_ctime = SimpleNamespace(
+        st_dev=1,
+        st_ino=2,
+        st_size=3,
+        st_mtime_ns=4,
+        st_ctime_ns=6,
+    )
+    assert runner._identity(before, platform="nt") == runner._identity(
+        read_touched_ctime, platform="nt"
+    )
+    assert runner._identity(before, platform="posix") != runner._identity(
+        read_touched_ctime, platform="posix"
+    )
+
+
 def assert_failed_receipt(case: AuditCase, *, reason: str, stage: str, blocked: int) -> dict:
     receipt = read_json(case.output_dir / "failure-receipt.json")
     assert receipt["status"] == "failed_and_stopped"

@@ -95,8 +95,15 @@ def _no_links(path: Path) -> Path:
     return path
 
 
-def _identity(state: os.stat_result) -> tuple[int, int, int, int, int]:
-    return state.st_dev, state.st_ino, state.st_size, state.st_mtime_ns, state.st_ctime_ns
+def _identity(state: os.stat_result, *, platform: str = os.name) -> tuple[int, int, int, int, int]:
+    # Windows exposes creation/change-time semantics through st_ctime_ns depending on
+    # the Python/filesystem combination.  Hosted NTFS can update that value on the
+    # first read of a freshly materialized file, so it is not a stable capture
+    # identity there.  Device/file ID, size and mtime still bind the open descriptor
+    # to the path before and after the bounded read.  POSIX keeps the stronger ctime
+    # check used by the completed saved-data audit.
+    ctime_ns = 0 if platform == "nt" else state.st_ctime_ns
+    return state.st_dev, state.st_ino, state.st_size, state.st_mtime_ns, ctime_ns
 
 
 def _capture(path: Path, limit: int) -> tuple[bytes, tuple[int, int, int, int, int]]:

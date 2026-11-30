@@ -46,6 +46,14 @@ The coordinator also checked the complete frozen repository: Ruff passed,
 415 files passed the formatting check, and strict typing passed for 93 source
 files. These are static checks, not additional private-data experiments.
 
+The first exact-head Windows report job later revealed a platform-only capture
+guard defect: hosted NTFS changed the `st_ctime_ns` value while a freshly checked
+out file was first read, so the runner rejected unchanged authored fixtures before
+their intended assertions. A narrow post-run repair excludes that unstable field
+from Windows identity comparison while preserving device/file ID, size and mtime;
+the original POSIX ctime guard remains. This engineering repair did not rerun the
+audit and does not replace the frozen `d328ae41` implementation or its receipts.
+
 A separate post-run read-only review found zero discrepancies in 2,754 saved
 diagnostic arithmetic/coverage checks and 534 source/inventory/status checks.
 These are recorded reviewer-attestation categories, not additional test-case
