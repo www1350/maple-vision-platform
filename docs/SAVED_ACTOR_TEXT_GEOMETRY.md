@@ -12,13 +12,15 @@ pixels, or an incomplete evidence link. It does not invoke OCR, a model, a state
 estimator, a selector, native version discovery, or a replay. It does not train a
 candidate or reopen either closed actor-text or actor-continuity experiment.
 
-The reader and guarded runner are being validated with authored fixtures before
-the single registered saved-data audit. Any eventual measured result belongs in
-the separately dated report; this document does not claim a private audit has
-already passed. The original 10 primary, 46 manual-line oracle, and 10
-recomputation records retain their separate meanings. The recomputation channel
-is checked for saved byte identity only and is never classified again as an
-independent sample.
+The increment is **closed** at the remotely published implementation
+`d328ae4119cf63563040ae8fafb61f2add1c7e27`. Its 180 authored tests and independent
+review preceded the one saved-data audit. The audit completed with zero new
+runtime calls and preserved all 22 native word/line conflicts: 15 primary and
+seven oracle, with maximum overhangs of 12 and 10 processed pixels respectively.
+See the [complete saved result](../reports/recording-reviews/2026-12-01-saved-text-geometry/README.md).
+The original 10 primary, 46 manual-line oracle, and 10 recomputation records
+retain their separate meanings. The recomputation channel was checked for saved
+byte identity only and was never classified again as an independent sample.
 
 Read the [frozen protocol](../engineering/actor-text-saved-geometry-audit-v1.json),
 the [closed actor-text result](ACTOR_TEXT_EVIDENCE.md), and the

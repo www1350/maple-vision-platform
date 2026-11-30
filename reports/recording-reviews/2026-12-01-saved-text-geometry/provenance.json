@@ -1,0 +1,78 @@
+{
+  "actual_saved_data_audit_runs": 1,
+  "audit_completed_utc": "2026-11-30T18:20:21.923117+00:00",
+  "audit_started_utc": "2026-11-30T18:20:21.831341+00:00",
+  "authored_tests": {
+    "actual_private_data_used": false,
+    "failed": 0,
+    "passed": 180,
+    "skipped": 0
+  },
+  "exact_final_head_ci": "pending_separate_final_head_gate",
+  "human_date": "2026-12-01",
+  "human_timezone": "Asia/Shanghai",
+  "implementation_local_commit": "b9265818aabe15207912c148c82e63aa20f9bfea",
+  "implementation_remote_commit": "d328ae4119cf63563040ae8fafb61f2add1c7e27",
+  "implementation_remote_committed_at": "2026-12-01T02:19:09+08:00",
+  "implementation_tree": "98c22870a1de3b6e19945834f6f679931bc689cc",
+  "independent_pre_audit_review": {
+    "approved": true,
+    "authored_tests_passed": 180,
+    "same_tests_not_additional_coverage": true,
+    "source_hashes_unchanged_before_after": true
+  },
+  "independent_saved_result_review": {
+    "actual_audit_reexecuted": false,
+    "approved": true,
+    "assertion_categories_are_not_additive_test_case_counts": true,
+    "discrepancies": 0,
+    "native_tsv_reclassified": false,
+    "public_wording_and_privacy_approved": true,
+    "record_type": "recorded_reviewer_attestation_not_machine_generated_review_receipt",
+    "recorded_from": "separate read-only reviewer message",
+    "reviewer_provided_machine_receipt": false,
+    "runtime_calls_performed": 0,
+    "saved_diagnostic_arithmetic_checks": 2754,
+    "source_inventory_status_checks": 534
+  },
+  "kind": "saved_actor_text_geometry_public_provenance",
+  "mypy_reader_and_runner": "passed",
+  "original_archive_bytes": 439952,
+  "original_archive_sha256": "81a0761e7e436b16ead71bc0d8108dc88814fa6e9ebb80a25e04b969780ab0e6",
+  "private_diagnostic_bytes": 605728,
+  "private_diagnostic_sha256": "a40ecfe39e701536896ced9f1662abf835194be8e59dd207ee91b0d86e1e785f",
+  "private_preservation": {
+    "durable_private_save_completed": true,
+    "fresh_public_code_copied": false,
+    "original_archive_preserved_unchanged": true,
+    "package_bytes": 428463,
+    "package_members": 17,
+    "package_sha256": "4e879b934e27d9ed2f7bfced9ef0fef7296f9685c519c9f1a13f9950b2529e9a"
+  },
+  "protocol_local_registration_commit": "f2da1ab4199b3dd0d8c70a9bcf3c9461f7957d84",
+  "protocol_local_registration_committed_utc": "2026-11-30T17:44:20+00:00",
+  "protocol_remote_commit": "27e8cec9f79d91ae106853ca2e0ab0a1156c180b",
+  "protocol_remote_committed_utc": "2026-11-30T17:49:41+00:00",
+  "protocol_sha256": "d62c0f703ab145116e3c6caef96b8dfd2236a54778107ea214c0ecd6732792bf",
+  "protocol_tree": "c8775242aa31fe85bf71b5bf4a06c24037b0a6f3",
+  "public_execution_receipt_sha256": "e526bb4ffce538f9ccb1888176fabf8d3ef96c62ef2df5e92e9156ad69a7c55e",
+  "public_summary_sha256": "656e8e8cde1553bb778475d3439f6d96ddaf1316101bbe98f50d8b1c207b54e9",
+  "ready_for_user_acceptance": false,
+  "registration_chronology": [
+    "Local registration was committed before restoring the existing private archive.",
+    "Schema-only inventory and field-shape preflight followed restoration; no geometry was classified.",
+    "The identical protocol tree was published remotely after preflight and before the actual audit.",
+    "Authored tests and independent review preceded publication of the frozen implementation.",
+    "The one actual saved-data audit followed that implementation publication."
+  ],
+  "root_full_repository_static_checks": {
+    "mypy_result": "passed",
+    "mypy_source_files": 93,
+    "ruff_check": "passed",
+    "ruff_format_checked_files": 415,
+    "source_commit": "d328ae4119cf63563040ae8fafb61f2add1c7e27"
+  },
+  "ruff_check": "passed",
+  "ruff_format_check": "passed",
+  "schema_version": 1
+}
