@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "actor_continuity_development_protocol",
+  "protocol_id": "frozen-appearance-motion-scoped-suspension-v1",
+  "declared_date": "2026-11-30",
+  "candidate_budget": 1,
+  "relation_to_previous": {
+    "previous_protocol": "frozen-appearance-bounded-suspension-v1",
+    "previous_implementation_commit": "4147ce4fe1953e3532f0b5b498a80452be0821e9",
+    "previous_result_preserved": true,
+    "known_failure": "The global appearance competitor margin fails at the reviewed 2231 anchor: target score 1.0, remote player score 0.9527486693019012, margin 0.04725133069809884 below 0.05.",
+    "new_hypothesis": "An uninterrupted geometrically anchored track need not be visually distinct from a player outside its unchanged motion association gate. Compare appearance only among geometrically eligible competitors while retaining every original hard check on the complete observation.",
+    "independent_holdout": false,
+    "development_window_and_previous_results_already_seen": true
+  },
+  "only_algorithm_change": {
+    "appearance_competitor_scope": "current raw player detections with original association_cost not None",
+    "anchor_prediction": "current selected detection bbox",
+    "continuation_prediction": "original _predicted_box of the previous continuously observed track at the current timestamp",
+    "distance_gate": "unchanged StateConfig.max_match_distance, 48 pixels in the registered v6 input",
+    "boundary": "distance equal to 48 remains eligible; only strictly outside is excluded",
+    "all_original_hard_checks": "Evaluate against the full unchanged observation before any appearance filtering, including low-confidence overlap and competitive association.",
+    "excluded_evidence": "Record raw index, bbox, confidence, predicted bbox, centre distance, distance gate and exclusion reason. Excluded does not mean visually distinguishable.",
+    "result_identity": "Separate algorithm version and selection ID; explicit opt-in strategy; historical global-appearance default remains unchanged"
+  },
+  "unchanged_configuration": {
+    "selection_min_confidence": 0.7,
+    "state_min_confidence": 0.5,
+    "max_suspended_frames": 6,
+    "max_suspended_ms": 250,
+    "confirmation_frames": 2,
+    "appearance_sample": "32x32 nearest RGB, 2x2 cells, 8 bins per channel",
+    "min_score": 0.9,
+    "min_competitor_margin": 0.05,
+    "min_texture_std": 3.0,
+    "template_updates": false,
+    "missing_or_reacquired_track": "permanent invalidation",
+    "unknown_ownership": true,
+    "action_execution": "none"
+  },
+  "evaluation": {
+    "input": "Same original v6 saved observations and RGB for source frames 2220 through 2304",
+    "repetitions": 3,
+    "new_model_calls": 0,
+    "parameter_search": false,
+    "references": "Same original independent identity references, parsed only after full prediction; no changes to labels, split or denominators",
+    "actor_iou_threshold": 0.5,
+    "full_visible_denominator": 60,
+    "strict_post_anchor_visible_denominator": 48,
+    "uncertain_frames_retained": 25,
+    "calibration_end_source_sequence": 2231,
+    "failure_accounting": "All waiting, suspended, confirming and invalidated frames remain in the visible denominator; uncertain reference frames are reported separately without relabeling",
+    "comparison": "Report this new strategy beside the preserved global-appearance v1 and original geometric v6; do not replace their results"
+  },
+  "independent_engineering_cases": [
+    "Remote same-appearance player does not invalidate a geometrically unique anchor",
+    "Player at exactly the original motion-distance boundary remains an appearance competitor",
+    "Nearby same-appearance player still invalidates the appearance margin",
+    "Low-confidence raw near competitor remains eligible",
+    "All original overlap and association hard checks use the complete observation",
+    "Same track ID and bbox with different body appearance invalidates",
+    "Identical allowed pixels still cannot prove ownership",
+    "Pause, confirmation, budgets, missing/reacquired and source/time gates remain unchanged",
+    "Default historical global-appearance results remain unchanged"
+  ],
+  "release_decision": {
+    "default_enablement": false,
+    "model_promotion": false,
+    "ready_for_user_acceptance": false,
+    "scope": "One explicitly separate follow-up development candidate, not independent real-client acceptance"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "benchmark_sha256": "8789837f49a45cffcfff29380b5b688bf37798e7dd7514984ba0ddc6444f0528",
+  "candidate_replays": 3,
+  "elapsed_seconds": 19.749949408999782,
+  "frames_per_replay": 85,
+  "input_file_count": 1233,
+  "model_promoted": false,
+  "new_model_calls": 0,
+  "observed_calls": {
+    "continuity_updates": 255,
+    "legacy_selector_updates_including_anchor_helper": 291,
+    "state_updates_including_fresh_anchor": 258
+  },
+  "onnxruntime_imported": false,
+  "original_inputs_unchanged": true,
+  "prediction_sha256": "4ce4938e09a990da4cdb91692a87132ace2cc919be81187d1b6a054b3a3b1016",
+  "provenance_sha256": "9229451f80098aa67b53c09c5ea8fbbfe21c44489b110d29e33113af07deccdd",
+  "ready_for_user_acceptance": false,
+  "status": "completed_development_only",
+  "three_prediction_sequences_identical": true,
+  "torch_imported": false
+}

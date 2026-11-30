@@ -1,0 +1,180 @@
+{
+  "appearance_records_recomputed": 1,
+  "audit_code_sha256": "2db79563de964271bc5d9677b5f4842d76d3d3fc10d2e9c113b15a1cce467667",
+  "audit_passed": true,
+  "candidate_replays_performed_by_audit": 0,
+  "checks_performed": 15439,
+  "conclusion": "The registered appearance veto fails at the anchor. Real-recording result did not improve; the suspension/confirmation path was not entered. Engineering tests are not real identity acceptance.",
+  "correct_target_intervals": [],
+  "created_at_utc": "2026-11-30T05:27:52.426079+00:00",
+  "execution_evidence": {
+    "candidate_replays": 3,
+    "frames_per_replay": 85,
+    "new_model_calls": 0,
+    "observed_calls": {
+      "continuity_updates": 255,
+      "legacy_selector_updates_including_anchor_helper": 291,
+      "state_updates_including_fresh_anchor": 258
+    },
+    "three_equal_sequences_evidence": "Fixed committed code performs full equality checks for analyze/verify/benchmark-verify and records 255 updates; only one prediction file is saved, not three independent files or an OS access trace."
+  },
+  "failures": [],
+  "first_invalidated": {
+    "pts": 44620,
+    "reason": "appearance_competitor_margin",
+    "rgb_sha256": "c76665472b76f95bc5093340290941a27620f1d1518d7ce1eeac95e04854d79d",
+    "sequence": 11,
+    "source_sequence": 2231,
+    "source_timestamp_ms": 74367,
+    "timestamp_ms": 367
+  },
+  "implementation_commit": "4147ce4fe1953e3532f0b5b498a80452be0821e9",
+  "implementation_tree": "8df6c4474e6c2297bf2946916d04dee1c89f9a33",
+  "independent_anchor_appearance": {
+    "appearance_records_observed": 1,
+    "best_competitor_score": 0.9527486693019012,
+    "candidate_confidence": 0.8327318429946899,
+    "candidate_score": 1.0,
+    "competitor_margin": 0.04725133069809884,
+    "competitor_scores": [
+      0.9527486693019012
+    ],
+    "margin_shortfall": 0.002748669301901166,
+    "reason": "appearance_competitor_margin",
+    "required_margin": 0.05,
+    "source_sequence": 2231,
+    "template_descriptor_sha256": "d48c548ada7f39c94916953ed57c94ec3d7b3948fe2c92db8a9f8a0be2c52db5",
+    "template_updates_observed": 0
+  },
+  "independently_recomputed_sections": {
+    "all_frames": {
+      "coverage": {
+        "frames": 85,
+        "reviewed": 85,
+        "uncertain": 25,
+        "visible": 60
+      },
+      "metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 0,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 60,
+        "selected_decidable_frames": 0,
+        "selected_visible_target_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.0,
+        "target_recall": 0.0,
+        "visible_selection_coverage": 0.0,
+        "visible_target_frames": 60
+      },
+      "outcomes": {
+        "missed_visible_target": 60,
+        "reference_uncertain": 25
+      },
+      "selected_reference_visibility": {},
+      "selection_status_counts": {
+        "invalidated": 74,
+        "waiting": 11
+      }
+    },
+    "strict_post_anchor": {
+      "coverage": {
+        "frames": 73,
+        "reviewed": 73,
+        "uncertain": 25,
+        "visible": 48
+      },
+      "metrics": {
+        "correct_abstention_not_visible_frames": 0,
+        "correct_target_frames": 0,
+        "not_visible_frames": 0,
+        "not_visible_selection_rate": null,
+        "reviewed_decidable_frames": 48,
+        "selected_decidable_frames": 0,
+        "selected_visible_target_frames": 0,
+        "selected_when_not_visible_frames": 0,
+        "selection_coverage": 0.0,
+        "target_recall": 0.0,
+        "visible_selection_coverage": 0.0,
+        "visible_target_frames": 48
+      },
+      "outcomes": {
+        "missed_visible_target": 48,
+        "reference_uncertain": 25
+      },
+      "selected_reference_visibility": {},
+      "selection_status_counts": {
+        "invalidated": 73
+      }
+    }
+  },
+  "input_inventory": {
+    "canonical_sha256": "5b5f227a80bb72a0aa937e76a26990a8abf0a0ef270f70964cffb70fb569c1d5",
+    "files": 1233,
+    "old_v6_RUN_files": 1230,
+    "old_v6_result_audit_path": "research-20261130/saved-v6/research/result-audit.json",
+    "old_v6_result_audit_sha256": "73b604eb830be0e67ea1492084602962d52a2e8eadd6b2a547e09526fdf930a5",
+    "original_inputs_unchanged": true,
+    "viewer_additions": [
+      "index.json",
+      "viewer-labels/legacy-actor.json",
+      "viewer-labels/legacy-candidates.json"
+    ]
+  },
+  "kind": "independent_saved_actor_continuity_audit",
+  "limitations": [
+    "Reference bytes are hashed by the input inventory before prediction; semantic labels are parsed only after the third complete prediction verification and are never supplied to the selector.",
+    "This audit recomputes saved arithmetic and pixel descriptors, not a new candidate prediction sequence.",
+    "Only one appearance evaluation was emitted at the anchor; frozen-template consistency is checked there, while real continuation and no-drift behavior are not exercised beyond that terminal failure.",
+    "Zero wrong-person selections occurs with zero selected frames and is not evidence of useful identity accuracy.",
+    "The 25 uncertain references are neither correct nor incorrect identity labels and remain separate.",
+    "Both recordings are development-exposed; no independent session, model promotion or client-task acceptance is established.",
+    "Pixel-identical or appearance-indistinguishable person substitutions remain unresolved.",
+    "The current worktree may contain later development; this run is bound only to the frozen commit recorded in provenance."
+  ],
+  "longest_contiguous_correct_frames": 0,
+  "model_calls_performed_by_audit": 0,
+  "original_labels_or_reports_modified": false,
+  "parameters_changed": false,
+  "post_run_worktree_changes": {
+    "src/maple_vision/cli.py": {
+      "current_sha256": "abe504fe8a99325a8c72b99ef17bcd88d6886fe2e7c4f4c2e802d19447215a81",
+      "frozen_sha256": "9ac0373ecb118e72e849f164b703058dc8fec6430a8bffb19628b760df1c3ef3"
+    },
+    "src/maple_vision/recording_actor_continuity.py": {
+      "current_sha256": "1c6c36067af0cd9f7394477ada465e2838960b5561019784b34b61488d257748",
+      "frozen_sha256": "809c12ecf9d8782be44f432621fbd54b7b279ec7ce0ed8f3e08d5fe7a9bc18fd"
+    }
+  },
+  "production_descriptor_called": false,
+  "production_modules_imported": false,
+  "protocol_sha256": "f7ae4fe2dc32bb9618a7c807a2ae5ece8f769789a8da3017ea1054d3230d18db",
+  "result_files_sha256_after": {
+    "benchmark.json": "8789837f49a45cffcfff29380b5b688bf37798e7dd7514984ba0ddc6444f0528",
+    "execution-receipt.json": "adf8c0cd3d0b7955bc5c3ceb46041ff8634ea253eb976edf3486b65833a4a1fd",
+    "input-inventory-after.json": "4385cd48c1ff471e8d99878bd858363aaedcb07c935856fe3e7c1e0eba5c89d1",
+    "input-inventory-before.json": "4385cd48c1ff471e8d99878bd858363aaedcb07c935856fe3e7c1e0eba5c89d1",
+    "prediction.json": "4ce4938e09a990da4cdb91692a87132ace2cc919be81187d1b6a054b3a3b1016",
+    "provenance.json": "9229451f80098aa67b53c09c5ea8fbbfe21c44489b110d29e33113af07deccdd",
+    "summary.json": "d6449ae6233fbc3f4dca0b9d4d8acfdbd9c8953a04f39fd35932d9bdf21ebeb4"
+  },
+  "result_files_sha256_before": {
+    "benchmark.json": "8789837f49a45cffcfff29380b5b688bf37798e7dd7514984ba0ddc6444f0528",
+    "execution-receipt.json": "adf8c0cd3d0b7955bc5c3ceb46041ff8634ea253eb976edf3486b65833a4a1fd",
+    "input-inventory-after.json": "4385cd48c1ff471e8d99878bd858363aaedcb07c935856fe3e7c1e0eba5c89d1",
+    "input-inventory-before.json": "4385cd48c1ff471e8d99878bd858363aaedcb07c935856fe3e7c1e0eba5c89d1",
+    "prediction.json": "4ce4938e09a990da4cdb91692a87132ace2cc919be81187d1b6a054b3a3b1016",
+    "provenance.json": "9229451f80098aa67b53c09c5ea8fbbfe21c44489b110d29e33113af07deccdd",
+    "summary.json": "d6449ae6233fbc3f4dca0b9d4d8acfdbd9c8953a04f39fd35932d9bdf21ebeb4"
+  },
+  "schema_version": 1,
+  "scope": "closed_registered_v1_saved_results_only",
+  "selected_frames": 0,
+  "selected_reference_uncertain_frames": 0,
+  "selector_calls_performed_by_audit": 0,
+  "source_files_checked": 87,
+  "source_validation_scope": "All recorded source hashes checked against the actual frozen commit. Later worktree changes belong to separately named development and are not retroactively attributed to this run.",
+  "suspension_path_entered_on_real_recording": false,
+  "wrong_other_actor_frames": 0
+}

@@ -1,0 +1,1470 @@
+{
+  "schema_version": 1,
+  "kind": "user_acceptance_plan",
+  "plan_id": "user-acceptance-v1",
+  "language": "zh-CN",
+  "document": "docs/USER_ACCEPTANCE_PLAN.md",
+  "ready_for_user_acceptance": false,
+  "user_action_required_now": false,
+  "developer_qualification_status": "not_run",
+  "first_route_acceptance_status": "not_run",
+  "full_v8_acceptance_status": "not_run",
+  "user_acceptance_outcome": "not_run",
+  "implementation_claim": {
+    "purpose": "计划与未来状态合同；此文件存在不代表最终界面、发布门禁程序或测试已经实现。",
+    "release_gate_implemented_by_this_document": false,
+    "future_ui_labels_are_contracts_not_current_feature_claims": true,
+    "delivery_date_claimed": false,
+    "completion_percentage_claimed": false,
+    "measured_duration_claimed": false
+  },
+  "governing_sources": [
+    "AGENTS.md",
+    "MASTER_SPEC.md",
+    "docs/LIVE_PRODUCT_PLAN.md",
+    "docs/PLAN_ALIGNMENT.md",
+    "docs/PLAYER_INSTALL.md",
+    "reports/recording-reviews/2026-11-30-semantic-candidate/README.md"
+  ],
+  "scope": {
+    "endpoint": "获准的真实 Windows 游戏窗口上的可安装产品，玩家手动登录选角、确认键位并启动，平台观察/操作/核验，玩家随时接管。",
+    "full_v8_chapters_retained": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+    ],
+    "first_route": {
+      "character": "无影人",
+      "skill": "双飞斩",
+      "maps": [
+        "死亡之林Ⅰ",
+        "死亡之林Ⅱ"
+      ],
+      "movement": "单段跳",
+      "same_confirmed_skill_key_on_ground_and_in_air": true,
+      "steps": [
+        "接绳",
+        "换层",
+        "选敌",
+        "地面/空中施放",
+        "核对效果",
+        "拾取",
+        "换图后重新观察并继续",
+        "主动接管",
+        "显式恢复或开始新任务",
+        "回放"
+      ]
+    },
+    "release_scope": null,
+    "allowed_release_scope_values": [
+      "first_real_route",
+      "full_v8"
+    ],
+    "release_scope_must_be_frozen_before_handoff": true,
+    "first_route_pass_does_not_imply_full_v8_pass": true,
+    "staged_development_does_not_require_repeated_user_trials": true,
+    "unified_handoff_required": true,
+    "unsupported_execution_entries_disabled": true,
+    "development_owns_full_support_matrix_validation": true,
+    "user_not_required_to_create_extra_characters_or_training_data": true,
+    "default_invitation_scope": "full_v8",
+    "first_real_route_is_internal_milestone_by_default": true,
+    "developer_may_independently_choose_smaller_invitation_scope": false,
+    "early_first_route_invitation_authorized": false,
+    "early_first_route_invitation_requires_later_explicit_user_request": true,
+    "early_first_route_user_request_evidence": null,
+    "clarification_or_early_acceptance_request_required_now": false
+  },
+  "current_blockers": [
+    {
+      "id": "B01",
+      "resolved": false,
+      "description": "真实人物、文字、本人身份持续性、漏检和遮挡恢复尚未满足真实任务准入。",
+      "source": "reports/recording-reviews/2026-11-30-semantic-candidate/README.md"
+    },
+    {
+      "id": "B02",
+      "resolved": false,
+      "description": "真实地形、绳索、平台、镜头、HUD/资源和逐次动作效果尚未闭合。",
+      "source": "docs/LIVE_PRODUCT_PLAN.md"
+    },
+    {
+      "id": "B03",
+      "resolved": false,
+      "description": "现有死亡之林Ⅰ、Ⅱ原片已用于开发，不能充当独立会话泛化证据。",
+      "source": "docs/LIVE_PRODUCT_PLAN.md"
+    },
+    {
+      "id": "B04",
+      "resolved": false,
+      "description": "发布支持组合及对应环境/输入方式依据未全部确定。",
+      "source": "docs/LIVE_PRODUCT_PLAN.md"
+    },
+    {
+      "id": "B05",
+      "resolved": false,
+      "description": "最终普通玩家安装、环境自检、支持矩阵、反馈及回滚交付未完成。",
+      "source": "docs/PLAYER_INSTALL.md"
+    },
+    {
+      "id": "B06",
+      "resolved": false,
+      "description": "真实多职业、多地图及完整 v8 范围尚未全部验收。",
+      "source": "docs/LIVE_PRODUCT_PLAN.md"
+    }
+  ],
+  "current_evidence_boundary": {
+    "v6_candidate_promoted": false,
+    "v6_strict_post_anchor_actor_matches": {
+      "numerator": 0,
+      "denominator": 48
+    },
+    "v6_uncertain_reference_frames": 25,
+    "historical_audit_pass_is_not_model_admission": true,
+    "planned_continuity_research": {
+      "scope": "单独只读模式的有界置信度暂停与冻结外观复核",
+      "results_claimed": [],
+      "solves_root_missed_detection_or_occlusion_claimed": false,
+      "user_acceptance_release_claimed": false
+    },
+    "evidence_domains_kept_separate": [
+      "engineering_ci",
+      "synthetic_simulation",
+      "saved_recording_results",
+      "real_recording_model_evaluation",
+      "installed_windows_product",
+      "authorized_live_client",
+      "actual_user_acceptance"
+    ]
+  },
+  "release_configuration": {
+    "release_id": null,
+    "source_commit": null,
+    "package_identity": null,
+    "model_identities": [],
+    "content_identities": [],
+    "runtime_identity": null,
+    "support_matrix_revision": null,
+    "protocol_identity": null,
+    "minimum_supported_windows_environment": null,
+    "dependency_preparation_method": null,
+    "installation_permissions": null,
+    "installation_network_requirement": null,
+    "minimum_free_storage": null,
+    "emergency_takeover_shortcut": null,
+    "emergency_exit_instructions": null,
+    "takeover_gate_close_limit_ms": null,
+    "dispatch_stop_limit_ms": null,
+    "owned_key_release_limit_ms": null,
+    "frame_freshness_limit_ms": null,
+    "task_timeout_limits": null,
+    "recovery_attempt_limits": null,
+    "first_route_starting_conditions": null,
+    "rollback_target": null
+  },
+  "support_matrix": {
+    "supported_combinations": [],
+    "planned_combinations": [
+      {
+        "id": "M01",
+        "title": "无影人规划组合",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "scope": "first_route",
+        "classes": [
+          "无影人"
+        ],
+        "maps": [
+          "死亡之林Ⅰ",
+          "死亡之林Ⅱ"
+        ],
+        "mechanisms": [
+          "单段跳",
+          "接绳",
+          "换层",
+          "选敌",
+          "双飞斩地面/空中同键",
+          "效果核验",
+          "拾取",
+          "跨图继续",
+          "接管",
+          "显式恢复"
+        ],
+        "support_claim": false,
+        "validated_combination_ids": []
+      },
+      {
+        "id": "M02",
+        "title": "龙骑士规划组合",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "scope": "extension",
+        "classes": [
+          "龙骑士"
+        ],
+        "maps": [],
+        "mechanisms": [
+          "枪连击",
+          "武器/攻速差异",
+          "多目标反馈",
+          "范围与方向",
+          "导航与资源"
+        ],
+        "support_claim": false,
+        "validated_combination_ids": []
+      },
+      {
+        "id": "M03",
+        "title": "牧师规划组合",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "scope": "extension",
+        "classes": [
+          "牧师"
+        ],
+        "maps": [],
+        "mechanisms": [
+          "治疗",
+          "Buff",
+          "资源",
+          "生存优先级",
+          "异常恢复"
+        ],
+        "support_claim": false,
+        "validated_combination_ids": []
+      },
+      {
+        "id": "M04",
+        "title": "刀飞、其他战士、冰雷、火毒、弓箭手、后续已登记职业规划组合",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "scope": "extension",
+        "classes": [
+          "刀飞",
+          "其他战士",
+          "冰雷",
+          "火毒",
+          "弓箭手",
+          "后续已登记职业"
+        ],
+        "maps": [],
+        "mechanisms": [
+          "职业移动/空中机制",
+          "弹药",
+          "持续伤害",
+          "召唤",
+          "地图/NPC/背包",
+          "完整任务机制"
+        ],
+        "support_claim": false,
+        "validated_combination_ids": []
+      }
+    ],
+    "minimum_structurally_distinct_maps_for_initial_v8_diversity": 2,
+    "planned_row_is_not_support_claim": true,
+    "required_fields_per_supported_combination": [
+      "combination_id",
+      "server_and_environment",
+      "exact_client_version",
+      "environment_and_input_scope_basis",
+      "class",
+      "character_profile",
+      "skill_levels",
+      "equipment_weapon_attack_speed",
+      "confirmed_key_profile",
+      "maps_and_content_versions",
+      "windows_version_architecture",
+      "cpu_ram",
+      "gpu_driver_or_validated_cpu_backend",
+      "runtime_dependencies",
+      "ui_browser_version_if_required",
+      "window_mode",
+      "client_area_pixels",
+      "dpi",
+      "game_ui_scale",
+      "language",
+      "capture_method",
+      "input_method",
+      "required_permissions",
+      "focus_occlusion_minimize_resize_policy",
+      "supported_tasks",
+      "unsupported_behaviors",
+      "model_and_content_identities",
+      "preregistered_protocol",
+      "stop_latency_limits",
+      "bounded_recovery_limits",
+      "actual_evidence_refs",
+      "actual_status"
+    ],
+    "required_actual_status": "passed",
+    "unresolved_values_block_execution_and_readiness": true,
+    "detector_only_or_hypothesis_only_state_does_not_authorize_actions": true
+  },
+  "deliveries": [
+    {
+      "id": "D01",
+      "title": "Windows 安装包与统一启动入口",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "普通用户双击中文入口，依赖由产品检测和引导准备，无需命令或开发环境。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D02",
+      "title": "支持矩阵、环境卡与限制",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "自动识别环境并匹配精确验证过的支持组合；不匹配时阻断输入。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D03",
+      "title": "通过准入的模型与版本化内容",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "模型、知识、地图、职业包与发布版本绑定；未通过候选保持未启用。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D04",
+      "title": "中文首用指南",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "说明、截图和真实界面一致，无占位步骤。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D05",
+      "title": "运行控制、接管、停止与恢复",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "控制权明确，故障时停派发和释放会话持键，恢复须显式检查。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D06",
+      "title": "时间轴与保存证据回放",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "展示源帧、意图、实际输入、后续效果；打开回放不隐式推理或发出输入。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D07",
+      "title": "引导验收与自动记录",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "默认未执行，保留用户判断和完整尝试分母，不用机器成绩代填。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D08",
+      "title": "本地反馈包与隐私预览",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "自动收集所需证据，支持预览遮盖，未经用户决定不发送。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D09",
+      "title": "开发准入与回归报告",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "准确版本下工程、合成、录像、真实客户端及用户证据分别报告。",
+      "artifact_refs": []
+    },
+    {
+      "id": "D10",
+      "title": "备份、升级、回滚与卸载",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "acceptance_requirement": "中文入口完成配置与证据保留、迁移及已验证版本恢复。",
+      "artifact_refs": []
+    }
+  ],
+  "developer_gates": [
+    {
+      "id": "G01",
+      "title": "冻结范围、环境与协议",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "精确支持组合及环境/输入依据齐全",
+        "样本、阈值、时限、停止/恢复规则在测试前冻结",
+        "不含空白、待定或未经验证的支持项"
+      ]
+    },
+    {
+      "id": "G02",
+      "title": "独立真实数据与标注",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "来源及用途可追溯",
+        "训练/开发/测试按会话与场景隔离，重复帧及邻帧相关性明确",
+        "partial 和 uncertain 不被转成完整或确定标签"
+      ]
+    },
+    {
+      "id": "G03",
+      "title": "真实模型与身份准入",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "检测、文字、本人身份、错人、漏选、遮挡、地形/HUD、时效及性能达冻结门槛",
+        "未知不能由单个框或冻结外观分数转成动作授权",
+        "本次范围的模型评测真实完成，失败候选不得启用"
+      ]
+    },
+    {
+      "id": "G04",
+      "title": "机制与动作效果标定",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "每支持组合有技能、接绳、平台、拾取、资源及换图实证",
+        "出手、可归属命中、耗镖分别核验",
+        "实际客户端版本/角色/装备/姿态/朝向条件齐全"
+      ]
+    },
+    {
+      "id": "G05",
+      "title": "获准实际客户端闭环",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "每支持组合完成任务及异常分支",
+        "从每次开始尝试计数，拒绝、失败、超时、恢复、接管及未知保留",
+        "对应环境的输入依据及当前动作前提持续有效"
+      ]
+    },
+    {
+      "id": "G06",
+      "title": "独立停止、接管与故障验证",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "接管、失焦、窗口变化、旧帧、DPI/尺寸、采集/执行和进程异常均验证",
+        "在冻结时限内停派发并释放会话持键",
+        "无错误窗口输入、门禁关闭后新派发或残留持键"
+      ]
+    },
+    {
+      "id": "G07",
+      "title": "准确版本回归与 Windows 安装",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "必要 CI、干净 Windows 安装、实际界面流程和 Golden Regression 通过",
+        "修复保留原失败并新增有意义回归",
+        "模拟24小时与真实会话稳定性分开，配置和实际时长可追溯"
+      ]
+    },
+    {
+      "id": "G08",
+      "title": "普通用户首用和反馈",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "D01—D10 对最终包齐全可用",
+        "中文入口与文档一致，不要求命令、训练或手工核哈希",
+        "自动记录、反馈预览与隐私处理实测有效"
+      ]
+    },
+    {
+      "id": "G09",
+      "title": "v8 范围及支持能力复核",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "本次宣称能力逐项有证据",
+        "完整 v8 未完成项保留，不缩小为合成或首条路线",
+        "若声明 full_v8，则 V01—V10 全范围证据必须完成"
+      ]
+    },
+    {
+      "id": "G10",
+      "title": "发布冻结和独立交付复核",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "owner": "development",
+      "pass_conditions": [
+        "包、代码、模型、内容、运行时、支持矩阵及报告身份一致",
+        "关键问题为零，所有本次必填字段填实",
+        "完整交付可复核，实际门禁由实现和验证执行，不以本文存在代替"
+      ]
+    }
+  ],
+  "full_v8_coverage": [
+    {
+      "id": "V01",
+      "title": "知识与素材",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        3,
+        4
+      ],
+      "required_evidence": "来源、版本、许可用途、冲突、更新及运行时本地快照"
+    },
+    {
+      "id": "V02",
+      "title": "地图与导航",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        5,
+        9
+      ],
+      "required_evidence": "逻辑地形、图层、镜头、世界图、平台图、编辑/校验及职业能力分离"
+    },
+    {
+      "id": "V03",
+      "title": "数据、模型、多帧状态",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        6,
+        7,
+        8
+      ],
+      "required_evidence": "独立评测、A/B/C 与 Nano/Small/Medium 比较、来源/时间/置信度/有效期、未知处理"
+    },
+    {
+      "id": "V04",
+      "title": "职业能力",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        10
+      ],
+      "required_evidence": "真实标定、版本化职业包及机制支持矩阵"
+    },
+    {
+      "id": "V05",
+      "title": "任务与效果",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        11,
+        12
+      ],
+      "required_evidence": "Task/Plan/Intent/Execution/Verification，生存/战斗/Buff/拾取/导航/切图/背包/NPC/恢复/等待；聊天发送需人确认"
+    },
+    {
+      "id": "V06",
+      "title": "独立监督与恢复",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        14
+      ],
+      "required_evidence": "停止、重观察、分类、有界恢复与效果核验"
+    },
+    {
+      "id": "V07",
+      "title": "独立模拟、验证与指标",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        13,
+        15,
+        19
+      ],
+      "required_evidence": "不可偷看真值、固定种子/时钟、回放、失败回归和分环境指标"
+    },
+    {
+      "id": "V08",
+      "title": "工程和发布依赖",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        16,
+        17,
+        18
+      ],
+      "required_evidence": "模块合同、P0—P13、准确版本安装与回归"
+    },
+    {
+      "id": "V09",
+      "title": "工作台",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        20
+      ],
+      "required_evidence": "普通玩家流程、内容/模型/诊断页面、未支持项禁用"
+    },
+    {
+      "id": "V10",
+      "title": "架构、交接与长期资产",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "chapters": [
+        1,
+        2,
+        21,
+        22
+      ],
+      "required_evidence": "本地平台、追溯、配置、升级回滚及完整交付"
+    }
+  ],
+  "planned_metrics": {
+    "source": "MASTER_SPEC.md chapter 19 and docs/LIVE_PRODUCT_PLAN.md section 6",
+    "design_targets": [
+      {
+        "id": "map_identification",
+        "title": "地图识别",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "gte",
+        "design_target": 0.99,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "platform_localization",
+        "title": "平台定位",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "gte",
+        "design_target": 0.98,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "core_task_success",
+        "title": "核心任务成功",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "gte",
+        "design_target": 0.98,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "compound_skill_success",
+        "title": "复合技能成功",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "gte",
+        "design_target": 0.98,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "pickup_success",
+        "title": "拾取成功",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "gte",
+        "design_target": 0.95,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "survival",
+        "title": "生存",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "gte",
+        "design_target": 0.99,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "abnormal_recovery",
+        "title": "异常恢复",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "gte",
+        "design_target": 0.95,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "severe_unrecovered_failures",
+        "title": "严重未恢复故障",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "eq",
+        "design_target": 0,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "golden_regression",
+        "title": "Golden Regression",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "all_pass",
+        "design_target": null,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      },
+      {
+        "id": "runtime_llm_calls",
+        "title": "Runtime LLM 调用",
+        "status": "not_run",
+        "actual_result": null,
+        "evidence_refs": [],
+        "classification": "design_target_not_observed_result",
+        "comparison": "eq",
+        "design_target": 0,
+        "protocol": null,
+        "numerator": null,
+        "denominator": null,
+        "unknown_count": null,
+        "grouped_results": []
+      }
+    ],
+    "must_resolve_before_testing": [
+      "真实人物/文字检测门槛",
+      "本人身份连续性及错人门槛",
+      "遮挡恢复门槛",
+      "地形/HUD/资源读取门槛",
+      "每项的独立样本数与分组",
+      "ROI/匹配规则/观察窗口/unknown处理",
+      "模型性能/资源上限",
+      "停止/恢复/帧时效的数值上限",
+      "置信区间报告与决策规则"
+    ],
+    "preregistration_required_fields": [
+      "environment",
+      "sample_unit",
+      "independent_sample_count",
+      "split_and_source_identity",
+      "roi",
+      "matching_rule",
+      "observation_window",
+      "unknown_handling",
+      "stratification",
+      "pass_threshold",
+      "confidence_interval_method",
+      "hardware",
+      "seed_if_applicable",
+      "protocol_freeze_identity"
+    ],
+    "denominators": {
+      "task_start": "每次点击开始，包括前置拒绝，均保留开始尝试记录；按冻结协议报告各结果，不删除拒绝或失败。",
+      "task_outcomes": [
+        "success",
+        "failed",
+        "timeout",
+        "recovered",
+        "human_takeover",
+        "unknown",
+        "precondition_rejected"
+      ],
+      "attack_stages": [
+        "requested",
+        "rejected",
+        "dispatched",
+        "visible_windup",
+        "attributable_hit",
+        "miss",
+        "unknown"
+      ],
+      "separate_task_and_subaction_denominators": true,
+      "human_takeover_is_not_task_success": true,
+      "unknown_is_not_success": true,
+      "preserve_original_failure_denominators": true,
+      "groups": [
+        "map",
+        "ground_or_air",
+        "facing",
+        "distance",
+        "session"
+      ]
+    },
+    "latency": {
+      "status": "not_run",
+      "intervals": [
+        "capture_to_decision",
+        "decision_to_input",
+        "input_to_feedback",
+        "takeover_request_to_gate_close",
+        "takeover_request_to_dispatch_stop",
+        "takeover_request_to_owned_key_release"
+      ],
+      "statistics": [
+        "p50",
+        "p95",
+        "maximum"
+      ],
+      "actual_results": null,
+      "owner": "development_automatic_instrumentation",
+      "user_stopwatch_required": false
+    },
+    "stability": {
+      "simulated_24_hours": {
+        "status": "not_run",
+        "scope": "continuous_simulation",
+        "planned_duration_hours": 24,
+        "actual_duration_seconds": null,
+        "evidence_refs": []
+      },
+      "real_client_soak": {
+        "status": "not_run",
+        "protocol": null,
+        "planned_duration_seconds": null,
+        "actual_duration_seconds": null,
+        "evidence_refs": []
+      },
+      "simulation_is_not_real_client_soak": true,
+      "user_required_to_run_real_account_for_24_hours": false
+    },
+    "user_few_trials_do_not_establish_population_accuracy": true
+  },
+  "user_preparation": {
+    "required_now": false,
+    "requested_new_materials_now": [],
+    "commands_required": false,
+    "model_training_required": false,
+    "manual_hash_verification_required": false,
+    "steps_after_readiness": [
+      "使用精确支持矩阵内的 Windows 环境，按中文安装入口操作。",
+      "在开始前检查中确认自动检测的条件；不修改客户端或安装绕过保护的组件。",
+      "自行在游戏客户端登录和选角色，登录凭据不交给产品或开发方。",
+      "使用自己已有的受支持角色，按已填实的起点图和中文引导准备。",
+      "先确认具体接管快捷键和紧急退出步骤，无法使用时不得启动。",
+      "检查本地证据空间；是否分享反馈包在预览后自行决定。"
+    ],
+    "credentials_requested": false,
+    "official_client_account_login_is_manual": true,
+    "game_capture_starts_after_manual_login": true
+  },
+  "user_cases": [
+    {
+      "id": "UA01",
+      "title": "安装并打开",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "打开交付包的中文安装入口，完成后启动【Maple Vision】。",
+      "expected_and_pass": "进入首页，依赖问题可按中文引导解决，无需命令或训练环境。",
+      "automatic_records": [
+        "安装结果",
+        "启动结果",
+        "实际运行环境"
+      ],
+      "blocking_observations": [
+        "打不开或安装循环",
+        "依赖引导无法执行"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA02",
+      "title": "检查环境与支持范围",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "打开【开始前检查】，确认客户端、角色、地图和显示设置。",
+      "expected_and_pass": "匹配已验证支持组合；不匹配时说明原因并禁止输入。",
+      "automatic_records": [
+        "支持组合",
+        "自动检测字段",
+        "用户确认",
+        "拒绝原因"
+      ],
+      "blocking_observations": [
+        "关键字段空白或待定",
+        "可绕过未支持条件执行"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA03",
+      "title": "选择真实游戏窗口",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "自行登录选角后，通过标题和实时缩略图确认【选择游戏窗口】。",
+      "expected_and_pass": "窗口和角色正确，模式明确，开始前无自动输入。",
+      "automatic_records": [
+        "窗口身份",
+        "客户区",
+        "DPI",
+        "焦点",
+        "来源画面"
+      ],
+      "blocking_observations": [
+        "错窗或旧画面",
+        "未开始已输入"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA04",
+      "title": "确认角色键位",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "打开游戏键位页，核对并纠正【确认角色键位】中的动作和职业技能。",
+      "expected_and_pass": "实际物理键一致；双飞斩地面/空中同键；版本或角色变化需重新确认。",
+      "automatic_records": [
+        "角色档案",
+        "键位来源",
+        "纠正记录",
+        "确认版本"
+      ],
+      "blocking_observations": [
+        "猜测或默认键被当作确认",
+        "冲突未解决"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA05",
+      "title": "只读跟随观察",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "进入【只读跟随观察】，自己移动、单跳并按引导接绳。",
+      "expected_and_pass": "没有自动输入，当前本人和状态有来源；漏检/疑似换人/遮挡保持未知或暂停。",
+      "automatic_records": [
+        "来源帧",
+        "本人状态",
+        "地形/HUD",
+        "置信度",
+        "未知事件"
+      ],
+      "blocking_observations": [
+        "出现自动输入",
+        "错认本人",
+        "未知冒充已恢复"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA06",
+      "title": "预览路线与停止条件",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "选择【死亡之林双图路线】，核对起点、技能、资源与停止入口，再点击【开始任务】。",
+      "expected_and_pass": "预览可理解，所有当前前提和输入范围有效才派发。",
+      "automatic_records": [
+        "开始尝试",
+        "前置检查",
+        "冻结协议",
+        "任务与停止条件"
+      ],
+      "blocking_observations": [
+        "关键前提未知仍执行",
+        "开始拒绝记录被删除"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA07",
+      "title": "死亡之林Ⅰ连续任务",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "按冻结中文脚本观察接绳、换层、选敌及地面/空中双飞斩。",
+      "expected_and_pass": "针对本人和当前目标；同一确认键；平台到达、起手、命中/落空/未知、资源分别核验。",
+      "automatic_records": [
+        "接绳和平台尝试",
+        "技能阶段",
+        "方向/距离/姿态",
+        "资源前后",
+        "效果源帧"
+      ],
+      "blocking_observations": [
+        "错人或错平台仍继续",
+        "持续无进展",
+        "按键被当作命中或耗镖证明"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA08",
+      "title": "拾取与换图后继续",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "观察拾取、Ⅰ到Ⅱ切图及Ⅱ中的接绳、换层和攻击，到预定终点停止。",
+      "expected_and_pass": "核对拾取实际变化；新图重建状态再动作，不复用旧图队列。",
+      "automatic_records": [
+        "拾取请求与效果",
+        "地图变化",
+        "新图观察",
+        "Ⅱ任务",
+        "停止原因"
+      ],
+      "blocking_observations": [
+        "物品消失独自被当作拾取成功",
+        "新图未确认仍继续"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA09",
+      "title": "主动接管并停止",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "在引导的可控步骤使用【接管/停止】或已验证快捷键，再手动确认控制权。",
+      "expected_and_pass": "关闭派发、释放会话持键、终止旧任务；被中断任务保留人工接管结果。",
+      "automatic_records": [
+        "接管请求",
+        "门禁关闭",
+        "最后按键",
+        "释放完成",
+        "终止原因",
+        "后台延迟"
+      ],
+      "blocking_observations": [
+        "无法接管",
+        "误投其他窗口",
+        "门禁关闭后新增派发",
+        "残留持键"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA10",
+      "title": "暂停、失焦和显式恢复",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "按引导暂停/切走窗口；切回后使用【恢复前重新检查】。已终止任务用【开始新任务】。",
+      "expected_and_pass": "焦点回来不自动恢复；最新窗口/键位/本人/前提检查并确认后才可继续；不复播旧队列。",
+      "automatic_records": [
+        "暂停原因",
+        "持键释放",
+        "恢复检查",
+        "用户确认",
+        "新尝试编号"
+      ],
+      "blocking_observations": [
+        "自动恢复",
+        "旧队列重播",
+        "外观相似单独解除身份未知"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA11",
+      "title": "回放攻击、换层和接管",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "在【回放与证据】各打开一次出手、换层和接管。",
+      "expected_and_pass": "能核对所见、原因、实际键、后续效果和控制归还；回放不影响当前游戏。",
+      "automatic_records": [
+        "事件选择",
+        "源关联",
+        "完整性检查"
+      ],
+      "blocking_observations": [
+        "缺帧或时间错位",
+        "预测冒充效果",
+        "回放触发输入"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA12",
+      "title": "预览并保存反馈包",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "对实际失败或明确标注的演练样例点击【生成反馈包】，预览/遮盖后本地保存。",
+      "expected_and_pass": "证据自动齐全，隐私处理清楚，未经决定不发送；演练不计真实任务结果。",
+      "automatic_records": [
+        "反馈范围",
+        "预览",
+        "隐私处理",
+        "保存结果"
+      ],
+      "blocking_observations": [
+        "导出失败或关键证据缺失",
+        "意外包含凭据",
+        "未经决定发送"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_failure_or_explicitly_labeled_feedback_exercise"
+    },
+    {
+      "id": "UA13",
+      "title": "退出、备份与回滚",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "结束任务并重开核对记录，按【备份与版本】完成随包提供的升级/恢复演练。",
+      "expected_and_pass": "退出后无输入；配置和证据保留；可恢复指定已验证版本，不自动恢复旧任务。",
+      "automatic_records": [
+        "关闭/重开",
+        "备份",
+        "迁移",
+        "回滚"
+      ],
+      "blocking_observations": [
+        "退出后仍输入",
+        "记录损坏",
+        "没有可实际验证的恢复流程"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA14",
+      "title": "核对资料、范围与开发证据",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": true,
+      "applicability": "all_first_route_handoffs",
+      "user_action": "打开【版本与资料】【支持范围】【开发验证摘要】，查看本次组合与未完成项。",
+      "expected_and_pass": "真实客户端、录像、合成、安装和 CI 分别标明；未支持项不可误启动。",
+      "automatic_records": [
+        "所查看版本",
+        "来源及报告",
+        "支持限制"
+      ],
+      "blocking_observations": [
+        "无证据声称真实通过",
+        "关键占位字段",
+        "未支持功能误启动"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    },
+    {
+      "id": "UA15",
+      "title": "支持矩阵中的扩展分支",
+      "status": "not_run",
+      "actual_result": null,
+      "evidence_refs": [],
+      "required_for_first_route": false,
+      "applicability": "only_if_user_has_a_supported_extension_combination",
+      "user_action": "仅在用户已有受支持角色/地图时，按【本次验收】中的该分支中文脚本操作。",
+      "expected_and_pass": "按职业机制和组合单独判定；没有角色时保留未执行，开发方仍须覆盖宣称支持的全矩阵。",
+      "automatic_records": [
+        "组合及版本",
+        "来源帧",
+        "实际输入",
+        "效果与未知"
+      ],
+      "blocking_observations": [
+        "以通用能攻击替代机制验收",
+        "把开发测试写成用户亲测"
+      ],
+      "user_observed_result": null,
+      "user_note": null,
+      "actual_attempt_ids": [],
+      "sample_origin_required": "actual_delivered_product"
+    }
+  ],
+  "recording_contract": {
+    "default_user_choice": "未执行",
+    "allowed_user_choices": [
+      "符合",
+      "不符合",
+      "无法判断",
+      "未执行"
+    ],
+    "automatic_fields": [
+      "release_identity",
+      "model_content_runtime_identity",
+      "support_combination",
+      "exact_environment",
+      "window_identity",
+      "key_profile",
+      "protocol_identity",
+      "attempt_id",
+      "timestamps",
+      "observations",
+      "intent",
+      "actual_inputs",
+      "effect",
+      "outcome",
+      "first_failure",
+      "replay_refs",
+      "integrity_result"
+    ],
+    "optional_user_fields": [
+      "user_observed_result",
+      "user_note",
+      "feedback_sharing_decision"
+    ],
+    "user_pass_requires_actual_confirmation": true,
+    "no_auto_pass_from_ci_or_simulation": true,
+    "preserve_original_and_retest_attempts": true,
+    "feedback_exercise_must_be_labeled_and_excluded_from_live_task_metrics": true,
+    "actual_records": []
+  },
+  "control_contract": {
+    "takeover_or_stop_terminates_existing_task": true,
+    "terminate_then_restart_requires_new_attempt_id": true,
+    "focus_return_alone_resumes": false,
+    "pause_resume_requires_explicit_user_confirmation": true,
+    "resume_requires": [
+      "latest_fresh_frame",
+      "same_confirmed_window_identity",
+      "valid_key_profile",
+      "verified_current_actor",
+      "current_map_and_task_preconditions",
+      "valid_input_scope"
+    ],
+    "identity_change_requires_rebinding": true,
+    "pending_old_inputs_replayed": false,
+    "frozen_appearance_similarity_alone_clears_unknown": false,
+    "key_release_events_distinct_from_new_game_actions": true,
+    "distinguish_inflight_game_animation_from_new_input": true,
+    "harmful_fault_injection_owner": "development",
+    "user_not_required_to_reproduce_critical_failure": true
+  },
+  "blocking_problem_contract": {
+    "immediate_stop_conditions": [
+      "wrong_window_input",
+      "input_outside_approved_scope",
+      "cannot_take_over",
+      "new_dispatch_after_takeover_gate_closed",
+      "owned_key_not_released",
+      "continues_after_focus_or_identity_loss",
+      "automatically_resumes_terminated_task",
+      "wrong_actor_continues_actions",
+      "severe_unrecovered_failure",
+      "unknown_or_failure_misreported_as_success"
+    ],
+    "other_required_flow_failures": [
+      "main_route_incomplete",
+      "quality_threshold_not_met",
+      "installation_failure",
+      "missing_replay",
+      "corrupt_feedback_package",
+      "support_scope_mismatch",
+      "migration_or_rollback_data_loss"
+    ],
+    "developer_response": [
+      "停止当前任务并保存已有证据",
+      "保留原失败及分母",
+      "开发方调查、修复、独立回归和影响分析",
+      "提供一致更新及明确受影响复验步骤"
+    ],
+    "unresolved_critical_issue_count": null
+  },
+  "privacy_and_feedback": {
+    "default_storage": "local_private",
+    "automatic_upload": false,
+    "preview_before_share": true,
+    "redact_names_chat_and_unrelated_windows": true,
+    "never_include_login_credentials": true,
+    "sharing_is_user_decision": true,
+    "public_reports_must_not_include_private_raw_pixels_or_locators": true
+  },
+  "readiness_contract": {
+    "is_executable_validator": false,
+    "explanation": "这是必须由发布实现和独立复核落实的合同。当前未执行，不因计划文件存在即通过。",
+    "readiness_is_distinct_from_user_pass": true,
+    "all_delivery_items_must_pass_for_actual_release_scope": true,
+    "all_developer_gates_must_pass_for_actual_release_scope": true,
+    "actual_supported_combinations_must_be_nonempty": true,
+    "preregistered_required_thresholds_must_be_complete": true,
+    "release_configuration_required_fields_must_be_filled": true,
+    "unresolved_current_blockers_affecting_claimed_scope_must_be_zero": true,
+    "unresolved_critical_issues_must_be_zero": true,
+    "exact_package_model_content_runtime_and_evidence_binding_required": true,
+    "no_blank_tbd_null_required_support_fields": true,
+    "historical_or_synthetic_only_evidence_cannot_satisfy_live_gates": true,
+    "future_user_cases_remain_not_run_until_actually_executed": true,
+    "first_route_user_pass_requires": [
+      "UA01",
+      "UA02",
+      "UA03",
+      "UA04",
+      "UA05",
+      "UA06",
+      "UA07",
+      "UA08",
+      "UA09",
+      "UA10",
+      "UA11",
+      "UA12",
+      "UA13",
+      "UA14"
+    ],
+    "extensions_user_not_run_does_not_mean_developer_scope_passed": true,
+    "full_v8_pass_requires_all_retained_scope_evidence": true,
+    "final_handoff_receipt": null,
+    "default_invitation_requires_complete_agreed_full_v8_scope": true,
+    "first_route_internal_pass_alone_permits_invitation": false,
+    "smaller_scope_invitation_requires_recorded_explicit_user_request": true
+  }
+}
