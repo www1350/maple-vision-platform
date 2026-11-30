@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "pre_execution_protocol_amendment",
+  "protocol_id": "actor-text-evidence-v1-20261130",
+  "parent_protocol_sha256": "e5d75ca8f04af59158e1631378adff725142c70c385545e0b76431015fe24a72",
+  "parent_protocol_local_commit": "fe223b70ea6b4a45d1b0836325344ce16fe9ab48",
+  "created_before_any_candidate_private_frame_ocr": true,
+  "change": {
+    "max_raw_geometry_candidates_per_frame": 128,
+    "scope": "The total length of the complete raw observation.detections tuple, including low-confidence detections and classes not used in player-caption pairing, before calling the existing pure geometry pairer.",
+    "over_budget": "Keep every raw detection and index. Return whole-frame budget_unknown with null uncomputed competition lists and zero native OCR or metadata calls. Never take a confidence-ranked subset."
+  },
+  "reason": "Expose the existing spatial pairer's fixed resource bound before execution; it is not a learned text threshold or a result-driven selection rule.",
+  "original_protocol_bytes_preserved": true,
+  "all_eight_frames_preserved": true,
+  "candidate_count": 1,
+  "parameter_search": false,
+  "owner_identity_verified": false,
+  "ready_for_user_acceptance": false,
+  "parent_protocol_public_commit": "e5a5b683fe231ea819c952a8559bda1a4344810a"
+}
