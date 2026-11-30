@@ -1,0 +1,171 @@
+{
+  "action_execution": "none",
+  "actionable": false,
+  "archive_bytes": 439952,
+  "archive_members": 176,
+  "archive_sha256": "81a0761e7e436b16ead71bc0d8108dc88814fa6e9ebb80a25e04b969780ab0e6",
+  "archive_uncompressed_bytes": 2020028,
+  "archived_native_invocations": {
+    "metadata_version_queries": 22,
+    "new_invocations_performed_by_this_audit": 0,
+    "oracle_ocr": 46,
+    "primary_ocr": 10,
+    "recomputation_ocr_identity_only": 10,
+    "total": 88
+  },
+  "channels": {
+    "oracle": {
+      "conflict_crops": 5,
+      "crop_records": 46,
+      "duplicate_hierarchy_rows": 0,
+      "hierarchy_invalid_crops": 0,
+      "lines": 34,
+      "maximum_positive_overhang": 10,
+      "missing_parent_rows": 0,
+      "outside_processed_rows": 0,
+      "padding_overlap_words": 8,
+      "rows": 190,
+      "word_line_conflicts": 7,
+      "words": 44
+    },
+    "primary": {
+      "conflict_crops": 5,
+      "crop_records": 10,
+      "duplicate_hierarchy_rows": 0,
+      "hierarchy_invalid_crops": 0,
+      "lines": 20,
+      "maximum_positive_overhang": 12,
+      "missing_parent_rows": 0,
+      "outside_processed_rows": 0,
+      "padding_overlap_words": 13,
+      "rows": 90,
+      "word_line_conflicts": 15,
+      "words": 40
+    }
+  },
+  "conflict_geometry": {
+    "oracle": {
+      "affine_containment_relation_preserved": 7,
+      "counts_describe_saved_native_boxes_only": true,
+      "inside_content_excluding_padding": 0,
+      "inside_processed_image": 7,
+      "outside_processed_image": 0,
+      "overlap_padding_inside_image": 7,
+      "positive_overhang_sides": {
+        "bottom": 7,
+        "left": 3,
+        "right": 1,
+        "top": 7
+      },
+      "word_rows": 7
+    },
+    "primary": {
+      "affine_containment_relation_preserved": 15,
+      "counts_describe_saved_native_boxes_only": true,
+      "inside_content_excluding_padding": 2,
+      "inside_processed_image": 15,
+      "outside_processed_image": 0,
+      "overlap_padding_inside_image": 13,
+      "positive_overhang_sides": {
+        "bottom": 14,
+        "left": 3,
+        "right": 2,
+        "top": 14
+      },
+      "word_rows": 15
+    }
+  },
+  "diagnostic_calls": {
+    "native_version_queries": 0,
+    "new_model_calls": 0,
+    "new_ocr_calls": 0,
+    "observation_replays": 0,
+    "selector_updates": 0,
+    "state_updates": 0
+  },
+  "duplicate_input_groups": 0,
+  "duplicate_input_records": 0,
+  "frame_count": 8,
+  "historical_comparison": {
+    "maximum_processed_pixel_overhang": {
+      "historical": 12,
+      "matches": true,
+      "observed": 12
+    },
+    "oracle_parser_accepted": {
+      "historical": 41,
+      "matches": true,
+      "observed": 41
+    },
+    "oracle_parser_rejected": {
+      "historical": 5,
+      "matches": true,
+      "observed": 5
+    },
+    "primary_parser_accepted": {
+      "historical": 5,
+      "matches": true,
+      "observed": 5
+    },
+    "primary_parser_rejected": {
+      "historical": 5,
+      "matches": true,
+      "observed": 5
+    },
+    "word_rows_outside_native_parent_line": {
+      "historical": 22,
+      "matches": true,
+      "observed": 22
+    }
+  },
+  "historical_parser_statuses": {
+    "oracle": {
+      "invalid_tsv": 5,
+      "success": 41
+    },
+    "primary": {
+      "invalid_tsv": 5,
+      "success": 5
+    }
+  },
+  "kind": "saved_actor_text_geometry_audit_summary",
+  "manual_region_geometry": {
+    "contained_by_at_least_one_primary_crop": 20,
+    "detection_accuracy": null,
+    "intersects_but_not_contained": 4,
+    "no_primary_crop_intersection": 22,
+    "pixel_content_verified": false,
+    "reference_line_records": 46,
+    "scope": "saved_primary_crops_vs_partial_manual_reference_boxes",
+    "text_accuracy": null
+  },
+  "model_promoted": false,
+  "native_tsv_semantics": "unsupported_or_unknown",
+  "old_results_modified": false,
+  "owner_identity_verified": false,
+  "pixel_evidence": {
+    "crop_pixels_verified": false,
+    "geometry_overlays_created": false,
+    "image_members": 0,
+    "processed_pixels_verified": false,
+    "source_pixels_verified": false,
+    "status": "unavailable_in_archive"
+  },
+  "ready_for_user_acceptance": false,
+  "recomputation_identity_only_crop_records": 10,
+  "recomputation_reports_byte_identical": true,
+  "reference": {
+    "exact_text_nonnull": 0,
+    "line_count": 46,
+    "readability": {
+      "occluded": 11,
+      "unreadable": 35
+    },
+    "text_accuracy": null,
+    "text_accuracy_denominator": null,
+    "unreviewed_background_is_negative": false
+  },
+  "schema_version": 1,
+  "status": "completed",
+  "zero_caption_primary_frames": 1
+}

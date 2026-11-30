@@ -1,0 +1,45 @@
+{
+  "actual_saved_data_audit_runs": 1,
+  "archive_bytes": 439952,
+  "archive_sha256": "81a0761e7e436b16ead71bc0d8108dc88814fa6e9ebb80a25e04b969780ab0e6",
+  "completed_utc": "2026-11-30T18:20:21.923117+00:00",
+  "diagnostic_calls": {
+    "native_version_queries": 0,
+    "new_model_calls": 0,
+    "new_ocr_calls": 0,
+    "observation_replays": 0,
+    "selector_updates": 0,
+    "state_updates": 0
+  },
+  "frozen_source_bytes_and_identity_unchanged_before_after": true,
+  "implementation_commit": "d328ae4119cf63563040ae8fafb61f2add1c7e27",
+  "implementation_freeze_sha256": "104a584c057d1ba3212a8466ad6a0b7acbd34a386d5a1d27d50fbe8be0cd05fd",
+  "implementation_tree": "98c22870a1de3b6e19945834f6f679931bc689cc",
+  "input_bytes_and_identity_unchanged_before_after": true,
+  "kind": "saved_actor_text_geometry_audit_execution",
+  "outputs": {
+    "private-diagnostic.json": {
+      "bytes": 605728,
+      "sha256": "a40ecfe39e701536896ced9f1662abf835194be8e59dd207ee91b0d86e1e785f"
+    },
+    "public-summary.json": {
+      "bytes": 4561,
+      "sha256": "656e8e8cde1553bb778475d3439f6d96ddaf1316101bbe98f50d8b1c207b54e9"
+    }
+  },
+  "protocol_sha256": "d62c0f703ab145116e3c6caef96b8dfd2236a54778107ea214c0ecd6732792bf",
+  "reader_status": "completed",
+  "runtime_guard_blocked_operations": 0,
+  "schema_version": 1,
+  "source_files_sha256": {
+    "engineering/actor-text-evidence-v1.json": "e5d75ca8f04af59158e1631378adff725142c70c385545e0b76431015fe24a72",
+    "engineering/actor-text-saved-geometry-audit-v1.json": "d62c0f703ab145116e3c6caef96b8dfd2236a54778107ea214c0ecd6732792bf",
+    "scripts/audit_saved_actor_text_geometry.py": "73b7377e0130c85dc247137bb73d6c7a3bfc0dbd3f4c3edb581890271dca9183",
+    "src/maple_vision/saved_text_geometry.py": "f4ed292a37e583504a633da405496ea32f7310b3acb21143ea63fcc34070fe9f",
+    "tests/test_saved_text_geometry.py": "d6e80e002dbcd7a8811cc5ca71773b0879b8cbcf0985e84d46e42b7ffec94417",
+    "tests/test_saved_text_geometry_native.py": "e8aeec4c70c32de61c358049a7cbe51c6f8115805558eef0e16d3cf09d49f299",
+    "tests/test_saved_text_geometry_runner.py": "058761ea75a4a703ef9e943ffccf8dcd9e381e0991d557dd68fd13e87f6af8a4"
+  },
+  "started_utc": "2026-11-30T18:20:21.831341+00:00",
+  "status": "completed"
+}
