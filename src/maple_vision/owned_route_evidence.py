@@ -98,7 +98,7 @@ def _file(root: Path, relative: str, limit: int = MAX_FILE_BYTES) -> bytes:
     path = root / relative
     if path.parent.is_symlink() or path.resolve().parent != path.parent.resolve():
         raise ValueError("owned live route evidence path crosses a linked directory")
-    if not path.resolve().is_relative_to(root):
+    if not path.resolve().is_relative_to(root.resolve()):
         raise ValueError("owned live route evidence path escapes its execution")
     return read_regular(path, limit, "owned live route evidence")
 
@@ -183,8 +183,9 @@ def verify_owned_live_route_evidence(root: Path) -> dict[str, Any]:
     """Passively verify producer identity, exact inventory, and saved bytes."""
 
     root = Path(root).absolute()
-    if root.is_symlink() or not root.is_dir() or root.resolve() != root:
+    if root.is_symlink() or not root.is_dir():
         raise ValueError("owned live route evidence root must be a real local directory")
+    root = root.resolve()
     manifest_raw = read_regular(
         root / "evidence-manifest.json", MAX_MANIFEST_BYTES, "owned route manifest"
     )

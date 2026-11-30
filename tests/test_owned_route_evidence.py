@@ -230,6 +230,18 @@ def test_relative_route_output_is_normalized_before_sealing(tmp_path, monkeypatc
     assert verify_owned_live_route_evidence(execution.output)["status"] == "taken_over"
 
 
+def test_noncanonical_route_alias_is_normalized_and_remains_readable(tmp_path):
+    session = OwnedSession(EXAMPLES)
+    session.confirm("J")
+    (tmp_path / "unused").mkdir()
+    alias = tmp_path / "unused" / ".." / "aliased-route"
+    execution = session.start_live_layered_route(alias)
+    execution.cancel("manual_takeover")
+
+    assert execution.output == (tmp_path / "aliased-route").resolve()
+    assert verify_owned_live_route_evidence(alias)["status"] == "taken_over"
+
+
 def test_terminal_failure_is_sealed_without_becoming_a_playable_success(tmp_path):
     session = OwnedSession(EXAMPLES)
     session.confirm("J")

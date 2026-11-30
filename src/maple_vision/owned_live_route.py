@@ -76,7 +76,10 @@ class OwnedLiveRouteExecution:
         confirmed_profile, receipt = verify_input_profile_confirmation(input_confirmation)
         if confirmed_profile != input_profile:
             raise ValueError("live route confirmation disagrees with its input profile")
-        output = Path(output).absolute()
+        # Resolve before creating files so Windows temporary-directory aliases
+        # (for example an 8.3 user-profile segment) cannot give the sealer two
+        # spellings for the same execution root.
+        output = Path(output).resolve()
         if output.exists():
             raise FileExistsError(f"route output already exists: {output}")
         output.mkdir(parents=True)
