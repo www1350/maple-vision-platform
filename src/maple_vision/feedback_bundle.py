@@ -192,6 +192,7 @@ _CONTEXT_KEYS = {
     "binding_sha256",
     "entry_revisions",
 }
+_RUN_CONTEXT_KEYS = _CONTEXT_KEYS | {"saved_run_projection_ids"}
 
 
 class FeedbackConflict(ValueError):
@@ -531,8 +532,13 @@ def _rectangles(value: object, width: int, height: int) -> list[dict[str, int]]:
 def _context(value: object) -> dict[str, Any] | None:
     if value is None:
         return None
-    item = _object(value, "feedback context", _CONTEXT_KEYS)
-    if item["context_scope"] != "acceptance_record_only":
+    item = _object(value, "feedback context")
+    if set(item) != _CONTEXT_KEYS and set(item) != _RUN_CONTEXT_KEYS:
+        raise ValueError("invalid feedback context fields")
+    if item["context_scope"] not in {
+        "acceptance_record_only",
+        "acceptance_record_and_saved_run_projection",
+    }:
         raise ValueError("invalid feedback context scope")
     _identity(item["ledger_id"])
     revision = _integer(item["ledger_revision"], 0, 10_000, "ledger revision")
@@ -545,6 +551,17 @@ def _context(value: object) -> dict[str, Any] | None:
         _integer(number, 1, revision, "entry revision")
     if sorted(set(revisions)) != revisions:
         raise ValueError("feedback entry revisions must be unique and sorted")
+    projection_ids = item.get("saved_run_projection_ids")
+    if item["context_scope"] == "acceptance_record_only":
+        if projection_ids is not None:
+            raise ValueError("acceptance-only feedback cannot bind run projections")
+    else:
+        if not isinstance(projection_ids, list) or not projection_ids or len(projection_ids) > 128:
+            raise ValueError("invalid saved run projection identities")
+        for identity in projection_ids:
+            _digest(identity)
+        if sorted(set(projection_ids)) != projection_ids:
+            raise ValueError("saved run projection identities must be unique and sorted")
     return _object(
         strict_json(_encoded(item, MAX_CONTEXT_BYTES, "feedback context").decode()),
         "feedback context",
@@ -764,7 +781,7 @@ def _manifest(raw: bytes, identity: str) -> dict[str, Any]:
         raise FeedbackConflict("feedback manifest scope or identity changed")
     context = _context(result["context"])
     if result["context_scope"] != (
-        "selected_saved_evidence_only" if context is None else "acceptance_record_only"
+        "selected_saved_evidence_only" if context is None else context["context_scope"]
     ):
         raise FeedbackConflict("feedback manifest context changed")
     entries = result["files"]
@@ -1136,7 +1153,7 @@ class FeedbackStore:
             "scope": _SCOPE,
             "context_scope": "selected_saved_evidence_only"
             if frozen_context is None
-            else "acceptance_record_only",
+            else frozen_context["context_scope"],
             "context": frozen_context,
             "files": files,
             "excluded_source_count": len(self._sources) - len(files),

@@ -27,6 +27,10 @@ from .local_files import publish_new, read_regular
 MAX_WORKBENCH_EVIDENCE = 128
 FEEDBACK_EXTENSIONS = {".png", ".txt", ".log", ".json", ".jsonl"}
 BindingProvider = Callable[[dict[str, Any]], dict[str, Any]]
+SavedRunProvider = Callable[[], dict[str, Any]]
+SavedRunProjectionAssetsProvider = Callable[..., tuple[dict[str, Any], dict[str, bytes]]]
+MAX_SAVED_RUN_PROJECTIONS = 128
+MAX_SAVED_RUN_PROJECTION_BYTES = 16 << 20
 
 
 def _sha(raw: bytes) -> str:
@@ -53,6 +57,8 @@ class AcceptanceWorkbench:
         *,
         binding_provider: BindingProvider | None = None,
         installed_bundle: Path | None = None,
+        saved_run_provider: SavedRunProvider | None = None,
+        saved_run_projection_assets_provider: SavedRunProjectionAssetsProvider | None = None,
     ) -> None:
         root = Path(root).absolute()
         if any(path.is_symlink() for path in (root, *root.parents)):
@@ -64,6 +70,25 @@ class AcceptanceWorkbench:
         self._binding_provider = binding_provider or (
             lambda plan: observed_binding(plan, bundle_root=installed_bundle)
         )
+        self._saved_run_provider = saved_run_provider
+        self._saved_run_projection_assets_provider = saved_run_projection_assets_provider
+
+    def _saved_runs(self) -> dict[str, Any]:
+        if self._saved_run_provider is None:
+            return {
+                "schema_version": 1,
+                "kind": "saved_workbench_run_evidence_catalog",
+                "runs": [],
+                "configured": False,
+                "ready_for_user_acceptance": False,
+            }
+        value = self._saved_run_provider()
+        if (
+            not isinstance(value, dict)
+            or value.get("kind") != "saved_workbench_run_evidence_catalog"
+        ):
+            raise ValueError("invalid saved run evidence provider")
+        return {**value, "configured": True, "ready_for_user_acceptance": False}
 
     def _context_binding(self) -> dict[str, Any]:
         return self.ledger.binding_preview(self._binding_provider(self.ledger.plan_snapshot()))
@@ -96,6 +121,7 @@ class AcceptanceWorkbench:
                 "ready_for_user_acceptance": False,
                 "user_action_required_now": False,
             },
+            "saved_run_evidence": self._saved_runs(),
             **self.ledger.list_summaries(offset=offset, limit=limit),
             "ready_for_user_acceptance": False,
             "user_action_required_now": False,
@@ -116,6 +142,94 @@ class AcceptanceWorkbench:
                         "saved acceptance evidence exceeds the workbench inventory limit"
                     )
         return references
+
+    def _saved_run_projection_references(
+        self, snapshot: dict[str, Any]
+    ) -> tuple[dict[str, dict[str, Any]], list[str]]:
+        parent = self.root / "saved-run-projections" / snapshot["ledger_id"]
+        if not parent.exists():
+            return {}, []
+        if parent.is_symlink() or not parent.is_dir() or parent.resolve() != parent:
+            raise FeedbackConflict("已保存的任务投影目录发生变化。")
+        directories = sorted(parent.iterdir(), key=lambda path: path.name)
+        if len(directories) > MAX_SAVED_RUN_PROJECTIONS:
+            raise FeedbackConflict("已保存的任务投影超过本地数量限制。")
+        references = {}
+        identities = []
+        for directory in directories:
+            if (
+                directory.is_symlink()
+                or not directory.is_dir()
+                or re.fullmatch(r"[0-9a-f]{64}", directory.name) is None
+            ):
+                raise FeedbackConflict("已保存的任务投影目录无效。")
+            raw = read_regular(
+                directory / "receipt.json", MAX_PLAN_BYTES, "saved run projection receipt"
+            )
+            receipt = strict_json(raw.decode("utf-8"))
+            identity_keys = {
+                "ledger_id",
+                "ledger_revision",
+                "plan_sha256",
+                "binding_sha256",
+                "attempt_id",
+                "registration_sha256",
+                "trace",
+                "screenshots",
+                "files",
+            }
+            if (
+                not isinstance(receipt, dict)
+                or set(receipt)
+                != {
+                    "schema_version",
+                    "kind",
+                    "projection_id",
+                    *identity_keys,
+                    "ready_for_user_acceptance",
+                }
+                or receipt.get("schema_version") != 1
+                or receipt.get("kind") != "acceptance_saved_run_projection"
+                or receipt.get("projection_id") != directory.name
+                or receipt.get("ledger_id") != snapshot["ledger_id"]
+                or receipt.get("plan_sha256") != snapshot["plan_sha256"]
+                or receipt.get("binding_sha256") != snapshot["binding_sha256"]
+                or type(receipt.get("ledger_revision")) is not int
+                or receipt["ledger_revision"] > snapshot["revision"]
+                or not isinstance(receipt.get("files"), list)
+                or receipt.get("ready_for_user_acceptance") is not False
+            ):
+                raise FeedbackConflict("已保存的任务投影与验收记录不一致。")
+            identity = {key: receipt[key] for key in identity_keys}
+            if _sha(canonical_json(identity).encode("utf-8")) != receipt["projection_id"]:
+                raise FeedbackConflict("已保存的任务投影身份发生变化。")
+            files = receipt["files"]
+            expected = {"receipt.json"}
+            for row in files:
+                if (
+                    not isinstance(row, dict)
+                    or set(row) != {"path", "sha256", "bytes"}
+                    or not isinstance(row["path"], str)
+                    or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", row["path"]) is None
+                    or row["path"] in expected
+                ):
+                    raise FeedbackConflict("已保存的任务投影清单无效。")
+                path = directory / row["path"]
+                contents = read_regular(path, MAX_SAVED_RUN_PROJECTION_BYTES, "run projection")
+                if (_sha(contents), len(contents)) != (row["sha256"], row["bytes"]):
+                    raise FeedbackConflict("已保存的任务投影字节发生变化。")
+                relative = path.relative_to(self.root).as_posix()
+                references[relative] = {
+                    "path": relative,
+                    "sha256": row["sha256"],
+                    "bytes": row["bytes"],
+                    "projection_id": receipt["projection_id"],
+                }
+                expected.add(row["path"])
+            if {path.name for path in directory.iterdir()} != expected:
+                raise FeedbackConflict("已保存的任务投影包含未登记文件。")
+            identities.append(receipt["projection_id"])
+        return references, identities
 
     def _evidence(self, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         identities: dict[str, tuple[str, int] | None] = {}
@@ -186,6 +300,7 @@ class AcceptanceWorkbench:
                 "ready_for_user_acceptance": False,
                 "user_action_required_now": False,
             },
+            "saved_run_evidence": self._saved_runs(),
         }
 
     def create(self) -> dict[str, Any]:
@@ -271,6 +386,11 @@ class AcceptanceWorkbench:
             if previous is not None and previous != reference:
                 raise FeedbackConflict("同一证据路径存在不同版本，请先核查历史记录。")
             references[name] = reference
+        projections, _ = self._saved_run_projection_references(snapshot)
+        for name, reference in projections.items():
+            if name in references:
+                raise FeedbackConflict("任务投影与验收证据路径冲突。")
+            references[name] = reference
         return (
             FeedbackStore(
                 self.root, self.root / "feedback" / snapshot["ledger_id"], list(references)
@@ -297,6 +417,7 @@ class AcceptanceWorkbench:
         inventory = store.inventory()
         for source in inventory["sources"]:
             self._registered_source(source, references)
+        _, projection_ids = self._saved_run_projection_references(snapshot)
         return {
             **inventory,
             "configured": True,
@@ -304,6 +425,8 @@ class AcceptanceWorkbench:
             "ledger_revision": snapshot["revision"],
             "excluded_unsupported_sources": excluded,
             "context_scope": "acceptance_record_only",
+            "saved_run_evidence": self._saved_runs(),
+            "saved_run_projection_ids": projection_ids,
             "user_action_required_now": False,
         }
 
@@ -335,7 +458,7 @@ class AcceptanceWorkbench:
     ) -> dict[str, Any]:
         revision = snapshot["revision"] if at_revision is None else at_revision
         selected = {(source["source_path"], source["sha256"]) for source in sources}
-        return {
+        result = {
             "context_scope": "acceptance_record_only",
             "ledger_id": snapshot["ledger_id"],
             "ledger_revision": revision,
@@ -351,6 +474,147 @@ class AcceptanceWorkbench:
                 )
             ],
         }
+        projection_ids = sorted(
+            {
+                match.group(1)
+                for path, _ in selected
+                if (
+                    match := re.fullmatch(
+                        r"saved-run-projections/[0-9a-f]{32}/([0-9a-f]{64})/[^/]+", path
+                    )
+                )
+            }
+        )
+        if projection_ids:
+            result["context_scope"] = "acceptance_record_and_saved_run_projection"
+            result["saved_run_projection_ids"] = projection_ids
+        return result
+
+    def create_saved_run_projection(
+        self,
+        ledger_id: str,
+        *,
+        attempt_id: str,
+        expected_revision: int,
+        trace_offset: int,
+        trace_limit: int,
+        frame_sequences: Sequence[int],
+    ) -> dict[str, Any]:
+        _id(attempt_id)
+        if self._saved_run_projection_assets_provider is None:
+            raise ValueError("当前工作台未配置已保存任务证据。")
+        with self.ledger.locked_snapshot(
+            ledger_id, expected_revision=expected_revision
+        ) as snapshot:
+            if snapshot["plan_sha256"] != self._plan_sha256:
+                raise FeedbackConflict("历史验收计划不能创建新的任务投影。")
+            projection, saved_assets = self._saved_run_projection_assets_provider(
+                attempt_id,
+                trace_offset=trace_offset,
+                trace_limit=trace_limit,
+                frame_sequences=list(frame_sequences),
+            )
+            if projection.get("attempt_id") != attempt_id:
+                raise FeedbackConflict("任务投影来源与请求不一致。")
+            metadata = {**projection, "trace": {**projection["trace"], "rows": []}}
+            trace_header = {
+                "kind": "saved_workbench_trace_projection_header",
+                "attempt_id": attempt_id,
+                "registration_sha256": projection["registration_sha256"],
+                "producer": projection["producer"],
+                "source_manifest": projection["source_manifest"],
+                "result": projection["result"],
+                "range": metadata["trace"],
+                "scope": projection["scope"],
+            }
+            trace_rows = [trace_header, *projection["trace"]["rows"]]
+            assets: dict[str, bytes] = {
+                "projection.json": (canonical_json(metadata) + "\n").encode("utf-8"),
+                "trace.jsonl": b"".join(
+                    (canonical_json(row) + "\n").encode("utf-8") for row in trace_rows
+                ),
+                **saved_assets,
+            }
+            for frame in projection["screenshots"]:
+                if not frame["available"]:
+                    continue
+                sequence = frame["sequence"]
+                contents = assets.get(f"frame-{sequence:06d}.png")
+                if contents is None or (_sha(contents), len(contents)) != (
+                    frame["sha256"],
+                    frame["bytes"],
+                ):
+                    raise FeedbackConflict("已保存的任务截图与登记版本不一致。")
+                assets[f"frame-{sequence:06d}.png"] = contents
+            identity_input = {
+                "ledger_id": ledger_id,
+                "ledger_revision": expected_revision,
+                "plan_sha256": snapshot["plan_sha256"],
+                "binding_sha256": snapshot["binding_sha256"],
+                "attempt_id": attempt_id,
+                "registration_sha256": projection["registration_sha256"],
+                "trace": metadata["trace"],
+                "screenshots": projection["screenshots"],
+                "files": [
+                    {"path": name, "sha256": _sha(raw), "bytes": len(raw)}
+                    for name, raw in sorted(assets.items())
+                ],
+            }
+            projection_id = _sha(canonical_json(identity_input).encode("utf-8"))
+            receipt = {
+                "schema_version": 1,
+                "kind": "acceptance_saved_run_projection",
+                "projection_id": projection_id,
+                **identity_input,
+                "ready_for_user_acceptance": False,
+            }
+            parent = self.root / "saved-run-projections" / ledger_id
+            for ancestor in (parent.parent, parent):
+                if ancestor.exists() and (
+                    ancestor.is_symlink() or not ancestor.is_dir() or ancestor.resolve() != ancestor
+                ):
+                    raise FeedbackConflict("已保存的任务投影目录发生变化。")
+            parent.mkdir(parents=True, exist_ok=True)
+            directory = parent / projection_id
+            if directory.exists():
+                if (
+                    directory.is_symlink()
+                    or not directory.is_dir()
+                    or directory.resolve() != directory
+                ):
+                    raise FeedbackConflict("已保存的任务投影目录发生变化。")
+                existing = strict_json(
+                    read_regular(
+                        directory / "receipt.json",
+                        MAX_PLAN_BYTES,
+                        "saved run projection receipt",
+                    ).decode("utf-8")
+                )
+                if existing != receipt:
+                    raise FeedbackConflict("已保存的任务投影身份发生冲突。")
+                self._saved_run_projection_references(snapshot)
+            else:
+                directory.mkdir(parents=True)
+                try:
+                    for name, raw in assets.items():
+                        publish_new(
+                            directory / name,
+                            raw,
+                            MAX_SAVED_RUN_PROJECTION_BYTES,
+                            "saved run projection",
+                        )
+                    publish_new(
+                        directory / "receipt.json",
+                        (canonical_json(receipt) + "\n").encode("utf-8"),
+                        MAX_PLAN_BYTES,
+                        "saved run projection receipt",
+                    )
+                except Exception:
+                    for child in directory.iterdir():
+                        child.unlink(missing_ok=True)
+                    directory.rmdir()
+                    raise
+        return receipt
 
     def feedback_preview(
         self,

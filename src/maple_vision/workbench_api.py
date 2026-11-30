@@ -103,6 +103,15 @@ class FeedbackExportInput(StrictModel):
     confirmed: bool
 
 
+class SavedRunProjectionInput(AcceptanceRevisionInput):
+    attempt_id: Identifier
+    trace_offset: Annotated[int, Field(ge=0, le=2500)] = 0
+    trace_limit: Annotated[int, Field(ge=1, le=64)] = 16
+    frame_sequences: Annotated[
+        list[Annotated[int, Field(ge=0, le=999999)]], Field(max_length=16)
+    ] = Field(default_factory=list)
+
+
 class SceneInput(StrictModel):
     job: Name
     map_id: Name = "builtin"
@@ -221,6 +230,10 @@ class ActorSelectionInput(StrictModel):
 class VerifyInput(StrictModel):
     kind: Literal["replay", "reinfer", "export_bundle", "verify_bundle"]
     source: Identifier
+
+
+class EvidenceRegistrationRetryInput(StrictModel):
+    pass
 
 
 class ActionInput(StrictModel):
@@ -496,7 +509,10 @@ def create_app(
             app.state.recordings = _recording_catalog(recordings, recording_events)
             app.state.recording_results = RecordingResults(Path(root) / "recording-results")
             app.state.acceptance = acceptance_service or AcceptanceWorkbench(
-                Path(root) / "acceptance", installed_bundle=installed_bundle
+                Path(root) / "acceptance",
+                installed_bundle=installed_bundle,
+                saved_run_provider=manager.saved_run_catalog,
+                saved_run_projection_assets_provider=manager.saved_run_projection_assets,
             )
             app.state.recording_coverages = _recording_coverages(
                 app.state.recordings, recording_coverages
@@ -706,6 +722,12 @@ def create_app(
     def saved_feedback_inventory(identity: Identifier) -> dict[str, Any]:
         return acceptance().feedback_inventory(identity)
 
+    @api.post("/api/acceptance/ledgers/{identity}/feedback/saved-run-projections", status_code=201)
+    def create_saved_run_feedback_projection(
+        identity: Identifier, config: SavedRunProjectionInput
+    ) -> dict[str, Any]:
+        return acceptance().create_saved_run_projection(identity, **config.model_dump())
+
     @api.get("/api/acceptance/ledgers/{identity}/feedback/sources/{source_id}")
     def saved_feedback_source(
         identity: Identifier, source_id: RecordingIdentifier, expected_sha256: RecordingIdentifier
@@ -908,6 +930,34 @@ def create_app(
     @api.get("/api/jobs/{identity}")
     def detail(identity: Identifier) -> dict[str, Any]:
         return manager().detail(identity)
+
+    @api.get("/api/saved-run-evidence")
+    def saved_run_evidence_catalog() -> dict[str, Any]:
+        return manager().saved_run_catalog()
+
+    @api.get("/api/saved-run-evidence/{identity}")
+    def saved_run_evidence_registration(identity: Identifier) -> dict[str, Any]:
+        return manager().evidence_registration(identity)
+
+    @api.get("/api/saved-run-evidence/{identity}/projection")
+    def saved_run_evidence_projection(
+        identity: Identifier,
+        trace_offset: Annotated[int, Query(ge=0, le=2500)] = 0,
+        trace_limit: Annotated[int, Query(ge=1, le=64)] = 16,
+        frame_sequence: Annotated[list[int] | None, Query(max_length=16)] = None,
+    ) -> dict[str, Any]:
+        return manager().saved_run_projection(
+            identity,
+            trace_offset=trace_offset,
+            trace_limit=trace_limit,
+            frame_sequences=() if frame_sequence is None else frame_sequence,
+        )
+
+    @api.post("/api/jobs/{identity}/evidence-registration")
+    def retry_saved_run_evidence_registration(
+        identity: Identifier, config: EvidenceRegistrationRetryInput
+    ) -> dict[str, Any]:
+        return manager().register_run_evidence(identity)
 
     @api.post("/api/jobs/{identity}/cancel")
     def cancel(identity: Identifier) -> dict[str, str]:
