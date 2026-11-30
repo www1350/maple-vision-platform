@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "actor_continuity_development_protocol",
+  "protocol_id": "frozen-appearance-bounded-suspension-v1",
+  "declared_date": "2026-11-30",
+  "candidate_budget": 1,
+  "purpose": "Develop a separately named, read-only continuation strategy after brief detection-confidence drops, with a frozen appearance veto. This is not occlusion recovery or verified ownership.",
+  "prior_information": {
+    "development_window_already_inspected": true,
+    "known_old_failure": "v6 geometric-selected-actor-v1 permanently invalidates at source frame 2232 because confidence is below 0.7",
+    "known_hard_break": "The anchored track loses a current measurement at source frame 2258",
+    "independent_holdout": false,
+    "old_v5_v6_protocols_thresholds_references_and_results_are_immutable": true
+  },
+  "fixed_configuration": {
+    "selection_min_confidence": 0.7,
+    "state_min_confidence": 0.5,
+    "max_suspended_frames": 6,
+    "max_suspended_ms": 250,
+    "confirmation_frames": 2,
+    "appearance": {
+      "template": "selected detection body crop at the reviewed anchor; never updated",
+      "crop": "floor left/top, ceil right/bottom; reject out-of-bounds boxes",
+      "sampling": "32 by 32 nearest-neighbor RGB samples",
+      "descriptor": "2 by 2 spatial cells; 8 bins per RGB channel; unit-sum histogram per cell/channel",
+      "similarity": "mean Bhattacharyya coefficient across the twelve cell/channel histograms",
+      "min_score": 0.9,
+      "min_competitor_margin": 0.05,
+      "min_texture_std": 3.0,
+      "interpretation": "An appearance veto and similarity margin, not an identity probability or authenticated ownership"
+    }
+  },
+  "required_semantics": [
+    "The historical ActorSelector default, result schema and evaluation remain unchanged.",
+    "Only an unbroken current, matched, unambiguous track with original geometric, source and time gates passing may be suspended for low confidence.",
+    "Low confidence never bypasses competition, appearance, missing-measurement, epoch or temporal checks.",
+    "Suspended and confirming outputs carry no selected actor track ID and are not actionable.",
+    "Two consecutive fully qualifying observations are required to leave suspension; confirmation observations before that remain unselected.",
+    "Suspension is limited by both frame count and elapsed time, measured from its start and not reset by intermittent confirmation.",
+    "Missing measurement, reacquisition, ambiguity, competitive association, appearance mismatch, source change or time discontinuity permanently invalidates the chain.",
+    "The template never adapts and no reference label is an input to prediction.",
+    "Selected outputs remain read-only with owner_identity_verified=false and action_execution=none.",
+    "Visually indistinguishable replacements remain unresolved and cannot establish continuous real identity."
+  ],
+  "evaluation": {
+    "input": "Original saved v6 observations and source RGB for all 85 legacy frames, with original state and anchor initialization recomputed and compared exactly",
+    "new_model_calls": 0,
+    "repetitions": 3,
+    "parameter_search": false,
+    "reference_access": "Only after each complete prediction sequence is produced; references never enter selector or observation replay",
+    "actor_iou_threshold": 0.5,
+    "full_visible_denominator": 60,
+    "strict_post_anchor_visible_denominator": 48,
+    "uncertain_frames_retained": 25,
+    "calibration_end_source_sequence": 2231,
+    "failure_accounting": "Waiting, suspended, confirming and invalidated frames stay in visible-target denominators. Unknown reference frames remain separately counted; they are never relabeled.",
+    "report": "All-frame outcomes, first terminal failure, longest uninterrupted correct run, low-confidence abstentions, confirmation abstentions, wrong-other-person selections, selected uncertain frames, source hashes and deterministic replay agreement"
+  },
+  "engineering_checks": [
+    "Stable continuation and exact confidence boundary",
+    "Low-confidence suspension and consecutive confirmation",
+    "Bounded suspension by frame count and wall-clock timestamps",
+    "No ID exposure while suspended",
+    "Missing, reacquired and ambiguous track termination",
+    "Competition coinciding with low confidence",
+    "Visually different replacement at the same position and same track ID",
+    "Indistinguishable replacement documented as a limitation",
+    "Source, epoch, stale/future/duplicate/gapped-frame rejection",
+    "Pixel identity and out-of-bounds crop rejection",
+    "Saved-observation, pixel, reference and output tampering detection",
+    "Historical selector regression and unchanged frozen evidence"
+  ],
+  "release_decision": {
+    "default_enablement": false,
+    "model_promotion": false,
+    "ready_for_user_acceptance": false,
+    "scope": "A bounded developer research increment only; existing model and real-client product gates remain unmet"
+  }
+}

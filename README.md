@@ -1,8 +1,10 @@
 # Maple Vision Platform v0.13.0
 
-**本轮研发（2026-11-30）**　语义反例候选 v6 已完成：从现有来源Ⅰ增加 10 个逐张复核的训练裁片，保留原验证与选人规则，沿用 `project_canvas320_position_v1`。唯一实际训练完成 200 轮、1600 次更新及 6400 次训练曝光，导出后完成 53 阶段、911 次登记检测。[数据与冻结协议](reports/recording-collections/2026-11-30-semantic-counterexamples/README.md) · [本轮完整结果](reports/recording-reviews/2026-11-30-semantic-candidate/README.md)
+**交付安排（2026-11-30）**　按用户最新要求继续研发，暂不安排玩家测试中间预览。首条真实路线先作为内部里程碑；达到完整约定范围的统一验收门槛后，一次交付可安装版本、支持环境、中文操作步骤、验收记录和问题反馈入口。现在 `ready_for_user_acceptance=false`，整体验收尚未开始。[统一验收计划](docs/USER_ACCEPTANCE_PLAN.md) · [验收范围与状态清单](engineering/user-acceptance-v1.json)
 
-**当前进度**　整体仍在真实画面感知与持续定位阶段。v6 相比 v5 的身体误检 **6→1**，但身体匹配 **12/20→10/20**；文字匹配 **13/22→14/22**，误检仍为 8；完整配对 **5/10→3/10**。同一 fresh-B 策略的严格锚点后匹配 **14/48→0/48**，全窗 1/60，25 帧 uncertain 保留。第 2232 帧主角仍被观测，但置信度 0.670589 低于原 0.7 门槛，提前失效。六项汇总门槛仅身体 precision 和配对 precision 通过，候选未启用。独立 **24,230 项**复核通过只确认保存证据与算术一致。冻结训练实现本地回归 3544 通过、40 跳过；新提交的 Windows CI 尚未完成。[整体目标与阶段缺口](docs/LIVE_PRODUCT_PLAN.md)
+**此前语义反例研发（2026-11-30）**　候选 v6 已完成：从现有来源Ⅰ增加 10 个逐张复核的训练裁片，保留原验证与选人规则，沿用 `project_canvas320_position_v1`。唯一实际训练完成 200 轮、1600 次更新及 6400 次训练曝光，导出后完成 53 阶段、911 次登记检测。[数据与冻结协议](reports/recording-collections/2026-11-30-semantic-counterexamples/README.md) · [本轮完整结果](reports/recording-reviews/2026-11-30-semantic-candidate/README.md)
+
+**当前进度**　整体仍在真实画面感知与持续定位阶段。v6 相比 v5 的身体误检 **6→1**，但身体匹配 **12/20→10/20**；文字匹配 **13/22→14/22**，误检仍为 8；完整配对 **5/10→3/10**。同一 fresh-B 策略的严格锚点后匹配 **14/48→0/48**，全窗 1/60，25 帧 uncertain 保留。第 2232 帧主角仍被观测，但置信度 0.670589 低于原 0.7 门槛，提前失效。六项汇总门槛仅身体 precision 和配对 precision 通过，候选未启用。独立 **24,230 项**复核通过只确认保存证据与算术一致。冻结训练实现本地回归 3544 通过、40 跳过；随后 [PR #103](https://github.com/www1350/maple-vision-platform/pull/103) 的 Windows、Ubuntu、原生模型 CI 已通过并合并，关闭的是该轮工程交付，真实模型质量和整体研发仍未完成。[整体目标与阶段缺口](docs/LIVE_PRODUCT_PLAN.md)
 
 **此前有限位置候选 v5**　原 22/10 视图、200 轮和 1200 次更新的结果保留：身体 12/20（6 FP）、文字 13/22（8 FP）、完整配对 5/10，严格锚后主角 14/48、全窗 15/60。其开发门槛也未通过，模型同样未启用。v6 增加了数据和计算量，不能把差异归为单一因素。[v5 历史结果](reports/recording-reviews/2026-11-29-position-candidate/README.md) · [位置输入合同](docs/RECORDING_POSITION_CONTRACT.md) · [PR #103](https://github.com/www1350/maple-vision-platform/pull/103)
 

@@ -206,6 +206,28 @@ def _parser() -> argparse.ArgumentParser:
     )
     actor_labels.add_argument("path", type=Path)
     actor_labels.add_argument("--output", type=Path, required=True)
+    continuity = recording_commands.add_parser(
+        "actor-continuity", help="analyze saved observations with opt-in bounded actor suspension"
+    )
+    continuity.add_argument("path", type=Path)
+    continuity.add_argument("replay", type=Path)
+    continuity.add_argument("--config", type=Path)
+    continuity.add_argument("--output", type=Path, required=True)
+    continuity_check = recording_commands.add_parser(
+        "verify-actor-continuity", help="recompute actor continuity without calling a model"
+    )
+    continuity_check.add_argument("path", type=Path)
+    continuity_check.add_argument("replay", type=Path)
+    continuity_check.add_argument("report", type=Path)
+    continuity_score = recording_commands.add_parser(
+        "benchmark-actor-continuity", help="score completed continuity predictions against reviews"
+    )
+    continuity_score.add_argument("path", type=Path)
+    continuity_score.add_argument("replay", type=Path)
+    continuity_score.add_argument("report", type=Path)
+    continuity_score.add_argument("--labels", type=Path, required=True)
+    continuity_score.add_argument("--output", type=Path, required=True)
+    continuity_score.add_argument("--actor-iou-threshold", type=float, default=0.5)
     actor_cue = recording_commands.add_parser(
         "actor-cue", help="freeze a reviewed source-frame visual cue for read-only localization"
     )
@@ -1046,6 +1068,59 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         from .recording_actor_evaluation import create_actor_label_template
 
         return create_actor_label_template(args.path, args.output)
+    if args.command == "recording" and args.operation in {
+        "actor-continuity",
+        "verify-actor-continuity",
+        "benchmark-actor-continuity",
+    }:
+        from .actor_continuity import ActorContinuityConfig
+        from .catalog import strict_json
+        from .local_files import read_regular
+        from .recording_actor_continuity import (
+            analyze_recording_actor_continuity,
+            benchmark_recording_actor_continuity,
+            verify_recording_actor_continuity,
+        )
+
+        if args.operation == "actor-continuity":
+            continuity_config = (
+                ActorContinuityConfig.from_dict(
+                    strict_json(read_regular(args.config, 64 * 1024, "continuity config").decode())
+                )
+                if args.config
+                else None
+            )
+            continuity_result = analyze_recording_actor_continuity(
+                args.path, args.replay, args.output, config=continuity_config
+            )
+        elif args.operation == "verify-actor-continuity":
+            continuity_result = verify_recording_actor_continuity(
+                args.path, args.replay, args.report
+            )
+        else:
+            continuity_result = benchmark_recording_actor_continuity(
+                args.path,
+                args.replay,
+                args.report,
+                args.labels,
+                args.output,
+                actor_iou_threshold=args.actor_iou_threshold,
+            )
+        return {
+            "kind": continuity_result["kind"],
+            "output": str(
+                args.report if args.operation == "verify-actor-continuity" else args.output
+            ),
+            "verified": args.operation != "actor-continuity",
+            "frames_processed": continuity_result.get(
+                "frames_processed", len(continuity_result["frames"])
+            ),
+            "status_counts": continuity_result.get("status_counts"),
+            "sections": continuity_result.get("sections"),
+            "first_invalidated": continuity_result["first_invalidated"],
+            "new_model_calls": 0,
+            "ready_for_user_acceptance": False,
+        }
     if args.command == "recording" and args.operation == "actor-cue":
         from .actor_cue import CueMatchConfig, create_recording_actor_cue
         from .catalog import strict_json
