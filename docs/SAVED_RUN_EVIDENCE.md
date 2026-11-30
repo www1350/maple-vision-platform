@@ -22,7 +22,7 @@ scope = project_owned_synthetic_fixture
 real_client_result = false
 ```
 
-原生 `OwnedLiveRouteExecution` 还没有完整 producer identity、稳定 attempt ID 和封存文件清单，因此本轮不把它伪接到同一登记表。后续必须先补齐真实生产者合同，再复用这条只读服务。
+原生 `OwnedLiveRouteExecution` 已按 [OWNED_ROUTE_EVIDENCE.md](OWNED_ROUTE_EVIDENCE.md) 补齐独立 producer identity、稳定 attempt ID 和完整封存文件清单。该合同仍明确为项目自有合成路线；本登记表当前只接 structured offline Workbench run，下一增量才能把原生路线作为第二种生产者复用到只读服务，不能提前称为已接入。
 
 ## D07 与 D08
 

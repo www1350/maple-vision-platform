@@ -282,7 +282,7 @@ def test_player_can_export_their_own_trial(tmp_path, monkeypatch):
         wait_for(root, lambda: (app._route_sequence or 0) >= 72, "route cast playback")
         assert app._route_active
         app.takeover_button.invoke()
-        review = json.loads((routes[0] / "player-review.json").read_text())
+        review = json.loads((routes[0] / "derived/player-playback.json").read_text())
         assert review["confirmed_key"] == "J"
         assert len(review["navigation"]) == 1
         assert len(review["casts"]) == 1
@@ -298,7 +298,7 @@ def test_player_can_export_their_own_trial(tmp_path, monkeypatch):
         assert review["execution"]["remaining_steps"] == "not_precomputed"
         assert (routes[0] / "trace.jsonl").is_file()
         assert (routes[0] / "summary.json").is_file()
-        assert (routes[0] / "route-takeover.gif").is_file()
+        assert (routes[0] / "derived/route-takeover.gif").is_file()
         assert app.session.state == "paused"
         assert app.route_button.instate(["disabled"])
         assert "请重新确认" in app.feedback_label.cget("text")

@@ -6,6 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from PIL import Image
@@ -26,6 +27,7 @@ def build_route_playback(
     output: Path, review: dict[str, Any], *, stride: int = 4
 ) -> tuple[RoutePlaybackFrame, ...]:
     """Select regular and exact event frames after checking the route index sources."""
+    output = Path(output).absolute()
     if type(stride) is not int or not 1 <= stride <= 60:
         raise ValueError("route playback stride must be an integer in [1, 60]")
     if (
@@ -100,6 +102,7 @@ def finalize_route_playback(
     reason: str | None,
 ) -> dict[str, Any]:
     """Write one replay and timeline for either completion or player interruption."""
+    output = Path(output).absolute()
     if status not in {"completed", "taken_over"}:
         raise ValueError("invalid route playback status")
     if status == "taken_over" and not isinstance(reason, str):
@@ -156,7 +159,53 @@ def finalize_route_playback(
         )
     timeline.sort(key=lambda item: item["source_sequence"])
 
-    replay_name = "route-playback.gif" if status == "completed" else "route-takeover.gif"
+    immutable_live_review = review.get("schema_version") == 3
+    if immutable_live_review:
+        from .owned_route_evidence import verify_owned_live_route_evidence
+
+        verify_owned_live_route_evidence(output)
+        sealed_review = json.loads((output / "player-review.json").read_text(encoding="utf-8"))
+        projected = {
+            key: value for key, value in review.items() if key not in {"playback", "timeline"}
+        }
+        if projected != sealed_review:
+            raise ValueError("route playback review changed sealed execution fields")
+        derived = output / "derived"
+        if derived.exists() or derived.is_symlink():
+            raise FileExistsError("route playback projection already exists")
+        replay_file = "route-playback.gif" if status == "completed" else "route-takeover.gif"
+        replay_name = f"derived/{replay_file}"
+        with TemporaryDirectory(prefix=f".{output.name}-derived-", dir=output.parent) as temporary:
+            stage = Path(temporary)
+            first, *rest = [image for _, image in displayed]
+            first.save(
+                stage / replay_file,
+                format="GIF",
+                save_all=True,
+                append_images=rest,
+                duration=80,
+                loop=0,
+                optimize=False,
+            )
+            updated = dict(sealed_review)
+            updated["playback"] = {
+                "status": status,
+                "reason": reason,
+                "last_source_sequence": last_sequence,
+                "displayed_frames": len(displayed),
+                "replay": replay_name,
+                "replay_sha256": _sha256(stage / replay_file),
+            }
+            updated["timeline"] = timeline
+            (stage / "player-playback.json").write_text(
+                json.dumps(updated, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            stage.replace(derived)
+        return updated
+    else:
+        replay_name = "route-playback.gif" if status == "completed" else "route-takeover.gif"
+        review_name = "player-review.json"
     first, *rest = [image for _, image in displayed]
     first.save(
         output / replay_name,
@@ -177,7 +226,7 @@ def finalize_route_playback(
         "replay_sha256": _sha256(output / replay_name),
     }
     updated["timeline"] = timeline
-    (output / "player-review.json").write_text(
+    (output / review_name).write_text(
         json.dumps(updated, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
     )
@@ -186,7 +235,11 @@ def finalize_route_playback(
 
 def verify_route_playback(output: Path) -> dict[str, Any]:
     """Reopen a player route index and its GIF without trusting the live window."""
-    value = json.loads((output / "player-review.json").read_text(encoding="utf-8"))
+    output = Path(output).absolute()
+    review_path = output / "derived/player-playback.json"
+    if not review_path.exists():
+        review_path = output / "player-review.json"
+    value = json.loads(review_path.read_text(encoding="utf-8"))
     build_route_playback(output, value)
     playback = value.get("playback")
     timeline = value.get("timeline")
@@ -202,7 +255,8 @@ def verify_route_playback(output: Path) -> dict[str, Any]:
     ):
         raise ValueError("invalid route playback review")
     replay_path = output / playback["replay"]
-    if replay_path.parent != output or _sha256(replay_path) != playback["replay_sha256"]:
+    allowed_parent = output / "derived" if value.get("schema_version") == 3 else output
+    if replay_path.parent != allowed_parent or _sha256(replay_path) != playback["replay_sha256"]:
         raise ValueError("route playback GIF changed")
     with Image.open(replay_path) as replay:
         if getattr(replay, "n_frames", 1) != playback["displayed_frames"]:

@@ -12,7 +12,7 @@ python -m maple_vision lab reinfer artifacts/star-trial
 
 安装后也可运行 `maple-vision-practice`，核对并确认任意 A–Z 双飞斩键，再点击「生成双图离线路线」。这个入口把可见图块确认产生的 profile 和收据原样交给上述双图任务。输出的 `player-review.json` 给出两次换层和四次出手的源序号；`preview.gif` 展示完整合成路线。移动和战斗仍是自有模拟器动作，不是正式客户端输入。
 
-路线生成后会在窗口按源序号播放抽样帧，并在换层与出手的精确帧显示事件。玩家可按 Esc、点击画面或切走焦点接管；输出的 `route-takeover.gif` 与 `player-review.json` 共同记录接管前已经看到的换层、出手及终止序号。独立复核会拒绝来源摘要、GIF、帧数、事件顺序或终止事件被改动。
+路线会在窗口按源序号逐步执行并在换层与出手的精确帧显示事件。玩家可按 Esc、点击画面或切走焦点接管；不可变 `player-review.json` 封存实际执行，`derived/route-takeover.gif` 与 `derived/player-playback.json` 记录接管前已经看到的换层、出手及终止序号。独立复核会拒绝来源摘要、GIF、帧数、事件顺序或终止事件被改动。
 
 当前窗口还会把该计划载入新的模拟器并逐动作执行，而不是只翻阅预先生成的图片。`route-execution.jsonl` 每步落盘并绑定计划动作、执行结果、事件和前后哈希；接管后没有后续动作行。复核器从同一初态重放已执行前缀，分别报告已执行、计划总数和取消数。它证明可中止的合成动作执行，不证明正式客户端输入或国服效果。
 
