@@ -195,6 +195,67 @@ def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> 
         require(installed["training_not_installed"], "isolated smoke unexpectedly contains torch")
         require(installed["inference_not_installed"], "isolated smoke unexpectedly contains ORT")
         checks["installed_package"] = installed
+        acceptance_root = scratch / "acceptance"
+        acceptance_plan = scratch / "user-acceptance-v1.json"
+        shutil.copyfile(checkout / "engineering/user-acceptance-v1.json", acceptance_plan)
+        draft = cli("acceptance", "create", str(acceptance_root), "--plan", str(acceptance_plan))
+        require(draft["revision"] == 0 and draft["history"] == [], "acceptance draft is not empty")
+        require(
+            len(draft["user_cases"]) == 15 and sum(map(len, draft["developer"].values())) == 30,
+            "installed acceptance ledger lost part of the agreed inventory",
+        )
+        recorded = cli(
+            "acceptance",
+            "record-developer",
+            str(acceptance_root),
+            "--plan",
+            str(acceptance_plan),
+            draft["ledger_id"],
+            "G08",
+            "blocked",
+            "--expected-revision",
+            "0",
+            "--note",
+            "Authored installed-backend smoke only",
+        )
+        saved = cli(
+            "acceptance",
+            "show",
+            str(acceptance_root),
+            "--plan",
+            str(acceptance_plan),
+            draft["ledger_id"],
+        )
+        require(saved == recorded, "installed acceptance records did not survive another process")
+        require(
+            all(row["choice"] == "未执行" for row in saved["user_cases"])
+            and saved["ready_for_user_acceptance"] is False,
+            "engineering records manufactured user outcomes or readiness",
+        )
+        acceptance_export = scratch / "acceptance-export.json"
+        exported = cli(
+            "acceptance",
+            "export",
+            str(acceptance_root),
+            "--plan",
+            str(acceptance_plan),
+            draft["ledger_id"],
+            str(acceptance_export),
+        )
+        require(
+            hashlib.sha256(acceptance_export.read_bytes()).hexdigest() == exported["sha256"],
+            "installed acceptance export hash differs",
+        )
+        checks["acceptance_records"] = {
+            "developer_items": 30,
+            "user_cases": 15,
+            "revision": saved["revision"],
+            "persistent_across_processes": True,
+            "export_sha256": exported["sha256"],
+            "user_results_not_run": True,
+            "ready_for_user_acceptance": False,
+            "scope": "authored_developer_backend_not_final_acceptance_ui",
+        }
         practice = binaries / (
             "maple-vision-practice.exe" if os.name == "nt" else "maple-vision-practice"
         )

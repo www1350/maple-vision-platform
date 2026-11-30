@@ -37,6 +37,27 @@ def _parser() -> argparse.ArgumentParser:
     for command in ("init", "check"):
         subparser = db_commands.add_parser(command)
         subparser.add_argument("path", type=Path)
+    acceptance = commands.add_parser(
+        "acceptance", help="developer tools for persistent local acceptance records"
+    )
+    acceptance_commands = acceptance.add_subparsers(dest="operation", required=True)
+    for operation in ("create", "show", "record-developer", "export"):
+        subparser = acceptance_commands.add_parser(operation)
+        subparser.add_argument("workspace", type=Path)
+        subparser.add_argument("--plan", type=Path, required=True)
+        if operation == "create":
+            subparser.add_argument("--binding", type=Path)
+        else:
+            subparser.add_argument("ledger_id")
+        if operation == "record-developer":
+            subparser.add_argument("item_id")
+            subparser.add_argument("status", choices=("not_run", "passed", "failed", "blocked"))
+            subparser.add_argument("--expected-revision", type=int, required=True)
+            subparser.add_argument("--evidence", action="append", default=[])
+            subparser.add_argument("--note", default="")
+            subparser.add_argument("--failure", type=Path)
+        if operation == "export":
+            subparser.add_argument("output", type=Path)
     knowledge = commands.add_parser("knowledge", help="versioned offline catalog and snapshots")
     knowledge_commands = knowledge.add_subparsers(dest="operation", required=True)
     for operation in (
@@ -206,6 +227,21 @@ def _parser() -> argparse.ArgumentParser:
     )
     actor_labels.add_argument("path", type=Path)
     actor_labels.add_argument("--output", type=Path, required=True)
+    for operation in ("actor-text", "verify-actor-text"):
+        text_command = recording_commands.add_parser(
+            operation,
+            help="explicitly run local line-aware OCR on saved caption candidates",
+        )
+        text_command.add_argument("path", type=Path)
+        text_command.add_argument("replay", type=Path)
+        text_command.add_argument("--ocr-binary", type=Path, required=True)
+        text_command.add_argument("--tessdata-dir", type=Path, required=True)
+        text_command.add_argument("--ocr-language", default="eng")
+        if operation == "actor-text":
+            text_command.add_argument("--source-frames", type=int, nargs="+", required=True)
+            text_command.add_argument("--output", type=Path, required=True)
+        else:
+            text_command.add_argument("report", type=Path)
     continuity = recording_commands.add_parser(
         "actor-continuity", help="analyze saved observations with opt-in bounded actor suspension"
     )
@@ -822,6 +858,42 @@ def _database(command: str, path: Path) -> dict[str, str | int]:
 
 
 def _extended(args: argparse.Namespace) -> dict[str, Any]:
+    if args.command == "acceptance":
+        from .acceptance_ledger import MAX_BINDING_BYTES, MAX_ENTRY_BYTES, AcceptanceLedger
+        from .catalog import strict_json
+        from .local_files import read_regular
+
+        def object_file(path: Path, limit: int, label: str) -> dict[str, Any]:
+            value = strict_json(read_regular(path, limit, label).decode("utf-8"))
+            if not isinstance(value, dict):
+                raise ValueError(label + " must be an object")
+            return value
+
+        ledger = AcceptanceLedger(args.workspace, args.plan)
+        if args.operation == "create":
+            return ledger.create(
+                object_file(args.binding, MAX_BINDING_BYTES, "acceptance binding")
+                if args.binding is not None
+                else None
+            )
+        try:
+            if args.operation == "show":
+                return ledger.get(args.ledger_id)
+            if args.operation == "record-developer":
+                return ledger.record_developer_result(
+                    args.ledger_id,
+                    args.item_id,
+                    args.status,
+                    expected_revision=args.expected_revision,
+                    evidence=args.evidence,
+                    note=args.note,
+                    failure=object_file(args.failure, MAX_ENTRY_BYTES, "acceptance failure")
+                    if args.failure is not None
+                    else None,
+                )
+            return ledger.export(args.ledger_id, args.output)
+        except KeyError as exc:
+            raise ValueError("unknown acceptance ledger") from exc
     if args.command == "maps" and args.operation == "route":
         from .map_pack import load_map_pack
         from .navigation_graph import WorldMapGraph, load_world_graph
@@ -1073,6 +1145,40 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         from .recording_actor_evaluation import create_actor_label_template
 
         return create_actor_label_template(args.path, args.output)
+    if args.command == "recording" and args.operation in {"actor-text", "verify-actor-text"}:
+        from .actor_text_evidence import ActorTextEvidenceConfig, ActorTextEvidenceExtractor
+        from .recording_actor_text import (
+            analyze_recording_actor_text,
+            verify_recording_actor_text,
+        )
+
+        text_extractor = ActorTextEvidenceExtractor(
+            binary=args.ocr_binary,
+            tessdata_dir=args.tessdata_dir,
+            config=ActorTextEvidenceConfig(language=args.ocr_language),
+        )
+        if args.operation == "actor-text":
+            text_result = analyze_recording_actor_text(
+                args.path,
+                args.replay,
+                args.output,
+                extractor=text_extractor,
+                source_sequences=args.source_frames,
+            )
+        else:
+            text_result = verify_recording_actor_text(
+                args.path, args.replay, args.report, extractor=text_extractor
+            )
+        return {
+            "kind": text_result["kind"],
+            "output": str(args.output if args.operation == "actor-text" else args.report),
+            "recomputed": args.operation == "verify-actor-text",
+            "frames_processed": text_result["frames_processed"],
+            "execution": text_result["execution"],
+            "text_correctness_verified": False,
+            "owner_identity_verified": False,
+            "ready_for_user_acceptance": False,
+        }
     if args.command == "recording" and args.operation in {
         "actor-continuity",
         "verify-actor-continuity",
