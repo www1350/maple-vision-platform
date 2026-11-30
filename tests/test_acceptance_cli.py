@@ -33,7 +33,7 @@ def test_separate_cli_invocations_preserve_failure_history_and_unexecuted_user_c
         "--expected-revision",
         "0",
         "--note",
-        "Final acceptance interface not implemented",
+        "Final acceptance interface 尚未实现；用户未执行验收",
     )
     assert code == 0 and failed["revision"] == 1
     code, _, _ = call(
@@ -57,7 +57,10 @@ def test_separate_cli_invocations_preserve_failure_history_and_unexecuted_user_c
     output = tmp_path / "export.json"
     code, receipt, _ = call(capsys, root, "export", ledger_id, str(output))
     assert code == 0 and receipt["revision"] == 2
-    assert json.loads(output.read_text())["ledger"]["history"] == saved["history"]
+    exported = json.loads(output.read_text(encoding="utf-8"))["ledger"]
+    assert exported["history"] == saved["history"]
+    assert exported["history"][0]["note"] == ("Final acceptance interface 尚未实现；用户未执行验收")
+    assert all(row["choice"] == "未执行" for row in exported["user_cases"])
     before = output.read_bytes()
     assert call(capsys, root, "export", ledger_id, str(output))[0] == 2
     assert output.read_bytes() == before
