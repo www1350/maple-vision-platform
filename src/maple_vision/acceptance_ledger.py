@@ -9,10 +9,14 @@ There is deliberately no operation that can set readiness to true.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import shutil
 import sqlite3
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+import stat
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
@@ -29,10 +33,25 @@ MAX_EVIDENCE_BYTES = 16 * 1024 * 1024
 MAX_EVIDENCE_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_EXPORT_BYTES = 64 * 1024 * 1024
 MAX_RECORDS = 10_000
+MAX_MIGRATION_FILES = 10_000
+MAX_MIGRATION_ROWS = 100_000
+MAX_MIGRATION_BYTES = 1 << 30
+MAX_MIGRATION_FILE_BYTES = 64 << 20
+MAX_MIGRATION_DATABASE_BYTES = 256 << 20
 DEVELOPER_STATUSES = frozenset({"not_run", "passed", "failed", "blocked"})
 USER_CHOICES = MappingProxyType(
     {"符合": "passed", "不符合": "failed", "无法判断": "unknown", "未执行": "not_run"}
 )
+OBSERVATION_SCOPE = "user_report_only_not_release_acceptance"
+OBSERVATION_CHOICES = MappingProxyType(
+    {
+        "符合": "reported_match",
+        "不符合": "reported_mismatch",
+        "无法判断": "reported_unknown",
+        "未执行": "not_run",
+    }
+)
+CaseEvidenceVerifier = Callable[[str, dict[str, Any]], bool]
 _SECTIONS = {"deliveries": "D", "developer_gates": "G", "full_v8_coverage": "V"}
 _BINDING_FIELDS = {
     "release_configuration",
@@ -55,6 +74,29 @@ _ENTRY_FIELDS = {
     "binding_sha256",
     "previous_sha256",
 }
+_OBSERVATION_FIELDS = _ENTRY_FIELDS | {"schema_version", "observation_scope", "case_snapshot"}
+
+
+def _create_case_tables(db: sqlite3.Connection) -> None:
+    db.execute("""CREATE TABLE IF NOT EXISTS acceptance_case_sessions (
+        id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL REFERENCES acceptance_ledgers(id),
+        case_id TEXT NOT NULL, request_id TEXT NOT NULL,
+        header_json TEXT NOT NULL, header_sha256 TEXT NOT NULL,
+        revision INTEGER NOT NULL, head_sha256 TEXT NOT NULL,
+        UNIQUE(ledger_id, request_id))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS acceptance_case_events (
+        case_session_id TEXT NOT NULL REFERENCES acceptance_case_sessions(id),
+        revision INTEGER NOT NULL, event_json TEXT NOT NULL, event_sha256 TEXT NOT NULL,
+        PRIMARY KEY(case_session_id, revision))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS acceptance_case_operations (
+        operation_id TEXT PRIMARY KEY,
+        case_session_id TEXT NOT NULL REFERENCES acceptance_case_sessions(id),
+        request_id TEXT NOT NULL, action TEXT NOT NULL,
+        command_json TEXT NOT NULL, command_sha256 TEXT NOT NULL,
+        requested_revision INTEGER NOT NULL, receipt_json TEXT,
+        UNIQUE(case_session_id, request_id))""")
+
+
 _PLAN_FIELDS = {
     "schema_version",
     "kind",
@@ -303,7 +345,14 @@ class AcceptanceLedger:
     It is not a directory of arbitrary paths to be executed or uploaded.
     """
 
-    def __init__(self, root: Path, plan_path: Path, *, read_only: bool = False) -> None:
+    def __init__(
+        self,
+        root: Path,
+        plan_path: Path,
+        *,
+        read_only: bool = False,
+        case_evidence_verifier: CaseEvidenceVerifier | None = None,
+    ) -> None:
         root, plan_path = Path(root).absolute(), Path(plan_path).absolute()
         if type(read_only) is not bool:
             raise ValueError("read_only must be a boolean")
@@ -314,6 +363,8 @@ class AcceptanceLedger:
         root.mkdir(parents=True, exist_ok=True)
         self.root = root.resolve()
         self._read_only = read_only
+        self.case_evidence_verifier = case_evidence_verifier
+        self.storage_schema_version = 0
         self.plan_path = plan_path
         self._plan_raw = read_regular(plan_path, MAX_PLAN_BYTES, "acceptance plan")
         self._plan = _plan(self._plan_raw)
@@ -321,11 +372,17 @@ class AcceptanceLedger:
         self.database = self.root / "acceptance.sqlite"
         with self._db(write=not read_only) as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            self.storage_schema_version = version
             if read_only:
-                if version != 1:
+                if version not in {1, 2}:
                     raise ValueError("read-only acceptance database requires an existing schema")
                 return
-            if version not in {0, 1}:
+            if version == 1:
+                # Existing v1 stores remain byte-for-byte legacy sources. A new
+                # target-directory migration must be chosen explicitly.
+                self._read_only = True
+                return
+            if version not in {0, 2}:
                 raise ValueError("unsupported acceptance database version")
             if (
                 version == 0
@@ -341,7 +398,9 @@ class AcceptanceLedger:
                 ledger_id TEXT NOT NULL REFERENCES acceptance_ledgers(id),
                 revision INTEGER NOT NULL, entry_json TEXT NOT NULL, entry_sha256 TEXT NOT NULL,
                 PRIMARY KEY(ledger_id, revision))""")
-            db.execute("PRAGMA user_version=1")
+            _create_case_tables(db)
+            db.execute("PRAGMA user_version=2")
+            self.storage_schema_version = 2
 
     @contextmanager
     def _db(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -359,6 +418,11 @@ class AcceptanceLedger:
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            if (
+                self.storage_schema_version
+                and db.execute("PRAGMA user_version").fetchone()[0] != self.storage_schema_version
+            ):
+                raise AcceptanceConflict("acceptance storage version changed; reopen the workspace")
             yield db
             db.commit()
         except BaseException:
@@ -447,6 +511,9 @@ class AcceptanceLedger:
         return self._view(header, [])
 
     def _validate_entry(self, entry: dict[str, Any], binding: dict[str, Any]) -> None:
+        if "schema_version" in entry:
+            self._validate_observation(entry)
+            return
         if set(entry) != _ENTRY_FIELDS:
             raise ValueError("invalid acceptance history fields")
         _text(entry["recorded_at_utc"], "recorded time", 80)
@@ -516,6 +583,63 @@ class AcceptanceLedger:
         if status == "not_run" and (evidence or entry["failure"] is not None):
             raise ValueError("not_run cannot claim executed evidence or a failure")
 
+    def _validate_observation(self, entry: dict[str, Any]) -> None:
+        if (
+            set(entry) != _OBSERVATION_FIELDS
+            or type(entry["schema_version"]) is not int
+            or entry["schema_version"] != 2
+            or entry["kind"] != "user_observation"
+            or entry["observation_scope"] != OBSERVATION_SCOPE
+            or entry["user_confirmed"] is not True
+            or entry["failure"] is not None
+        ):
+            raise ValueError("invalid version-2 user observation")
+        choice = entry["choice"]
+        if (
+            not isinstance(choice, str)
+            or choice not in OBSERVATION_CHOICES
+            or entry["status"] != OBSERVATION_CHOICES[choice]
+        ):
+            raise ValueError("invalid reported user choice")
+        if entry["item_id"] not in {row["id"] for row in self._plan["user_cases"]}:
+            raise ValueError("observation is not for a case in this plan")
+        _text(entry["note"], "note", 2048, empty=True)
+        _text(entry["recorded_at_utc"], "recorded time", 80)
+        evidence = entry["evidence"]
+        if not isinstance(evidence, list) or len(evidence) > 1:
+            raise ValueError("an observation accepts only its automatic case receipt")
+        for reference in evidence:
+            if not isinstance(reference, dict) or set(reference) != {"path", "sha256", "bytes"}:
+                raise ValueError("invalid automatic observation evidence")
+            _relative(reference["path"])
+            _digest(reference["sha256"], "evidence SHA256")
+            _integer(reference["bytes"], "evidence bytes", MAX_EVIDENCE_BYTES)
+        snapshot = entry["case_snapshot"]
+        if snapshot is None:
+            if evidence:
+                raise ValueError("unassociated observation cannot claim a case receipt")
+        else:
+            if entry["status"] == "not_run" or len(evidence) != 1:
+                raise ValueError("not_run cannot claim executed case evidence")
+            snapshot = _object(snapshot, "case snapshot")
+            if set(snapshot) != {
+                "case_session_id",
+                "case_id",
+                "case_revision",
+                "case_head_sha256",
+                "association_status",
+            }:
+                raise ValueError("invalid observation case snapshot")
+            _digest(snapshot["case_session_id"], "case session ID", 32)
+            _digest(snapshot["case_head_sha256"], "case event head")
+            _integer(snapshot["case_revision"], "case revision", 128)
+            if snapshot["case_id"] != entry["item_id"] or snapshot["association_status"] not in {
+                "observation_only",
+                "partial",
+                "linked",
+            }:
+                raise ValueError("observation case association changed")
+
     def _load(
         self, db: sqlite3.Connection, ledger_id: str
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -547,6 +671,8 @@ class AcceptanceLedger:
         for index, row in enumerate(rows, 1):
             raw = _text(row["entry_json"], "entry JSON", MAX_ENTRY_BYTES)
             entry = _object(strict_json(raw), "acceptance entry")
+            if "schema_version" in entry and self.storage_schema_version != 2:
+                raise ValueError("version-2 observations require version-2 storage")
             if (
                 row["revision"] != index
                 or entry.get("revision") != index
@@ -557,6 +683,15 @@ class AcceptanceLedger:
             ):
                 raise ValueError("acceptance history integrity mismatch")
             self._validate_entry(entry, binding)
+            if entry.get("case_snapshot") is not None:
+                from .acceptance_observations import stored_case_snapshot
+
+                snapshot = entry["case_snapshot"]
+                actual = stored_case_snapshot(
+                    db, ledger_id, snapshot["case_session_id"], snapshot["case_revision"]
+                )
+                if canonical_json(actual) != canonical_json(snapshot):
+                    raise AcceptanceConflict("observation case snapshot identity changed")
             history.append({**entry, "entry_sha256": row["entry_sha256"]})
             previous = row["entry_sha256"]
         header["binding"] = binding
@@ -565,6 +700,7 @@ class AcceptanceLedger:
     def _view(self, header: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
         issues: list[dict[str, Any]] = []
         checked: dict[str, tuple[str, int] | None] = {}
+        cases_checked: dict[str, bool] = {}
         for entry in history:
             for item in entry["evidence"]:
                 name = item["path"]
@@ -582,8 +718,33 @@ class AcceptanceLedger:
                             "reason": "missing_or_changed_evidence",
                         }
                     )
+            snapshot = entry.get("case_snapshot")
+            if snapshot is not None:
+                key = canonical_json(snapshot)
+                if key not in cases_checked:
+                    try:
+                        cases_checked[key] = (
+                            self.case_evidence_verifier is not None
+                            and self.case_evidence_verifier(header["id"], snapshot) is True
+                        )
+                    except (OSError, ValueError, KeyError, sqlite3.Error):
+                        cases_checked[key] = False
+                if not cases_checked[key]:
+                    issues.append(
+                        {
+                            "revision": entry["revision"],
+                            "case_session_id": snapshot["case_session_id"],
+                            "reason": "case_evidence_unverified",
+                        }
+                    )
         bad_revisions = {item["revision"] for item in issues}
-        latest = {(entry["kind"], entry["item_id"]): entry for entry in history}
+        latest = {
+            (
+                "user" if entry["kind"] == "user_observation" else entry["kind"],
+                entry["item_id"],
+            ): entry
+            for entry in history
+        }
 
         def records(section: str, kind: str) -> list[dict[str, Any]]:
             result = []
@@ -605,6 +766,20 @@ class AcceptanceLedger:
                         "user_confirmed": entry["user_confirmed"] if entry is not None else False,
                         "latest_revision": entry["revision"] if entry is not None else None,
                         "evidence_verified": valid if entry and entry["evidence"] else None,
+                        **(
+                            {
+                                "observation_scope": OBSERVATION_SCOPE,
+                                "case_session_id": entry["case_snapshot"]["case_session_id"]
+                                if entry["case_snapshot"]
+                                else None,
+                                "case_snapshot": entry["case_snapshot"],
+                                "association_status": entry["case_snapshot"]["association_status"]
+                                if entry["case_snapshot"]
+                                else "observation_only",
+                            }
+                            if entry and entry["kind"] == "user_observation"
+                            else {}
+                        ),
                     }
                 )
             return result
@@ -627,7 +802,10 @@ class AcceptanceLedger:
             if _unresolved(header["binding"][key])
         ]
         return {
-            "schema_version": 1,
+            "schema_version": 2
+            if any(entry.get("schema_version") == 2 for entry in history)
+            else 1,
+            "storage_schema_version": self.storage_schema_version,
             "kind": "acceptance_ledger_snapshot",
             "ledger_id": header["id"],
             "created_at_utc": header["created_at"],
@@ -651,7 +829,8 @@ class AcceptanceLedger:
                     "failure": entry["failure"],
                 }
                 for entry in history
-                if entry["status"] in {"failed", "blocked"} or entry["failure"] is not None
+                if entry["status"] in {"failed", "blocked", "reported_mismatch"}
+                or entry["failure"] is not None
             ],
             "readiness": {
                 "ready_for_user_acceptance": False,
@@ -887,6 +1066,97 @@ class AcceptanceLedger:
             expected_evidence=expected_evidence,
         )
 
+    def record_user_observation(
+        self,
+        ledger_id: str,
+        case_id: str,
+        choice: str,
+        *,
+        user_confirmed: bool,
+        expected_revision: int,
+        note: str = "",
+        case_snapshot: dict[str, Any] | None = None,
+        evidence: Sequence[str] = (),
+        expected_evidence: Sequence[dict[str, Any]] = (),
+    ) -> dict[str, Any]:
+        """Record a report, never a pass; the service supplies automatic case refs."""
+        if self.storage_schema_version != 2:
+            raise ValueError("user observations require an explicit version-2 workspace copy")
+        if not isinstance(choice, str) or choice not in OBSERVATION_CHOICES:
+            raise ValueError("invalid observation choice")
+        self._check_plan()
+        _integer(expected_revision, "expected revision", MAX_RECORDS)
+        with self._db(write=True) as db:
+            header, history = self._load(db, ledger_id)
+            if header["revision"] != expected_revision:
+                raise AcceptanceConflict("acceptance record changed; reload before confirming")
+            if expected_revision >= MAX_RECORDS:
+                raise ValueError("acceptance history exceeds the record budget")
+            if case_snapshot is not None:
+                from .acceptance_observations import stored_case_snapshot
+
+                snapshot = _object(case_snapshot, "case snapshot")
+                row = db.execute(
+                    "SELECT ledger_id,case_id,revision,head_sha256 "
+                    "FROM acceptance_case_sessions WHERE id=?",
+                    (snapshot.get("case_session_id"),),
+                ).fetchone()
+                if row is None or canonical_json(list(row)) != canonical_json(
+                    [
+                        ledger_id,
+                        case_id,
+                        snapshot.get("case_revision"),
+                        snapshot.get("case_head_sha256"),
+                    ]
+                ):
+                    raise AcceptanceConflict("case evidence changed before observation publication")
+                actual = stored_case_snapshot(
+                    db, ledger_id, snapshot["case_session_id"], snapshot["case_revision"]
+                )
+                if canonical_json(actual) != canonical_json(snapshot):
+                    raise AcceptanceConflict(
+                        "case evidence relationship differs from actual events"
+                    )
+            captured = self._capture_evidence(evidence)
+            if canonical_json(captured) != canonical_json(list(expected_evidence)):
+                raise AcceptanceConflict("automatic case evidence changed before publication")
+            entry = {
+                "schema_version": 2,
+                "revision": expected_revision + 1,
+                "recorded_at_utc": datetime.now(UTC).isoformat(),
+                "kind": "user_observation",
+                "observation_scope": OBSERVATION_SCOPE,
+                "item_id": case_id,
+                "status": OBSERVATION_CHOICES[choice],
+                "choice": choice,
+                "user_confirmed": user_confirmed,
+                "note": note,
+                "failure": None,
+                "evidence": captured,
+                "case_snapshot": None
+                if case_snapshot is None
+                else strict_json(canonical_json(case_snapshot)),
+                "binding_sha256": header["binding_sha256"],
+                "previous_sha256": history[-1]["entry_sha256"]
+                if history
+                else header["identity_sha256"],
+            }
+            self._validate_observation(entry)
+            raw = _encoded(entry, MAX_ENTRY_BYTES, "user observation")
+            digest = _sha(raw.encode("utf-8"))
+            db.execute(
+                "INSERT INTO acceptance_results VALUES (?,?,?,?)",
+                (ledger_id, entry["revision"], raw, digest),
+            )
+            db.execute(
+                "UPDATE acceptance_ledgers SET revision=? WHERE id=?",
+                (entry["revision"], ledger_id),
+            )
+            self._check_plan()
+            header["revision"] = entry["revision"]
+            history.append({**strict_json(raw), "entry_sha256": digest})
+        return self._view(header, history)
+
     def export(
         self, ledger_id: str, output: Path, *, expected_revision: int | None = None
     ) -> dict[str, Any]:
@@ -902,7 +1172,7 @@ class AcceptanceLedger:
         if any(path.is_symlink() for path in (output, *output.parents)):
             raise ValueError("acceptance export cannot traverse a symlink")
         body = {
-            "schema_version": 1,
+            "schema_version": snapshot["schema_version"],
             "kind": "acceptance_ledger_export",
             "ledger": snapshot,
             "ledger_sha256": _sha(canonical_json(snapshot).encode("utf-8")),
@@ -922,3 +1192,301 @@ class AcceptanceLedger:
             "evidence_bytes_included": False,
             "ready_for_user_acceptance": False,
         }
+
+
+def _migration_schema(database: sqlite3.Connection) -> None:
+    expected = {
+        "acceptance_ledgers": (
+            ("id", "TEXT", 0, 1),
+            ("created_at", "TEXT", 1, 0),
+            ("plan_raw", "TEXT", 1, 0),
+            ("plan_sha256", "TEXT", 1, 0),
+            ("binding_json", "TEXT", 1, 0),
+            ("binding_sha256", "TEXT", 1, 0),
+            ("identity_sha256", "TEXT", 1, 0),
+            ("revision", "INTEGER", 1, 0),
+        ),
+        "acceptance_results": (
+            ("ledger_id", "TEXT", 1, 1),
+            ("revision", "INTEGER", 1, 2),
+            ("entry_json", "TEXT", 1, 0),
+            ("entry_sha256", "TEXT", 1, 0),
+        ),
+    }
+    objects = database.execute(
+        "SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+    ).fetchall()
+    if {(row[0], row[1]) for row in objects} != {("table", name) for name in expected}:
+        raise ValueError("v1 acceptance schema contains unknown objects")
+    for table, columns in expected.items():
+        rows = database.execute("PRAGMA table_info(" + table + ")").fetchall()
+        if tuple((row[1], row[2], row[3], row[5]) for row in rows) != columns:
+            raise ValueError("v1 acceptance schema columns changed")
+        if any(row[4] is not None for row in rows):
+            raise ValueError("v1 acceptance schema has unknown defaults")
+    if database.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+        raise ValueError("v1 acceptance database failed integrity checks")
+    if database.execute("PRAGMA foreign_key_check").fetchone() is not None:
+        raise ValueError("v1 acceptance database contains orphan records")
+
+
+def _migration_rows(database: sqlite3.Connection) -> tuple[str, int, int]:
+    digest = hashlib.sha256()
+    counts: list[int] = []
+    for table, order in (
+        ("acceptance_ledgers", "id"),
+        ("acceptance_results", "ledger_id,revision"),
+    ):
+        count = 0
+        digest.update(table.encode("ascii") + b"\0")
+        for row in database.execute("SELECT * FROM " + table + " ORDER BY " + order):
+            count += 1
+            if count + sum(counts) > MAX_MIGRATION_ROWS:
+                raise ValueError("acceptance migration row budget exceeded")
+            raw = canonical_json(list(row)).encode("utf-8")
+            digest.update(len(raw).to_bytes(8, "big") + raw)
+        counts.append(count)
+    return digest.hexdigest(), counts[0], counts[1]
+
+
+def _migration_inventory(root: Path) -> dict[str, tuple[int, int, int, int]]:
+    from .feedback_bundle import _directories, _not_link
+
+    _directories(root)
+    inventory: dict[str, tuple[int, int, int, int]] = {}
+    names: set[str] = set()
+    stack = [root]
+    while stack:
+        parent = stack.pop()
+        _directories(parent)
+        for path in sorted(parent.iterdir()):
+            relative = path.relative_to(root).as_posix()
+            _relative(relative)
+            if relative.casefold() in names:
+                raise ValueError("acceptance migration has case-colliding paths")
+            names.add(relative.casefold())
+            if len(names) > MAX_MIGRATION_FILES:
+                raise ValueError("acceptance migration file budget exceeded")
+            info = path.lstat()
+            if not _not_link(info):
+                raise ValueError("acceptance migration cannot copy links or reparse points")
+            if stat.S_ISDIR(info.st_mode):
+                stack.append(path)
+                inventory[relative + "/"] = (info.st_dev, info.st_ino, 0, 0)
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("acceptance migration requires regular saved files")
+            if relative in {
+                "acceptance.sqlite",
+                "acceptance.sqlite-wal",
+                "acceptance.sqlite-shm",
+                "acceptance.sqlite-journal",
+            }:
+                # SQLite backup captures committed main+WAL content together;
+                # copying transient sidecars would make the target ambiguous.
+                continue
+            if info.st_size > MAX_MIGRATION_FILE_BYTES:
+                raise ValueError("acceptance migration per-file budget exceeded")
+            inventory[relative] = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+    return inventory
+
+
+def _publish_migration_directory(stage: Path, target: Path) -> None:
+    """Publish a whole directory without replacing even an empty destination."""
+    if os.name == "nt":
+        os.rename(stage, target)  # Windows rename rejects any existing target.
+        return
+    import ctypes
+
+    library = ctypes.CDLL(None, use_errno=True)
+    rename = getattr(library, "renameat2", None)
+    if rename is None:
+        raise ValueError("atomic create-only directory publication is unavailable on this platform")
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(stage), -100, os.fsencode(target), 1) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code))
+
+
+def migrate_acceptance_directory(source: Path, target: Path) -> dict[str, Any]:
+    """Explicitly copy a bounded v1 acceptance directory into a new v2 target.
+
+    This trusted local Python operation is never called by application startup or
+    HTTP. SQLite's read snapshot/backup includes committed WAL rows. Saved files
+    are independently byte-checked before publication. Original business rows,
+    saved files and v1 format are not rewritten. SQLite may maintain WAL/SHM
+    coordination files even for a read-only connection; they are not removed or
+    restored by this operation. The v2 copy is not readable by the old program.
+    This is not an application-version switch or a UA13 rollback.
+    """
+    from .feedback_bundle import _directories, _mkdir, _not_link, _read
+
+    source, target = Path(source).absolute(), Path(target).absolute()
+    if ".." in source.parts or ".." in target.parts:
+        raise ValueError("acceptance migration paths must be normalized")
+    source_identity = _directories(source)
+    parent_identity = _directories(target.parent)
+    if target.is_relative_to(source) or source.is_relative_to(target):
+        raise ValueError("acceptance migration needs a separate target directory")
+    if target.exists() or target.is_symlink():
+        raise FileExistsError("acceptance migration target already exists")
+    database_path = source / "acceptance.sqlite"
+    metadata = database_path.lstat()
+    if (
+        not _not_link(metadata)
+        or not stat.S_ISREG(metadata.st_mode)
+        or metadata.st_size > MAX_MIGRATION_DATABASE_BYTES
+    ):
+        raise ValueError("acceptance migration database is not a bounded regular file")
+    stage = Path(tempfile.mkdtemp(prefix=".acceptance-migration-", dir=target.parent))
+    stage_identity = _directories(stage)
+    try:
+        with closing(sqlite3.connect(database_path.as_uri() + "?mode=ro", uri=True)) as original:
+            original.execute("BEGIN")
+            if original.execute("PRAGMA user_version").fetchone()[0] != 1:
+                raise ValueError("explicit acceptance migration requires schema v1")
+            _migration_schema(original)
+            preserved = _migration_rows(original)
+            inventory = _migration_inventory(source)
+            destination_database = stage / "acceptance.sqlite"
+            with closing(sqlite3.connect(destination_database)) as copied:
+                page_size = original.execute("PRAGMA page_size").fetchone()[0]
+
+                def budget(status: int, remaining: int, total: int) -> None:
+                    if total * page_size > MAX_MIGRATION_DATABASE_BYTES:
+                        raise ValueError("acceptance migration database budget exceeded")
+
+                original.backup(copied, pages=64, progress=budget)
+            # The target has its own consolidated file; no source WAL/shm file
+            # is transplanted or checkpointed back into the original directory.
+            with closing(sqlite3.connect(destination_database)) as copied:
+                copied.execute("PRAGMA journal_mode=DELETE")
+                if _migration_rows(copied) != preserved:
+                    raise AcceptanceConflict("SQLite backup changed original acceptance rows")
+            total = destination_database.stat().st_size
+            captured: list[dict[str, Any]] = []
+            for name, info in sorted(inventory.items()):
+                if name.endswith("/"):
+                    _mkdir(stage / name)
+                    continue
+                raw = _read(source / name, MAX_MIGRATION_FILE_BYTES)
+                total += len(raw)
+                if total > MAX_MIGRATION_BYTES:
+                    raise ValueError("acceptance migration total byte budget exceeded")
+                if len(raw) != info[2]:
+                    raise AcceptanceConflict("source file changed during acceptance migration")
+                publish_new(stage / name, raw, MAX_MIGRATION_FILE_BYTES, "acceptance copy")
+                captured.append({"path": name, "sha256": _sha(raw), "bytes": len(raw)})
+            if inventory != _migration_inventory(source):
+                raise AcceptanceConflict("acceptance directory changed during migration")
+            for item in captured:
+                if _sha(_read(source / item["path"], MAX_MIGRATION_FILE_BYTES)) != item["sha256"]:
+                    raise AcceptanceConflict("source bytes changed during acceptance migration")
+            expected_files = {item["path"]: (item["sha256"], item["bytes"]) for item in captured}
+            with closing(sqlite3.connect(destination_database)) as copied:
+                copied.row_factory = sqlite3.Row
+                ledgers = copied.execute(
+                    "SELECT id,plan_raw,plan_sha256 FROM acceptance_ledgers"
+                ).fetchall()
+                for row in ledgers:
+                    raw = _text(row["plan_raw"], "saved plan", MAX_PLAN_BYTES).encode("utf-8")
+                    if _sha(raw) != row["plan_sha256"]:
+                        raise AcceptanceConflict("saved plan changed before acceptance migration")
+                    _plan(raw)
+                    plan_path = stage / "plans" / (_sha(raw) + ".json")
+                    try:
+                        publish_new(plan_path, raw, MAX_PLAN_BYTES, "saved acceptance plan")
+                    except FileExistsError:
+                        if _read(plan_path, MAX_PLAN_BYTES) != raw:
+                            raise AcceptanceConflict(
+                                "saved plan copy has different bytes"
+                            ) from None
+                    expected_files[plan_path.relative_to(stage).as_posix()] = (_sha(raw), len(raw))
+                    reader = AcceptanceLedger(stage, plan_path, read_only=True)
+                    # Missing evidence remains missing; never repair history or
+                    # turn its old verdict into a newly verified result.
+                    reader._load(copied, row["id"])
+                copied.execute("BEGIN IMMEDIATE")
+                _create_case_tables(copied)
+                copied.execute("PRAGMA user_version=2")
+                if _migration_rows(copied) != preserved:
+                    raise AcceptanceConflict("acceptance migration changed legacy raw rows")
+                copied.commit()
+            if (
+                _directories(source) != source_identity
+                or _directories(target.parent) != parent_identity
+                or _directories(stage) != stage_identity
+                or (database_path.stat().st_dev, database_path.stat().st_ino)
+                != (metadata.st_dev, metadata.st_ino)
+            ):
+                raise AcceptanceConflict("acceptance migration directory or database changed")
+            receipt = {
+                "schema_version": 1,
+                "kind": "acceptance_directory_copy_migration",
+                "source_storage_schema_version": 1,
+                "target_storage_schema_version": 2,
+                "ledger_count": preserved[1],
+                "entry_count": preserved[2],
+                "preserved_legacy_rows_sha256": preserved[0],
+                "copied_file_count": len(captured),
+                "copied_file_bytes": sum(item["bytes"] for item in captured),
+                "copied_inventory_sha256": _sha(canonical_json(captured).encode("utf-8")),
+                "target_database_sha256": _sha(
+                    _read(destination_database, MAX_MIGRATION_DATABASE_BYTES)
+                ),
+                "source_database_mode": "read_only",
+                "legacy_rows_rewritten": False,
+                "saved_files_rewritten": False,
+                "sqlite_coordination_sidecars_may_change": True,
+                "old_program_may_open_v2_copy": False,
+                "evidence_repaired": False,
+                "application_version_switched": False,
+                "ready_for_user_acceptance": False,
+            }
+            receipt_raw = (canonical_json(receipt) + "\n").encode("utf-8")
+            publish_new(
+                stage / "migration-v1-to-v2.json",
+                receipt_raw,
+                MAX_ENTRY_BYTES,
+                "acceptance migration receipt",
+            )
+            expected_files["migration-v1-to-v2.json"] = (_sha(receipt_raw), len(receipt_raw))
+            # Include newly materialized historical plans, the receipt, and
+            # SQLite's new empty tables in the final actual on-disk budget.
+            staged_inventory = _migration_inventory(stage)
+            expected_names = set(expected_files) | {
+                name for name in inventory if name.endswith("/")
+            }
+            for name in expected_files:
+                expected_names.update(
+                    parent.as_posix() + "/"
+                    for parent in PurePosixPath(name).parents
+                    if parent != PurePosixPath(".")
+                )
+            if set(staged_inventory) != expected_names or any(
+                (stage / ("acceptance.sqlite" + suffix)).exists()
+                for suffix in ("-wal", "-shm", "-journal")
+            ):
+                raise AcceptanceConflict("staged acceptance copy inventory changed")
+            if (
+                destination_database.stat().st_size
+                + sum(info[2] for info in staged_inventory.values())
+                > MAX_MIGRATION_BYTES
+            ):
+                raise ValueError("acceptance migration total byte budget exceeded")
+            for name, (digest, size) in expected_files.items():
+                raw = _read(stage / name, MAX_MIGRATION_FILE_BYTES)
+                if len(raw) != size or _sha(raw) != digest:
+                    raise AcceptanceConflict("staged acceptance copy bytes changed")
+            if (
+                _sha(_read(destination_database, MAX_MIGRATION_DATABASE_BYTES))
+                != receipt["target_database_sha256"]
+                or _migration_inventory(stage) != staged_inventory
+            ):
+                raise AcceptanceConflict("staged acceptance copy changed before publication")
+            _publish_migration_directory(stage, target)
+            return receipt
+    finally:
+        if stage.exists() and _directories(stage) == stage_identity:
+            shutil.rmtree(stage)

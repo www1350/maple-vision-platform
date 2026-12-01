@@ -1,7 +1,7 @@
 """Independent, explicitly chosen feedback practice using fixed packaged bytes.
 
 This session registry is not an acceptance ledger or an execution registry. It
-never invokes a producer, observes a game, or changes an acceptance result. The
+never starts a task, observes a game, or changes an acceptance result. The
 small environment snapshot describes the process at session creation only.
 """
 
@@ -12,6 +12,7 @@ import importlib.metadata
 import io
 import os
 import platform
+import re
 import shutil
 import sqlite3
 import stat
@@ -27,8 +28,12 @@ from uuid import uuid4
 from .catalog import canonical_json, strict_json
 from .feedback_bundle import (
     _SAFE_PACKAGE_VERSION,
+    MAX_IMAGE_SIDE,
     MAX_MANIFEST_BYTES,
+    MAX_MASKS,
+    MAX_SELECTED,
     MAX_SELECTED_FIELDS,
+    MAX_TEXT_LINES,
     MAX_TOTAL_BYTES,
     FeedbackConflict,
     FeedbackStore,
@@ -37,12 +42,15 @@ from .feedback_bundle import (
     _directories,
     _encoded,
     _identity,
+    _integer,
     _mkdir,
     _not_link,
     _object,
+    _parts,
     _practice_environment,
     _publish,
     _read,
+    _redactions,
 )
 from .feedback_practice import (
     FeedbackPracticeConflict,
@@ -53,11 +61,153 @@ from .feedback_practice import (
 
 MAX_PRACTICE_SESSIONS = 128
 MAX_PRACTICE_RECEIPT_BYTES = 64 * 1024
+MAX_PRACTICE_OPERATIONS = 256
+MAX_PRACTICE_OPERATION_BYTES = 64 * 1024
 _SESSION_KIND = "local_feedback_practice_session"
+_OPERATION_ERRORS = {
+    "operation_conflict",
+    "operation_not_found",
+    "operation_invalid",
+    "operation_io_error",
+    "operation_storage_error",
+    "operation_failed",
+}
+_OPERATION_KEYS = {
+    "schema_version",
+    "operation_id",
+    "command_sha256",
+    "state",
+    "practice_id",
+    "result",
+    "evidence",
+    "error_code",
+    "receipt_sha256",
+}
 
 
 def _sha(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def _operation_bytes(value: object) -> bytes:
+    try:
+        raw = canonical_json(value).encode("utf-8")
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise ValueError("practice operation must contain bounded finite JSON") from exc
+    if len(raw) > MAX_PRACTICE_OPERATION_BYTES:
+        raise ValueError("practice operation exceeds its byte limit")
+    return raw
+
+
+def _operation_command(value: object) -> tuple[dict[str, Any], bytes]:
+    command = _object(value, "practice operation", {"action", "practice_id", "payload"})
+    action = command["action"]
+    if not isinstance(action, str) or action not in {"start", "preview", "export", "download"}:
+        raise ValueError("unsupported practice operation")
+    if action == "start":
+        if command["practice_id"] is not None:
+            raise ValueError("practice start cannot reuse a session")
+    else:
+        _identity(command["practice_id"])
+    fields = {
+        "start": {"example_id", "confirmed"},
+        "preview": {"selections"},
+        "export": {"preview_id", "expected_preview_sha256", "confirmed"},
+        "download": {"export_id"},
+    }
+    payload = _object(command["payload"], "practice operation payload", fields[action])
+    if action in {"start", "export"} and payload["confirmed"] is not True:
+        raise ValueError("practice operation needs explicit confirmation")
+    if action == "start":
+        example = payload["example_id"]
+        if not isinstance(example, str) or re.fullmatch(r"[a-z][a-z0-9-]{0,63}", example) is None:
+            raise ValueError("invalid practice example identifier")
+    elif action == "export":
+        _identity(payload["preview_id"])
+        _digest(payload["expected_preview_sha256"])
+    elif action == "download":
+        _identity(payload["export_id"])
+    else:
+        selections = payload["selections"]
+        if not isinstance(selections, list) or not 1 <= len(selections) <= MAX_SELECTED:
+            raise ValueError("practice operation requires bounded selections")
+        for selection in selections:
+            item = _object(selection, "practice operation selection")
+            if not {"source_id", "expected_sha256"} <= set(item) or set(item) - {
+                "source_id",
+                "expected_sha256",
+                "rectangles",
+                "line_numbers",
+                "json_fields",
+                "redact_literals",
+            }:
+                raise ValueError("invalid practice operation selection fields")
+            _digest(item["source_id"])
+            _digest(item["expected_sha256"])
+            for field, maximum in (
+                ("rectangles", MAX_MASKS),
+                ("line_numbers", 512),
+                ("json_fields", MAX_SELECTED_FIELDS),
+                ("redact_literals", 64),
+            ):
+                entries = item.get(field, [])
+                if not isinstance(entries, list) or len(entries) > maximum:
+                    raise ValueError("practice operation selection exceeds its limits")
+            for rectangle in item.get("rectangles", []):
+                box = _object(rectangle, "practice rectangle", {"x", "y", "width", "height"})
+                for coordinate in ("x", "y", "width", "height"):
+                    _integer(
+                        box[coordinate],
+                        int(coordinate in {"width", "height"}),
+                        MAX_IMAGE_SIDE,
+                        "practice rectangle",
+                    )
+            for line in item.get("line_numbers", []):
+                _integer(line, 1, MAX_TEXT_LINES, "practice source line")
+            for field in item.get("json_fields", []):
+                selected = _object(field, "practice JSON field", {"line", "pointer"})
+                _integer(selected["line"], 1, MAX_TEXT_LINES, "practice JSON line")
+                _parts(selected["pointer"])
+            _redactions(item.get("redact_literals", []))
+    raw = _operation_bytes(command)
+    return _object(strict_json(raw.decode("utf-8")), "practice operation"), raw
+
+
+def _operation_value(
+    operation_id: str,
+    command_sha256: str,
+    state: str,
+    practice_id: str | None,
+    result: dict[str, Any] | None,
+    evidence: dict[str, Any] | None,
+    error_code: str | None,
+) -> dict[str, Any]:
+    value = {
+        "schema_version": 1,
+        "operation_id": operation_id,
+        "command_sha256": command_sha256,
+        "state": state,
+        "practice_id": practice_id,
+        "result": result,
+        "evidence": evidence,
+        "error_code": error_code,
+    }
+    value["receipt_sha256"] = _sha(_operation_bytes(value))
+    return _object(strict_json(_operation_bytes(value).decode("utf-8")), "operation receipt")
+
+
+def _operation_error(error: Exception) -> str:
+    if isinstance(error, FeedbackConflict | FeedbackPracticeConflict):
+        return "operation_conflict"
+    if isinstance(error, KeyError):
+        return "operation_not_found"
+    if isinstance(error, sqlite3.Error):
+        return "operation_storage_error"
+    if isinstance(error, OSError):
+        return "operation_io_error"
+    if isinstance(error, ValueError | TypeError):
+        return "operation_invalid"
+    return "operation_failed"
 
 
 def observed_practice_environment() -> dict[str, Any]:
@@ -119,6 +269,12 @@ class FeedbackPracticeWorkbench:
                 "practice_id TEXT PRIMARY KEY, receipt TEXT NOT NULL, "
                 "receipt_sha256 TEXT NOT NULL)"
             )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS practice_operations ("
+                "operation_id TEXT PRIMARY KEY, command TEXT NOT NULL, "
+                "command_sha256 TEXT NOT NULL, receipt TEXT NOT NULL, "
+                "receipt_sha256 TEXT NOT NULL)"
+            )
         info = self.database.lstat()
         self._database_identity = (info.st_dev, info.st_ino)
         self._check_database()
@@ -145,12 +301,13 @@ class FeedbackPracticeWorkbench:
                     raise FeedbackPracticeConflict("反馈演练登记文件发生变化。")
 
     @contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
+    def _transaction(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
         self._check_database()
-        connection = sqlite3.connect(self.database.as_uri() + "?mode=rw", uri=True, timeout=10)
+        mode = "rw" if write else "ro"
+        connection = sqlite3.connect(self.database.as_uri() + "?mode=" + mode, uri=True, timeout=10)
         try:
             connection.row_factory = sqlite3.Row
-            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             self._check_database()
             yield connection
             self._check_database()
@@ -160,6 +317,392 @@ class FeedbackPracticeWorkbench:
             raise
         finally:
             connection.close()
+
+    def _operation_count(self, connection: sqlite3.Connection) -> int:
+        identities = {
+            _identity(row[0])
+            for row in connection.execute(
+                "SELECT operation_id FROM practice_operations LIMIT ?",
+                (MAX_PRACTICE_OPERATIONS + 1,),
+            )
+        }
+        directory = self.root / "operations"
+        if directory.exists():
+            _directories(directory)
+            for path in directory.iterdir():
+                info = path.lstat()
+                if (
+                    path.suffix != ".json"
+                    or not _not_link(info)
+                    or not stat.S_ISREG(info.st_mode)
+                    or info.st_size > MAX_PRACTICE_OPERATION_BYTES
+                ):
+                    raise FeedbackPracticeConflict("反馈演练操作收据目录无效。")
+                identities.add(_identity(path.stem))
+                if len(identities) > MAX_PRACTICE_OPERATIONS:
+                    break
+        return len(identities)
+
+    def _operation_row(
+        self,
+        connection: sqlite3.Connection,
+        operation_id: str,
+        command: dict[str, Any],
+        command_raw: bytes,
+    ) -> dict[str, Any] | None:
+        row = connection.execute(
+            "SELECT command, command_sha256, receipt, receipt_sha256 "
+            "FROM practice_operations WHERE operation_id=?",
+            (operation_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        try:
+            if row["command"].encode("utf-8") != command_raw or _digest(
+                row["command_sha256"]
+            ) != _sha(command_raw):
+                raise FeedbackPracticeConflict("反馈演练操作标识已绑定其他参数。")
+            raw = row["receipt"].encode("utf-8")
+            if len(raw) > MAX_PRACTICE_OPERATION_BYTES or _sha(raw) != _digest(
+                row["receipt_sha256"]
+            ):
+                raise FeedbackPracticeConflict("反馈演练操作收据字节发生变化。")
+            value = _object(strict_json(raw.decode("utf-8")), "operation receipt", _OPERATION_KEYS)
+            if (
+                _operation_bytes(value) != raw
+                or type(value["schema_version"]) is not int
+                or value["schema_version"] != 1
+                or value["operation_id"] != operation_id
+                or value["command_sha256"] != _sha(command_raw)
+                or _digest(value["receipt_sha256"])
+                != _sha(
+                    _operation_bytes(
+                        {key: item for key, item in value.items() if key != "receipt_sha256"}
+                    )
+                )
+            ):
+                raise FeedbackPracticeConflict("反馈演练操作收据身份发生变化。")
+            state = value["state"]
+            if state not in ("completed", "failed", "unknown"):
+                raise FeedbackPracticeConflict("反馈演练操作状态无效。")
+            if state != "completed":
+                if (
+                    value["practice_id"] != command["practice_id"]
+                    or value["result"] is not None
+                    or value["evidence"] is not None
+                    or (state == "unknown" and value["error_code"] != "operation_incomplete")
+                    or (state == "failed" and value["error_code"] not in _OPERATION_ERRORS)
+                ):
+                    raise FeedbackPracticeConflict("反馈演练未完成操作不能声明成果。")
+            else:
+                _identity(value["practice_id"])
+                _object(value["result"], "operation result")
+                _object(value["evidence"], "operation evidence")
+                if value["error_code"] is not None or (
+                    command["action"] != "start" and value["practice_id"] != command["practice_id"]
+                ):
+                    raise FeedbackPracticeConflict("反馈演练操作会话发生变化。")
+            if (
+                state != "unknown"
+                and _read(
+                    self.root / "operations" / (operation_id + ".json"),
+                    MAX_PRACTICE_OPERATION_BYTES,
+                )
+                != raw
+            ):
+                raise FeedbackPracticeConflict("反馈演练操作登记与固定收据不一致。")
+            return value
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError) as exc:
+            raise FeedbackPracticeConflict("反馈演练操作收据不可读或不匹配。") from exc
+
+    def _operation_evidence(
+        self,
+        action: str,
+        receipt: dict[str, Any],
+        manifest: dict[str, Any] | None = None,
+        manifest_sha256: str | None = None,
+        exported: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        assets = self._assets(receipt)
+        source_ids = (
+            set(assets) if manifest is None else {row["source_id"] for row in manifest["files"]}
+        )
+        sources = [
+            {key: asset[key] for key in ("asset_id", "source_id", "sha256", "bytes")}
+            for asset in sorted(assets.values(), key=lambda item: item["asset_id"])
+            if asset["source_id"] in source_ids
+        ]
+        preview = (
+            None
+            if manifest is None
+            else {
+                "preview_id": manifest["preview_id"],
+                "preview_sha256": manifest_sha256,
+                "files": [
+                    {key: entry[key] for key in ("file_id", "source_id", "sha256", "bytes")}
+                    for entry in manifest["files"]
+                ],
+            }
+        )
+        exported_evidence = (
+            None
+            if exported is None
+            else {key: exported[key] for key in ("export_id", "sha256", "bytes", "manifest_sha256")}
+        )
+        metadata = receipt["example"]
+        return {
+            "scope": "self_authored_feedback_practice_operation",
+            "action": action,
+            "example_id": metadata["example_id"],
+            "source_manifest_sha256": metadata["source_manifest_sha256"],
+            "capture_sha256": metadata["capture_sha256"],
+            "sources": sources,
+            "preview": preview,
+            "export": exported_evidence,
+            "is_execution_attempt": False,
+            "real_client_result": False,
+            "ready_for_user_acceptance": False,
+        }
+
+    def _operation_preview_parameters(
+        self,
+        receipt: dict[str, Any],
+        store: FeedbackStore,
+        selections: list[dict[str, Any]],
+        manifest: dict[str, Any],
+    ) -> None:
+        if len(selections) != len(manifest["files"]):
+            raise FeedbackPracticeConflict("反馈演练预览与原操作选择不一致。")
+        for selection, entry in zip(selections, manifest["files"], strict=True):
+            self._source(receipt, selection["source_id"], selection["expected_sha256"])
+            source = store._capture(selection["source_id"], selection["expected_sha256"])
+            # Pure in-memory verification of the saved output. Never call
+            # preview/export here: recovery must not publish or retry a command.
+            raw, transform, dimensions = store._transform(source, selection)
+            expected = {
+                "source_id": source.source_id,
+                "source_sha256": source.sha256,
+                "source_bytes": len(source.raw),
+                "sha256": _sha(raw),
+                "bytes": len(raw),
+                "transform": transform,
+                **dimensions,
+            }
+            if any(
+                canonical_json(entry.get(key)) != canonical_json(value)
+                for key, value in expected.items()
+            ):
+                raise FeedbackPracticeConflict("反馈演练预览字节不是原操作参数的输出。")
+
+    def _operation_export(
+        self,
+        receipt: dict[str, Any],
+        store: FeedbackStore,
+        export_id: str,
+    ) -> tuple[dict[str, Any], dict[str, Any], str]:
+        content, media_type = store.read_export(_identity(export_id))
+        if media_type != "application/zip":
+            raise FeedbackPracticeConflict("反馈演练导出类型发生变化。")
+        with zipfile.ZipFile(io.BytesIO(content)) as bundle:
+            raw = bundle.read("manifest.json")
+        manifest = _object(strict_json(raw.decode("utf-8")), "practice export manifest")
+        self._bound_manifest(receipt, manifest)
+        digest = _sha(raw)
+        exported = {
+            "export_id": export_id,
+            "preview_id": export_id,
+            "sha256": _sha(content),
+            "bytes": len(content),
+            "manifest_sha256": digest,
+            "scope": manifest["scope"],
+            "external_upload": False,
+            "ready_for_user_acceptance": False,
+            "download_url": "/api/feedback-practice/sessions/"
+            + receipt["practice_id"]
+            + "/exports/"
+            + export_id,
+        }
+        return exported, manifest, digest
+
+    def _operation_artifacts(
+        self,
+        connection: sqlite3.Connection,
+        command: dict[str, Any],
+        result: dict[str, Any],
+    ) -> tuple[str, dict[str, Any], dict[str, Any]]:
+        action, payload = command["action"], command["payload"]
+        identity = _identity(
+            result.get("practice_id") if action == "start" else command["practice_id"]
+        )
+        receipt = self._session(connection, identity)
+        store = self._store(identity, receipt["example"])
+        if action == "start":
+            if receipt["example"]["example_id"] != payload["example_id"]:
+                raise FeedbackPracticeConflict("反馈演练开始操作与样例不同。")
+            current = self._dto(receipt, store)
+            evidence = self._operation_evidence(action, receipt)
+        elif action == "preview":
+            self._inventory(receipt, store)
+            current = self._preview(receipt, store, _identity(result.get("preview_id")))
+            self._operation_preview_parameters(
+                receipt, store, payload["selections"], current["manifest"]
+            )
+            evidence = self._operation_evidence(
+                action, receipt, current["manifest"], current["preview_sha256"]
+            )
+        else:
+            export_id = payload["preview_id"] if action == "export" else payload["export_id"]
+            exported, manifest, digest = self._operation_export(receipt, store, export_id)
+            if action == "export":
+                if digest != payload["expected_preview_sha256"]:
+                    raise FeedbackPracticeConflict("反馈演练导出不是原操作确认的预览。")
+                current = exported
+            else:
+                current = {key: exported[key] for key in ("export_id", "sha256", "bytes")}
+                current["media_type"] = "application/zip"
+            evidence = self._operation_evidence(action, receipt, manifest, digest, exported)
+        if _operation_bytes(current) != _operation_bytes(result):
+            raise FeedbackPracticeConflict("反馈演练操作结果与实际固定文件不一致。")
+        return identity, current, evidence
+
+    def _checked_operation(
+        self,
+        connection: sqlite3.Connection,
+        identity: str,
+        command: dict[str, Any],
+        raw: bytes,
+    ) -> dict[str, Any] | None:
+        receipt = self._operation_row(connection, identity, command, raw)
+        if receipt is not None and receipt["state"] == "completed":
+            try:
+                practice_id, _, evidence = self._operation_artifacts(
+                    connection, command, receipt["result"]
+                )
+                if practice_id != receipt["practice_id"] or _operation_bytes(
+                    evidence
+                ) != _operation_bytes(receipt["evidence"]):
+                    raise FeedbackPracticeConflict("反馈演练操作证据与实际文件不一致。")
+            except (
+                ValueError,
+                KeyError,
+                TypeError,
+                AttributeError,
+                OSError,
+                RecursionError,
+            ) as exc:
+                raise FeedbackPracticeConflict("反馈演练操作成果不可读或发生变化。") from exc
+        return receipt
+
+    def operation_receipt(
+        self, operation_id: str, command: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Read an exact operation and its artifacts without running a business command."""
+        identity = _identity(operation_id)
+        frozen, raw = _operation_command(command)
+        with self._transaction(write=False) as connection:
+            return self._checked_operation(connection, identity, frozen, raw)
+
+    def _complete_operation(
+        self,
+        operation_id: str,
+        command: dict[str, Any],
+        result: dict[str, Any] | None,
+        error_code: str | None,
+    ) -> dict[str, Any]:
+        raw = _operation_bytes(command)
+        with self._transaction() as connection:
+            previous = self._operation_row(connection, operation_id, command, raw)
+            if previous is None or previous["state"] != "unknown":
+                raise FeedbackPracticeConflict("反馈演练操作预留状态发生变化。")
+            practice_id, evidence = command["practice_id"], None
+            if error_code is None:
+                if result is None:
+                    raise FeedbackPracticeConflict("反馈演练操作缺少实际结果。")
+                practice_id, result, evidence = self._operation_artifacts(
+                    connection, command, result
+                )
+                state = "completed"
+            else:
+                if error_code not in _OPERATION_ERRORS or result is not None:
+                    raise ValueError("invalid practice operation failure")
+                state = "failed"
+            receipt = _operation_value(
+                operation_id, _sha(raw), state, practice_id, result, evidence, error_code
+            )
+            receipt_raw = _operation_bytes(receipt)
+            directory = self.root / "operations"
+            _mkdir(directory)
+            _publish(
+                directory / (operation_id + ".json"),
+                receipt_raw,
+                MAX_PRACTICE_OPERATION_BYTES,
+                "practice operation receipt",
+                _directories(directory),
+            )
+            connection.execute(
+                "UPDATE practice_operations SET receipt=?, receipt_sha256=? WHERE operation_id=?",
+                (receipt_raw.decode("utf-8"), _sha(receipt_raw), operation_id),
+            )
+        return receipt
+
+    def execute_operation(self, operation_id: str, command: dict[str, Any]) -> dict[str, Any]:
+        """Trusted Python-only once-at-most bridge; it never writes an acceptance ledger."""
+        identity = _identity(operation_id)
+        frozen, raw = _operation_command(command)
+        with self._transaction() as connection:
+            existing = self._checked_operation(connection, identity, frozen, raw)
+            if existing is not None:
+                return existing
+            published = self.root / "operations" / (identity + ".json")
+            if published.exists() or published.is_symlink():
+                # A lost registration never authorizes reusing a published ID.
+                # Keep the orphan as evidence, rather than guessing its outcome.
+                raise FeedbackPracticeConflict("反馈演练操作标识已有未登记的固定收据。")
+            if self._operation_count(connection) >= MAX_PRACTICE_OPERATIONS:
+                raise FeedbackPracticeConflict("反馈演练操作数量已达到上限。")
+            pending = _operation_value(
+                identity,
+                _sha(raw),
+                "unknown",
+                frozen["practice_id"],
+                None,
+                None,
+                "operation_incomplete",
+            )
+            pending_raw = _operation_bytes(pending)
+            connection.execute(
+                "INSERT INTO practice_operations VALUES (?, ?, ?, ?, ?)",
+                (
+                    identity,
+                    raw.decode("utf-8"),
+                    _sha(raw),
+                    pending_raw.decode("utf-8"),
+                    _sha(pending_raw),
+                ),
+            )
+        # Only the creator of the committed reservation reaches this block.
+        # A crash or lost response leaves unknown; reads never look for 'latest'.
+        payload, practice_id = frozen["payload"], frozen["practice_id"]
+        try:
+            if frozen["action"] == "start":
+                result = self.create(payload["example_id"], confirmed=payload["confirmed"])
+            elif frozen["action"] == "preview":
+                result = self.preview(practice_id, payload["selections"])
+            elif frozen["action"] == "export":
+                result = self.export(practice_id, **payload)
+            else:
+                content, media_type = self.read_export(practice_id, payload["export_id"])
+                result = {
+                    "export_id": payload["export_id"],
+                    "sha256": _sha(content),
+                    "bytes": len(content),
+                    "media_type": media_type,
+                }
+        except Exception as exc:
+            return self._complete_operation(identity, frozen, None, _operation_error(exc))
+        # If verification or receipt publication fails after business success,
+        # do not turn that uncertainty into a failure or replay the operation.
+        return self._complete_operation(identity, frozen, result, None)
 
     def catalog(self) -> dict[str, Any]:
         return feedback_practice_catalog()

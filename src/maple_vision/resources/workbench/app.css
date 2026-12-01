@@ -258,6 +258,16 @@
 .feedback-recording-preview h3{font-size:12px;margin:0;color:#3e5745}
 .feedback-recording-preview .field-help{overflow-wrap:anywhere}
 .feedback-practice-panel{margin:18px 0}
+.badge.observation{background:#edf0f5;color:#4b6077}
+.acceptance-case-session{border-top:1px solid var(--line);margin-top:18px;padding-top:18px}
+.acceptance-case-session h3{font-size:12px;margin:0 0 8px;color:#3e5745}
+.acceptance-case-session label{display:block;font-size:11px;color:#5a715a;margin:12px 0 7px}
+.acceptance-case-session .button-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acceptance-case-session .button{white-space:normal}
+.acceptance-case-events{border-left:2px solid #dde6d6;padding-left:12px;max-height:280px;overflow:auto}
+.feedback-case-panel{border-color:#d7dfeb;background:#f7f9fc;margin:18px 0}
+.feedback-case-panel h2{font-size:14px;margin:0;color:#455e79}
+.feedback-case-panel .field-help{overflow-wrap:anywhere}
 .feedback-practice-panel .button-row{display:flex;gap:10px;flex-wrap:wrap;align-items:start}
 .feedback-practice-panel .button-row .button{white-space:normal}
 .feedback-practice-panel>.acceptance-panel-body>.field-help:first-child{margin-top:0}

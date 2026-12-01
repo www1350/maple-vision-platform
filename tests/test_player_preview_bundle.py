@@ -276,6 +276,21 @@ maple-vision-practice = "maple_vision.owned_window:main"
                     "persisted_across_server_process_restart": True,
                     "ready_for_user_acceptance": False,
                 },
+                "user_observations_and_case_evidence": {
+                    "scope": (
+                        "authored_installed_observations_and_case_http_not_actual_user_acceptance"
+                    ),
+                    "passed": True,
+                    "four_empty_note_choices_preserved": True,
+                    "no_fabricated_release_identity": True,
+                    "workflow_did_not_write_user_results": True,
+                    "actual_source_and_output_bytes_bound": True,
+                    "private_processing_parameters_not_exported": True,
+                    "developer_results_and_task_denominator_unchanged": True,
+                    "http_response_does_not_claim_browser_disk_save": True,
+                    "persisted_across_server_process_restart": True,
+                    "ready_for_user_acceptance": False,
+                },
             },
             "installed_native_first_use": {
                 "status": "passed",
@@ -343,6 +358,27 @@ def test_installed_feedback_practice_evidence_is_required(inputs, change):
             practice["actual_nickname_and_chat_masks"] = 1
     write_json(inputs["verification"], inputs["report"])
     with pytest.raises(ValueError, match="feedback practice"):
+        build(inputs)
+    assert not inputs["output"].exists()
+
+
+@pytest.mark.parametrize("change", ["missing", "failed", "no_restart", "false_ready", "int_true"])
+def test_installed_user_observation_and_case_evidence_is_required(inputs, change):
+    checks = inputs["report"]["checks"]["installed_player_workbench"]
+    if change == "missing":
+        checks.pop("user_observations_and_case_evidence")
+    else:
+        observations = checks["user_observations_and_case_evidence"]
+        if change == "failed":
+            observations["passed"] = False
+        elif change == "no_restart":
+            observations["persisted_across_server_process_restart"] = False
+        elif change == "false_ready":
+            observations["ready_for_user_acceptance"] = True
+        else:
+            observations["four_empty_note_choices_preserved"] = 1
+    write_json(inputs["verification"], inputs["report"])
+    with pytest.raises(ValueError, match="user observation and case"):
         build(inputs)
     assert not inputs["output"].exists()
 

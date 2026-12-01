@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -17,9 +18,11 @@ import zipfile
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from fractions import Fraction
+from importlib.resources import files as resource_files
 from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
+from uuid import uuid4
 
 from PIL import Image, ImageDraw, PngImagePlugin
 from playwright.sync_api import Page, Request, Route, expect, sync_playwright
@@ -391,7 +394,277 @@ def open_details_for(page: Page, selector: str) -> None:
     expect(control).to_be_visible()
 
 
-def generate_practice_preview(page: Page) -> dict[str, Any]:
+def practice_json_values(raw: bytes) -> dict[str, Any]:
+    """Independent scalar oracle from the fixed public JSON bytes, never preview output."""
+    values: dict[str, Any] = {}
+
+    def visit(value: Any, pointer: str) -> None:
+        if isinstance(value, dict):
+            for key in sorted(value):
+                visit(value[key], pointer + "/" + key.replace("~", "~0").replace("/", "~1"))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                visit(item, pointer + "/" + str(index))
+        else:
+            values[pointer] = value
+
+    visit(json.loads(raw), "")
+    return values
+
+
+def practice_reference_assets(inventory: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Bind all four declared sources to the actual packaged sample before iterating output."""
+    raw = (
+        resource_files("maple_vision")
+        .joinpath("resources", "feedback-practice", "target-wait-v1.json")
+        .read_bytes()
+    )
+    packaged = json.loads(raw)
+    expected = {asset["asset_id"]: asset for asset in packaged["assets"]}
+    declared = {asset["asset_id"]: asset for asset in inventory["example"]["assets"]}
+    sources = {source["source_id"]: source for source in inventory["sources"]}
+    require(
+        set(expected) == set(declared) == {"start-frame", "wait-frame", "events", "diagnostic"}
+        and len(inventory["example"]["assets"]) == len(inventory["sources"]) == len(sources) == 4,
+        "practice inventory omitted, duplicated or replaced one of the four fixed assets",
+    )
+    require(
+        inventory["example"]["source_manifest_sha256"] == hashlib.sha256(raw).hexdigest()
+        and inventory["example"]["events"] == packaged["events"],
+        "practice inventory is not bound to the packaged sample and its event definitions",
+    )
+    require(
+        {asset["source_id"] for asset in declared.values()} == set(sources),
+        "practice asset/source mapping is incomplete or duplicated",
+    )
+    result = {}
+    for asset_id, reference in expected.items():
+        asset = declared[asset_id]
+        source = sources[asset["source_id"]]
+        for key in (
+            "kind",
+            "media_type",
+            "sha256",
+            "bytes",
+            "frame_sequence",
+            "event_ids",
+            "width",
+            "height",
+        ):
+            require(asset[key] == reference[key], "practice asset identity changed: " + asset_id)
+        for key in ("kind", "media_type", "sha256", "bytes"):
+            require(source[key] == reference[key], "practice source identity changed: " + asset_id)
+        content = base64.b64decode(reference["data_base64"], validate=True)
+        require(
+            hashlib.sha256(content).hexdigest() == reference["sha256"]
+            and len(content) == reference["bytes"],
+            "packaged practice reference bytes do not match their identity",
+        )
+        result[asset_id] = {**asset, "raw": content}
+    defaults = inventory["default_selections"]
+    require(
+        [item["source_id"] for item in defaults]
+        == [item["source_id"] for item in inventory["sources"]],
+        "practice defaults did not include each of the four sources exactly once in order",
+    )
+    by_source = {asset["source_id"]: asset for asset in result.values()}
+    for selection in defaults:
+        asset = by_source[selection["source_id"]]
+        fields = (
+            [{"line": 1, "pointer": pointer} for pointer in practice_json_values(asset["raw"])]
+            if asset["kind"] == "json"
+            else []
+        )
+        require(
+            selection
+            == {
+                "source_id": asset["source_id"],
+                "expected_sha256": asset["sha256"],
+                "rectangles": [],
+                "line_numbers": [],
+                "json_fields": fields,
+                "redact_literals": [],
+            },
+            "practice defaults lost expected public JSON fields or changed source identity",
+        )
+    return result
+
+
+def expected_practice_selections(
+    inventory: dict[str, Any],
+    selected_assets: tuple[str, ...] = ("start-frame", "wait-frame", "events", "diagnostic"),
+    *,
+    masks: list[dict[str, int]] | None = None,
+    json_fields: dict[str, list[dict[str, Any]]] | None = None,
+) -> list[dict[str, Any]]:
+    assets = practice_reference_assets(inventory)
+    selected = {assets[identity]["source_id"]: assets[identity] for identity in selected_assets}
+    require(len(selected) == len(selected_assets) > 0, "invalid expected practice source range")
+    selections = []
+    for source in inventory["sources"]:
+        if source["source_id"] not in selected:
+            continue
+        asset = selected[source["source_id"]]
+        row = {"source_id": source["source_id"], "expected_sha256": asset["sha256"]}
+        if asset["kind"] == "png":
+            row["rectangles"] = masks or []
+        else:
+            row["json_fields"] = (json_fields or {}).get(
+                asset["asset_id"],
+                [{"line": 1, "pointer": pointer} for pointer in practice_json_values(asset["raw"])],
+            )
+            row["redact_literals"] = []
+        selections.append(row)
+    return selections
+
+
+def assert_practice_preview_contract(
+    preview: dict[str, Any], inventory: dict[str, Any], selections: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    assets = practice_reference_assets(inventory)
+    sources = {asset["source_id"]: asset for asset in assets.values()}
+    expected_ids = [item["source_id"] for item in selections]
+    require(len(expected_ids) == len(set(expected_ids)) > 0, "empty or duplicate expected outputs")
+    manifest = preview["manifest"]
+    require(
+        [file["source_id"] for file in preview["files"]] == expected_ids
+        and canonical_json(preview["files"]) == canonical_json(manifest["files"]),
+        "practice preview files do not match the explicitly selected source count and order",
+    )
+    selected = [
+        {
+            key: asset[key]
+            for key in ("source_id", "asset_id", "kind", "frame_sequence", "event_ids")
+        }
+        | {"coverage": "visible_pixels_only" if asset["kind"] == "png" else "selected_fields_only"}
+        for asset in sorted(assets.values(), key=lambda value: value["asset_id"])
+        if asset["source_id"] in expected_ids
+    ]
+    expected_context = {
+        "context_scope": "feedback_practice_only",
+        "practice_id": inventory["practice_id"],
+        "practice": {
+            **{
+                key: inventory["example"][key]
+                for key in ("example_id", "source_manifest_sha256", "capture_sha256", "scope")
+            },
+            "selected_assets": selected,
+            "omitted_asset_ids": sorted(
+                asset["asset_id"]
+                for asset in assets.values()
+                if asset["source_id"] not in expected_ids
+            ),
+            "events": [
+                {
+                    key: event[key]
+                    for key in (
+                        "event_id",
+                        "sequence",
+                        "illustrated_time_ms",
+                        "frame_asset_id",
+                        "code",
+                    )
+                }
+                for event in inventory["example"]["events"]
+            ],
+            "event_links_are_source_associations_only": True,
+            "is_execution_attempt": False,
+            "real_client_result": False,
+            "claims_action_success": False,
+            "attempt_denominator_contribution": 0,
+        },
+        "observed_environment": inventory["observed_environment"],
+        "ready_for_user_acceptance": False,
+    }
+    require(
+        canonical_json(preview["context"])
+        == canonical_json(manifest["context"])
+        == canonical_json(expected_context),
+        "practice context does not exactly describe the selected fixed assets and omitted items",
+    )
+    require(
+        manifest["excluded_source_count"] == 4 - len(expected_ids)
+        and preview["preview_sha256"]
+        == hashlib.sha256((canonical_json(manifest) + "\n").encode()).hexdigest(),
+        "practice manifest identity or omitted source count changed",
+    )
+    for index, (selection, file) in enumerate(zip(selections, preview["files"], strict=True), 1):
+        asset = sources[selection["source_id"]]
+        require(
+            file["source_sha256"] == selection["expected_sha256"] == asset["sha256"]
+            and file["source_bytes"] == asset["bytes"]
+            and file["kind"] == asset["kind"]
+            and file["media_type"] == asset["media_type"]
+            and file["file_id"] == f"file-{index:04d}"
+            and file["archive_path"] == f"evidence/file-{index:04d}." + asset["kind"],
+            "practice preview source, type or ordered archive identity changed",
+        )
+        if asset["kind"] == "png":
+            expected_transform = {
+                "kind": "fresh_rgb_png_with_opaque_masks",
+                "rectangles": selection["rectangles"],
+                "metadata_removed": True,
+                "original_included": False,
+            }
+            require(
+                (file["width"], file["height"]) == (asset["width"], asset["height"]),
+                "practice PNG dimensions changed",
+            )
+        else:
+            expected_transform = {
+                "kind": "selected_json_scalar_fields",
+                "selected_field_count": len(selection["json_fields"]),
+                "source_lines": [1],
+                "original_keys_and_structure_included": False,
+                "literal_redaction_count": 0,
+                "original_included": False,
+            }
+        require(
+            canonical_json(file["transform"]) == canonical_json(expected_transform),
+            "practice transformation differs from the explicitly selected masks or JSON fields",
+        )
+    return sources
+
+
+def assert_practice_output_bytes(
+    file: dict[str, Any], raw: bytes, selection: dict[str, Any], reference: dict[str, Any]
+) -> None:
+    require(
+        len(raw) == file["bytes"] and hashlib.sha256(raw).hexdigest() == file["sha256"],
+        "practice output bytes differ from the bound preview descriptor",
+    )
+    if reference["kind"] == "png":
+        with Image.open(io.BytesIO(reference["raw"])) as original:
+            expected = original.convert("RGB")
+        for mask in selection["rectangles"]:
+            x, y, width, height = (mask[key] for key in ("x", "y", "width", "height"))
+            expected.paste((0, 0, 0), (x, y, x + width, y + height))
+        with Image.open(io.BytesIO(raw)) as actual:
+            require(
+                actual.mode == "RGB"
+                and actual.size == expected.size
+                and not actual.info
+                and actual.tobytes() == expected.tobytes(),
+                "practice PNG pixels do not equal the correct packaged frame plus selected masks",
+            )
+    else:
+        output = json.loads(raw)
+        original_values = practice_json_values(reference["raw"])
+        expected_values = [original_values[field["pointer"]] for field in selection["json_fields"]]
+        require(
+            set(output) == {"source_line", "fields"}
+            and output["source_line"] == 1
+            and [field["field_id"] for field in output["fields"]]
+            == [f"field-{index:04d}" for index in range(1, len(expected_values) + 1)]
+            and canonical_json([field["value"] for field in output["fields"]])
+            == canonical_json(expected_values),
+            "practice JSON did not return every selected field value in its original type/order",
+        )
+
+
+def generate_practice_preview(
+    page: Page, expected_selections: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     with page.expect_response(
         lambda response: (
             "/api/feedback-practice/sessions/" in response.url
@@ -405,14 +678,32 @@ def generate_practice_preview(page: Page) -> dict[str, Any]:
         set(generated.value.request.post_data_json) == {"selections"},
         "independent practice preview sent acceptance revision or binding fields",
     )
+    if expected_selections is not None:
+        require(
+            canonical_json(generated.value.request.post_data_json["selections"])
+            == canonical_json(expected_selections),
+            "independent practice request differs from the intended complete selection",
+        )
     return generated.value.json()
 
 
-def inspect_practice_preview(page: Page, base: str, preview: dict[str, Any]) -> dict[str, bytes]:
+def inspect_practice_preview(
+    page: Page,
+    base: str,
+    preview: dict[str, Any],
+    *,
+    inventory: dict[str, Any] | None = None,
+    selections: list[dict[str, Any]] | None = None,
+) -> dict[str, bytes]:
+    references = None
+    if inventory is not None:
+        require(selections is not None, "expected practice selection is required")
+        assert selections is not None
+        references = assert_practice_preview_contract(preview, inventory, selections)
     expect(page.locator(".feedback-preview-file")).to_have_count(len(preview["files"]))
     expect(page.locator("#feedback-confirm")).to_be_disabled()
     inspected = {}
-    for file in preview["files"]:
+    for index, file in enumerate(preview["files"]):
         page.locator('.feedback-preview-file[data-file-id="' + file["file_id"] + '"]').click()
         expect(page.locator("#feedback-preview-file-status")).to_contain_text(
             file["archive_path"] + " · " + str(file["bytes"]) + " 字节 · 与将要打包的文件一致"
@@ -422,6 +713,11 @@ def inspect_practice_preview(page: Page, base: str, preview: dict[str, Any]) -> 
         )
         require(response.status == 200, "practice preview file could not be read")
         inspected[file["archive_path"]] = response.body()
+        if references is not None:
+            assert selections is not None
+            assert_practice_output_bytes(
+                file, response.body(), selections[index], references[file["source_id"]]
+            )
         if file["media_type"] == "image/png":
             expect(page.locator("#feedback-preview-image")).to_be_visible()
             page.locator("#feedback-preview-image").evaluate("image => image.decode()")
@@ -745,12 +1041,20 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     screenshot(page, screenshots, "acceptance-complete-plan")
     page.click("#acceptance-create")
     expect(page.locator("#acceptance-steps > button")).to_have_count(15)
-    expect(page.locator("#acceptance-choice")).to_be_disabled()
+    expect(page.locator("#acceptance-choice")).to_be_enabled()
     expect(page.locator("#acceptance-submit")).to_be_disabled()
     expect(page.locator("#acceptance-history-count")).to_have_text("0")
     detail_json = page.locator("#acceptance-detail-json")
     open_details_for(page, "#acceptance-detail-json")
     detail = json.loads(detail_json.inner_text())
+    capabilities = page.request.get(url + "/api/acceptance/ledgers/" + detail["ledger_id"]).json()[
+        "submission"
+    ]
+    require(capabilities["can_record_user"] is False, "unqualified legacy verdict write enabled")
+    require(
+        capabilities["can_record_observation"] is True,
+        "a truthful user observation was incorrectly gated on release qualification",
+    )
     require(detail["ready_for_user_acceptance"] is False, "ordinary draft falsely ready")
     require(
         all(item["choice"] == "未执行" for item in detail["user_cases"]),
@@ -769,23 +1073,508 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
         "user_cases": 15,
         "developer_items": 30,
         "actual_user_cases_unexecuted": True,
-        "unqualified_submission_disabled": True,
+        "unqualified_legacy_verdict_submission_disabled": True,
+        "explicit_user_observation_available_without_release_claim": True,
     }
 
 
 def submit_choice(page: Page, choice: str, note: str, revision: int) -> None:
     page.select_option("#acceptance-choice", label=choice)
-    if note:
-        page.fill("#acceptance-note", note)
-    if choice == "符合":
-        page.locator("#acceptance-evidence-list input").first.check()
+    page.fill("#acceptance-note", note)
+    expect(page.locator("#acceptance-evidence-fieldset")).to_be_hidden()
     expect(page.locator("#acceptance-submit")).to_be_disabled()
     page.check("#acceptance-confirm")
     expect(page.locator("#acceptance-submit")).to_be_enabled()
-    page.click("#acceptance-submit")
+    with page.expect_response(
+        lambda response: (
+            response.url.endswith("/user-observations") and response.request.method == "POST"
+        )
+    ) as observed:
+        page.click("#acceptance-submit")
+    require(observed.value.status == 200, observed.value.text())
+    body = observed.value.request.post_data_json
+    require(body["schema_version"] == 2 and "evidence_ids" not in body, "wrong observation API")
     expect(page.locator("#acceptance-history-count")).to_have_text(str(revision))
-    expect(page.locator("#acceptance-case-state")).to_have_text(choice)
+    expect(page.locator("#acceptance-case-state")).to_have_text(
+        choice if choice == "未执行" else "用户观察：" + choice
+    )
+    require(
+        "success" not in (page.locator("#acceptance-case-state").get_attribute("class") or ""),
+        "user observation was shown as verified success",
+    )
     expect(page.locator("#acceptance-confirm")).not_to_be_checked()
+
+
+def generate_case_preview(
+    page: Page, case_base: str, expected_selections: list[dict[str, Any]]
+) -> dict[str, Any]:
+    with page.expect_response(
+        lambda response: (
+            response.url == case_base + "/previews" and response.request.method == "POST"
+        )
+    ) as generated:
+        page.click("#feedback-generate")
+    require(generated.value.status == 201, generated.value.text())
+    body = generated.value.request.post_data_json
+    require(
+        set(body) == {"selections", "request_id", "expected_case_revision"},
+        "case preview body mixed scopes",
+    )
+    require(
+        len(body["request_id"]) == 32 and type(body["expected_case_revision"]) is int,
+        "case request identity missing",
+    )
+    require(
+        canonical_json(body["selections"]) == canonical_json(expected_selections),
+        "case preview request differs from the explicitly intended source/field selection",
+    )
+    return generated.value.json()
+
+
+def verify_case_observations(
+    page: Page, url: str, root: Path, screenshots: Path | None
+) -> dict[str, Any]:
+    """Exercise actual UI observations in a temporary engineering workspace only."""
+    page.goto(url + "/#acceptance")
+    expect(page.locator("#acceptance-choice")).to_be_enabled()
+    ledger_id = page.locator("#acceptance-select").input_value()
+    base = url + "/api/acceptance/ledgers/" + ledger_id
+    before = page.request.get(base).json()["ledger"]
+    require(before["revision"] == 0, "case check did not begin from its unexecuted draft")
+    for revision, choice in enumerate(("符合", "不符合", "无法判断", "未执行"), 1):
+        submit_choice(page, choice, "", revision)
+    observations = page.request.get(base).json()["ledger"]["history"]
+    require(
+        [item["status"] for item in observations]
+        == ["reported_match", "reported_mismatch", "reported_unknown", "not_run"],
+        "four empty-note observations lost their reported meaning",
+    )
+    require(
+        all(item["kind"] == "user_observation" and item["note"] == "" for item in observations),
+        "plain observations require a fabricated note or verdict",
+    )
+    expect(page.locator("#acceptance-case-association-status")).to_contain_text("尚未接入")
+    page.locator('.acceptance-step[data-case-id="UA12"]').click()
+    expect(page.locator("#acceptance-case-start")).to_be_enabled()
+    expect(page.locator("#acceptance-case-session-select")).to_have_value("")
+    with page.expect_response(
+        lambda response: (
+            response.url == base + "/case-sessions" and response.request.method == "POST"
+        )
+    ) as created:
+        page.click("#acceptance-case-start")
+    require(created.value.status == 201, created.value.text())
+    case = created.value.json()
+    case_id = case["case_session_id"]
+    case_base = base + "/case-sessions/" + case_id
+    require(
+        case["ledger_id"] == ledger_id and case["case_id"] == "UA12",
+        "case was attributed by latest page or record",
+    )
+    require(case["practice_id"] is None, "starting a case implicitly started a sample")
+    expect(page).to_have_url(url + "/#feedback/case/" + ledger_id + "/" + case_id)
+    expect(page.locator("#feedback-case-panel")).to_be_visible()
+    expect(page.locator("#feedback-practice-show")).to_be_enabled()
+    page.click("#feedback-practice-show")
+    expect(page.locator("#feedback-practice-assets > li")).to_have_count(4)
+    expect(page.locator("#feedback-practice-start")).to_be_enabled()
+    with page.expect_response(
+        lambda response: (
+            response.url == case_base + "/feedback-practice" and response.request.method == "POST"
+        )
+    ) as started:
+        page.click("#feedback-practice-start")
+    require(started.value.status == 201, started.value.text())
+    body = started.value.request.post_data_json
+    require(
+        set(body) == {"example_id", "confirmed", "request_id", "expected_case_revision"},
+        "case sample start used an independent session route",
+    )
+    require(
+        body["confirmed"] is True and body["expected_case_revision"] == case["revision"],
+        "case start lacked explicit/current confirmation",
+    )
+    inventory = started.value.json()["result"]
+    all_selections = expected_practice_selections(inventory)
+    practice_id = inventory["practice_id"]
+    expect(page.locator(".feedback-source-row input:checked")).to_have_count(4)
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    assets = {asset["asset_id"]: asset for asset in inventory["example"]["assets"]}
+    sources = {item["source_id"]: item for item in inventory["sources"]}
+    image_source = sources[assets["start-frame"]["source_id"]]
+    page.locator(
+        '.feedback-source-row[data-source-id="' + image_source["source_id"] + '"] button'
+    ).click()
+    expect(page.locator("#feedback-include")).to_be_enabled()
+    expect(page.locator("#feedback-source-label")).to_have_text(image_source["local_label"])
+    masks = [
+        {"x": 80, "y": 132, "width": 137, "height": 20},
+        {"x": 14, "y": 234, "width": 453, "height": 33},
+    ]
+    for mask in masks:
+        for name, value in mask.items():
+            page.fill("#feedback-mask-" + name, str(value))
+        page.click("#feedback-mask-add")
+    expect(page.locator("#feedback-mask-count")).to_contain_text("2 处遮挡")
+    for asset_id in ("wait-frame", "events"):
+        page.locator(
+            '.feedback-source-row[data-source-id="' + assets[asset_id]["source_id"] + '"] input'
+        ).uncheck()
+    diagnostic = sources[assets["diagnostic"]["source_id"]]
+    page.locator(
+        '.feedback-source-row[data-source-id="' + diagnostic["source_id"] + '"] button'
+    ).click()
+    expect(page.locator("#feedback-source-label")).to_have_text(diagnostic["local_label"])
+    expect(page.locator("#feedback-include")).to_be_enabled()
+    fields = page.locator("#feedback-field-list .feedback-field-row input:not(:disabled)")
+    for index in range(fields.count()):
+        fields.nth(index).uncheck()
+    detail = page.request.get(
+        case_base
+        + "/sources/"
+        + diagnostic["source_id"]
+        + "?expected_sha256="
+        + diagnostic["sha256"]
+    ).json()
+    message = next(item for item in detail["fields"] if item["pointer"] == "/message")
+    page.locator("#feedback-field-list .feedback-field-row").filter(
+        has_text="第 " + str(message["line"]) + " 行 · " + message["label"]
+    ).locator("input").check()
+    partial_selections = expected_practice_selections(
+        inventory,
+        ("start-frame", "diagnostic"),
+        masks=masks,
+        json_fields={"diagnostic": [{"line": message["line"], "pointer": "/message"}]},
+    )
+    generated = generate_case_preview(page, case_base, partial_selections)
+    preview = generated["result"]
+    require(
+        preview["manifest"]["context"]["practice_id"] == practice_id,
+        "case preview belongs to another sample",
+    )
+    require(len(preview["files"]) == 2, "case preview silently included unselected assets")
+    inspected = inspect_practice_preview(
+        page, case_base, preview, inventory=inventory, selections=partial_selections
+    )
+    expect(page.locator("#feedback-case-status")).to_contain_text("不能证明浏览器已经保存")
+    page.check("#feedback-confirm")
+    with page.expect_download() as downloaded:
+        with page.expect_response(
+            lambda response: (
+                response.url == case_base + "/exports" and response.request.method == "POST"
+            )
+        ) as exported:
+            page.click("#feedback-export")
+    require(exported.value.status == 201, exported.value.text())
+    export_result = exported.value.json()["result"]
+    require(
+        url + export_result["download_url"] == case_base + "/exports/" + export_result["export_id"],
+        "case download address escaped its ledger/session",
+    )
+    require(
+        downloaded.value.url == url + export_result["download_url"],
+        "browser did not use the actual case download address",
+    )
+    destination = root / "browser-case-feedback.zip"
+    downloaded.value.save_as(destination)
+    with zipfile.ZipFile(destination) as archive:
+        require(
+            set(archive.namelist()) == {"manifest.json", *inspected},
+            "case ZIP includes unreviewed files",
+        )
+        require(
+            archive.read("manifest.json") == (canonical_json(preview["manifest"]) + "\n").encode(),
+            "case ZIP differs from the shown manifest",
+        )
+        for name, raw in inspected.items():
+            require(archive.read(name) == raw, "case ZIP differs from inspected bytes")
+            if name.endswith(".png"):
+                with Image.open(io.BytesIO(raw)) as image:
+                    require(
+                        not image.info and image.getpixel((0, 0)) == (24, 62, 59),
+                        "case PNG metadata or untouched pixels changed",
+                    )
+                    for mask in masks:
+                        x, y, width, height = (mask[key] for key in ("x", "y", "width", "height"))
+                        require(
+                            set(image.crop((x, y, x + width, y + height)).getdata()) == {(0, 0, 0)},
+                            "case masks are not actual opaque pixels",
+                        )
+    completed_case = page.request.get(case_base).json()
+    require(
+        completed_case["practice_id"] == practice_id
+        and completed_case["revision"] > case["revision"],
+        "case event chain did not advance",
+    )
+    require(
+        any(
+            item["action"] == "download" and item["state"] == "completed"
+            for item in completed_case["operations"]
+        ),
+        "case ZIP response was not linked",
+    )
+    require(
+        page.request.get(base).json()["ledger"]["revision"] == 4,
+        "case software events wrote user outcomes",
+    )
+    screenshot(page, screenshots, "acceptance-case-preview-and-software-records")
+    page.reload()
+    expect(page).to_have_url(url + "/#feedback/case/" + ledger_id + "/" + case_id)
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    expect(page.locator(".feedback-source-row input:checked")).to_have_count(0)
+    expect(page.locator("#feedback-confirm")).not_to_be_checked()
+    page.click("#feedback-case-return")
+    expect(page.locator("#acceptance-case-session-select")).to_have_value(case_id)
+    expect(page.locator("#acceptance-choice")).to_be_enabled()
+    open_details_for(page, "#acceptance-case-events")
+    expect(page.locator("#acceptance-case-events")).to_contain_text("准备响应")
+    submit_choice(page, "符合", "", 5)
+    saved = page.request.get(base).json()["ledger"]
+    last = saved["history"][-1]
+    require(
+        last["kind"] == "user_observation" and last["status"] == "reported_match",
+        "linked observation became a verdict",
+    )
+    require(
+        last["case_snapshot"]["case_session_id"] == case_id,
+        "saved observation did not bind the explicit case",
+    )
+    require(saved["ready_for_user_acceptance"] is False, "case completion qualified a release")
+    expect(page.locator("#acceptance-case-start")).to_be_enabled()
+    with page.expect_response(
+        lambda response: (
+            response.url == base + "/case-sessions" and response.request.method == "POST"
+        )
+    ) as another:
+        page.click("#acceptance-case-start")
+    require(another.value.status == 201, another.value.text())
+    other = another.value.json()
+    other_id = other["case_session_id"]
+    require(
+        other_id != case_id and other["practice_id"] is None,
+        "explicit new case reused another practice",
+    )
+    expect(page).to_have_url(url + "/#feedback/case/" + ledger_id + "/" + other_id)
+    expect(page.locator("#feedback-workspace")).to_be_hidden()
+    wrong_source = page.request.get(
+        base
+        + "/case-sessions/"
+        + other_id
+        + "/sources/"
+        + image_source["source_id"]
+        + "?expected_sha256="
+        + image_source["sha256"]
+    )
+    require(wrong_source.status in (404, 409), "a different case read an unassociated source")
+    other_ledger = page.request.post(url + "/api/acceptance/ledgers", data={}).json()["ledger"][
+        "ledger_id"
+    ]
+    require(
+        page.request.get(
+            url + "/api/acceptance/ledgers/" + other_ledger + "/case-sessions/" + case_id
+        ).status
+        in (404, 409),
+        "case could be resolved under another ledger",
+    )
+
+    page.goto(url + "/#feedback/case/" + ledger_id + "/" + case_id)
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    page.click("#feedback-practice-include-all")
+    renewed = generate_case_preview(page, case_base, all_selections)["result"]
+    inspect_practice_preview(
+        page, case_base, renewed, inventory=inventory, selections=all_selections
+    )
+    page.check("#feedback-confirm")
+    held: list[Route] = []
+    late_downloads: list[str] = []
+
+    def hold_export(route: Route) -> None:
+        held.append(route)
+
+    def record_download(download: Any) -> None:
+        late_downloads.append(download.suggested_filename)
+
+    pattern = "**/api/acceptance/ledgers/" + ledger_id + "/case-sessions/" + case_id + "/exports"
+    page.route(pattern, hold_export, times=1)
+    page.on("download", record_download)
+    try:
+        with page.expect_request(lambda request: request.url == case_base + "/exports"):
+            page.click("#feedback-export")
+        require(len(held) == 1, "case export was not held")
+        page.click("#feedback-case-return")
+        expect(page.locator("#acceptance-case-session-select")).to_be_enabled()
+        page.select_option("#acceptance-case-session-select", other_id)
+        expect(page.locator("#acceptance-case-open")).to_be_enabled()
+        page.click("#acceptance-case-open")
+        expect(page).to_have_url(url + "/#feedback/case/" + ledger_id + "/" + other_id)
+        with page.expect_response(lambda response: response.url == case_base + "/exports") as late:
+            held[0].continue_()
+        require(late.value.status == 201, late.value.text())
+        late.value.finished()
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => resolve()))")
+        require(not late_downloads, "old case triggered a download under a new case")
+        expect(page.locator("#feedback-preview-section")).to_be_hidden()
+        expect(page.locator("#feedback-confirm")).not_to_be_checked()
+    finally:
+        page.unroute(pattern, hold_export)
+        page.remove_listener("download", record_download)
+
+    page.goto(url + "/#feedback/case/" + ledger_id + "/" + case_id)
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    page.click("#feedback-practice-include-all")
+    concurrent = generate_case_preview(page, case_base, all_selections)
+    inspect_practice_preview(
+        page, case_base, concurrent["result"], inventory=inventory, selections=all_selections
+    )
+    page.check("#feedback-confirm")
+    advanced = page.request.post(
+        case_base + "/previews",
+        data={
+            "request_id": uuid4().hex,
+            "expected_case_revision": concurrent["case_session"]["revision"],
+            "selections": inventory["default_selections"],
+        },
+    )
+    require(advanced.status == 201, advanced.text())
+    with page.expect_response(
+        lambda response: (
+            response.url == case_base + "/exports" and response.request.method == "POST"
+        )
+    ) as stale:
+        page.click("#feedback-export")
+    require(stale.value.status == 409, "stale case confirmation was accepted")
+    expect(page.locator("#feedback-preview-section")).to_be_hidden()
+    expect(page.locator("#feedback-confirm")).not_to_be_checked()
+    expect(page.locator("#feedback-status")).to_contain_text("重新读取")
+
+    case_before_independent = [
+        page.request.get(base + "/case-sessions/" + identity).json()
+        for identity in (case_id, other_id)
+    ]
+    history_before_independent = page.request.get(base).json()["ledger"]
+    page.click("#feedback-practice-leave")
+    expect(page).to_have_url(url + "/#feedback")
+    page.click("#feedback-practice-show")
+    expect(page.locator("#feedback-practice-start")).to_be_enabled()
+    with page.expect_response(
+        lambda response: (
+            response.url == url + "/api/feedback-practice/sessions"
+            and response.request.method == "POST"
+        )
+    ) as independent:
+        page.click("#feedback-practice-start")
+    require(independent.value.status == 201, independent.value.text())
+    independent_inventory = independent.value.json()
+    independent_selections = expected_practice_selections(independent_inventory)
+    independent_base = (
+        url + "/api/feedback-practice/sessions/" + independent.value.json()["practice_id"]
+    )
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    unlinked_preview = generate_practice_preview(page, independent_selections)
+    unlinked_files = inspect_practice_preview(
+        page,
+        independent_base,
+        unlinked_preview,
+        inventory=independent_inventory,
+        selections=independent_selections,
+    )
+    page.check("#feedback-confirm")
+    with page.expect_download() as unlinked:
+        page.click("#feedback-export")
+    unlinked_destination = root / "browser-independent-after-case.zip"
+    unlinked.value.save_as(unlinked_destination)
+    with zipfile.ZipFile(unlinked_destination) as archive:
+        require(
+            len(archive.namelist()) == 5
+            and set(archive.namelist()) == {"manifest.json", *unlinked_files},
+            "complete independent practice ZIP did not contain both PNGs and both JSON outputs",
+        )
+        require(
+            archive.read("manifest.json")
+            == (canonical_json(unlinked_preview["manifest"]) + "\n").encode(),
+            "complete independent practice ZIP changed its reviewed manifest",
+        )
+        for name, raw in unlinked_files.items():
+            require(
+                archive.read(name) == raw, "complete independent practice ZIP changed output bytes"
+            )
+    require(
+        page.request.get(base).json()["ledger"] == history_before_independent,
+        "independent practice changed ledger observations",
+    )
+    require(
+        [
+            page.request.get(base + "/case-sessions/" + identity).json()
+            for identity in (case_id, other_id)
+        ]
+        == case_before_independent,
+        "independent practice silently linked case events",
+    )
+    return {
+        "scope": "temporary_engineering_user_observation_not_actual_user_acceptance",
+        "empty_note_four_choices": True,
+        "reported_status_separate_from_verified_verdict": True,
+        "explicit_case_source_preview_export_chain": True,
+        "actual_redacted_preview_zip_bytes_equal": True,
+        "complete_four_asset_source_context_and_output_bytes_verified": True,
+        "reload_preserves_identity_clears_consent": True,
+        "cross_ledger_and_case_rejected": True,
+        "late_case_export_not_downloaded": True,
+        "stale_case_revision_409_clears_consent": True,
+        "independent_practice_leaves_case_and_ledger_unchanged": True,
+        "ready_for_user_acceptance": False,
+    }
+
+
+def verify_legacy_qualified_user_api(page: Page, url: str, root: Path) -> dict[str, Any]:
+    """Keep the legacy qualified-v1 contract as a separate authored HTTP check."""
+    ledger_id = json.loads((root / "fixture.json").read_bytes())["ledger_id"]
+    base = url + "/api/acceptance/ledgers/" + ledger_id
+    before = page.request.get(base).json()
+    require(
+        before["submission"]["can_record_user"] is True, "authored legacy qualifier fixture missing"
+    )
+    old_history = before["ledger"]["history"]
+    revision = before["ledger"]["revision"]
+    evidence = [item["id"] for item in before["submission"]["evidence"] if item["available"]]
+    for choice, status in (
+        ("不符合", "failed"),
+        ("无法判断", "unknown"),
+        ("符合", "passed"),
+        ("未执行", "not_run"),
+    ):
+        response = page.request.post(
+            base + "/user-results",
+            data={
+                "case_id": "UA04",
+                "choice": choice,
+                "user_confirmed": True,
+                "expected_revision": revision,
+                "note": "Authored legacy API fixture, not actual user acceptance"
+                if choice in ("不符合", "无法判断")
+                else "",
+                "evidence_ids": evidence[:1] if choice == "符合" else [],
+            },
+        )
+        require(response.status == 200, response.text())
+        ledger = response.json()["ledger"]
+        require(
+            ledger["history"][-1]["kind"] == "user" and ledger["history"][-1]["status"] == status,
+            "legacy user record was silently rewritten as a v2 observation",
+        )
+        revision += 1
+    require(
+        ledger["history"][: len(old_history)] == old_history, "legacy writes changed prior entries"
+    )
+    require(
+        ledger["ready_for_user_acceptance"] is False, "legacy authored records qualified a release"
+    )
+    return {
+        "scope": "authored_qualified_legacy_api_only",
+        "four_v1_choices_retained": True,
+        "prior_raw_history_unchanged": True,
+        "ready_for_user_acceptance": False,
+    }
 
 
 def verify_authored(page: Page, url: str, root: Path, screenshots: Path | None) -> dict[str, Any]:
@@ -1743,6 +2532,9 @@ def main() -> None:
                             page, url, root / "default", args.screenshots
                         )
                         completed["default"] = verify_default(page, url, args.screenshots)
+                        completed["case_observations"] = verify_case_observations(
+                            page, url, root / "default", args.screenshots
+                        )
                     with running_server(root / "authored", True, args.python) as url:
                         completed["authored"] = verify_authored(
                             page, url, root / "authored", args.screenshots
@@ -1752,6 +2544,9 @@ def main() -> None:
                         )
                         completed["recording_feedback"] = verify_recording_feedback(
                             page, url, root / "authored", args.screenshots
+                        )
+                        completed["legacy_qualified_user_api"] = verify_legacy_qualified_user_api(
+                            page, url, root / "authored"
                         )
                     require(not errors, "browser script errors: " + repr(errors))
                     report = {

@@ -183,14 +183,25 @@
                   <div class="acceptance-instruction"><h3>预期与通过条件</h3><p id="acceptance-case-expected"></p></div>
                   <div class="acceptance-instruction"><h3>遇到这些现象应停止</h3><ul id="acceptance-case-blocking" class="acceptance-list"></ul></div>
                   <details><summary>软件应自动记录什么</summary><ul id="acceptance-case-records" class="acceptance-list"></ul></details>
+                  <section class="acceptance-case-session" aria-labelledby="acceptance-case-session-heading">
+                    <h3 id="acceptance-case-session-heading">本步自动证据</h3>
+                    <p id="acceptance-case-association-status" class="field-help" role="status"></p>
+                    <div id="acceptance-case-session-controls" class="hidden">
+                      <label for="acceptance-case-session-select">明确关联的本步会话</label><select id="acceptance-case-session-select" disabled><option value="">不关联会话，仅记录观察</option></select>
+                      <div class="button-row"><button id="acceptance-case-start" class="button subtle" type="button" disabled>开始本步反馈演练</button><button id="acceptance-case-open" class="button subtle" type="button" disabled>继续所选演练</button><button id="acceptance-case-refresh" class="button subtle" type="button" disabled>重新读取会话</button></div>
+                      <p id="acceptance-case-session-status" class="field-help" role="status" aria-live="polite"></p>
+                      <details id="acceptance-case-session-details" class="hidden"><summary>查看本会话的软件记录</summary><div id="acceptance-case-events" class="acceptance-case-events"></div></details>
+                    </div>
+                    <p class="field-help">用户观察与自动证据分别保留。选择“符合”只表示你的观察，不代表软件已验证通过或发布条件已满足。</p>
+                  </section>
                   <form id="acceptance-form" class="acceptance-form">
-                    <h3>记录明确选择</h3>
+                    <h3>保存本次用户观察</h3>
                     <p id="acceptance-submission-status" class="field-help" role="status"></p>
                     <label for="acceptance-choice">本次观察结果</label><select id="acceptance-choice" disabled><option>未执行</option><option>符合</option><option>不符合</option><option>无法判断</option></select>
-                    <label for="acceptance-note">补充现象</label><textarea id="acceptance-note" rows="3" maxlength="2000" disabled placeholder="只描述本次实际观察；无法判断或不符合时，请说明原因。"></textarea>
-                    <fieldset id="acceptance-evidence-fieldset" disabled><legend>关联已有证据</legend><p id="acceptance-evidence-empty" class="field-help">尚无可关联证据。</p><div id="acceptance-evidence-list" class="acceptance-evidence-list"></div></fieldset>
-                    <label class="acceptance-check"><input id="acceptance-confirm" type="checkbox" disabled><span>我已核对当前步骤、结果和证据，确认保存这一条记录。</span></label>
-                    <button id="acceptance-submit" class="button primary" type="submit" disabled>确认并保存结果</button>
+                    <label for="acceptance-note">补充现象（可留空）</label><textarea id="acceptance-note" rows="3" maxlength="2000" disabled placeholder="可补充一句实际观察到的现象。四种选择都可以不写说明。"></textarea>
+                    <fieldset id="acceptance-evidence-fieldset" class="hidden" disabled><legend>历史记录的已有证据</legend><p id="acceptance-evidence-empty" class="field-help">尚无已登记证据。</p><div id="acceptance-evidence-list" class="acceptance-evidence-list"></div></fieldset>
+                    <label class="acceptance-check"><input id="acceptance-confirm" type="checkbox" disabled><span>我已核对当前步骤、我的观察和所选会话，确认保存这一条用户观察。</span></label>
+                    <button id="acceptance-submit" class="button primary" type="submit" disabled>确认并保存观察</button>
                     <p class="field-help">保存只追加本次记录，旧失败和复验历史都会保留。记录结果不代表发布资格已经通过。</p>
                   </form>
                 </div>
@@ -204,10 +215,11 @@
         </section>
         <section id="view-feedback" class="view hidden">
           <div class="page-title"><div><p class="eyebrow">选择 · 脱敏 · 本地保存</p><h1>本地反馈</h1><p class="subtitle">从已保存的证据中明确选择内容，逐份查看处理结果，再导出反馈包。</p></div><span class="scope-pill">仅保存在本机</span></div>
+          <section id="feedback-case-panel" class="panel feedback-case-panel hidden" aria-labelledby="feedback-case-heading"><div class="acceptance-panel-body"><h2 id="feedback-case-heading">本次验收 · UA12 反馈演练</h2><p id="feedback-case-scope" class="field-help"></p><p id="feedback-case-status" class="field-help" role="status" aria-live="polite"></p><button id="feedback-case-return" class="button subtle" type="button">返回本步并记录观察</button></div></section>
           <section id="feedback-practice-panel" class="panel feedback-practice-panel" aria-labelledby="feedback-practice-heading">
             <div class="panel-heading"><h2 id="feedback-practice-heading">随包反馈演练</h2><span class="count">自制公开样例</span></div>
             <div class="acceptance-panel-body">
-              <p class="field-help">没有已有失败，也可使用随软件提供的自制素材熟悉反馈流程。演练不会读取你的游戏或录像，不创建任务尝试、验收账本或成绩。当前不要求你进行测试。</p>
+              <p id="feedback-practice-boundary" class="field-help">没有已有失败，也可使用随软件提供的自制素材熟悉反馈流程。演练不会读取你的游戏或录像，不创建任务尝试、验收账本或成绩。当前不要求你进行测试。</p>
               <div class="button-row"><button id="feedback-practice-show" class="button subtle" type="button">使用反馈演练样例</button><button id="feedback-practice-include-all" class="button subtle hidden" type="button" disabled>选用全部允许的样例内容</button><button id="feedback-practice-leave" class="button subtle hidden" type="button">使用本地记录素材</button></div>
               <p id="feedback-practice-status" class="field-help" role="status" aria-live="polite">先查看样例范围，再决定是否开始独立演练。</p>
               <div id="feedback-practice-catalog" class="feedback-practice-catalog hidden">
@@ -253,7 +265,7 @@
           <div id="feedback-empty" class="notice">选定记录后，可查看本机已经登记、允许用于反馈的素材。</div>
           <div id="feedback-workspace" class="hidden">
             <div class="feedback-edit-grid">
-              <aside class="panel feedback-source-panel" aria-labelledby="feedback-sources-heading"><div class="panel-heading"><span class="section-number">01</span><h2 id="feedback-sources-heading">选择已有素材</h2><span id="feedback-source-count" class="count">0</span></div><p class="field-help feedback-panel-intro">所有素材默认不加入。勾选仅加入当前反馈草稿，原文件保持不变。</p><div id="feedback-sources" class="feedback-sources"></div></aside>
+              <aside class="panel feedback-source-panel" aria-labelledby="feedback-sources-heading"><div class="panel-heading"><span class="section-number">01</span><h2 id="feedback-sources-heading">选择已有素材</h2><span id="feedback-source-count" class="count">0</span></div><p id="feedback-selection-help" class="field-help feedback-panel-intro">所有素材默认不加入。只有明确勾选的内容才会进入预览。</p><div id="feedback-sources" class="feedback-sources"></div></aside>
               <section class="panel feedback-editor-panel" aria-labelledby="feedback-editor-heading"><div class="panel-heading"><span class="section-number">02</span><h2 id="feedback-editor-heading">选择内容与遮挡区域</h2></div><div class="acceptance-panel-body">
                 <p id="feedback-source-status" class="field-help" role="status" aria-live="polite">点击一份素材，查看可选择的内容。</p>
                 <div id="feedback-editor" class="hidden">

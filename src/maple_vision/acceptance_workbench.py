@@ -18,6 +18,7 @@ from uuid import uuid4
 from .acceptance_ledger import (
     MAX_EXPORT_BYTES,
     MAX_PLAN_BYTES,
+    OBSERVATION_SCOPE,
     AcceptanceConflict,
     AcceptanceLedger,
 )
@@ -150,7 +151,12 @@ class AcceptanceWorkbench:
         except FileExistsError:
             if read_regular(target, MAX_PLAN_BYTES, "historical acceptance plan") != raw:
                 raise ValueError("saved historical acceptance plan changed") from None
-        return AcceptanceLedger(self.root, target, read_only=True)
+        return AcceptanceLedger(
+            self.root,
+            target,
+            read_only=True,
+            case_evidence_verifier=self.ledger.case_evidence_verifier,
+        )
 
     def catalog(self, *, offset: int = 0, limit: int = 25) -> dict[str, Any]:
         return {
@@ -457,8 +463,13 @@ class AcceptanceWorkbench:
         unresolved = set(snapshot["readiness"]["unresolved_binding_fields"])
         reasons = []
         plan_matches = snapshot["plan_sha256"] == self._plan_sha256
+        observation_reasons = []
+        if snapshot["storage_schema_version"] != 2:
+            observation_reasons.append("该工作目录为旧版只读格式；请先迁移到新的 v2 工作副本。")
+            reasons.append("旧版存储仅供读取；新写入需要显式迁移到新工作副本。")
         if not plan_matches:
             reasons.append("该记录绑定历史验收计划，仅供查看与导出；请按当前计划创建新记录。")
+            observation_reasons.append("该记录绑定历史计划，不能追加当前步骤的本地观察。")
         for name, label in (
             ("release_id", "发布标识"),
             ("source_commit", "源码版本"),
@@ -470,12 +481,20 @@ class AcceptanceWorkbench:
             reasons.append("实际运行环境尚未记录。")
         if canonical_json(binding) != canonical_json(self._context_binding()):
             reasons.append("当前版本或环境与该记录的固定绑定不同，请创建新记录。")
+            observation_reasons.append("当前版本或环境与固定绑定不同，请创建新记录。")
         if snapshot["evidence_issues"]:
             reasons.append("已有证据缺失或发生变化，请先核查原始证据。")
         return {
             "ledger": snapshot,
             "submission": {
                 "can_record_user": not reasons,
+                "observation_schema_version": 2,
+                "storage_schema_version": snapshot["storage_schema_version"],
+                "can_record_observation": not observation_reasons,
+                "observation_reasons": observation_reasons,
+                "can_start_case_session": not observation_reasons,
+                "supported_case_adapters": {"UA12": "feedback_practice_v1"},
+                "observation_scope": OBSERVATION_SCOPE,
                 "plan_matches_current": plan_matches,
                 "reasons": reasons,
                 "evidence": self._evidence(snapshot),

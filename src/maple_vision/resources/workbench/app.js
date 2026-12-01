@@ -34,8 +34,11 @@ let savedResultPlayRevision = 0;
 let acceptanceCatalog = null, acceptanceDetail = null, acceptanceLedgerId = "", acceptanceCaseId = "";
 let acceptanceRequestRevision = 0, acceptanceBusy = false, acceptanceNeedsRefresh = false;
 let acceptanceOffset = 0, acceptanceLoaded = false;
+let acceptanceCaseSessions = [], acceptanceCaseSession = null, acceptanceCaseSelections = new Map();
+let acceptanceCaseRequestRevision = 0, acceptanceCaseBusy = false;
 let feedbackLedgerId = "", feedbackLedgerRevision = null, feedbackInventory = null;
 let feedbackMode = "ledger", feedbackPracticeId = "", feedbackPracticeSession = null;
+let feedbackCaseLedgerId = "", feedbackCaseSessionId = "", feedbackCaseDetail = null;
 let feedbackPracticeCatalog = null, feedbackPracticeCatalogRevision = 0, feedbackPracticeCatalogBusy = false;
 let feedbackRequestRevision = 0, feedbackSourceRevision = 0, feedbackPreviewRevision = 0;
 let feedbackBusy = false, feedbackNeedsRefresh = false, feedbackLoaded = false, feedbackSourceLoading = false;
@@ -148,13 +151,18 @@ bind("route-source", "change", clearRoute);
 bind("route-target", "change", clearRoute);
 bind("route-form", "submit", queryRoute);
 function chooseView(view) {
-  const practiceRoute = feedbackPracticeRoute(view);
-  if (practiceRoute) view = "feedback";
+  const practiceRoute = feedbackPracticeRoute(view), caseRoute = feedbackCaseRoute(view);
+  if (practiceRoute || caseRoute) view = "feedback";
   if (!["runs","recordings","trial","acceptance","feedback","simulator","routes","keys","content"].includes(view)) view = "runs";
   if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
-  const nextPracticeId = practiceRoute || "", nextFeedbackMode = practiceRoute ? "practice" : "ledger";
-  if (activeView === "feedback" && (view !== "feedback" || feedbackMode !== nextFeedbackMode || feedbackPracticeId !== nextPracticeId)) leaveFeedbackView();
-  if (view === "feedback") { feedbackMode = nextFeedbackMode; feedbackPracticeId = nextPracticeId; }
+  const nextPracticeId = practiceRoute || "", nextFeedbackMode = caseRoute ? "case" : practiceRoute ? "practice" : "ledger";
+  const nextScope = caseRoute ? "case:" + caseRoute.ledger_id + ":" + caseRoute.case_session_id : nextFeedbackMode + ":" + (practiceRoute || acceptanceLedgerId);
+  if (activeView === "feedback" && (view !== "feedback" || feedbackScopeKey() !== nextScope)) leaveFeedbackView();
+  if (view === "feedback") {
+    feedbackMode = nextFeedbackMode;
+    if (caseRoute) { feedbackCaseLedgerId = caseRoute.ledger_id; feedbackCaseSessionId = caseRoute.case_session_id; }
+    else { feedbackPracticeId = nextPracticeId; feedbackCaseLedgerId = ""; feedbackCaseSessionId = ""; feedbackCaseDetail = null; }
+  }
   activeView = view; stopPlay(); stopRecordingPlay(); stopSavedResultPlay();
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
@@ -514,7 +522,8 @@ async function loadTrialEvidence() {
   text("trial-json", pretty(data));
 }
 
-const acceptanceStatusNames = {not_run:"未执行", passed:"符合", failed:"不符合", blocked:"受阻", unknown:"无法判断", evidence_unverified:"证据待核对"};
+const acceptanceStatusNames = {not_run:"未执行", passed:"历史登记符合", failed:"历史登记不符合", blocked:"受阻", unknown:"无法判断", evidence_unverified:"证据待核对", reported_match:"用户观察：符合", reported_mismatch:"用户观察：不符合", reported_unknown:"用户观察：无法判断"};
+const acceptanceAssociationNames = {linked:"已关联本步软件记录",partial:"自动证据不完整",observation_only:"仅用户观察，尚无自动证据",unavailable:"自动证据不可用",adapter_not_implemented:"本步自动证据尚未接入"};
 const acceptanceBlockerNames = {
   release_qualification_validator_not_implemented:"最终发布资格尚未完成独立核验。",
   developer_records_incomplete:"开发方仍有待完成或待复验项目。",
@@ -530,7 +539,7 @@ function acceptanceList(id, values) {
   el(id).replaceChildren(...values.map(value => acceptanceNode("li", String(value))));
 }
 function acceptanceBadge(status, value) {
-  const tone = {passed:"success", failed:"failed", blocked:"failed", unknown:"unknown", evidence_unverified:"unverified"}[status] || "cancelled";
+  const tone = {passed:"success", failed:"failed", blocked:"failed", unknown:"unknown", evidence_unverified:"unverified",reported_match:"observation",reported_mismatch:"observation",reported_unknown:"unknown"}[status] || "cancelled";
   return acceptanceNode("span", value || acceptanceStatusNames[status] || status, "badge " + tone);
 }
 function acceptanceDate(value) {
@@ -547,6 +556,7 @@ function acceptanceError(error, target = "acceptance-record-status") {
 }
 function leaveAcceptanceView() {
   acceptanceRequestRevision++; acceptanceBusy = false; acceptanceLoaded = false;
+  acceptanceCaseRequestRevision++; acceptanceCaseBusy = false;
   el("acceptance-confirm").checked = false;
   updateAcceptanceControls();
 }
@@ -620,19 +630,114 @@ function renderAcceptanceDeveloperPlan() {
   }
   text("acceptance-developer-count", count + " 项");
 }
+function acceptanceObservationLabel(entry) {
+  return entry?.status?.startsWith("reported_") ? acceptanceStatusNames[entry.status] : entry?.choice || acceptanceStatusNames[entry?.effective_status || entry?.status] || "未执行";
+}
+function acceptanceIsObservation(entry) { return entry?.kind === "user_observation" || entry?.observation_scope === "user_report_only_not_release_acceptance" || Boolean(entry?.status?.startsWith("reported_")); }
+function acceptanceDisplayStatus(entry) { return acceptanceIsObservation(entry) ? entry.status : entry?.effective_status || entry?.status || "not_run"; }
+function acceptanceCaseKey() { return acceptanceLedgerId + ":" + acceptanceCaseId; }
+function acceptanceCaseBase(ledgerId = acceptanceLedgerId, sessionId = acceptanceCaseSession?.case_session_id) {
+  return "acceptance/ledgers/" + encodeURIComponent(ledgerId) + "/case-sessions" + (sessionId ? "/" + encodeURIComponent(sessionId) : "");
+}
+function acceptanceRequestId() { return crypto.randomUUID().replaceAll("-", ""); }
+function validateAcceptanceCase(data, ledgerId, sessionId = data?.case_session_id) {
+  if (!data || data.ledger_id !== ledgerId || data.case_session_id !== sessionId || !/^[0-9a-f]{32}$/.test(sessionId) || data.case_id !== "UA12" || data.adapter !== "feedback_practice_v1" || !Number.isSafeInteger(data.revision) || data.revision < 0 || !Array.isArray(data.events) || !Array.isArray(data.operations)) throw new Error("本步会话的来源或记录不一致，请重新读取。");
+  return data;
+}
+function acceptanceCaseEventLabel(event) {
+  const action = {start:"准备演练素材",practice_start:"准备演练素材",preview:"生成实际预览",export:"生成本地反馈包",download:"核验 ZIP 并准备响应"}[event.action] || "软件操作";
+  const state = {requested:"已请求",completed:"已完成",failed:"未完成",unknown:"状态待核对"}[event.state] || event.event_type || "已记录";
+  return action + " · " + state;
+}
+function renderAcceptanceCaseSession() {
+  const legacy = acceptanceDetail?.submission?.storage_schema_version === 1;
+  const supported = !legacy && acceptanceDetail?.submission?.supported_case_adapters?.[acceptanceCaseId] === "feedback_practice_v1";
+  const selected = acceptanceCaseSession, row = acceptanceDetail?.ledger.user_cases.find(item => item.id === acceptanceCaseId);
+  show("acceptance-case-session-controls", supported);
+  text("acceptance-case-association-status", legacy ? "旧数据库当前只读。原计划、用户选择和证据保持不变；明确迁移副本前，不创建新版步骤会话。" : !supported ? "本步自动证据尚未接入。可以保存纯用户观察，证据缺失不会被当作已验证通过。" : selected ? (acceptanceAssociationNames[selected.association_status] || "自动证据状态待核对") + "。只关联你明确选择的这一次会话。" : "未明确关联会话。可只保存用户观察，或开始／选择本步反馈演练；不会自动采用最近一次演练。");
+  if (row?.association_status && !selected) text("acceptance-case-association-status", el("acceptance-case-association-status").textContent + " 上次观察：" + (acceptanceAssociationNames[row.association_status] || row.association_status) + "。");
+  if (row?.effective_status === "evidence_unverified") text("acceptance-case-association-status", el("acceptance-case-association-status").textContent + " 上次关联的证据当前不可核验；原用户观察保持不变。");
+  const select = el("acceptance-case-session-select"); select.replaceChildren(new Option("不关联会话，仅记录观察", ""));
+  for (const session of acceptanceCaseSessions) select.append(new Option("本步会话 " + session.case_session_id.slice(0, 8) + " · " + (acceptanceAssociationNames[session.association_status] || "状态待核对"), session.case_session_id));
+  select.value = selected?.case_session_id || "";
+  show("acceptance-case-session-details", Boolean(selected));
+  const events = el("acceptance-case-events"); events.replaceChildren();
+  for (const event of selected?.events || []) {
+    const item = acceptanceNode("p", acceptanceCaseEventLabel(event), "field-help");
+    if (event.error_code) item.append(document.createTextNode(" · " + event.error_code));
+    events.append(item);
+  }
+  if (selected) {
+    if (!selected.events.length) events.append(acceptanceNode("p", "会话已建立，尚未进行演练操作。", "field-help"));
+    events.append(acceptanceNode("p", "ZIP 读取记录仅表示服务已核验文件并准备响应，不能证明浏览器已经保存到磁盘。", "field-help"));
+  }
+  updateAcceptanceControls();
+}
+async function loadAcceptanceCaseSessions() {
+  const ledgerId = acceptanceLedgerId, caseId = acceptanceCaseId, request = ++acceptanceCaseRequestRevision;
+  acceptanceCaseSession = null; acceptanceCaseSessions = []; acceptanceCaseBusy = false;
+  if (acceptanceDetail?.submission?.storage_schema_version !== 2 || acceptanceDetail?.submission?.supported_case_adapters?.[caseId] !== "feedback_practice_v1") { renderAcceptanceCaseSession(); return; }
+  acceptanceCaseBusy = true; renderAcceptanceCaseSession(); text("acceptance-case-session-status", "正在读取本步会话…");
+  const current = () => request === acceptanceCaseRequestRevision && activeView === "acceptance" && ledgerId === acceptanceLedgerId && caseId === acceptanceCaseId;
+  try {
+    const result = await api(acceptanceCaseBase(ledgerId, null) + "?case_id=" + encodeURIComponent(caseId)); if (!current()) return;
+    if (!Array.isArray(result.case_sessions)) throw new Error("本步会话目录不完整。");
+    acceptanceCaseSessions = result.case_sessions.map(item => validateAcceptanceCase(item, ledgerId));
+    const selectedId = acceptanceCaseSelections.get(ledgerId + ":" + caseId);
+    acceptanceCaseSession = acceptanceCaseSessions.find(item => item.case_session_id === selectedId) || null;
+    if (selectedId && !acceptanceCaseSession) acceptanceCaseSelections.delete(ledgerId + ":" + caseId);
+    text("acceptance-case-session-status", acceptanceCaseSession ? "已恢复你明确选择的本步会话；保存观察前会再次核对记录是否变化。" : "请选择要关联的会话，或保持不关联。创建时间和列表顺序不会决定归属。");
+    renderAcceptanceCaseSession();
+  } catch (error) { if (current()) acceptanceError(error, "acceptance-case-session-status"); }
+  finally { if (current()) { acceptanceCaseBusy = false; updateAcceptanceControls(); } }
+}
+async function selectAcceptanceCaseSession() {
+  const sessionId = el("acceptance-case-session-select").value;
+  acceptanceDraftEdited();
+  const selected = acceptanceCaseSessions.find(item => item.case_session_id === sessionId);
+  if (!selected) { acceptanceCaseSelections.delete(acceptanceCaseKey()); acceptanceCaseSession = null; renderAcceptanceCaseSession(); return; }
+  const ledgerId = acceptanceLedgerId, caseId = acceptanceCaseId, request = ++acceptanceCaseRequestRevision;
+  acceptanceCaseBusy = true; acceptanceCaseSession = null; updateAcceptanceControls();
+  const current = () => request === acceptanceCaseRequestRevision && activeView === "acceptance" && ledgerId === acceptanceLedgerId && caseId === acceptanceCaseId;
+  try {
+    const data = await api(acceptanceCaseBase(ledgerId, sessionId)); if (!current()) return;
+    acceptanceCaseSession = validateAcceptanceCase(data, ledgerId, sessionId); acceptanceCaseSelections.set(acceptanceCaseKey(), sessionId);
+    text("acceptance-case-session-status", "已明确选择此会话。请核对本次观察，再重新确认保存。"); renderAcceptanceCaseSession();
+  } catch (error) { if (current()) acceptanceError(error, "acceptance-case-session-status"); }
+  finally { if (current()) { acceptanceCaseBusy = false; updateAcceptanceControls(); } }
+}
+function openAcceptanceCaseSession() {
+  if (acceptanceBusy || acceptanceCaseBusy || acceptanceNeedsRefresh || !acceptanceCaseSession) return;
+  el("acceptance-confirm").checked = false;
+  location.hash = "feedback/case/" + acceptanceLedgerId + "/" + acceptanceCaseSession.case_session_id;
+}
+async function startAcceptanceCaseSession() {
+  updateAcceptanceControls(); if (el("acceptance-case-start").disabled) return;
+  const id = acceptanceLedgerId, request = ++acceptanceRequestRevision;
+  const body = {case_id:acceptanceCaseId,expected_revision:acceptanceDetail.ledger.revision,request_id:acceptanceRequestId()};
+  acceptanceBusy = true; acceptanceDraftEdited(); text("acceptance-case-session-status", "正在建立仅属于当前记录与 UA12 的会话…"); updateAcceptanceControls();
+  try {
+    const data = await api(acceptanceCaseBase(id, null), body); if (!acceptanceCurrent(request, id)) return;
+    acceptanceCaseSession = validateAcceptanceCase(data, id); acceptanceCaseSelections.set(acceptanceCaseKey(), data.case_session_id);
+    acceptanceCaseSessions.push(data); renderAcceptanceCaseSession();
+    location.hash = "feedback/case/" + id + "/" + data.case_session_id;
+  } catch (error) { if (acceptanceCurrent(request, id)) acceptanceError(error, "acceptance-case-session-status"); }
+  finally { if (acceptanceCurrent(request, id)) { acceptanceBusy = false; updateAcceptanceControls(); } }
+}
 function renderAcceptanceHistory() {
   const history = acceptanceDetail?.ledger.history || [], container = el("acceptance-history");
   container.replaceChildren(); text("acceptance-history-count", history.length);
   if (!history.length) { container.append(acceptanceNode("p", "尚无提交记录。全部用户步骤仍为未执行。", "field-help")); return; }
   for (const entry of [...history].reverse()) {
     const article = acceptanceNode("article", "", "acceptance-history-entry"), header = document.createElement("header");
-    header.append(acceptanceNode("strong", entry.item_id), acceptanceNode("span", entry.kind === "user" ? "明确用户选择" : "开发方记录"),
-      acceptanceBadge(entry.status, entry.choice || (entry.status === "passed" ? "已登记通过" : undefined)),
+    header.append(acceptanceNode("strong", entry.item_id), acceptanceNode("span", entry.kind === "user_observation" ? "用户观察 · 未作验证结论" : entry.kind === "user" ? "历史用户选择" : "开发方记录"),
+      acceptanceBadge(entry.status, entry.kind === "user_observation" ? acceptanceObservationLabel(entry) : entry.choice || (entry.status === "passed" ? "已登记通过" : undefined)),
       acceptanceNode("time", acceptanceDate(entry.recorded_at_utc || entry.created_at_utc)));
     article.append(header);
     if (entry.note) article.append(acceptanceNode("p", entry.note));
     if (entry.failure) article.append(acceptanceNode("p", "保留的失败：" + entry.failure.message));
-    article.append(acceptanceNode("p", "第 " + entry.revision + " 条记录 · " + entry.evidence.length + " 份关联证据", "field-help"));
+    article.append(acceptanceNode("p", "第 " + entry.revision + " 条记录 · " + (entry.evidence?.length || 0) + " 份关联证据", "field-help"));
+    if (entry.kind === "user_observation") article.append(acceptanceNode("p", "保存时：" + (acceptanceAssociationNames[entry.case_snapshot?.association_status || entry.association_status || "observation_only"] || "仅用户观察，证据状态单独记录") + (acceptanceDetail.ledger.evidence_issues?.some(issue => issue.revision === entry.revision) ? "。当前证据不可核验，原观察保留。" : ""), "field-help"));
     container.append(article);
   }
 }
@@ -646,9 +751,9 @@ function chooseAcceptanceCase(id) {
     if (button.dataset.caseId === id) button.setAttribute("aria-current", "step"); else button.removeAttribute("aria-current");
   });
   text("acceptance-case-id", id); text("acceptance-case-title", item.title);
-  const badge = acceptanceBadge(current?.effective_status || "not_run", current?.choice || "未执行");
+  const badge = acceptanceBadge(acceptanceDisplayStatus(current), acceptanceObservationLabel(current));
   el("acceptance-case-state").className = badge.className; text("acceptance-case-state", badge.textContent);
-  if (current?.effective_status === "evidence_unverified") text("acceptance-case-state", "证据待核对");
+  if (current?.effective_status === "evidence_unverified" && !acceptanceIsObservation(current)) text("acceptance-case-state", "证据待核对");
   text("acceptance-case-action", item.user_action); text("acceptance-case-expected", item.expected_and_pass);
   acceptanceList("acceptance-case-blocking", item.blocking_observations || []);
   acceptanceList("acceptance-case-records", item.automatic_records || []);
@@ -656,8 +761,10 @@ function chooseAcceptanceCase(id) {
   el("acceptance-note").value = ""; el("acceptance-confirm").checked = false;
   el("acceptance-evidence-list").querySelectorAll("input").forEach(input => { input.checked = false; });
   updateAcceptanceControls();
+  loadAcceptanceCaseSessions().catch(fail);
 }
 function renderAcceptanceDetail(data) {
+  if (acceptanceLedgerId !== data.ledger.ledger_id) { acceptanceCaseRequestRevision++; acceptanceCaseSession = null; acceptanceCaseSessions = []; }
   acceptanceDetail = data; acceptanceLedgerId = data.ledger.ledger_id;
   acceptanceNeedsRefresh = false;
   show("acceptance-detail", true); show("acceptance-empty", false);
@@ -667,7 +774,7 @@ function renderAcceptanceDetail(data) {
   text("acceptance-record-status", historical ? "已读取这份记录当时的完整计划和 " + data.ledger.history.length + " 条历史。可查看与导出；当前计划的新结果请另建记录。" : "已读取保存的计划和 " + data.ledger.history.length + " 条历史。所有结果均保留原始状态。");
   const issues = data.ledger.evidence_issues || [];
   show("acceptance-evidence-issues", issues.length > 0);
-  text("acceptance-evidence-issues", issues.length ? issues.length + " 处证据已变化或不可读取。原记录仍保留，导出及新结果需先核对证据。" : "");
+  text("acceptance-evidence-issues", issues.length ? issues.length + " 处证据已变化或不可读取。原用户观察仍保留，证据状态单独标示；相关证据需重新核对。" : "");
   text("acceptance-detail-json", pretty(data.ledger));
   const savedRuns = data.saved_run_evidence?.runs || [];
   show("acceptance-saved-runs", savedRuns.length > 0);
@@ -686,41 +793,41 @@ function renderAcceptanceDetail(data) {
     const button = document.createElement("button"); button.type = "button"; button.className = "acceptance-step"; button.dataset.caseId = item.id;
     const title = acceptanceNode("span", "", "acceptance-step-title");
     title.append(acceptanceNode("span", item.id, "acceptance-step-id"), document.createTextNode(item.title));
-    button.append(title, acceptanceBadge(item.effective_status, item.effective_status === "evidence_unverified" ? "证据待核对" : item.choice));
+    button.append(title, acceptanceBadge(acceptanceDisplayStatus(item), item.effective_status === "evidence_unverified" && !acceptanceIsObservation(item) ? "证据待核对" : acceptanceObservationLabel(item)));
+    if (item.effective_status === "evidence_unverified" && acceptanceIsObservation(item)) button.append(acceptanceBadge("evidence_unverified", "证据待核对"));
     button.addEventListener("click", () => { if (!acceptanceBusy) chooseAcceptanceCase(item.id); }); steps.append(button);
   }
   text("acceptance-case-count", data.ledger.user_cases.length);
   const evidenceList = el("acceptance-evidence-list"); evidenceList.replaceChildren();
-  for (const evidence of data.submission.evidence) {
-    const row = document.createElement("label"), input = document.createElement("input"); input.type = "checkbox"; input.value = evidence.id;
-    input.dataset.available = String(evidence.available); input.disabled = !evidence.available;
-    input.addEventListener("change", acceptanceDraftEdited);
-    row.append(input, acceptanceNode("span", evidence.label + (evidence.available ? " · " + evidence.bytes + " 字节" : " · 已变化或不可读取")));
-    evidenceList.append(row);
-  }
-  show("acceptance-evidence-empty", data.submission.evidence.length === 0);
+  for (const evidence of data.submission.evidence || []) evidenceList.append(acceptanceNode("p", evidence.label + (evidence.available ? " · " + evidence.bytes + " 字节" : " · 已变化或不可读取"), "field-help"));
+  show("acceptance-evidence-empty", !data.submission.evidence?.length);
   renderAcceptanceContext(); renderAcceptanceDeveloperPlan(); renderAcceptanceHistory();
   const selectedCase = data.ledger.user_cases.some(row => row.id === acceptanceCaseId) ? acceptanceCaseId : data.ledger.user_cases[0]?.id;
   if (selectedCase) chooseAcceptanceCase(selectedCase);
 }
 function updateAcceptanceControls() {
-  const submission = acceptanceDetail?.submission, blocked = acceptanceBusy || acceptanceNeedsRefresh;
+  const submission = acceptanceDetail?.submission, blocked = acceptanceBusy || acceptanceNeedsRefresh || acceptanceCaseBusy;
   el("acceptance-refresh").disabled = acceptanceBusy;
   el("acceptance-create").disabled = acceptanceBusy || !acceptanceCatalog;
   el("acceptance-select").disabled = acceptanceBusy || !(acceptanceCatalog?.ledgers?.length);
-  const canRecord = Boolean(submission?.can_record_user) && !blocked;
-  for (const id of ["acceptance-choice", "acceptance-note", "acceptance-confirm", "acceptance-evidence-fieldset"]) el(id).disabled = !canRecord;
+  const canRecord = submission?.observation_schema_version === 2 && Boolean(submission.can_record_observation) && !blocked;
+  for (const id of ["acceptance-choice", "acceptance-note", "acceptance-confirm"]) el(id).disabled = !canRecord;
+  el("acceptance-evidence-fieldset").disabled = true;
   el("acceptance-steps").querySelectorAll("button").forEach(button => { button.disabled = acceptanceBusy; });
-  const choice = el("acceptance-choice").value, evidenceCount = el("acceptance-evidence-list").querySelectorAll("input:checked:not(:disabled)").length;
-  const noteNeeded = ["不符合", "无法判断"].includes(choice);
-  el("acceptance-submit").disabled = !canRecord || !el("acceptance-confirm").checked || (choice === "符合" && !evidenceCount) || (noteNeeded && !el("acceptance-note").value.trim());
+  const choice = el("acceptance-choice").value;
+  el("acceptance-submit").disabled = !canRecord || !el("acceptance-confirm").checked || !["未执行","符合","不符合","无法判断"].includes(choice);
   el("acceptance-export").disabled = blocked || !acceptanceDetail || Boolean(acceptanceDetail.ledger.evidence_issues.length);
   el("owned-route-evidence-import").disabled = acceptanceBusy || !el("owned-route-evidence-path").value.trim();
   el("owned-route-evidence-path").disabled = acceptanceBusy;
-  const reasons = submission?.reasons || [];
-  text("acceptance-submission-status", acceptanceNeedsRefresh ? "请先重新读取最新记录。" : !submission?.can_record_user ?
-    reasons.join(" ") || "当前版本与环境尚未完整绑定，暂不可填写用户结果。" :
-    "请只记录实际观察。符合需关联至少一份已有证据；不符合或无法判断需说明现象。");
+  const reasons = submission?.observation_reasons || [];
+  text("acceptance-submission-status", acceptanceNeedsRefresh ? "请先重新读取最新记录。" : !submission?.can_record_observation ?
+    reasons.join(" ") || "这份旧记录当前只读；可查看并导出，需完成明确的副本迁移后才能保存新版用户观察。" :
+    "只保存你的实际观察，四种选择都可以不写说明。软件证据单独关联；选择符合不等于已验证通过，也不会开放正式验收。" + (choice === "未执行" && acceptanceCaseSession ? " 本条未执行不附带会话证据，既有会话与失败历史仍保留。" : ""));
+  const supportsCase = submission?.supported_case_adapters?.[acceptanceCaseId] === "feedback_practice_v1";
+  el("acceptance-case-start").disabled = blocked || !supportsCase || !submission?.can_start_case_session;
+  el("acceptance-case-open").disabled = blocked || !acceptanceCaseSession;
+  el("acceptance-case-refresh").disabled = blocked || !supportsCase;
+  el("acceptance-case-session-select").disabled = blocked || !supportsCase || !acceptanceCaseSessions.length;
   const page = acceptanceCatalog?.pagination;
   el("acceptance-prev-page").disabled = acceptanceBusy || !page || page.offset === 0;
   el("acceptance-next-page").disabled = acceptanceBusy || !page || page.offset + page.limit >= page.total;
@@ -802,15 +909,27 @@ async function submitAcceptanceResult() {
   updateAcceptanceControls();
   if (el("acceptance-submit").disabled || !acceptanceDetail) return;
   const id = acceptanceLedgerId, caseId = acceptanceCaseId, request = ++acceptanceRequestRevision;
-  const body = {case_id:caseId, choice:el("acceptance-choice").value, note:el("acceptance-note").value.trim(),
+  const selectedSession = el("acceptance-choice").value === "未执行" ? null : acceptanceCaseSession;
+  const body = {schema_version:2,case_id:caseId, choice:el("acceptance-choice").value, note:el("acceptance-note").value.trim(),
     user_confirmed:el("acceptance-confirm").checked === true, expected_revision:acceptanceDetail.ledger.revision,
-    evidence_ids:Array.from(el("acceptance-evidence-list").querySelectorAll("input:checked:not(:disabled)"), input => input.value)};
+    case_session_id:selectedSession?.case_session_id || null,expected_case_revision:selectedSession?.revision ?? null};
   acceptanceBusy = true; updateAcceptanceControls();
   try {
-    const data = await api("acceptance/ledgers/" + encodeURIComponent(id) + "/user-results", body);
+    if (selectedSession) {
+      const current = validateAcceptanceCase(await api(acceptanceCaseBase(id, selectedSession.case_session_id)), id, selectedSession.case_session_id);
+      if (!acceptanceCurrent(request, id)) return;
+      acceptanceCaseSession = current;
+      if (current.revision !== selectedSession.revision) {
+        acceptanceCaseSessions = acceptanceCaseSessions.map(item => item.case_session_id === current.case_session_id ? current : item);
+        el("acceptance-confirm").checked = false; renderAcceptanceCaseSession();
+        text("acceptance-case-session-status", "本步软件记录已有更新。请先核对最新会话，再重新确认；尚未保存本次观察。");
+        return;
+      }
+    }
+    const data = await api("acceptance/ledgers/" + encodeURIComponent(id) + "/user-observations", body);
     if (!acceptanceCurrent(request, id)) return;
     renderAcceptanceDetail(data);
-    text("acceptance-record-status", caseId + " 的明确选择已保存。原有记录和失败历史保持可查。");
+    text("acceptance-record-status", caseId + " 的用户观察已保存。自动证据另列，未生成验证通过结论；原有记录和失败历史保持可查。");
   } catch (error) { if (acceptanceCurrent(request, id)) acceptanceError(error); }
   finally { if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); } }
 }
@@ -840,6 +959,10 @@ bind("acceptance-choice", "change", acceptanceDraftEdited);
 bind("acceptance-note", "input", acceptanceDraftEdited);
 bind("acceptance-confirm", "change", updateAcceptanceControls);
 bind("acceptance-export", "click", exportAcceptanceRecord);
+bind("acceptance-case-start", "click", startAcceptanceCaseSession);
+bind("acceptance-case-open", "click", openAcceptanceCaseSession);
+bind("acceptance-case-session-select", "change", selectAcceptanceCaseSession);
+bind("acceptance-case-refresh", "click", () => { acceptanceDraftEdited(); return loadAcceptanceCaseSessions(); });
 bind("owned-route-evidence-path", "input", updateAcceptanceControls);
 bind("owned-route-evidence-import", "click", importOwnedRouteEvidence);
 bind("acceptance-prev-page", "click", () => { acceptanceOffset = Math.max(0, acceptanceOffset - 20); return loadAcceptance(""); });
@@ -964,9 +1087,16 @@ function renderFeedbackPreviewRecording(preview = null) {
   show("feedback-preview-recording", true);
 }
 function feedbackPracticeRoute(view) { return /^feedback\/practice\/([0-9a-f]{32})$/.exec(view)?.[1] || null; }
-function feedbackScopeKey() { return feedbackMode + ":" + (feedbackMode === "practice" ? feedbackPracticeId : feedbackLedgerId); }
+function feedbackCaseRoute(view) {
+  const match = /^feedback\/case\/([0-9a-f]{32})\/([0-9a-f]{32})$/.exec(view);
+  return match ? {ledger_id:match[1],case_session_id:match[2]} : null;
+}
+function feedbackIsPractice() { return feedbackMode === "practice" || feedbackMode === "case"; }
+function feedbackScopeKey() {
+  return feedbackMode === "case" ? "case:" + feedbackCaseLedgerId + ":" + feedbackCaseSessionId : feedbackMode + ":" + (feedbackMode === "practice" ? feedbackPracticeId : feedbackLedgerId);
+}
 function feedbackBase() {
-  return feedbackMode === "practice" ? "feedback-practice/sessions/" + encodeURIComponent(feedbackPracticeId) : "acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId) + "/feedback";
+  return feedbackMode === "case" ? acceptanceCaseBase(feedbackCaseLedgerId, feedbackCaseSessionId) : feedbackMode === "practice" ? "feedback-practice/sessions/" + encodeURIComponent(feedbackPracticeId) : "acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId) + "/feedback";
 }
 function feedbackCurrent(request, scope = feedbackScopeKey()) {
   return request === feedbackRequestRevision && activeView === "feedback" && scope === feedbackScopeKey();
@@ -975,11 +1105,56 @@ function feedbackPracticeAsset(sourceId) { return feedbackPracticeSession?.examp
 function feedbackPracticeEvents(ids, example = feedbackPracticeSession?.example) {
   return (ids || []).map(id => example?.events.find(event => event.event_id === id)?.label || id).join("、");
 }
+function renderFeedbackCase() {
+  const scoped = feedbackMode === "case";
+  show("feedback-case-panel", scoped);
+  if (!scoped) return;
+  text("feedback-case-scope", "仅关联记录 " + feedbackCaseLedgerId.slice(0, 8) + " 的 UA12，会话 " + feedbackCaseSessionId.slice(0, 8) + "。演练仍使用公开自制素材，不运行实际客户端，不创建任务尝试。");
+  text("feedback-case-status", feedbackCaseDetail ? (acceptanceAssociationNames[feedbackCaseDetail.association_status] || "软件记录待核对") + "。生成、导出和 ZIP 响应分别记录；服务准备响应不能证明浏览器已经保存。" : "正在核对明确指定的本步会话…");
+}
+function feedbackCaseWriteBody(body) {
+  if (feedbackMode !== "case") return body;
+  validateAcceptanceCase(feedbackCaseDetail, feedbackCaseLedgerId, feedbackCaseSessionId);
+  return {...body,request_id:acceptanceRequestId(),expected_case_revision:feedbackCaseDetail.revision};
+}
+function feedbackCaseResult(data, request, scope) {
+  if (feedbackMode !== "case") return data;
+  if (!feedbackCurrent(request, scope)) return null;
+  const session = validateAcceptanceCase(data?.case_session, feedbackCaseLedgerId, feedbackCaseSessionId);
+  if (!data.result) throw new Error("本步操作缺少实际业务结果。");
+  feedbackCaseDetail = session; feedbackPracticeId = session.practice_id || ""; renderFeedbackCase();
+  return data.result;
+}
+function returnFromFeedbackCase() {
+  if (feedbackMode !== "case") return;
+  acceptanceLedgerId = feedbackCaseLedgerId; acceptanceCaseId = "UA12";
+  acceptanceCaseSelections.set(acceptanceLedgerId + ":UA12", feedbackCaseSessionId);
+  el("acceptance-confirm").checked = false;
+  location.hash = "acceptance";
+}
+async function loadFeedbackCase() {
+  const request = ++feedbackRequestRevision, scope = feedbackScopeKey(), ledgerId = feedbackCaseLedgerId, sessionId = feedbackCaseSessionId;
+  feedbackSourceRevision++; feedbackLedgerId = ""; feedbackPracticeId = ""; feedbackCaseDetail = null; feedbackBusy = true; clearFeedbackWorkspace();
+  renderFeedbackCase(); text("feedback-record-label", "UA12 · 本步反馈演练"); text("feedback-status", "正在读取明确指定的本步会话…"); updateFeedbackControls();
+  try {
+    const data = await api(acceptanceCaseBase(ledgerId, sessionId)); if (!feedbackCurrent(request, scope)) return;
+    feedbackCaseDetail = validateAcceptanceCase(data, ledgerId, sessionId); feedbackPracticeId = data.practice_id || "";
+    renderFeedbackCase();
+    if (feedbackPracticeId) { await loadFeedbackPractice(); return; }
+    feedbackLoaded = true; text("feedback-status", "本步会话已建立，尚未开始样例。先查看下方公开范围，再明确开始；不会自动选用其他演练。");
+    text("feedback-empty", "本会话还没有演练素材。开始后只关联这一份本步会话。");
+    text("feedback-practice-status", "请先查看公开样例范围，再明确开始本步演练。");
+  } catch (error) { if (feedbackCurrent(request, scope)) feedbackError(error); }
+  finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; updateFeedbackControls(); } }
+}
 function renderFeedbackPracticeMode() {
-  const practice = feedbackMode === "practice";
+  const practice = feedbackIsPractice(), scoped = feedbackMode === "case";
   show("feedback-practice-leave", practice); show("feedback-practice-include-all", practice);
   show("feedback-choose-ledger", !practice);
-  text("feedback-source-mode-description", practice ? "独立演练仅使用随包自制素材，不读取你的游戏或录像，不创建验收账本、任务尝试或成绩。重新读取会清空未保存的选择和遮挡。" : "这里只处理已有证据，不会采集画面、运行模型或重新执行任务。当前不要求你提交反馈。");
+  text("feedback-practice-boundary", scoped ? "本步演练只使用随包自制素材，不读取你的游戏或录像。软件操作仅关联上方明确指定的 UA12 会话；不会写成用户观察、任务尝试或验收通过。当前不要求你进行测试。" : "没有已有失败，也可使用随软件提供的自制素材熟悉反馈流程。演练不会读取你的游戏或录像，不创建任务尝试、验收账本或成绩。当前不要求你进行测试。");
+  text("feedback-source-mode-description", scoped ? "本步会话中的素材、预览和导出相互绑定。重新读取会清空未保存的选择和遮挡；返回本步后才能另行记录用户观察。" : practice ? "独立演练仅使用随包自制素材，不读取你的游戏或录像，不创建验收账本、任务尝试或成绩。重新读取会清空未保存的选择和遮挡。" : "这里只处理已有证据，不会采集画面、运行模型或重新执行任务。当前不要求你提交反馈。");
+  text("feedback-selection-help", practice ? "仅在你明确开始公开样例后准备允许的选择；刷新不恢复勾选，当前选择可调整。" : "所有素材默认不加入。只有明确勾选的内容才会进入预览。");
+  renderFeedbackCase();
 }
 function closeFeedbackPracticeCatalog() {
   feedbackPracticeCatalogRevision++; feedbackPracticeCatalogBusy = false;
@@ -1011,7 +1186,7 @@ async function showFeedbackPracticeCatalog() {
     for (const example of catalog.examples) select.append(new Option(example.title, example.example_id));
     select.value = catalog.examples[0]?.example_id || "";
     show("feedback-practice-catalog", true); renderFeedbackPracticeExample();
-    text("feedback-practice-status", catalog.examples.length ? "请先查看固定素材和演示事件。只有明确开始后，才会准备独立演练草稿。" : "当前安装包没有可用演练样例。");
+    text("feedback-practice-status", catalog.examples.length ? "请先查看固定素材和演示事件。只有明确开始后，才会准备" + (feedbackMode === "case" ? "本步演练素材。" : "独立演练草稿。") : "当前安装包没有可用演练样例。");
   } catch (error) {
     if (current()) { text("feedback-practice-status", "样例未载入：" + error.message); el("feedback-practice-status").classList.add("error"); }
   } finally { if (request === feedbackPracticeCatalogRevision) { feedbackPracticeCatalogBusy = false; updateFeedbackControls(); } }
@@ -1040,7 +1215,7 @@ function applyFeedbackPracticeDefaults() {
   updateFeedbackControls();
 }
 function useAllFeedbackPracticeContent() {
-  if (feedbackMode !== "practice" || feedbackBusy || feedbackNeedsRefresh || !feedbackPracticeSession) return;
+  if (!feedbackIsPractice() || feedbackBusy || feedbackNeedsRefresh || !feedbackPracticeSession) return;
   try {
     applyFeedbackPracticeDefaults();
     text("feedback-status", "已明确加入全部允许的样例内容，保留现有遮挡。请检查图片与文字，重新生成预览后再确认。");
@@ -1062,14 +1237,15 @@ async function loadFeedbackPractice(provided = null, selectDefaults = false) {
   const practiceId = feedbackPracticeId, request = ++feedbackRequestRevision;
   feedbackSourceRevision++; feedbackLedgerId = ""; feedbackBusy = true; clearFeedbackWorkspace();
   const scope = feedbackScopeKey();
-  text("feedback-record-label", "独立反馈演练"); text("feedback-status", "正在核对自制样例和本地演练会话…");
-  text("feedback-empty", "仅加载本次演练的固定素材，不读取本地记录、游戏或录像。"); updateFeedbackControls();
+  text("feedback-record-label", feedbackMode === "case" ? "UA12 · 本步反馈演练" : "独立反馈演练"); text("feedback-status", "正在核对自制样例和本地演练会话…");
+  text("feedback-empty", "仅加载本次演练的固定素材，不读取游戏或录像素材。"); updateFeedbackControls();
   try {
-    const data = provided || await api(feedbackBase()); if (!feedbackCurrent(request, scope)) return;
+    const response = provided || await api(feedbackBase() + (feedbackMode === "case" ? "/feedback-practice" : "")); if (!feedbackCurrent(request, scope)) return;
+    const data = provided ? response : feedbackCaseResult(response, request, scope);
     validateFeedbackPracticeInventory(data, practiceId);
     feedbackPracticeSession = data; feedbackInventory = data; feedbackLoaded = true;
-    text("feedback-record-label", "反馈演练 · " + data.example.title);
-    text("feedback-practice-status", "自制演练：" + data.example.title + "。本页只处理该样例；不会计入任务或验收结果。");
+    text("feedback-record-label", (feedbackMode === "case" ? "UA12 本步演练 · " : "反馈演练 · ") + data.example.title);
+    text("feedback-practice-status", "自制演练：" + data.example.title + (feedbackMode === "case" ? "。软件记录仅关联当前明确的本步会话，不替代用户观察。" : "。本页只处理该样例；不会计入任务或验收结果。"));
     if (selectDefaults) applyFeedbackPracticeDefaults(); else renderFeedbackSources();
     const hasSources = data.sources.length > 0; show("feedback-workspace", hasSources); show("feedback-empty", !hasSources);
     text("feedback-status", selectDefaults ? "已按你的明确选择准备公开样例内容。请遮挡不希望保存的区域，逐份检查实际预览后再导出。" : "已恢复同一演练的固定素材。未保存的选择和遮挡已清空；可明确选用全部允许内容，或逐份选择。");
@@ -1082,14 +1258,14 @@ async function startFeedbackPractice() {
   updateFeedbackControls(); if (el("feedback-practice-start").disabled) return;
   const exampleId = el("feedback-practice-select").value, request = ++feedbackRequestRevision, scope = feedbackScopeKey();
   feedbackSourceRevision++; feedbackBusy = true; clearFeedbackWorkspace();
-  text("feedback-status", "正在准备独立演练会话，仅使用刚才确认的公开样例…");
+  text("feedback-status", feedbackMode === "case" ? "正在为当前 UA12 会话准备刚才明确选择的公开样例…" : "正在准备独立演练会话，仅使用刚才确认的公开样例…");
   text("feedback-practice-status", "正在准备演练素材…"); updateFeedbackControls();
   try {
-    const data = await api("feedback-practice/sessions", {example_id:exampleId, confirmed:true});
+    const response = await api(feedbackMode === "case" ? feedbackBase() + "/feedback-practice" : "feedback-practice/sessions", feedbackCaseWriteBody({example_id:exampleId, confirmed:true}));
     if (!feedbackCurrent(request, scope)) return;
+    const data = feedbackCaseResult(response, request, scope);
     validateFeedbackPracticeInventory(data, data.practice_id);
-    feedbackMode = "practice"; feedbackPracticeId = data.practice_id;
-    location.hash = "feedback/practice/" + feedbackPracticeId;
+    if (feedbackMode !== "case") { feedbackMode = "practice"; feedbackPracticeId = data.practice_id; location.hash = "feedback/practice/" + feedbackPracticeId; }
     await loadFeedbackPractice(data, true);
   } catch (error) { if (feedbackCurrent(request, scope)) feedbackError(error); }
   finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; updateFeedbackControls(); } }
@@ -1099,7 +1275,7 @@ function renderFeedbackPreviewPractice(preview = null) {
   text("feedback-preview-practice-scope", ""); text("feedback-preview-practice-omitted", "");
   if (!preview) return;
   const context = preview.manifest?.context, practice = context?.practice, example = feedbackPracticeSession?.example;
-  if (feedbackMode !== "practice") {
+  if (!feedbackIsPractice()) {
     if (context?.context_scope === "feedback_practice_only") throw new Error("演练预览不能用于本地记录素材。");
     return;
   }
@@ -1201,11 +1377,11 @@ function feedbackDraftEdited() {
 }
 function updateFeedbackControls() {
   const blocked = feedbackBusy || feedbackNeedsRefresh, sources = feedbackInventory?.sources || [];
-  const practice = feedbackMode === "practice", example = feedbackPracticeCatalog?.examples.find(item => item.example_id === el("feedback-practice-select").value);
-  el("feedback-refresh").disabled = feedbackBusy || !(practice ? feedbackPracticeId : feedbackLedgerId);
+  const practice = feedbackIsPractice(), example = feedbackPracticeCatalog?.examples.find(item => item.example_id === el("feedback-practice-select").value);
+  el("feedback-refresh").disabled = feedbackBusy || !(feedbackMode === "case" ? feedbackCaseSessionId : practice ? feedbackPracticeId : feedbackLedgerId);
   el("feedback-practice-show").disabled = feedbackBusy || feedbackPracticeCatalogBusy;
   el("feedback-practice-select").disabled = feedbackBusy || feedbackPracticeCatalogBusy || !feedbackPracticeCatalog?.examples.length;
-  el("feedback-practice-start").disabled = feedbackBusy || feedbackPracticeCatalogBusy || !example || el("feedback-practice-catalog").classList.contains("hidden");
+  el("feedback-practice-start").disabled = feedbackBusy || feedbackPracticeCatalogBusy || !example || el("feedback-practice-catalog").classList.contains("hidden") || (feedbackMode === "case" && (!feedbackCaseDetail || Boolean(feedbackCaseDetail.practice_id) || feedbackNeedsRefresh));
   el("feedback-practice-cancel").disabled = feedbackBusy;
   el("feedback-practice-include-all").disabled = blocked || !practice || !feedbackPracticeSession?.default_selections.length;
   el("feedback-create-run-projection").disabled = blocked || practice || !feedbackLedgerId || !el("feedback-saved-run-select").value;
@@ -1237,6 +1413,7 @@ function updateFeedbackControls() {
   text("feedback-review-progress", feedbackViewedFiles.size + " / " + files.length + " 已打开");
 }
 async function loadFeedback() {
+  if (feedbackMode === "case") return loadFeedbackCase();
   if (feedbackMode === "practice") return loadFeedbackPractice();
   const previousAttempt = feedbackLedgerId === acceptanceLedgerId ? el("feedback-saved-run-select").value : "";
   const previousRecording = feedbackLedgerId === acceptanceLedgerId ? el("feedback-recording-select").value : "";
@@ -1428,8 +1605,9 @@ async function generateFeedbackPreview() {
   const selections = feedbackSelections(); feedbackBusy = true; updateFeedbackControls();
   text("feedback-status", "正在根据已选内容生成本地脱敏文件…"); el("feedback-status").classList.remove("error");
   try {
-    const result = await api(feedbackBase() + "/previews", feedbackMode === "practice" ? {selections} : {expected_revision:feedbackLedgerRevision, selections});
+    const response = await api(feedbackBase() + "/previews", feedbackCaseWriteBody(feedbackIsPractice() ? {selections} : {expected_revision:feedbackLedgerRevision, selections}));
     if (!feedbackCurrent(request, scope) || revision !== feedbackPreviewRevision) return;
+    const result = feedbackCaseResult(response, request, scope);
     if (!Array.isArray(result.files) || !result.files.length || !result.manifest) throw new Error("预览缺少实际文件或打包清单，不能导出。");
     renderFeedbackPreviewRecording(result); renderFeedbackPreviewPractice(result);
     feedbackPreview = result; feedbackViewedFiles = new Set(); feedbackActiveFile = "";
@@ -1483,16 +1661,23 @@ function safeFeedbackPracticeDownload(path, practiceId) {
   if (typeof path !== "string" || !path.startsWith(prefix) || !/^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length))) throw new Error("导出地址不属于当前独立演练会话。");
   return path;
 }
+function safeFeedbackCaseDownload(path, ledgerId, sessionId) {
+  const prefix = "/api/acceptance/ledgers/" + encodeURIComponent(ledgerId) + "/case-sessions/" + encodeURIComponent(sessionId) + "/exports/";
+  if (typeof path !== "string" || !path.startsWith(prefix) || !/^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length))) throw new Error("导出地址不属于当前验收步骤会话。");
+  return path;
+}
 async function exportFeedback() {
   updateFeedbackControls(); if (el("feedback-export").disabled || !feedbackPreview) return;
   const request = feedbackRequestRevision, revision = feedbackPreviewRevision, scope = feedbackScopeKey(), preview = feedbackPreview;
   const mode = feedbackMode, identity = mode === "practice" ? feedbackPracticeId : feedbackLedgerId;
+  const caseLedger = feedbackCaseLedgerId, caseSession = feedbackCaseSessionId;
   feedbackBusy = true; updateFeedbackControls(); text("feedback-export-status", "正在生成本地反馈包…"); el("feedback-export-status").classList.remove("error");
   try {
-    const result = await api(feedbackBase() + "/exports", {preview_id:preview.preview_id, expected_preview_sha256:preview.preview_sha256, confirmed:true});
+    const response = await api(feedbackBase() + "/exports", feedbackCaseWriteBody({preview_id:preview.preview_id, expected_preview_sha256:preview.preview_sha256, confirmed:true}));
     if (!feedbackCurrent(request, scope) || revision !== feedbackPreviewRevision || preview !== feedbackPreview) return;
+    const result = feedbackCaseResult(response, request, scope);
     const link = acceptanceNode("a", "下载已确认的反馈包", "acceptance-export-link");
-    link.href = mode === "practice" ? safeFeedbackPracticeDownload(result.download_url, identity) : safeFeedbackDownload(result.download_url, identity); link.download = result.filename || "maple-feedback.zip";
+    link.href = mode === "case" ? safeFeedbackCaseDownload(result.download_url, caseLedger, caseSession) : mode === "practice" ? safeFeedbackPracticeDownload(result.download_url, identity) : safeFeedbackDownload(result.download_url, identity); link.download = result.filename || "maple-feedback.zip";
     text("feedback-export-status", "反馈包已在本机生成，包含刚才检查的实际文件和打包清单。没有上传或发送。");
     el("feedback-export-status").append(document.createElement("br"), link); link.click();
   } catch (error) { if (feedbackCurrent(request, scope) && revision === feedbackPreviewRevision) feedbackError(error, "feedback-export-status"); }
@@ -1506,6 +1691,7 @@ bind("feedback-practice-start", "click", startFeedbackPractice);
 bind("feedback-practice-cancel", "click", closeFeedbackPracticeCatalog);
 bind("feedback-practice-include-all", "click", useAllFeedbackPracticeContent);
 bind("feedback-practice-leave", "click", () => { location.hash = "feedback"; });
+bind("feedback-case-return", "click", returnFromFeedbackCase);
 bind("feedback-create-run-projection", "click", createSavedRunProjection);
 bind("feedback-saved-run-select", "change", renderFeedbackSelectedRun);
 bind("feedback-recording-select", "change", () => { renderFeedbackRecordingSession(true); updateFeedbackControls(); });

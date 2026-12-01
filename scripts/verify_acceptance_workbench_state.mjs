@@ -17,6 +17,7 @@ const production = segment("let acceptanceCatalog =", "async function api(") +
 
 function harness() {
   const elements = new Map(), handlers = new Map(), requests = [], downloads = [], errors = [];
+  let requestSerial = 0;
   class Element {
     constructor(tag = "div") {
       this.tagName = tag.toLowerCase(); this.children = []; this.dataset = {}; this.attributes = new Map();
@@ -78,6 +79,7 @@ function harness() {
     Option: class extends Element { constructor(title, value) { super("option"); this.textContent = title; this.value = value; } },
     URL:{createObjectURL: () => "blob:authored-fixture", revokeObjectURL() {}},
     Image:class {}, location:{hash:""},
+    crypto:{randomUUID: () => (++requestSerial).toString(16).padStart(32,"0")},
   });
   vm.runInContext(production, context, {filename:appPath});
   function run(code) { return vm.runInContext(code, context); }
@@ -97,6 +99,8 @@ function detail(id = "authored-a", canRecord = true) {
     history:[],developer:{deliveries:[],developer_gates:[],full_v8_coverage:[]},evidence_issues:[],
     readiness:{ready_for_user_acceptance:false,blockers:["release_qualification_validator_not_implemented"]},ready_for_user_acceptance:false},
     submission:{can_record_user:canRecord,reasons:canRecord ? [] : ["当前发布与环境尚未完整绑定。"],
+      observation_schema_version:2,storage_schema_version:2,can_record_observation:canRecord,can_start_case_session:canRecord,
+      observation_reasons:canRecord?[]:["当前记录与实际环境不匹配，仅可查看。"],supported_case_adapters:{UA12:"feedback_practice_v1"},
       evidence:[{id:"authored-evidence",label:"Authored evidence <script>",bytes:4,sha256:"a".repeat(64),available:true}]}};
 }
 function installDetail(h, value = detail()) {
@@ -113,27 +117,27 @@ function preview() {
       {file_id:"file-b",archive_path:"files/002.txt",media_type:"text/plain",bytes:6}]};
 }
 
-async function incompleteBindingNeverWritesUserResults() {
+async function readOnlyOrMismatchedContextNeverWritesObservations() {
   const h = harness(); installDetail(h, detail("authored-a", false));
   for (const choice of ["未执行", "符合", "不符合", "无法判断"]) {
     h.el("acceptance-choice").value = choice; h.el("acceptance-confirm").checked = true; h.el("acceptance-note").value = "fixture";
     await h.run("submitAcceptanceResult()");
     assert.equal(h.el("acceptance-submit").disabled, true);
   }
-  assert.equal(h.requests.length, 0); assert.match(h.el("acceptance-submission-status").textContent, /尚未完整绑定/);
+  assert.equal(h.requests.length, 0); assert.match(h.el("acceptance-submission-status").textContent, /仅可查看/);
 }
 async function fourChoicesRequireNewExplicitConfirmation() {
   const h = harness(); installDetail(h);
   for (const choice of ["未执行", "符合", "不符合", "无法判断"]) {
-    h.el("acceptance-choice").value = choice; h.el("acceptance-note").value = "Authored observation only";
-    h.el("acceptance-evidence-list").querySelectorAll("input")[0].checked = true;
+    h.el("acceptance-choice").value = choice; h.el("acceptance-note").value = "";
     h.el("acceptance-confirm").checked = true; h.run("acceptanceDraftEdited()");
     assert.equal(h.el("acceptance-confirm").checked, false); assert.equal(h.el("acceptance-submit").disabled, true);
     h.el("acceptance-confirm").checked = true;
     const pending = h.run("submitAcceptanceResult()"), request = h.requests.at(-1);
     assert.equal(request.body.choice, choice); assert.equal(request.body.user_confirmed, true); assert.equal(request.body.expected_revision, 7);
-    assert.deepEqual([...request.body.evidence_ids], ["authored-evidence"]);
-    assert.deepEqual(Object.keys(request.body).sort(), ["case_id","choice","evidence_ids","expected_revision","note","user_confirmed"]);
+    assert.equal(request.path,"acceptance/ledgers/authored-a/user-observations");assert.equal(request.body.schema_version,2);assert.equal(request.body.note,"");
+    assert.equal(request.body.case_session_id,null);assert.equal(request.body.expected_case_revision,null);
+    assert.deepEqual(Object.keys(request.body).sort(), ["case_id","case_session_id","choice","expected_case_revision","expected_revision","note","schema_version","user_confirmed"]);
     request.resolve(detail()); await pending; assert.equal(h.el("acceptance-confirm").checked, false);
     assert.equal(h.run("acceptanceDetail.ledger.ready_for_user_acceptance"), false);
   }
@@ -596,7 +600,129 @@ async function practiceRoutesAndDownloadsCannotCrossSessions() {
   }
 }
 
-const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExplicitConfirmation,
+
+function caseSession(ledger="a".repeat(32),id="b".repeat(32),revision=2,practiceId=null) {
+  return {schema_version:1,case_session_id:id,ledger_id:ledger,case_id:"UA12",adapter:"feedback_practice_v1",revision,
+    practice_id:practiceId,state:"open",events:[],operations:[],association_status:"observation_only",
+    plan_sha256:"c".repeat(64),binding_sha256:"d".repeat(64),head_sha256:"e".repeat(64),
+    ready_for_user_acceptance:false,is_execution_attempt:false,attempt_denominator_contribution:0};
+}
+function caseLedger(id="a".repeat(32)) {
+  const value=detail(id);value.ledger.plan_snapshot.user_cases[0].id="UA12";value.ledger.user_cases[0].id="UA12";
+  value.submission.can_record_user=false;return value;
+}
+function installFeedbackCase(h,session=caseSession(),data=practiceInventory()) {
+  h.run('activeView="feedback";feedbackMode="case";feedbackLedgerId="";');
+  h.assign("feedbackCaseLedgerId",session.ledger_id);h.assign("feedbackCaseSessionId",session.case_session_id);h.assign("feedbackCaseDetail",session);
+  h.assign("feedbackPracticeId",session.practice_id||"");
+  if(session.practice_id){h.assign("feedbackPracticeSession",data);h.assign("feedbackInventory",data);}
+}
+async function unqualifiedReportNeverUsesLegacyVerdictWrite() {
+  const h=harness(),data=detail();data.submission.can_record_user=false;data.ledger.binding.release_configuration.release_id=null;installDetail(h,data);
+  h.el("acceptance-choice").value="符合";h.el("acceptance-confirm").checked=true;
+  const pending=h.run("submitAcceptanceResult()");assert.equal(h.requests[0].path,"acceptance/ledgers/authored-a/user-observations");
+  assert.equal(h.requests[0].body.note,"");assert.equal(h.requests[0].body.case_session_id,null);
+  h.requests[0].resolve(data);await pending;assert.equal(h.run("acceptanceDetail.submission.can_record_user"),false);
+  assert.match(h.el("acceptance-record-status").textContent,/未生成验证通过结论/);
+}
+async function legacyObservationStoreIsReadOnlyAndHistoryRetained() {
+  const h=harness(),data=detail();data.submission.storage_schema_version=1;data.submission.can_record_observation=false;data.submission.can_start_case_session=false;
+  data.submission.observation_reasons=["旧数据库只读，需明确副本迁移。"];
+  data.ledger.history=[{kind:"user",item_id:"UA01",revision:1,status:"failed",choice:"不符合",note:"Old failed result remains unchanged",evidence:[],failure:{message:"Original failure"}}];
+  installDetail(h,data);const before=h.snapshot("acceptanceDetail.ledger.history");
+  h.el("acceptance-confirm").checked=true;await h.run("submitAcceptanceResult()");
+  assert.equal(h.requests.length,0);assert.equal(h.el("acceptance-choice").disabled,true);assert.equal(h.el("acceptance-export").disabled,false);
+  assert.deepEqual(h.snapshot("acceptanceDetail.ledger.history"),before);assert.match(h.el("acceptance-history").textContent,/Original failure/);
+}
+async function reportedMatchAndEvidenceHaveSeparateMeaning() {
+  const h=harness(),data=detail();data.ledger.user_cases[0]={...data.ledger.user_cases[0],status:"reported_match",effective_status:"reported_match",choice:"符合",association_status:"observation_only"};
+  data.ledger.history=[{kind:"user_observation",schema_version:2,item_id:"UA01",revision:1,status:"reported_match",choice:"符合",note:"",evidence:[],association_status:"observation_only"}];
+  installDetail(h,data);assert.equal(h.el("acceptance-case-state").textContent,"用户观察：符合");assert.ok(!h.el("acceptance-case-state").className.includes("success"));
+  assert.match(h.el("acceptance-history").textContent,/未作验证结论/);assert.match(h.el("acceptance-history").textContent,/尚无自动证据/);
+  assert.match(h.el("acceptance-case-association-status").textContent,/尚未接入/);
+  data.ledger.user_cases[0].effective_status="evidence_unverified";data.ledger.evidence_issues=[{revision:1,reason:"case_evidence_unverified"}];installDetail(h,data);
+  assert.equal(h.el("acceptance-case-state").textContent,"用户观察：符合");assert.ok(!h.el("acceptance-case-state").className.includes("success"));
+  assert.match(h.el("acceptance-case-association-status").textContent,/证据当前不可核验/);assert.match(h.el("acceptance-history").textContent,/当前证据不可核验/);
+}
+async function caseCatalogNeverSelectsLatestAndLateSelectionIsIgnored() {
+  const h=harness(),first=caseSession(),second=caseSession(undefined,"f".repeat(32),4);
+  installDetail(h,caseLedger());assert.match(h.requests[0].path,/case-sessions\?case_id=UA12$/);
+  h.requests[0].resolve({case_sessions:[second,first]});await h.settle();
+  assert.equal(h.run("acceptanceCaseSession"),null);assert.equal(h.el("acceptance-case-session-select").value,"");
+  h.el("acceptance-case-session-select").value=first.case_session_id;
+  const pending=h.run("selectAcceptanceCaseSession()");assert.ok(h.requests[1].path.endsWith(first.case_session_id));
+  h.run('acceptanceCaseRequestRevision++;acceptanceLedgerId="'+"9".repeat(32)+'";');
+  h.requests[1].resolve(first);await pending;assert.equal(h.run("acceptanceCaseSession"),null);
+  assert.equal(h.el("acceptance-confirm").checked,false);
+}
+async function explicitCaseStartFreezesLedgerAndNeverStartsAnExample() {
+  const h=harness();installDetail(h,caseLedger());h.requests[0].resolve({case_sessions:[]});await h.settle();
+  const pending=h.run("startAcceptanceCaseSession()"),request=h.requests[1];
+  assert.equal(request.body.case_id,"UA12");assert.equal(request.body.expected_revision,7);assert.match(request.body.request_id,/^[0-9a-f]{32}$/);
+  assert.equal(h.el("acceptance-case-start").disabled,true);request.resolve(caseSession());await pending;
+  assert.equal(h.run("location.hash"),"feedback/case/"+"a".repeat(32)+"/"+"b".repeat(32));
+  assert.equal(h.requests.length,2);assert.equal(h.run("acceptanceCaseSession.practice_id"),null);
+}
+async function selectedCaseIsRecheckedBeforeObservationAndNewEventsClearConsent() {
+  const h=harness(),session=caseSession();installDetail(h,caseLedger());h.requests[0].resolve({case_sessions:[session]});await h.settle();
+  h.assign("acceptanceCaseSession",session);h.el("acceptance-choice").value="符合";h.el("acceptance-confirm").checked=true;
+  const pending=h.run("submitAcceptanceResult()");assert.equal(h.requests[1].body,undefined);
+  h.requests[1].resolve(caseSession(undefined,undefined,3));await pending;
+  assert.equal(h.requests.length,2,"Changed case revision must not be submitted under old confirmation");assert.equal(h.el("acceptance-confirm").checked,false);
+  assert.match(h.el("acceptance-case-session-status").textContent,/尚未保存/);
+  h.el("acceptance-confirm").checked=true;const saved=h.run("submitAcceptanceResult()");h.requests[2].resolve(caseSession(undefined,undefined,3));await h.settle();
+  assert.equal(h.requests[3].body.expected_case_revision,3);assert.equal(h.requests[3].body.case_session_id,session.case_session_id);
+  h.requests[3].resolve(caseLedger());await saved;
+  assert.equal(h.el("acceptance-confirm").checked,false);
+  h.requests[4].resolve({case_sessions:[caseSession(undefined,undefined,3)]});await h.settle();
+}
+async function notRunLeavesExistingCaseHistoryButAttachesNoExecution() {
+  const h=harness(),session=caseSession();installDetail(h);h.assign("acceptanceCaseSession",session);
+  h.el("acceptance-choice").value="未执行";h.el("acceptance-confirm").checked=true;h.run("updateAcceptanceControls()");
+  assert.match(h.el("acceptance-submission-status").textContent,/不附带会话证据/);
+  const pending=h.run("submitAcceptanceResult()");assert.equal(h.requests[0].body.case_session_id,null);assert.equal(h.requests[0].body.expected_case_revision,null);
+  h.requests[0].resolve(detail());await pending;assert.equal(h.requests.length,1);
+}
+async function caseReloadRestoresOnlyExplicitIdentityAndNoSelections() {
+  const h=harness(),session=caseSession(undefined,undefined,2,"a".repeat(32));installFeedbackCase(h,session);h.run("applyFeedbackPracticeDefaults()");h.el("feedback-confirm").checked=true;
+  const pending=h.run("loadFeedback()");assert.equal(h.requests[0].path,"acceptance/ledgers/"+session.ledger_id+"/case-sessions/"+session.case_session_id);
+  h.requests[0].resolve(session);await h.settle();assert.ok(h.requests[1].path.endsWith("/feedback-practice"));
+  h.requests[1].resolve({case_session:session,result:practiceInventory()});await h.settle();h.requests[2].resolve(practiceSourceDetail());await pending;
+  assert.equal(h.run("feedbackSelections().length"),0);assert.equal(h.el("feedback-confirm").checked,false);
+  assert.equal(h.el("feedback-case-panel").classList.contains("hidden"),false);assert.match(h.el("feedback-case-status").textContent,/不能证明浏览器已经保存/);
+  assert.ok(h.requests.every(r=>r.path.includes("/case-sessions/")));
+}
+async function casePreviewCarriesCurrentRevisionAndRequestIdentity() {
+  const h=harness(),session=caseSession(undefined,undefined,2,"a".repeat(32));installFeedbackCase(h,session);h.run("applyFeedbackPracticeDefaults()");
+  const pending=h.run("generateFeedbackPreview()");const request=h.requests[0];
+  assert.ok(request.path.endsWith(session.case_session_id+"/previews"));assert.equal(request.body.expected_case_revision,2);assert.match(request.body.request_id,/^[0-9a-f]{32}$/);
+  assert.equal(Object.hasOwn(request.body,"expected_revision"),false);
+  request.resolve({case_session:caseSession(undefined,undefined,4,"a".repeat(32)),result:practicePreview(practiceInventory(),["diagnostic"])});await h.settle();
+  h.requests[1].resolve({ok:true,text:async()=>"selected field"});await pending;
+  assert.equal(h.run("feedbackCaseDetail.revision"),4);assert.equal(h.el("feedback-confirm").checked,false);
+  h.el("feedback-confirm").checked=true;const exported=h.run("exportFeedback()");assert.equal(h.requests[2].body.expected_case_revision,4);
+  assert.notEqual(h.requests[2].body.request_id,request.body.request_id);h.requests[2].reject(Object.assign(new Error("authored conflict"),{status:409}));await exported;
+  assert.equal(h.run("feedbackNeedsRefresh"),true);assert.equal(h.run("feedbackPreview"),null);assert.equal(h.requests.length,3);
+}
+async function caseSwitchRejectsLateFileAndDownloadEvenForSamePractice() {
+  for(const action of ["file","export"]){
+    const h=harness(),session=caseSession(undefined,undefined,2,"a".repeat(32));installFeedbackCase(h,session);h.assign("feedbackPreview",practicePreview(practiceInventory(),["diagnostic"]));
+    h.run('feedbackViewedFiles=new Set(["file-0"]);');h.el("feedback-confirm").checked=true;
+    const pending=h.run(action==="file"?'viewFeedbackPreviewFile("file-0")':"exportFeedback()");
+    h.assign("feedbackCaseSessionId","f".repeat(32));
+    h.requests[0].resolve(action==="file"?{ok:true,text:async()=>"late previous case"}:{case_session:session,result:{download_url:"/api/acceptance/ledgers/"+session.ledger_id+"/case-sessions/"+session.case_session_id+"/exports/one"}});
+    await pending;assert.deepEqual(h.downloads,[]);assert.notEqual(h.el("feedback-preview-text").textContent,"late previous case");
+  }
+}
+async function caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode() {
+  const h=harness(),session=caseSession(),path="/api/acceptance/ledgers/"+session.ledger_id+"/case-sessions/"+session.case_session_id+"/exports/opaque-file";
+  h.assign("caseFixture",session);h.assign("caseDownload",path);
+  assert.deepEqual(h.snapshot('feedbackCaseRoute("feedback/case/"+caseFixture.ledger_id+"/"+caseFixture.case_session_id)'),{ledger_id:session.ledger_id,case_session_id:session.case_session_id});
+  assert.equal(h.run("safeFeedbackCaseDownload(caseDownload,caseFixture.ledger_id,caseFixture.case_session_id)"),path);
+  for(const bad of [path.replace(session.ledger_id,"f".repeat(32)),path.replace(session.case_session_id,"e".repeat(32)),"/api/feedback-practice/sessions/"+session.ledger_id+"/exports/opaque-file",path+"?next=other"]){h.assign("caseDownload",bad);assert.throws(()=>h.run("safeFeedbackCaseDownload(caseDownload,caseFixture.ledger_id,caseFixture.case_session_id)"));}
+}
+
+const tests = [readOnlyOrMismatchedContextNeverWritesObservations, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
   revisionConflictNeedsExplicitReread, navigationCannotCompleteOldRecordDownload,
   previewNeedsEveryFileAndNewConfirmationAfterEdits, stalePreviewFileCannotCountAsReviewed, editedDraftRejectsPendingPreview,
@@ -613,7 +739,13 @@ const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExp
   practiceCatalogRequiresExplicitStartWithoutLedger, practiceReloadRestoresOnlyItsOwnUnselectedSources,
   latePracticeCatalogOrStartCannotChangeAnotherMode, practiceAllSelectionPreservesMasksAndInvalidatesConsent,
   practicePreviewHasNoLedgerRevisionAnd409CannotRetry, practicePreviewShowsSelectedFieldsAndMissingAssets,
-  practiceAndLedgerIdenticalIdsStillRejectLateFilesAndExports, practiceRoutesAndDownloadsCannotCrossSessions];
+  practiceAndLedgerIdenticalIdsStillRejectLateFilesAndExports, practiceRoutesAndDownloadsCannotCrossSessions,
+  unqualifiedReportNeverUsesLegacyVerdictWrite,legacyObservationStoreIsReadOnlyAndHistoryRetained,
+  reportedMatchAndEvidenceHaveSeparateMeaning,caseCatalogNeverSelectsLatestAndLateSelectionIsIgnored,
+  explicitCaseStartFreezesLedgerAndNeverStartsAnExample,selectedCaseIsRecheckedBeforeObservationAndNewEventsClearConsent,
+  notRunLeavesExistingCaseHistoryButAttachesNoExecution,caseReloadRestoresOnlyExplicitIdentityAndNoSelections,
+  casePreviewCarriesCurrentRevisionAndRequestIdentity,caseSwitchRejectsLateFileAndDownloadEvenForSamePractice,
+  caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode];
 const results = [];
 for (const test of tests) { await test(); results.push({test:test.name,passed:true}); }
 console.log(JSON.stringify({source:appPath,scope:"authored_ui_state_only",ready_for_user_acceptance:false,tests:results}, null, 2));
