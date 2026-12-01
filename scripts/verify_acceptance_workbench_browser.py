@@ -16,6 +16,7 @@ import traceback
 import zipfile
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
@@ -24,6 +25,7 @@ from PIL import Image, ImageDraw, PngImagePlugin
 from playwright.sync_api import Page, Request, Route, expect, sync_playwright
 
 from maple_vision.acceptance_workbench import AcceptanceWorkbench
+from maple_vision.catalog import canonical_json
 from maple_vision.owned_session import OwnedSession
 from maple_vision.workbench import Workbench
 
@@ -126,33 +128,143 @@ def seed_saved_producer_fixtures(manager: Workbench, root: Path) -> dict[str, An
     }
 
 
+def seed_recording_fixtures(root: Path) -> dict[str, Any]:
+    """Author normalized saved contracts directly; no source video is decoded.
+
+    The existing manifest's required user-supplied scope describes its input
+    contract only. Explicit self-authored provenance and the fixture report
+    prevent this synthetic example from claiming real user recording evidence.
+    """
+    sessions_root = root / "authored-normalized-recordings"
+    sessions_root.mkdir()
+    result: dict[str, Any] = {
+        "recording_fixture_scope": "self_authored_normalized_fixture_no_decode_not_execution",
+        "recording_sessions_root": str(sessions_root.resolve()),
+    }
+    for label, pts, source_start in (
+        ("exact", (2**53 + 17, 2**53 + 18, 2**53 + 19, 2**53 + 1018), 2**53),
+        ("nominal", None, 17),
+    ):
+        session_root = sessions_root / label
+        (session_root / "frames").mkdir(parents=True)
+        frames = []
+        for sequence in range(4):
+            image = Image.new("RGB", (192, 120), (20 + sequence, 68, 96))
+            draw = ImageDraw.Draw(image)
+            draw.rectangle((24, 24, 119, 47), fill=(214, 63, 102))
+            draw.text((28, 30), "PRIVATE-NICK", fill=(255, 255, 255))
+            metadata = PngImagePlugin.PngInfo()
+            metadata.add_text("Comment", "PRIVATE-RECORDING-METADATA")
+            stream = io.BytesIO()
+            image.save(stream, format="PNG", pnginfo=metadata)
+            raw = stream.getvalue()
+            filename = f"frames/{sequence:06d}.png"
+            (session_root / filename).write_bytes(raw)
+            frame = {
+                "sequence": sequence,
+                "timestamp_ms": (
+                    round((pts[sequence] - pts[0]) * Fraction(1, 1_000_000) * 1000)
+                    if pts is not None
+                    else sequence * 50
+                ),
+                "file": filename,
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "rgb_sha256": hashlib.sha256(image.tobytes()).hexdigest(),
+                "source_name": f"video-frame-{source_start + sequence:06d}",
+                "source_sha256": None,
+                "width": image.width,
+                "height": image.height,
+            }
+            if pts is not None:
+                frame["pts"] = pts[sequence]
+            frames.append(frame)
+        manifest = {
+            "schema_version": 3,
+            "kind": "offline_recording",
+            "scope": "user_supplied_recording",
+            "source_kind": "mp4",
+            "source_uri": "urn:self:authored-recording-feedback-browser-fixture",
+            "permission": "self_authored",
+            "license": "CC0-1.0",
+            "source_name": "PRIVATE-AUTHORED-RECORDING-NAME.mp4",
+            "source_sha256": hashlib.sha256(
+                ("self-authored normalized " + label + " contract; no video decoded").encode()
+            ).hexdigest(),
+            "source_hash_basis": "mp4_file",
+            "source_start_frame": source_start,
+            "fps": None if pts is not None else 20.0,
+            "timebase": (
+                "video_presentation_ticks" if pts is not None else "nominal_fps_video_metadata"
+            ),
+            "frame_count": 4,
+            "width": 192,
+            "height": 120,
+            "max_frames": 4,
+            "total_source_frames": None,
+            "truncated": False,
+            "completion_reason": "decoder_stopped",
+            "frames": frames,
+        }
+        if pts is not None:
+            manifest["video_clock"] = {
+                "stream_index": 0,
+                "numerator": 1,
+                "denominator": 1_000_000,
+            }
+        manifest["session_id"] = hashlib.sha256(canonical_json(manifest).encode()).hexdigest()
+        (session_root / "manifest.json").write_text(
+            canonical_json(manifest) + "\n", encoding="utf-8"
+        )
+        result["recording_" + label + "_session_id"] = manifest["session_id"]
+        result["recording_" + label + "_root"] = str(session_root.resolve())
+        result["recording_" + label + "_frames"] = [
+            {
+                "sequence": frame["sequence"],
+                "source_frame_index": str(source_start + frame["sequence"]),
+                "timestamp_ms": str(frame["timestamp_ms"]),
+                "pts": str(frame["pts"]) if pts is not None else None,
+            }
+            for frame in frames
+        ]
+    return result
+
+
 def serve(root: Path, port: int, authored: bool) -> None:
     import uvicorn
     from fastapi import FastAPI
 
     from maple_vision.workbench_api import create_app
 
-    application = create_app(root)
     if authored:
+        recording_fixture = seed_recording_fixtures(root)
+        service = AcceptanceWorkbench(
+            root / "acceptance",
+            binding_provider=authored_binding,
+            saved_run_provider=lambda: application.state.manager.saved_run_catalog(),
+            saved_run_projection_assets_provider=lambda identity, **selection: (
+                application.state.manager.saved_run_projection_assets(identity, **selection)
+            ),
+        )
+        application = create_app(
+            root,
+            recordings=Path(recording_fixture["recording_sessions_root"]),
+            acceptance_service=service,
+        )
         original_lifespan = application.router.lifespan_context
 
         @asynccontextmanager
         async def fixture_lifespan(app: FastAPI) -> AsyncIterator[None]:
             async with original_lifespan(app):
                 manager = app.state.manager
-                service = AcceptanceWorkbench(
-                    root / "acceptance",
-                    binding_provider=authored_binding,
-                    saved_run_provider=manager.saved_run_catalog,
-                    saved_run_projection_assets_provider=manager.saved_run_projection_assets,
-                )
-                app.state.acceptance = service
                 fixture = seed_fixture(service)
                 fixture.update(seed_saved_producer_fixtures(manager, root))
+                fixture.update(recording_fixture)
                 (root / "fixture.json").write_text(json.dumps(fixture), encoding="utf-8")
                 yield
 
         application.router.lifespan_context = fixture_lifespan
+    else:
+        application = create_app(root)
     uvicorn.run(application, host="127.0.0.1", port=port)
 
 
@@ -821,6 +933,435 @@ def verify_saved_producers(
     }
 
 
+def project_recording_frames(
+    page: Page,
+    *,
+    session_id: str,
+    revision: int,
+    start: int,
+    count: int,
+    expected_count: int,
+) -> dict[str, Any]:
+    page.select_option("#feedback-recording-select", value=session_id)
+    page.fill("#feedback-recording-start", str(start))
+    page.fill("#feedback-recording-count", str(count))
+    held: list[Route] = []
+
+    def hold_projection(route: Route) -> None:
+        held.append(route)
+
+    pattern = "**/feedback/recording-projections"
+    page.route(pattern, hold_projection, times=1)
+    try:
+        with page.expect_request(
+            lambda request: (
+                request.url.endswith("/feedback/recording-projections") and request.method == "POST"
+            )
+        ) as submitted:
+            page.click("#feedback-recording-create")
+        require(
+            submitted.value.post_data_json
+            == {
+                "session_id": session_id,
+                "expected_revision": revision,
+                "start_sequence": start,
+                "frame_count": count,
+            },
+            "recording projection changed the selected session or bounded interval",
+        )
+        for selector in (
+            "#feedback-recording-select",
+            "#feedback-recording-start",
+            "#feedback-recording-count",
+            "#feedback-recording-create",
+            "#feedback-create-run-projection",
+        ):
+            expect(page.locator(selector)).to_be_disabled()
+        expect(page.locator("#feedback-recording-status")).to_contain_text(
+            f"会话内第 {start}–{start + count} 帧"
+        )
+        expect(page.locator("#feedback-preview-section")).to_be_hidden()
+        expect(page.locator("#feedback-confirm")).not_to_be_checked()
+        expect(page.locator("#feedback-export")).to_be_disabled()
+        require(len(held) == 1, "recording projection pending state was not held")
+        with page.expect_response(
+            lambda response: (
+                response.url.endswith("/feedback/recording-projections")
+                and response.request.method == "POST"
+            )
+        ) as response:
+            held[0].continue_()
+        require(
+            response.value.status == 201, "recording projection failed: " + response.value.text()
+        )
+        receipt = response.value.json()
+    finally:
+        page.unroute(pattern, hold_projection)
+    require(receipt["ledger_revision"] == revision, "recording bound to another ledger revision")
+    require(receipt["ready_for_user_acceptance"] is False, "recording falsely qualified release")
+    capture = receipt["capture"]
+    require(capture["session_id"] == session_id, "another recording session was captured")
+    require(
+        capture["selected_range"] == {"start": start, "end_exclusive": start + count},
+        "captured range differs from the explicit request",
+    )
+    require(capture["selected_frame_count"] == count, "recording projection frame count differs")
+    require(capture["is_execution_attempt"] is False, "recording is mislabeled as an attempt")
+    require(
+        all(value == 0 for value in capture["operations_performed"].values()),
+        "saved frame projection performed execution, decoding or inference",
+    )
+    expect(page.locator("#feedback-recording-projection-count")).to_have_text(str(expected_count))
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    entry = page.locator('[data-recording-projection-id="' + receipt["projection_id"] + '"]')
+    expect(entry).to_be_visible()
+    expect(entry.locator("tbody tr")).to_have_count(count)
+    require(
+        page.locator(".feedback-source-row input:checked").count() == 0,
+        "recording projection automatically opted frames into feedback",
+    )
+    return receipt
+
+
+def verify_recording_feedback(
+    page: Page, url: str, root: Path, screenshots: Path | None
+) -> dict[str, Any]:
+    """Use saved authored frames, exact string timing and actual transformed export bytes."""
+    fixture = json.loads((root / "fixture.json").read_bytes())
+    identity = fixture["ledger_id"]
+    base = url + "/api/acceptance/ledgers/" + identity
+    before = page.request.get(base).json()["ledger"]
+    denominator = page.request.get(url + "/api/saved-run-evidence").json()["attempt_denominator"]
+    exact_session = fixture["recording_exact_session_id"]
+    nominal_session = fixture["recording_nominal_session_id"]
+    expected_frames = fixture["recording_exact_frames"]
+    expect(page.locator("#feedback-recording-select option")).to_have_count(2)
+    page.select_option("#feedback-recording-select", value=nominal_session)
+    expect(page.locator("#feedback-recording-scope")).to_contain_text("nominal_fps_only")
+    expect(page.locator("#feedback-recording-scope")).to_contain_text("没有原始 PTS")
+    page.select_option("#feedback-recording-select", value=exact_session)
+    expect(page.locator("#feedback-recording-scope")).to_contain_text("source_pts")
+    expect(page.locator("#feedback-recording-scope")).to_contain_text("1/1000000 秒/刻度")
+    expect(page.locator("#feedback-recording-scope")).to_contain_text("9007199254740992")
+    expect(page.locator("#feedback-recording-scope")).to_contain_text("不是本软件执行任务的结果")
+
+    sent: list[str] = []
+
+    def record_projection_request(request: Request) -> None:
+        if request.url.endswith("/feedback/recording-projections") and request.method == "POST":
+            sent.append(request.post_data or "")
+
+    page.on("request", record_projection_request)
+    try:
+        for start, count in (("", "1"), ("0", "17"), ("3", "2")):
+            page.fill("#feedback-recording-start", start)
+            page.fill("#feedback-recording-count", count)
+            page.click("#feedback-recording-create")
+            expect(page.locator("#feedback-recording-status")).to_contain_text("连续 1–16 帧")
+        require(not sent, "an invalid recording range reached the server")
+    finally:
+        page.remove_listener("request", record_projection_request)
+
+    exact_receipt = project_recording_frames(
+        page,
+        session_id=exact_session,
+        revision=before["revision"],
+        start=1,
+        count=3,
+        expected_count=1,
+    )
+    exact_capture = exact_receipt["capture"]
+    require(
+        exact_capture["timing"]["session_origin"] == expected_frames[0],
+        "selection rebased or rounded the original session timing origin",
+    )
+    for frame, expected in zip(exact_capture["frames"], expected_frames[1:], strict=True):
+        require(
+            all(frame[key] == value for key, value in expected.items()),
+            "captured decimal frame/PTS/ms data differs from the authored normalized source",
+        )
+    require(
+        exact_capture["frames"][0]["timestamp_ms"]
+        == exact_capture["frames"][1]["timestamp_ms"]
+        == "0"
+        and exact_capture["frames"][0]["pts"] != exact_capture["frames"][1]["pts"],
+        "fixture did not exercise distinct source PTS sharing one millisecond display",
+    )
+    exact_entry = page.locator(
+        '[data-recording-projection-id="' + exact_receipt["projection_id"] + '"]'
+    )
+    for expected in expected_frames[1:]:
+        row = exact_entry.locator('tbody tr[data-sequence="' + str(expected["sequence"]) + '"]')
+        expect(row.locator("td").nth(1)).to_have_text(expected["source_frame_index"])
+        expect(row.locator("td").nth(2)).to_have_text(expected["pts"])
+        expect(row.locator("td").nth(3)).to_have_text(expected["timestamp_ms"])
+    page.click("#feedback-refresh")
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    expect(page.locator("#feedback-recording-projection-count")).to_have_text("1")
+    expect(exact_entry).to_contain_text(expected_frames[1]["source_frame_index"])
+    page.reload()
+    page.click("#feedback-choose-ledger")
+    expect(page.locator("#acceptance-history-count")).to_have_text(str(before["revision"]))
+    page.click('[data-view="feedback"]')
+    expect(page.locator("#feedback-recording-projection-count")).to_have_text("1")
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    expect(exact_entry).to_contain_text(expected_frames[3]["pts"])
+    expect(page.locator("#feedback-generate")).to_be_disabled()
+    require(
+        page.locator(".feedback-source-row input:checked").count() == 0,
+        "reload reused an earlier feedback selection or consent",
+    )
+    screenshot(page, screenshots, "feedback-recording-exact-time-restored")
+
+    nominal_receipt = project_recording_frames(
+        page,
+        session_id=nominal_session,
+        revision=before["revision"],
+        start=0,
+        count=1,
+        expected_count=2,
+    )
+    require(
+        nominal_receipt["capture"]["frames"][0]["pts"] is None,
+        "nominal recording was given a fabricated original PTS",
+    )
+    inventory = page.request.get(base + "/feedback").json()
+    projections = {item["projection_id"]: item for item in inventory["recording_projections"]}
+    selected_projection = projections[exact_receipt["projection_id"]]
+    projected_frames = {frame["sequence"]: frame for frame in selected_projection["frames"]}
+    sources = {source["source_id"]: source for source in inventory["sources"]}
+    for sequence in (1, 3):
+        frame = projected_frames[sequence]
+        source = sources[frame["source_id"]]
+        row = page.locator('.feedback-source-row[data-source-id="' + source["source_id"] + '"]')
+        row.locator("button").click()
+        expect(page.locator("#feedback-source-label")).to_have_text(source["local_label"])
+        expect(page.locator("#feedback-include")).to_be_enabled()
+        expect(page.locator("#feedback-source-recording")).to_contain_text(
+            expected_frames[sequence]["source_frame_index"]
+        )
+        expect(page.locator("#feedback-source-recording")).to_contain_text(
+            expected_frames[sequence]["pts"]
+        )
+        page.check("#feedback-include")
+        for name, value in (("x", 24), ("y", 24), ("width", 96), ("height", 24)):
+            page.fill("#feedback-mask-" + name, str(value))
+        page.click("#feedback-mask-add")
+        expect(page.locator("#feedback-mask-count")).to_contain_text("1 处遮挡")
+    unselected = page.locator(
+        '.feedback-source-row[data-source-id="' + projected_frames[2]["source_id"] + '"] input'
+    )
+    expect(unselected).not_to_be_checked()
+    nominal_frame = projections[nominal_receipt["projection_id"]]["frames"][0]
+    nominal_toggle = page.locator(
+        '.feedback-source-row[data-source-id="' + nominal_frame["source_id"] + '"] input'
+    )
+    nominal_toggle.check()
+    expect(page.locator("#feedback-generate")).to_be_disabled()
+    expect(page.locator("#feedback-recording-selection-note")).to_contain_text(
+        "一次反馈只能包含一个录像帧段"
+    )
+    require(
+        page.locator(".feedback-source-row input:checked").count() == 3,
+        "conflicting projection selection silently dropped an existing frame",
+    )
+    nominal_toggle.uncheck()
+    expect(page.locator("#feedback-generate")).to_be_enabled()
+    expect(page.locator("#feedback-recording-selection-note")).to_contain_text("2 / 3 帧")
+
+    # Mix one already fixed task result without treating the recording as a task attempt.
+    owned_projection = next(
+        item
+        for item in inventory["saved_run_projections"]
+        if item["attempt_id"] == fixture["owned_attempt_id"]
+    )
+    owned_source = next(
+        source
+        for source in inventory["sources"]
+        if source["source_path"]
+        == f"saved-run-projections/{identity}/{owned_projection['projection_id']}/projection.json"
+    )
+    page.locator(
+        '.feedback-source-row[data-source-id="' + owned_source["source_id"] + '"] button'
+    ).click()
+    expect(page.locator("#feedback-source-label")).to_have_text(owned_source["local_label"])
+    expect(page.locator("#feedback-include")).to_be_enabled()
+    page.check("#feedback-include")
+    reason = page.locator("#feedback-field-list .feedback-field-row").filter(has_text="not_saved")
+    expect(reason).to_have_count(1)
+    reason.locator("input").check()
+    with page.expect_response(
+        lambda response: (
+            response.url.endswith("/feedback/previews") and response.request.method == "POST"
+        )
+    ) as generated:
+        page.click("#feedback-generate")
+    require(generated.value.status == 201, "recording preview failed: " + generated.value.text())
+    preview = generated.value.json()
+    manifest = preview["manifest"]
+    context = manifest["context"]
+    require(context == preview["context"], "preview returned inconsistent frozen contexts")
+    require(
+        context["context_scope"] == "acceptance_record_and_recording_projection",
+        "recording context scope is missing",
+    )
+    require(
+        context["saved_run_projection_ids"] == [owned_projection["projection_id"]],
+        "mixed saved task evidence did not retain its separate projection identity",
+    )
+    timing = context["recording_projection"]
+    selected_ids = [projected_frames[sequence]["source_id"] for sequence in (1, 3)]
+    require(timing["projection_id"] == exact_receipt["projection_id"], "wrong frozen frame segment")
+    require(timing["session_id"] == exact_session, "wrong original recording identity")
+    require(
+        [frame["source_id"] for frame in timing["frames"]] == selected_ids,
+        "time manifest included an unselected frame or omitted a selected PNG",
+    )
+    require(
+        timing["included_ranges"]
+        == [{"start": 1, "end_exclusive": 2}, {"start": 3, "end_exclusive": 4}],
+        "selected feedback frame intervals differ",
+    )
+    require(
+        timing["omitted_ranges"]
+        == [{"start": 0, "end_exclusive": 1}, {"start": 2, "end_exclusive": 3}],
+        "unselected normalized-session frames were not explicitly excluded",
+    )
+    expect(page.locator("#feedback-preview-recording")).to_be_visible()
+    expect(page.locator("#feedback-preview-recording-frames tbody tr")).to_have_count(2)
+    expect(page.locator("#feedback-preview-recording-omitted")).to_contain_text(
+        "当前已导入会话内未导出范围：[0, 1)、[2, 3)"
+    )
+    expect(page.locator("#feedback-preview-recording-omitted")).to_contain_text(
+        "不代表原视频全长覆盖"
+    )
+    require(
+        expected_frames[2]["pts"]
+        not in page.locator("#feedback-preview-recording-frames").inner_text(),
+        "selected preview time table includes a frame that was not selected",
+    )
+    files_by_source = {file["source_id"]: file for file in manifest["files"]}
+    for frame, sequence in zip(timing["frames"], (1, 3), strict=True):
+        expected = expected_frames[sequence]
+        require(
+            all(frame[key] == value for key, value in expected.items()),
+            "final timing manifest rounded or rebased original PTS/frame/ms strings",
+        )
+        output = files_by_source[frame["source_id"]]
+        require(output["media_type"] == "image/png", "time table maps to a non-PNG output")
+        row = page.locator(
+            '#feedback-preview-recording-frames tr[data-source-id="' + frame["source_id"] + '"]'
+        )
+        expect(row.locator("td").nth(1)).to_have_text(expected["source_frame_index"])
+        expect(row.locator("td").nth(2)).to_have_text(expected["pts"])
+        expect(row.locator("td").nth(3)).to_have_text(expected["timestamp_ms"])
+        expect(row.locator("td").nth(4)).to_have_text(output["archive_path"])
+    expect(page.locator(".feedback-preview-file")).to_have_count(3)
+    expect(page.locator("#feedback-confirm")).to_be_disabled()
+    inspected = {}
+    for file in preview["files"]:
+        page.locator('.feedback-preview-file[data-file-id="' + file["file_id"] + '"]').click()
+        expect(page.locator("#feedback-preview-file-status")).to_contain_text(
+            file["archive_path"] + " · " + str(file["bytes"]) + " 字节 · 与将要打包的文件一致"
+        )
+        response = page.request.get(
+            base + "/feedback/previews/" + preview["preview_id"] + "/files/" + file["file_id"]
+        )
+        require(response.status == 200, "actual recording feedback preview bytes unavailable")
+        inspected[file["archive_path"]] = response.body()
+        if file["media_type"] == "image/png":
+            expect(page.locator("#feedback-preview-image")).to_be_visible()
+            page.locator("#feedback-preview-image").evaluate("image => image.decode()")
+    expect(page.locator("#feedback-confirm")).to_be_enabled()
+    expect(page.locator("#feedback-export")).to_be_disabled()
+    open_details_for(page, "#feedback-preview-manifest")
+    require(
+        json.loads(page.locator("#feedback-preview-manifest").inner_text()) == manifest,
+        "visible recording timing and processing manifest differs from the actual preview",
+    )
+    shown_png = next(
+        file for file in reversed(preview["files"]) if file["media_type"] == "image/png"
+    )
+    page.locator('.feedback-preview-file[data-file-id="' + shown_png["file_id"] + '"]').click()
+    expect(page.locator("#feedback-preview-file-status")).to_contain_text(shown_png["archive_path"])
+    expect(page.locator("#feedback-preview-image")).to_be_visible()
+    page.locator("#feedback-preview-image").evaluate("image => image.decode()")
+    screenshot(page, screenshots, "feedback-recording-selected-time-and-pixels")
+    page.check("#feedback-confirm")
+    with page.expect_download() as downloaded:
+        page.click("#feedback-export")
+    destination = root / "browser-recording-feedback.zip"
+    downloaded.value.save_as(destination)
+    with zipfile.ZipFile(destination) as archive:
+        require(
+            set(archive.namelist()) == {"manifest.json", *inspected},
+            "recording feedback exported an original, unselected frame or unreviewed asset",
+        )
+        manifest_bytes = (canonical_json(manifest) + "\n").encode("utf-8")
+        require(
+            archive.read("manifest.json") == manifest_bytes,
+            "ZIP time/processing manifest bytes differ from the previewed manifest",
+        )
+        for name, raw in inspected.items():
+            require(archive.read(name) == raw, "recording ZIP differs from inspected bytes")
+        for frame in timing["frames"]:
+            output = files_by_source[frame["source_id"]]
+            with Image.open(io.BytesIO(archive.read(output["archive_path"]))) as masked:
+                require(not masked.info, "original recording PNG metadata leaked")
+                require(
+                    set(masked.crop((24, 24, 120, 48)).getdata()) == {(0, 0, 0)},
+                    "recording mask was not applied to the actual exported pixels",
+                )
+                source_path = (
+                    Path(fixture["recording_exact_root"]) / f"frames/{frame['sequence']:06d}.png"
+                )
+                with Image.open(source_path) as original:
+                    require(
+                        masked.getpixel((0, 0)) == original.convert("RGB").getpixel((0, 0)),
+                        "recording export substituted another frame",
+                    )
+        all_bytes = b"\n".join(archive.read(name) for name in archive.namelist())
+        require(
+            not any(
+                marker in all_bytes
+                for marker in (
+                    b"PRIVATE-RECORDING-METADATA",
+                    b"PRIVATE-AUTHORED-RECORDING-NAME",
+                    b"urn:self:authored-recording-feedback-browser-fixture",
+                )
+            ),
+            "original source name, provenance or PNG metadata leaked into recording feedback",
+        )
+    after = page.request.get(base).json()["ledger"]
+    require(after["revision"] == before["revision"], "recording feedback appended ledger history")
+    require(after["user_cases"] == before["user_cases"], "recording feedback wrote user outcomes")
+    require(after["ready_for_user_acceptance"] is False, "recording feedback claims user readiness")
+    require(
+        page.request.get(url + "/api/saved-run-evidence").json()["attempt_denominator"]
+        == denominator
+        == 2,
+        "recording session or projection was counted as a task attempt",
+    )
+    return {
+        "scope": fixture["recording_fixture_scope"],
+        "exact_and_nominal_timing_distinguished": True,
+        "invalid_ranges_not_submitted": True,
+        "bounded_projection_parameters_frozen": True,
+        "exact_frame_and_pts_strings_above_javascript_safe_integer": True,
+        "submillisecond_pts_and_original_session_origin_preserved": True,
+        "saved_frame_summary_restored_after_refresh_and_reload": True,
+        "one_recording_projection_per_feedback_enforced": True,
+        "mixed_task_evidence_retains_separate_identity": True,
+        "selected_time_table_matches_manifest_output_sources": True,
+        "unselected_frames_explicitly_omitted": True,
+        "pixel_masks_and_exact_preview_zip_manifest_verified": True,
+        "task_denominator_and_user_results_unchanged": True,
+        "projection_id": exact_receipt["projection_id"],
+        "feedback_sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+        "ready_for_user_acceptance": False,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -864,6 +1405,9 @@ def main() -> None:
                             page, url, root / "authored", args.screenshots
                         )
                         completed["saved_producers"] = verify_saved_producers(
+                            page, url, root / "authored", args.screenshots
+                        )
+                        completed["recording_feedback"] = verify_recording_feedback(
                             page, url, root / "authored", args.screenshots
                         )
                     require(not errors, "browser script errors: " + repr(errors))

@@ -1,6 +1,6 @@
 # 本次验收工作台与本地反馈
 
-本增量把 [D07 持久记录](ACCEPTANCE_LEDGER.md) 接入现有中文工作台，并实现 D08 中“选择已登记素材 → 处理隐私 → 查看实际输出 → 明确导出本地 ZIP”的流程。[已保存任务证据](SAVED_RUN_EVIDENCE.md)把 structured offline Workbench run 的真实 UUID、schema 2 manifest 和原字节独立登记；[原生自有路线证据](OWNED_ROUTE_EVIDENCE.md)也以自身稳定 attempt 身份和封存清单接入同一只读目录及投影。安装后的 wheel 自带完整 [v1 计划](../engineering/user-acceptance-v1.json)，普通入口无需源码目录。
+本增量把 [D07 持久记录](ACCEPTANCE_LEDGER.md) 接入现有中文工作台，并实现 D08 中“选择已登记素材 → 处理隐私 → 查看实际输出 → 明确导出本地 ZIP”的流程。[已保存任务证据](SAVED_RUN_EVIDENCE.md)把 structured offline Workbench run 的真实 UUID、schema 2 manifest 和原字节独立登记；[原生自有路线证据](OWNED_ROUTE_EVIDENCE.md)也以自身稳定 attempt 身份和封存清单接入同一只读目录及投影。[已保存录像原帧](SAVED_RECORDING_FEEDBACK.md)另以会话与精确时间接入有界反馈，不增加任务尝试。安装后的 wheel 自带完整 [v1 计划](../engineering/user-acceptance-v1.json)，普通入口无需源码目录。
 
 **当前仍在研发，不要求用户测试或提供反馈。** 完整 v8 范围没有缩减，`ready_for_user_acceptance` 和 `user_action_required_now` 保持 false。以下实现是交付工具的一部分；真实感知、实际任务、最终发布资格和完整范围准入仍按 [统一验收计划](USER_ACCEPTANCE_PLAN.md) 判定。
 
@@ -12,7 +12,7 @@
 | 新建与继续本地记录 | 服务端固定计划、源码／包身份和实际环境；分页选择历史账本，读取分开的开发记录、用户选择和原失败。 | 发布标识、窗口、支持组合和键位没有实际依据时保持未知；版本／环境变化须新建记录。 |
 | 明确保存结果 | 四个原文选择、必要说明、已有证据和再次确认；按最近读取的 revision 追加历史。 | 普通工程版本没有正式 release_id，不能填写实际用户结果。测试使用明确标注的构造上下文。 |
 | 导出记录 | 服务器生成不可覆盖的 JSON，浏览器下载同一已校验字节。 | JSON 含完整计划和记录，不自动搬运媒体，不上传。 |
-| 本地反馈 | 只列出选定账本已登记且仍匹配的有界 PNG、JSON、JSONL、文本／日志；逐项选择、实际遮挡图片像素、筛选文字并查看最终内容。已完成的 structured offline run 和 owned route 可按各自真实 attempt UUID 创建固定 trace 区间及精确已存截图投影。 | 两种生产者仍分别标记 `project_owned_synthetic_fixture` 和 `project_owned_live_synthetic_route`；录像截段和真实客户端生产者尚未接同一合同。 |
+| 本地反馈 | 只列出选定账本已登记且仍匹配的有界 PNG、JSON、JSONL、文本／日志；逐项选择、实际遮挡图片像素、筛选文字并查看最终内容。已完成的 structured offline run 和 owned route 可按各自真实 attempt UUID 创建固定 trace 区间及精确已存截图投影；已配置的规范化录像可固定连续 1–16 张原帧。 | 两种任务生产者仍分别标记 `project_owned_synthetic_fixture` 和 `project_owned_live_synthetic_route`；录像是独立会话素材，保留 PTS 或名义 FPS 语义。长视频、跨窗口拼接和真实客户端自动采集尚未完成。 |
 | 确认并导出反馈包 | 每份最终输出均加载后才允许明确确认；ZIP 中的文件与预览逐字节一致，只写本地。 | 不自动发送；不会执行模型、回放、截图或游戏输入，也不会填写用户验收结果。 |
 
 ## 安装计划与观察到的环境
@@ -43,6 +43,8 @@
 
 导出前，服务再次核对预览摘要、当前来源及账本 revision；记录或来源变化时返回 409，并要求重新读取、生成和确认新预览。最终发布期间使用 SQLite `BEGIN IMMEDIATE` 保留写入权但不追加记录，DELETE 和 WAL 两种日志模式下另一条历史都不能跨过版本检查提交。历史账本另用 `mode=ro` 连接查阅；旧计划不允许创建新反馈，之前已完成的 ZIP 仍可下载。完成包是固定字节，后来源文件变化不改写已有下载，也不构成真实任务验证。
 
+录像投影沿用相同遮挡与预览流程。目录只提供已配置会话，不接受任意路径；捕获时固定原 manifest 和逐帧实际字节，保存会话时间原点、源窗口偏移及 PTS／有理数时基。精确整数以十进制字符串进入浏览器和 ZIP，名义 FPS 不升级为原视频时序。清单以实际输出 `source_id` 对应所选原帧，明确当前已导入会话中未导出的范围；不声称覆盖原视频全长。普通证据、任务与录像投影共用原有反馈容量，新增前在同一账本锁下完成检查并原子发布。一次反馈最多使用一份录像投影，原录像路径、文件名、自由来源文字和原 manifest 不自动进入包内。
+
 ## 开发接口
 
 `AcceptanceWorkbench` 是工作台的受控服务，`FeedbackStore` 是有显式来源白名单的本地转换／打包组件。正常运行不允许通过 HTTP 替换 `binding_provider`；仅测试或受信任的服务集成代码可注入另一个观察提供者。
@@ -58,6 +60,8 @@
 | `GET .../{id}/feedback/sources/{source_id}` | 受保护的逐项文字或 PNG 信息；原图另有受控 `/content`。 |
 | `POST .../{id}/feedback/previews` | 校验 revision／来源并生成固定预览。 |
 | `POST .../{id}/feedback/saved-run-projections` | 从已登记 Workbench run 或 owned route 的原字节固定有界 trace 和恰好存在的截图，不重放。 |
+| `GET .../{id}/feedback/recordings` | 读取已配置的安全录像会话与时间语义，不创建任务尝试。 |
+| `POST .../{id}/feedback/recording-projections` | 从一个已配置会话固定连续 1–16 张实际原帧，保留原始时间映射，不重新解码视频。 |
 | `POST /api/owned-route-evidence/import` | 被动核对并复制一个已经封存的 owned route；登记失败与路线终态分开，可恢复重试。 |
 | `GET /api/owned-route-evidence/{attempt_id}` | 读取 owned route 的独立登记状态和不可变收据。 |
 | `GET .../{id}/feedback/previews/{preview_id}/files/{file_id}` | 读取会进入 ZIP 的实际处理后字节。 |
@@ -73,6 +77,6 @@
 
 最终通过证据以实际本地结果和对应 PR 的准确 head CI 为准。当前工作环境的 Chromium 启动器缺少二进制，下载返回 403，不能把本地浏览器尝试记为通过；远端 Ubuntu 的真实浏览器验证单独执行并保存截图。
 
-原生 owned route 的生产者身份、完整封存清单和 D07/D08 只读接入已经完成。后续仍需完整录像反馈和最终发布资格核验，以及统一计划列出的真实模型、动作效果、实际客户端、独立稳定性、完整 v8 等门禁。研发继续按“实现、自测、修复、回归、准确版本 CI、合并、下一项”推进，达到全范围交付条件后才统一邀请用户。
+原生 owned route 的生产者身份、完整封存清单和 D07/D08 只读接入已经完成；规范化录像也已接通有界原帧、精确时间及脱敏 PNG 序列反馈。后续仍需长视频／跨窗口处理和最终发布资格核验，以及统一计划列出的真实模型、动作效果、实际客户端、独立稳定性、完整 v8 等门禁。研发继续按“实现、自测、修复、回归、准确版本 CI、合并、下一项”推进，达到全范围交付条件后才统一邀请用户。
 
 最终 G08 交付前还须落实统一计划中“用户只选择结果、现象说明可选”的流程：当前工程表单仍要求手动选择“符合”的已有证据，并为“不符合／无法判断”填写说明。自动任务证据关联与最终记录合同需要补齐，不能把这版工程表单当作已经完成的普通玩家验收体验。UA12 的反馈演练样例、UA13 的实际更新／回滚版本组合和 UA15 的逐支持机制操作脚本亦须随最终包提供。

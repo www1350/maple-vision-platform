@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import math
 import os
 import re
 import stat
@@ -18,6 +19,7 @@ import zipfile
 import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
@@ -193,6 +195,7 @@ _CONTEXT_KEYS = {
     "entry_revisions",
 }
 _RUN_CONTEXT_KEYS = _CONTEXT_KEYS | {"saved_run_projection_ids"}
+_RECORDING_CONTEXT_KEYS = _RUN_CONTEXT_KEYS | {"recording_projection"}
 
 
 class FeedbackConflict(ValueError):
@@ -529,15 +532,168 @@ def _rectangles(value: object, width: int, height: int) -> list[dict[str, int]]:
     return result
 
 
+def _decimal_integer(value: object, minimum: int, maximum: int, label: str) -> int:
+    if (
+        not isinstance(value, str)
+        or len(value) > 40
+        or re.fullmatch(r"-?(?:0|[1-9][0-9]*)", value) is None
+    ):
+        raise ValueError("invalid " + label)
+    number = int(value)
+    if str(number) != value or not minimum <= number <= maximum:
+        raise ValueError("invalid " + label)
+    return number
+
+
+def _recording_ranges(sequences: Sequence[int]) -> list[dict[str, int]]:
+    ranges: list[dict[str, int]] = []
+    for sequence in sequences:
+        if ranges and ranges[-1]["end_exclusive"] == sequence:
+            ranges[-1]["end_exclusive"] += 1
+        else:
+            ranges.append({"start": sequence, "end_exclusive": sequence + 1})
+    return ranges
+
+
+def _recording_context(value: object) -> dict[str, Any]:
+    item = _object(
+        value,
+        "recording feedback context",
+        {
+            "projection_id",
+            "session_id",
+            "source_manifest_sha256",
+            "capture_sha256",
+            "frame_count",
+            "source_start_frame",
+            "projection_range",
+            "included_ranges",
+            "omitted_ranges",
+            "timing",
+            "frames",
+        },
+    )
+    for field in ("projection_id", "session_id", "source_manifest_sha256", "capture_sha256"):
+        _digest(item[field])
+    count = _integer(item["frame_count"], 1, 10_000, "recording frame count")
+    source_start = _decimal_integer(item["source_start_frame"], 0, 2**53, "source start frame")
+    projection_range = _object(
+        item["projection_range"], "recording projection range", {"start", "end_exclusive"}
+    )
+    start = _integer(projection_range["start"], 0, count - 1, "recording range start")
+    end = _integer(
+        projection_range["end_exclusive"],
+        start + 1,
+        min(start + 16, count),
+        "recording range end",
+    )
+    timing = _object(
+        item["timing"],
+        "recording timing",
+        {"accuracy", "timebase", "fps", "video_clock", "session_origin"},
+    )
+    origin = _object(
+        timing["session_origin"],
+        "recording time origin",
+        {"sequence", "source_frame_index", "timestamp_ms", "pts"},
+    )
+    _integer(origin["sequence"], 0, 0, "recording origin sequence")
+    if origin["source_frame_index"] != str(source_start) or origin["timestamp_ms"] != "0":
+        raise ValueError("recording time origin changed")
+    clock = None
+    origin_pts = None
+    rate = None
+    if timing["accuracy"] == "source_pts":
+        spec = _object(
+            timing["video_clock"], "recording clock", {"stream_index", "numerator", "denominator"}
+        )
+        _integer(spec["stream_index"], 0, 2**31 - 1, "recording stream index")
+        clock = Fraction(
+            _integer(spec["numerator"], 1, 2**31 - 1, "recording clock numerator"),
+            _integer(spec["denominator"], 1, 2**31 - 1, "recording clock denominator"),
+        )
+        origin_pts = _decimal_integer(origin["pts"], -(2**63), 2**63 - 1, "recording origin PTS")
+        if timing["timebase"] != "video_presentation_ticks" or timing["fps"] is not None:
+            raise ValueError("recording PTS clock changed")
+    elif timing["accuracy"] == "nominal_fps_only":
+        fps = timing["fps"]
+        if (
+            type(fps) not in (int, float)
+            or not math.isfinite(fps)
+            or not 0.1 <= fps <= 240
+            or timing["timebase"] not in {"nominal_fps_user", "nominal_fps_video_metadata"}
+            or timing["video_clock"] is not None
+            or origin["pts"] is not None
+        ):
+            raise ValueError("invalid recording nominal clock")
+        rate = float(fps)
+    else:
+        raise ValueError("invalid recording timing accuracy")
+    frames = item["frames"]
+    if not isinstance(frames, list) or not 1 <= len(frames) <= 16:
+        raise ValueError("invalid recording feedback frame mapping")
+    sequences = []
+    source_ids = set()
+    previous_pts = None
+    for value in frames:
+        frame = _object(
+            value,
+            "recording feedback frame",
+            {"source_id", "sequence", "source_frame_index", "timestamp_ms", "pts"},
+        )
+        source_id = _digest(frame["source_id"])
+        sequence = _integer(frame["sequence"], start, end - 1, "recording sequence")
+        if source_id in source_ids:
+            raise ValueError("duplicate recording feedback source")
+        source_ids.add(source_id)
+        sequences.append(sequence)
+        if frame["source_frame_index"] != str(source_start + sequence):
+            raise ValueError("recording source frame index changed")
+        timestamp = _decimal_integer(frame["timestamp_ms"], 0, 2**128 - 1, "recording timestamp")
+        if clock is not None and origin_pts is not None:
+            pts = _decimal_integer(frame["pts"], -(2**63), 2**63 - 1, "recording PTS")
+            if (
+                (sequence == 0 and pts != origin_pts)
+                or (sequence > 0 and pts <= origin_pts)
+                or (previous_pts is not None and pts <= previous_pts)
+                or timestamp != round((pts - origin_pts) * clock * 1000)
+            ):
+                raise ValueError("recording frame PTS/timestamp mapping changed")
+            previous_pts = pts
+        elif rate is None or frame["pts"] is not None or timestamp != round(sequence * 1000 / rate):
+            raise ValueError("recording nominal timestamp mapping changed")
+    if sequences != sorted(set(sequences)):
+        raise ValueError("recording feedback sequences must be unique and sorted")
+    included = _recording_ranges(sequences)
+    omitted = _recording_ranges([number for number in range(count) if number not in sequences])
+    if canonical_json(item["included_ranges"]) != canonical_json(included) or canonical_json(
+        item["omitted_ranges"]
+    ) != canonical_json(omitted):
+        raise ValueError("recording feedback included/omitted ranges changed")
+    return item
+
+
+def _context_sources(context: dict[str, Any] | None, entries: Sequence[dict[str, Any]]) -> None:
+    if context is None or "recording_projection" not in context:
+        return
+    selected = {_digest(row.get("source_id")): row for row in entries}
+    for frame in context["recording_projection"]["frames"]:
+        source = selected.get(frame["source_id"])
+        if source is None or source.get("kind") != "png":
+            raise FeedbackConflict("recording timing does not name a selected PNG source")
+
+
 def _context(value: object) -> dict[str, Any] | None:
     if value is None:
         return None
     item = _object(value, "feedback context")
-    if set(item) != _CONTEXT_KEYS and set(item) != _RUN_CONTEXT_KEYS:
+    _encoded(item, MAX_CONTEXT_BYTES, "feedback context")
+    if set(item) not in (_CONTEXT_KEYS, _RUN_CONTEXT_KEYS, _RECORDING_CONTEXT_KEYS):
         raise ValueError("invalid feedback context fields")
     if item["context_scope"] not in {
         "acceptance_record_only",
         "acceptance_record_and_saved_run_projection",
+        "acceptance_record_and_recording_projection",
     }:
         raise ValueError("invalid feedback context scope")
     _identity(item["ledger_id"])
@@ -553,15 +709,28 @@ def _context(value: object) -> dict[str, Any] | None:
         raise ValueError("feedback entry revisions must be unique and sorted")
     projection_ids = item.get("saved_run_projection_ids")
     if item["context_scope"] == "acceptance_record_only":
-        if projection_ids is not None:
+        if set(item) != _CONTEXT_KEYS:
             raise ValueError("acceptance-only feedback cannot bind run projections")
     else:
-        if not isinstance(projection_ids, list) or not projection_ids or len(projection_ids) > 128:
+        recording = item["context_scope"] == "acceptance_record_and_recording_projection"
+        if not recording and set(item) != _RUN_CONTEXT_KEYS:
+            raise ValueError("invalid saved run feedback context fields")
+        if (
+            not isinstance(projection_ids, list)
+            or len(projection_ids) > 128
+            or (not recording and not projection_ids)
+        ):
             raise ValueError("invalid saved run projection identities")
         for identity in projection_ids:
             _digest(identity)
         if sorted(set(projection_ids)) != projection_ids:
             raise ValueError("saved run projection identities must be unique and sorted")
+    if item["context_scope"] == "acceptance_record_and_recording_projection":
+        if set(item) != _RECORDING_CONTEXT_KEYS:
+            raise ValueError("recording feedback context is incomplete")
+        _recording_context(item["recording_projection"])
+    elif "recording_projection" in item:
+        raise ValueError("recording feedback scope is missing")
     return _object(
         strict_json(_encoded(item, MAX_CONTEXT_BYTES, "feedback context").decode()),
         "feedback context",
@@ -787,6 +956,7 @@ def _manifest(raw: bytes, identity: str) -> dict[str, Any]:
     entries = result["files"]
     if not isinstance(entries, list) or not 1 <= len(entries) <= MAX_SELECTED:
         raise FeedbackConflict("feedback manifest file inventory changed")
+    _context_sources(context, [_object(entry, "feedback manifest entry") for entry in entries])
     _integer(result["excluded_source_count"], 0, MAX_SOURCES, "excluded source count")
     return result
 
@@ -1145,6 +1315,7 @@ class FeedbackStore:
                     **dimensions,
                 }
             )
+        _context_sources(frozen_context, files)
         identity = uuid4().hex
         manifest = {
             "schema_version": 1,

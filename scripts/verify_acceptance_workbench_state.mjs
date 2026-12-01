@@ -359,6 +359,117 @@ async function invalidProducerCannotBeProjectedButRemainsDocumented() {
   assert.match(h.el("acceptance-saved-run-list").textContent, /当前副本不可用/);
   assert.equal(h.run("acceptanceDetail.ledger.ready_for_user_acceptance"), false); assert.equal(h.el("acceptance-submit").disabled, true);
 }
+function recordingSession(nominal = false) {
+  return {session_id:(nominal ? "2" : "1").repeat(64),label:nominal ? "录像 · 自制名义时间" : "录像 · 自制 PTS",frame_count:4,source_start_frame:"9007199254740990",
+    timing:{accuracy:nominal ? "nominal_fps_only" : "source_pts",timebase:nominal ? "nominal_fps_user" : "video_presentation_ticks",fps:nominal ? 25 : null,video_clock:nominal ? null : {stream_index:0,numerator:1,denominator:90000}},
+    is_execution_attempt:false,ready_for_user_acceptance:false};
+}
+function recordingProjection() {
+  const session = recordingSession();
+  return {projection_id:"3".repeat(64),session_id:session.session_id,frame_count:4,source_start_frame:session.source_start_frame,timing:session.timing,
+    selected_range:{start:1,end_exclusive:4},selected_frame_count:3,omitted_before:1,omitted_after:0,
+    frames:[
+      {source_id:"recording-frame-a",sequence:1,source_frame_index:"9007199254740991",timestamp_ms:"0",pts:"9007199254740994"},
+      {source_id:"recording-frame-b",sequence:2,source_frame_index:"9007199254740992",timestamp_ms:"1",pts:"9007199254741084"},
+      {source_id:"recording-frame-c",sequence:3,source_frame_index:"9007199254740993",timestamp_ms:"2",pts:"9007199254741173"}],ready_for_user_acceptance:false};
+}
+function recordingInventory(withSources = false) {
+  const projection = recordingProjection();
+  return {...savedInventory(),recording_evidence:{configured:true,sessions:[recordingSession(),recordingSession(true)],is_execution_attempt:false},
+    recording_projections:[projection],sources:withSources ? projection.frames.map(frame => ({source_id:frame.source_id,kind:"png",local_label:"自制录像帧 "+frame.sequence,bytes:100,sha256:"a".repeat(64)})) : []};
+}
+function installRecordingForm(h) {
+  installFeedback(h); h.assign("feedbackInventory",recordingInventory()); h.assign("acceptanceLedgerId","authored-a");
+  h.el("feedback-recording-select").value = recordingSession().session_id;
+  h.el("feedback-recording-start").value = "1"; h.el("feedback-recording-count").value = "3";
+}
+async function recordingCatalogDistinguishesExactAndNominalTime() {
+  const h = harness(); h.run('activeView = "feedback"; acceptanceLedgerId = "authored-a";');
+  const pending = h.run("loadFeedback()"); h.requests[0].resolve(detail()); h.requests[1].resolve(recordingInventory()); await pending;
+  assert.match(h.el("feedback-recording-scope").textContent,/source_pts/);
+  assert.match(h.el("feedback-recording-scope").textContent,/9007199254740990/);
+  assert.match(h.el("feedback-recording-scope").textContent,/不是本软件执行任务的结果/);
+  h.el("feedback-recording-select").value = recordingSession(true).session_id;
+  h.handlers.get("feedback-recording-select:change")();
+  assert.match(h.el("feedback-recording-scope").textContent,/nominal_fps_only/);
+  assert.match(h.el("feedback-recording-scope").textContent,/没有原始 PTS/);
+  assert.equal(h.requests.length,2);
+}
+async function recordingHistoryRetainsExactDecimalsAfterRefresh() {
+  const h = harness(); h.run('activeView = "feedback"; acceptanceLedgerId = "authored-a";');
+  for (let read=0; read<2; read++) {
+    const start=h.requests.length,pending=h.run("loadFeedback()");
+    h.requests[start].resolve(detail()); h.requests[start+1].resolve(recordingInventory()); await pending;
+    assert.equal(h.el("feedback-recording-history").classList.contains("hidden"),false);
+    const text=h.el("feedback-recording-projection-list").textContent;
+    for (const exact of ["9007199254740993","9007199254740994","9007199254741084","9007199254741173"]) assert.ok(text.includes(exact));
+    assert.equal(h.el("feedback-confirm").checked,false);
+  }
+  assert.throws(()=>h.run("feedbackDecimal(9007199254740992)"),/精确十进制/);
+  h.assign("acceptanceLedgerId",""); await h.run("loadFeedback()");
+  assert.equal(h.el("feedback-recording-projection-list").textContent,"");
+}
+async function recordingProjectionRejectsInvalidRanges() {
+  const h=harness();installRecordingForm(h);
+  for (const [start,count] of [["","1"],["-1","1"],["0","17"],["3","2"],["1.5","1"],["0","0"],["0","1e0"]]) {
+    h.el("feedback-recording-start").value=start;h.el("feedback-recording-count").value=count;
+    await h.run("createRecordingProjection()");assert.equal(h.requests.length,0);
+    assert.match(h.el("feedback-recording-status").textContent,/连续 1–16 帧/);
+  }
+}
+async function recordingProjectionFreezesParametersAndClearsPreview() {
+  const h=harness();installRecordingForm(h);h.assign("feedbackPreview",preview());h.el("feedback-confirm").checked=true;
+  const pending=h.run("createRecordingProjection()");
+  assert.equal(h.requests[0].path,"acceptance/ledgers/authored-a/feedback/recording-projections");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.requests[0].body)),{session_id:recordingSession().session_id,expected_revision:7,start_sequence:1,frame_count:3});
+  for (const id of ["feedback-recording-select","feedback-recording-start","feedback-recording-count","feedback-recording-create"]) assert.equal(h.el(id).disabled,true);
+  assert.equal(h.run("feedbackPreview"),null);assert.equal(h.el("feedback-confirm").checked,false);
+  await h.run("createRecordingProjection()");assert.equal(h.requests.length,1);
+  h.requests[0].resolve(recordingProjection());await h.settle();h.requests[1].resolve(detail());h.requests[2].resolve(recordingInventory());await pending;
+  assert.equal(h.run("feedbackDrafts.size"),0,"New recording frames remain opt-in");
+  assert.equal(h.el("feedback-export").disabled,true);
+}
+async function recordingProjectionConflictAndLateResponseCannotResumeConsent() {
+  const h=harness();installRecordingForm(h);const pending=h.run("createRecordingProjection()");
+  h.requests[0].reject(Object.assign(new Error("recording changed"),{status:409}));await pending;
+  assert.equal(h.run("feedbackNeedsRefresh"),true);assert.equal(h.el("feedback-export").disabled,true);
+  await h.run("createRecordingProjection()");assert.equal(h.requests.length,1);
+  const next=harness();installRecordingForm(next);const late=next.run("createRecordingProjection()");
+  next.run('leaveFeedbackView(); activeView="acceptance"; acceptanceLedgerId="authored-b";');
+  next.run('activeView="feedback"; feedbackLedgerId="authored-b";');next.el("feedback-recording-status").textContent="new ledger";
+  next.requests[0].resolve(recordingProjection());await late;
+  assert.equal(next.el("feedback-recording-status").textContent,"new ledger");assert.equal(next.requests.length,1);assert.deepEqual(next.downloads,[]);
+}
+async function multipleRecordingProjectionsAreBlockedWithoutDroppingSelections() {
+  const h=harness();installFeedback(h);const inventory=recordingInventory(true),second=recordingProjection();
+  second.projection_id="4".repeat(64);second.frames=[{...second.frames[0],source_id:"other-recording-frame"}];second.selected_frame_count=1;
+  inventory.recording_projections.push(second);inventory.sources.push({source_id:"other-recording-frame",kind:"png",local_label:"other authored frame",bytes:100,sha256:"b".repeat(64)});
+  inventory.sources.push({source_id:"ordinary-run",kind:"text",local_label:"run.txt",bytes:12,sha256:"c".repeat(64)});
+  h.assign("feedbackInventory",inventory);
+  h.run('feedbackDraft("recording-frame-a").included=true;feedbackDraft("other-recording-frame").included=true;feedbackDraft("ordinary-run").included=true;feedbackDraft("ordinary-run").line_numbers=[1];updateFeedbackControls();');
+  assert.equal(h.el("feedback-generate").disabled,true);assert.match(h.el("feedback-recording-selection-note").textContent,/只能包含一个录像帧段/);
+  await h.run("generateFeedbackPreview()");assert.equal(h.requests.length,0);
+  assert.equal(h.run('feedbackDraft("other-recording-frame").included'),true);
+  h.run('feedbackDraft("other-recording-frame").included=false;feedbackDraftEdited();');
+  assert.equal(h.el("feedback-generate").disabled,false,"One recording plus ordinary run evidence is allowed");
+}
+async function previewTimelineMatchesActualSelectedOutputFiles() {
+  const h=harness(),projection=recordingProjection(),files=[
+    {source_id:"recording-frame-a",file_id:"selected-a",archive_path:"files/001.png",media_type:"image/png"},
+    {source_id:"recording-frame-c",file_id:"selected-c",archive_path:"files/002.png",media_type:"image/png"}];
+  projection.frames[2].timestamp_ms="39614081238685424723062562470000";
+  const value={files,manifest:{files,context:{recording_projection:{...projection,frames:[projection.frames[0],projection.frames[2]],omitted_ranges:[{start:0,end_exclusive:1},{start:2,end_exclusive:3}]}}}};
+  h.assign("timelinePreview",value);h.run("renderFeedbackPreviewRecording(timelinePreview)");
+  const table=h.el("feedback-preview-recording-frames").textContent;
+  for (const exact of ["9007199254740993","9007199254740994","9007199254741173","39614081238685424723062562470000","files/001.png","files/002.png"]) assert.ok(table.includes(exact));
+  assert.ok(!table.includes("9007199254741084"),"Unselected frame has no output-time row");
+  assert.match(h.el("feedback-preview-recording-omitted").textContent,/\[0, 1\).*\[2, 3\)/);
+  assert.match(h.el("feedback-preview-recording-omitted").textContent,/当前已导入会话/);
+  assert.match(h.el("feedback-preview-recording-omitted").textContent,/不代表原视频全长覆盖/);
+  value.manifest.files=files.slice(0,1);h.assign("timelinePreview",value);
+  assert.throws(()=>h.run("renderFeedbackPreviewRecording(timelinePreview)"),/实际输出 PNG 不一致/);
+  assert.equal(h.el("feedback-preview-recording").classList.contains("hidden"),true);
+}
 
 const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
@@ -369,7 +480,11 @@ const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExp
   longOwnedTraceRemainsBoundedWithoutOfflineOffsetCap, twoProducerSelectionShowsActualScope,
   savedMissingScreenshotsRemainVisibleAfterRefresh, pendingProjectionFreezesParametersAndClearsConsent,
   projectionConflictClearsConsentWithoutRetry, lateProjectionCannotReplaceAnotherLedger,
-  ownedImportFreezesPathAndIgnoresLateNavigation, invalidProducerCannotBeProjectedButRemainsDocumented];
+  ownedImportFreezesPathAndIgnoresLateNavigation, invalidProducerCannotBeProjectedButRemainsDocumented,
+  recordingCatalogDistinguishesExactAndNominalTime, recordingHistoryRetainsExactDecimalsAfterRefresh,
+  recordingProjectionRejectsInvalidRanges, recordingProjectionFreezesParametersAndClearsPreview,
+  recordingProjectionConflictAndLateResponseCannotResumeConsent,
+  multipleRecordingProjectionsAreBlockedWithoutDroppingSelections, previewTimelineMatchesActualSelectedOutputFiles];
 const results = [];
 for (const test of tests) { await test(); results.push({test:test.name,passed:true}); }
 console.log(JSON.stringify({source:appPath,scope:"authored_ui_state_only",ready_for_user_acceptance:false,tests:results}, null, 2));
