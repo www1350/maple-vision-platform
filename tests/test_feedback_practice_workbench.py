@@ -52,6 +52,39 @@ def service(tmp_path):
     )
 
 
+@pytest.mark.parametrize("fail_initialization", [False, True])
+def test_initialization_closes_database_without_garbage_collection(
+    tmp_path, monkeypatch, fail_initialization
+):
+    original_connect = sqlite3.connect
+    retained = []
+
+    class ObservedConnection(sqlite3.Connection):
+        def execute(self, statement, *args):
+            if fail_initialization and statement.startswith("CREATE TABLE"):
+                raise RuntimeError("authored schema creation interruption")
+            return super().execute(statement, *args)
+
+    def connect(*args, **kwargs):
+        connection = original_connect(*args, factory=ObservedConnection, **kwargs)
+        retained.append(connection)
+        return connection
+
+    monkeypatch.setattr(service_module.sqlite3, "connect", connect)
+    try:
+        if fail_initialization:
+            with pytest.raises(RuntimeError, match="schema creation interruption"):
+                FeedbackPracticeWorkbench(tmp_path / "practice")
+        else:
+            FeedbackPracticeWorkbench(tmp_path / "practice")
+        assert len(retained) == 1
+        with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+            retained[0].execute("SELECT 1")
+    finally:
+        for connection in retained:
+            connection.close()
+
+
 def start(service):
     return service.create("target-wait-v1", confirmed=True)
 

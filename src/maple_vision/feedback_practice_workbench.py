@@ -18,7 +18,7 @@ import stat
 import tempfile
 import zipfile
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -113,7 +113,7 @@ class FeedbackPracticeWorkbench:
         self._environment = environment_provider or observed_practice_environment
         self.database = self.root / "practice.sqlite3"
         self._check_database()
-        with sqlite3.connect(self.database, timeout=10) as connection:
+        with closing(sqlite3.connect(self.database, timeout=10)) as connection, connection:
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS practice_sessions ("
                 "practice_id TEXT PRIMARY KEY, receipt TEXT NOT NULL, "
