@@ -18,8 +18,18 @@ jobs:
     # Run 46469986732 reached the 30-minute Windows job limit with the full
     # suite still advancing (3670 passed / 63 skipped, no assertion failures).
     # Keep its order and every check; allow the suite plus installed wheel,
-    # native first-use and player packaging to finish. Linux keeps its bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 20 }}
+    # native first-use and player packaging to finish. UA13 now adds real A/B
+    # environments, failed-install recovery and native rollback after the full
+    # suite. Run 46592011757 kept advancing without an assertion failure but
+    # reached only 71% after 60 minutes on a slower hosted runner, before any
+    # A/B environment or browser check could run. Run 46622480731 then spent
+    # 78m06s before native verification and 37m45s in native before a real Tcl
+    # lifecycle failure (not a job timeout), leaving only 4m09s for unfinished
+    # stop/report/evidence work. Maintenance and import add further operations.
+    # Keep every check and final evidence capture within a finite 180-minute
+    # Windows bound; this is a budget, not proof that qualification will pass.
+    # Linux keeps its independent 20-minute bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 180 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +74,20 @@ jobs:
         run: python -m ruff check .
       - name: Types
         run: python -m mypy
+      - name: Verify exact Windows virtual-environment process ownership
+        if: runner.os == 'Windows'
+        run: >-
+          python -m pytest -q
+          tests/test_player_windows_startup.py::test_actual_windows_venv_service_is_the_exact_owned_process
+          --junitxml=artifacts/pytest-windows-owned-interpreter.xml
+      - name: Verify native Tk close and reopen ownership in an isolated process
+        if: runner.os == 'Windows'
+        env:
+          MAPLE_TK_LIFECYCLE_ARTIFACT_DIR: artifacts/manager-tk-lifecycle
+        run: >-
+          python -m pytest -q
+          tests/test_player_manager_tk_lifecycle.py
+          --junitxml=artifacts/pytest-windows-manager-tk-lifecycle.xml
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -105,6 +129,31 @@ jobs:
       - name: Package the verified Windows player preview
         if: runner.os == 'Windows'
         run: python scripts/build_player_bundle.py --output-dir dist/player-preview
+      - name: Verify real Windows version update and rollback
+        if: runner.os == 'Windows'
+        run: >-
+          python scripts/verify_player_version_manager_native.py
+          --previous-bundle tests/fixtures/releases/MapleVision-0.13.0-A.zip
+          --candidate-dir dist/player-preview
+          --output artifacts/player-version-manager
+          --forbid-checkout .
+      - name: Include the unchanged supported previous version
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $previousBundle = 'tests/fixtures/releases/MapleVision-0.13.0-A.zip'
+          $previousDigest = '6b7ffbc59af9410f1207221fa6493f5a8ae3444182ddce2b063cf6bc1c0e4ea4'
+          if ((Get-FileHash -LiteralPath $previousBundle -Algorithm SHA256).Hash.ToLowerInvariant() -ne $previousDigest) {
+            throw 'the original supported version changed after native verification'
+          }
+          $previousDirectory = 'dist/player-preview/previous-version'
+          New-Item -ItemType Directory -Path $previousDirectory -ErrorAction Stop | Out-Null
+          $previousTarget = Join-Path $previousDirectory 'MapleVision-0.13.0-A.zip'
+          Copy-Item -LiteralPath $previousBundle -Destination $previousTarget -ErrorAction Stop
+          if ((Get-FileHash -LiteralPath $previousTarget -Algorithm SHA256).Hash.ToLowerInvariant() -ne $previousDigest) {
+            throw 'the copied previous version differs from the tested original'
+          }
+          Copy-Item -LiteralPath 'scripts/player_preview/Version-Pair-Guide.txt' -Destination 'dist/player-preview/Version-Pair-Guide.txt' -ErrorAction Stop
       - name: Windows player preview download
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4

@@ -41,10 +41,17 @@ _HELPERS = (
     "Install-Maple.cmd",
     "Start-Workbench.cmd",
     "Start-Practice.cmd",
+    "Manage-Versions.cmd",
     "README.txt",
     "install.py",
     "start.py",
     "preview_common.py",
+    "manage.py",
+    "manager_ui.py",
+    "manager_storage.py",
+    "manager_runtime.py",
+    "version_manager.py",
+    "managed_server.py",
 )
 
 
@@ -575,6 +582,13 @@ def build_player_bundle(wheel: Path, verification: Path, output: Path, checkout:
         "scope": "project_owned_synthetic_practice",
         "target_platform": "Windows",
         "real_client_execution": False,
+        "version_manager": {
+            "schema_version": 1,
+            "entrypoint": "Manage-Versions.cmd",
+            "scope": "managed_project_owned_preview",
+            "manager_runtime": "base_python_3.12_tk",
+            "data_strategy": "separate_workspace_generations",
+        },
         "source_checkout": source,
         "ci_context": _ci_context(),
         "package": package,

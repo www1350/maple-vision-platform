@@ -13,6 +13,22 @@ _SHA = re.compile(r"[0-9a-f]{64}\Z")
 _RESERVED = {"CON", "PRN", "AUX", "NUL"} | {
     f"{prefix}{index}" for prefix in ("COM", "LPT") for index in range(1, 10)
 }
+VERSION_MANAGER_CONTRACT = {
+    "schema_version": 1,
+    "entrypoint": "Manage-Versions.cmd",
+    "scope": "managed_project_owned_preview",
+    "manager_runtime": "base_python_3.12_tk",
+    "data_strategy": "separate_workspace_generations",
+}
+_MANAGER_HELPERS = {
+    "Manage-Versions.cmd",
+    "manage.py",
+    "manager_ui.py",
+    "manager_storage.py",
+    "manager_runtime.py",
+    "version_manager.py",
+    "managed_server.py",
+}
 
 
 def relative_path(value: object) -> str:
@@ -147,6 +163,16 @@ def verify_bundle(root: Path) -> dict:
     }
     if not {name.casefold() for name in required} <= names:
         raise ValueError("Preview is missing an installer, launcher or acceptance input")
+    manager_names = {name.casefold() for name in _MANAGER_HELPERS}
+    if package["version"] == "0.14.0" or "version_manager" in manifest or names & manager_names:
+        manager = manifest.get("version_manager")
+        if (
+            not isinstance(manager, dict)
+            or type(manager.get("schema_version")) is not int
+            or manager != VERSION_MANAGER_CONTRACT
+            or not manager_names <= names
+        ):
+            raise ValueError("Unsupported or incomplete version manager contract and helpers")
     source = manifest.get("source_checkout")
     if (
         not isinstance(source, dict)
