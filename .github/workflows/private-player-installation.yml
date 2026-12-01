@@ -43,7 +43,8 @@ jobs:
         run: |
           $prepared = Join-Path $env:RUNNER_TEMP 'maple-private-player-prepared'
           python -I -B -X utf8 scripts/prepare_private_player_runtime.py `
-            --lock engineering/private-player-runtime-reuse-v1.json --output $prepared
+            --lock engineering/private-player-runtime-reuse-v1.json `
+            --runtime-source-lock engineering/private-python-runtime-v1.json --output $prepared
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run actual native UI installation, ownership and retained-data reinstall
         shell: pwsh
@@ -56,13 +57,18 @@ jobs:
           New-Item -ItemType Directory -Path $drivers -ErrorAction Stop | Out-Null
           foreach ($name in @(
             'verify_private_player_installation.py',
+            'prepare_private_player_runtime.py',
             'verify_private_python_runtime.py',
             'verify_player_version_manager_native.py',
             'collect_player_wheelhouse.py'
           )) {
             Copy-Item -LiteralPath (Join-Path 'scripts' $name) -Destination (Join-Path $drivers $name) -ErrorAction Stop
           }
-          $runtimePython = Join-Path $receipt.runtime 'python.exe'
+          $runtimeRoot = Join-Path $prepared 'Maple 私有 Python'
+          if ($receipt.runtime -isnot [string] -or $receipt.runtime -ne $runtimeRoot) {
+            throw 'preparation report redirected the fixed runtime layout'
+          }
+          $runtimePython = Join-Path $runtimeRoot 'python.exe'
           $evidence = Join-Path $env:RUNNER_TEMP 'maple-private-player-evidence'
           & $runtimePython -I -B -X utf8 (Join-Path $drivers 'verify_private_player_installation.py') `
             --candidate-dir (Join-Path $env:GITHUB_WORKSPACE 'dist/private-app-candidate') `
@@ -80,9 +86,11 @@ jobs:
             artifacts/wheel-smoke.json
             artifacts/installed-player/
             engineering/private-player-runtime-reuse-v1.json
+            engineering/private-python-runtime-v1.json
             ${{ runner.temp }}/maple-private-player-prepared/preparation-report.json
             ${{ runner.temp }}/maple-private-player-prepared/component-materials/runtime-manifest.json
             ${{ runner.temp }}/maple-private-player-prepared/component-materials/material-lock.json
+            ${{ runner.temp }}/maple-private-player-prepared/component-materials/runtime-source-lock.json
             ${{ runner.temp }}/maple-private-player-evidence/
             !${{ runner.temp }}/maple-private-player-evidence/temporary/
           if-no-files-found: error

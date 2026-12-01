@@ -40,6 +40,15 @@
   "ready_for_user_acceptance": false,
   "repository": "www1350/maple-vision-platform",
   "run_id": 46675718297,
+  "runtime_source_lock": {
+    "bytes": 3350,
+    "git_blob": "11358f9f4af1bbfe1dfdec17c3c1faf6c9f832fc",
+    "sha256": "7ecc2e1e0e103e920098ef4e56f5e395ba5490e070045d2c495a4d6eaab61709",
+    "source_git_blob": "20c717c658fa969ef257e24c104e50af858c3100",
+    "source_head": "95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f",
+    "source_path": "engineering/private-python-runtime-v1.json",
+    "source_tree": "38363893b63e23ad7d0ba6c9ee028c0b4ada2049"
+  },
   "schema_version": 1,
   "scope": "explicit_runtime_component_reuse",
   "tree": "38363893b63e23ad7d0ba6c9ee028c0b4ada2049"

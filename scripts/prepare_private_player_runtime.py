@@ -22,6 +22,16 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_EXPANDED = 160 * 1024 * 1024
+MAX_SOURCE_LOCK = 128 * 1024
+SOURCE_LOCK_FIELDS = {
+    "bytes",
+    "sha256",
+    "git_blob",
+    "source_path",
+    "source_head",
+    "source_tree",
+    "source_git_blob",
+}
 
 
 def require(condition: object, message: str) -> None:
@@ -31,6 +41,10 @@ def require(condition: object, message: str) -> None:
 
 def sha(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def git_blob(raw: bytes) -> str:
+    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
 
 def plain_path(path: Path, *, missing: bool = False) -> Path:
@@ -260,9 +274,79 @@ def validate_lock(lock: dict) -> None:
         "component lock omitted exact required material records",
     )
     require(len(lock["members"]) == 5, "component lock has duplicate material records")
+    runtime_source_record(lock)
 
 
-def prepare(artifact: Path, lock: dict, output: Path) -> dict:
+def runtime_source_record(lock: dict) -> dict:
+    record = lock.get("runtime_source_lock")
+    require(
+        isinstance(record, dict) and set(record) == SOURCE_LOCK_FIELDS,
+        "component lock omitted the exact runtime source-lock identity",
+    )
+    require(
+        type(record["bytes"]) is int
+        and 0 < record["bytes"] <= MAX_SOURCE_LOCK
+        and isinstance(record["sha256"], str)
+        and re.fullmatch(r"[0-9a-f]{64}", record["sha256"])
+        and all(
+            isinstance(record[key], str) and re.fullmatch(r"[0-9a-f]{40}", record[key])
+            for key in ("git_blob", "source_head", "source_tree", "source_git_blob")
+        ),
+        "invalid runtime source-lock identity",
+    )
+    require(
+        record["source_path"] == "engineering/private-python-runtime-v1.json"
+        and record["source_head"] == lock["head"]
+        and record["source_tree"] == lock["tree"],
+        "runtime source-lock provenance differs from the approved component",
+    )
+    return record
+
+
+def read_runtime_source_lock(path: Path, lock: dict) -> bytes:
+    record = runtime_source_record(lock)
+    raw = read(path, MAX_SOURCE_LOCK)
+    require(
+        len(raw) == record["bytes"]
+        and sha(raw) == record["sha256"]
+        and git_blob(raw) == record["git_blob"],
+        "runtime source-lock bytes differ from the original producer identity",
+    )
+    strict_json(raw)
+    return raw
+
+
+def bind_runtime_source_lock(raw: bytes, lock: dict, material_root: Path, manifest: dict) -> None:
+    record = runtime_source_record(lock)
+    build = strict_json(read(material_root / "build-report.json", 1024 * 1024))
+    require(
+        build.get("lock") == {"size": len(raw), "sha256": sha(raw), "git_blob": git_blob(raw)}
+        and manifest.get("materials_lock_sha256") == record["sha256"],
+        "original build report and manifest do not bind the runtime source-lock bytes",
+    )
+    source = {"commit": record["source_head"], "tree": record["source_tree"]}
+    ci = build.get("ci")
+    require(
+        build.get("passed") is True
+        and build.get("source") == source
+        and manifest.get("source") == source
+        and isinstance(ci, dict)
+        and ci.get("GITHUB_SHA") == record["source_head"]
+        and ci.get("GITHUB_REPOSITORY") == lock["repository"]
+        and ci.get("GITHUB_RUN_ID") == str(lock["run_id"])
+        and json_bytes(manifest.get("ci")) == json_bytes(ci),
+        "runtime source-lock provenance differs from original producer evidence",
+    )
+    canonical = strict_json(read(material_root / "material-lock.json", MAX_SOURCE_LOCK))
+    require(
+        json_bytes(strict_json(raw)) == json_bytes(canonical),
+        "original canonical material-lock content differs from the verified raw source-lock",
+    )
+
+
+def prepare(artifact: Path, lock: dict, output: Path, *, runtime_source_lock: Path) -> dict:
+    source_path = plain_path(runtime_source_lock)
+    source_raw = read_runtime_source_lock(source_path, lock)
     raw = read(artifact, MAX_ARCHIVE)
     require(
         len(raw) == lock["artifact"]["bytes"] and sha(raw) == lock["artifact"]["sha256"],
@@ -293,6 +377,17 @@ def prepare(artifact: Path, lock: dict, output: Path) -> dict:
         and manifest.get("ready_for_user_acceptance") is False,
         "runtime component manifest is not the reviewed candidate contract",
     )
+    bind_runtime_source_lock(source_raw, lock, material_root, manifest)
+    source_copy = material_root / "runtime-source-lock.json"
+    require(
+        read_runtime_source_lock(source_path, lock) == source_raw,
+        "runtime source-lock changed before runtime preparation",
+    )
+    write(source_copy, source_raw)
+    require(
+        read_runtime_source_lock(source_path, lock) == source_raw,
+        "runtime source-lock changed before runtime preparation",
+    )
     files = manifest["runtime"]["files"]
     runtime = output / "Maple 私有 Python"
     runtime.mkdir()
@@ -317,6 +412,11 @@ def prepare(artifact: Path, lock: dict, output: Path) -> dict:
             destination.parent.mkdir(parents=True, exist_ok=True)
             write(destination, content)
     require(read(artifact, MAX_ARCHIVE) == raw, "artifact changed during preparation")
+    require(
+        read_runtime_source_lock(source_path, lock) == source_raw
+        and read(source_copy, MAX_SOURCE_LOCK) == source_raw,
+        "runtime source-lock input or copy changed during preparation",
+    )
     return {
         "runtime": str(runtime),
         "manifest_path": str(material_root / "runtime-manifest.json"),
@@ -325,12 +425,20 @@ def prepare(artifact: Path, lock: dict, output: Path) -> dict:
         "runtime_bytes": sum(item["size"] for item in files.values()),
         "original_component": {key: lock[key] for key in ("repository", "run_id", "head", "tree")},
         "runtime_relocated_after_environment_creation": False,
+        "runtime_source_lock_path": str(source_copy.absolute()),
+        "runtime_source_lock": {
+            **runtime_source_record(lock),
+            "input_path": str(source_path),
+            "origin": "explicit_checkout_input_matching_original_producer_bytes",
+            "producer_raw_artifact_recovered": False,
+        },
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lock", type=Path, required=True)
+    parser.add_argument("--runtime-source-lock", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--artifact", type=Path)
     args = parser.parse_args(argv)
@@ -339,8 +447,12 @@ def main(argv: list[str] | None = None) -> int:
     validate_lock(lock)
     output = plain_path(args.output, missing=True)
     require(not output.exists(), "preparation output already exists")
-    for source in [args.lock, *([args.artifact] if args.artifact else [])]:
-        source = plain_path(source)
+    for source in [
+        args.lock,
+        args.runtime_source_lock,
+        *([args.artifact] if args.artifact else []),
+    ]:
+        source = plain_path(source, missing=source == args.runtime_source_lock)
         require(
             not output.is_relative_to(source) and not source.is_relative_to(output),
             "preparation output overlaps original inputs",
@@ -357,10 +469,19 @@ def main(argv: list[str] | None = None) -> int:
         "source_lock_sha256": sha(lock_raw),
     }
     try:
+        # Verify the actual explicit input before downloading any component bytes.
+        # Never reconstruct checkout line endings or substitute canonical JSON.
+        source_raw = read_runtime_source_lock(args.runtime_source_lock, lock)
         artifact = args.artifact or output / "official-runtime-artifact.zip"
         if args.artifact is None:
             download_artifact(lock, artifact)
-        report.update(prepare(artifact, lock, output), passed=True)
+        result = prepare(artifact, lock, output, runtime_source_lock=args.runtime_source_lock)
+        require(
+            read_runtime_source_lock(args.runtime_source_lock, lock) == source_raw
+            and read(args.lock, 64 * 1024) == lock_raw,
+            "preparation input lock changed during preparation",
+        )
+        report.update(result, passed=True)
     except Exception as error:
         # Avoid copying signed download URLs or authorization data into evidence.
         report["error_type"] = type(error).__name__

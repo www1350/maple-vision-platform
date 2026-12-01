@@ -1,8 +1,10 @@
 """Input-boundary counterexamples; these do not claim native installation."""
 
 import copy
+import hashlib
 import importlib.util
 import io
+import json
 import os
 import stat
 import subprocess
@@ -195,16 +197,404 @@ def test_preparer_parent_traversal_does_not_create_a_source_child(tmp_path):
     assert list(source.iterdir()) == []
 
 
-def test_changed_artifact_is_rejected_before_extracting_any_payload(tmp_path):
-    raw = archive_bytes(["untrusted-member"])
-    path = tmp_path / "artifact.zip"
+def test_changed_artifact_is_rejected_before_extracting_any_payload(tmp_path, runtime_materials):
+    raw = runtime_materials.artifact.read_bytes()
+    path = runtime_materials.artifact
     path.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
     output = tmp_path / "output"
     output.mkdir()
-    lock = {"artifact": {"bytes": len(raw), "sha256": preparer.sha(raw)}}
     with pytest.raises(ValueError, match="approved source component"):
-        preparer.prepare(path, lock, output)
+        preparer.prepare(
+            path,
+            runtime_materials.lock,
+            output,
+            runtime_source_lock=runtime_materials.source,
+        )
     assert list(output.iterdir()) == []
+
+
+def _raw_git_blob(raw):
+    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+
+
+def _material_zip(entries):
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        for name, raw in entries.items():
+            info = zipfile.ZipInfo(name)
+            info.external_attr = (stat.S_IFREG | 0o644) << 16
+            archive.writestr(info, raw)
+    return stream.getvalue()
+
+
+@pytest.fixture
+def runtime_materials(tmp_path):
+    # Entirely authored, tiny, non-executable inputs; never reconstructed producer bytes.
+    source_raw = b'{\n  "authored": "source-lock boundary fixture, never executed"\n}\n'
+    source = tmp_path / "actual-source-lock.json"
+    source.write_bytes(source_raw)
+    canonical = json.dumps(json.loads(source_raw), sort_keys=True, separators=(",", ":")).encode()
+    canonical += b"\n"
+    source_identity = {
+        "bytes": len(source_raw),
+        "sha256": preparer.sha(source_raw),
+        "git_blob": _raw_git_blob(source_raw),
+        "source_path": "engineering/private-python-runtime-v1.json",
+        "source_head": "a" * 40,
+        "source_tree": "b" * 40,
+        "source_git_blob": _raw_git_blob(source_raw),
+    }
+    provenance = {"commit": "a" * 40, "tree": "b" * 40}
+    ci = {
+        "GITHUB_SHA": "a" * 40,
+        "GITHUB_REPOSITORY": "www1350/maple-vision-platform",
+        "GITHUB_RUN_ID": "123",
+    }
+    payload = b"authored fixture only, not an executable\n"
+    manifest = {
+        "schema_version": 1,
+        "scope": "engineering_runtime_candidate_only",
+        "candidate_id": "private-cpython-3.12.16-windows-amd64-v1",
+        "ready_for_user_acceptance": False,
+        "qualification_report_is_external": True,
+        "materials_lock_sha256": preparer.sha(source_raw),
+        "source": provenance,
+        "ci": ci,
+        "runtime": {
+            "files": {
+                "python.exe": {
+                    "size": len(payload),
+                    "sha256": preparer.sha(payload),
+                    "git_blob": _raw_git_blob(payload),
+                }
+            }
+        },
+    }
+    build = {
+        "passed": True,
+        "source": provenance,
+        "ci": ci,
+        "lock": {
+            "size": len(source_raw),
+            "sha256": preparer.sha(source_raw),
+            "git_blob": _raw_git_blob(source_raw),
+        },
+    }
+
+    def assemble(*, manifest_change=None, build_change=None, canonical_raw=canonical):
+        current_manifest, current_build = copy.deepcopy(manifest), copy.deepcopy(build)
+        if manifest_change:
+            manifest_change(current_manifest)
+        if build_change:
+            build_change(current_build)
+        manifest_raw = preparer.json_bytes(current_manifest)
+        inner = _material_zip({"runtime-manifest.json": manifest_raw, "python/python.exe": payload})
+        entries = {
+            "private-python-3.12.16-windows-amd64-candidate.zip": inner,
+            "runtime-manifest.json": manifest_raw,
+            "material-lock.json": canonical_raw,
+            "build-report.json": preparer.json_bytes(current_build),
+            "probe/probe-report.json": b'{"authored_fixture":true}\n',
+        }
+        outer = _material_zip(entries)
+        artifact = tmp_path / "authored-artifact.zip"
+        artifact.write_bytes(outer)
+        lock = {
+            "schema_version": 1,
+            "scope": "explicit_runtime_component_reuse",
+            "repository": "www1350/maple-vision-platform",
+            "head": "a" * 40,
+            "tree": "b" * 40,
+            "run_id": 123,
+            "artifact": {"id": 456, "bytes": len(outer), "sha256": preparer.sha(outer)},
+            "members": [
+                {"path": name, "bytes": len(raw), "sha256": preparer.sha(raw)}
+                for name, raw in entries.items()
+            ],
+            "runtime_source_lock": copy.deepcopy(source_identity),
+            "ready_for_user_acceptance": False,
+        }
+        return SimpleNamespace(
+            artifact=artifact,
+            lock=lock,
+            source=source,
+            source_raw=source_raw,
+            canonical=canonical_raw,
+            entries=entries,
+            assemble=assemble,
+        )
+
+    return assemble()
+
+
+def test_preparer_requires_explicit_raw_source_lock_before_runtime_publication(
+    tmp_path, runtime_materials
+):
+    output = tmp_path / "prepared"
+    output.mkdir()
+    with pytest.raises(TypeError, match="runtime_source_lock"):
+        preparer.prepare(runtime_materials.artifact, runtime_materials.lock, output)
+    assert list(output.iterdir()) == []
+
+
+def test_preparer_hands_off_actual_raw_input_and_preserves_canonical_original(
+    tmp_path, runtime_materials
+):
+    output = tmp_path / "prepared"
+    output.mkdir()
+    artifact_before = runtime_materials.artifact.read_bytes()
+    result = preparer.prepare(
+        runtime_materials.artifact,
+        runtime_materials.lock,
+        output,
+        runtime_source_lock=runtime_materials.source,
+    )
+    copied = output / "component-materials/runtime-source-lock.json"
+    assert result["runtime_source_lock_path"] == str(copied.absolute())
+    assert copied.read_bytes() == runtime_materials.source_raw
+    assert (output / "component-materials/material-lock.json").read_bytes() == (
+        runtime_materials.canonical
+    )
+    assert runtime_materials.canonical != runtime_materials.source_raw
+    assert runtime_materials.artifact.read_bytes() == artifact_before
+    assert runtime_materials.source.read_bytes() == runtime_materials.source_raw
+    record = result["runtime_source_lock"]
+    assert {key: record[key] for key in runtime_materials.lock["runtime_source_lock"]} == (
+        runtime_materials.lock["runtime_source_lock"]
+    )
+    assert record["input_path"] == str(runtime_materials.source.absolute())
+    assert record["origin"] == "explicit_checkout_input_matching_original_producer_bytes"
+    assert record["producer_raw_artifact_recovered"] is False
+
+
+def test_preparer_rejects_canonical_json_as_raw_source_even_with_equal_values(
+    tmp_path, runtime_materials
+):
+    runtime_materials.source.write_bytes(runtime_materials.canonical)
+    output = tmp_path / "prepared"
+    output.mkdir()
+    with pytest.raises(ValueError, match="runtime source-lock.*identity"):
+        preparer.prepare(
+            runtime_materials.artifact,
+            runtime_materials.lock,
+            output,
+            runtime_source_lock=runtime_materials.source,
+        )
+    assert list(output.iterdir()) == []
+
+
+@pytest.mark.parametrize("change", ["missing", "stale", "corrupt"])
+def test_source_lock_rejection_precedes_download_and_keeps_failure_receipt(
+    tmp_path, runtime_materials, monkeypatch, change
+):
+    if change == "missing":
+        runtime_materials.source.unlink()
+    elif change == "stale":
+        runtime_materials.source.write_bytes(b'{"authored":"older input"}\n')
+    else:
+        runtime_materials.source.write_bytes(
+            runtime_materials.source_raw.replace(b"boundary", b"modified")
+        )
+    lock_path = tmp_path / "reuse-lock.json"
+    lock_path.write_bytes(preparer.json_bytes(runtime_materials.lock))
+    downloads = []
+    monkeypatch.setattr(preparer, "download_artifact", lambda *_args: downloads.append(True))
+    output = tmp_path / "prepared"
+    assert (
+        preparer.main(
+            [
+                "--lock",
+                str(lock_path),
+                "--output",
+                str(output),
+                "--runtime-source-lock",
+                str(runtime_materials.source),
+            ]
+        )
+        == 1
+    )
+    assert downloads == []
+    assert {item.name for item in output.iterdir()} == {"preparation-report.json"}
+    report = preparer.strict_json((output / "preparation-report.json").read_bytes())
+    assert report["passed"] is False
+    assert report["runtime_executed"] is False and report["application_installed"] is False
+    assert report["error_type"] == "ValueError"
+    assert "runtime_source_lock_path" not in report
+
+
+@pytest.mark.parametrize("field", ["source_head", "source_tree", "source_path"])
+def test_source_lock_record_cannot_claim_another_component_provenance(runtime_materials, field):
+    record = runtime_materials.lock["runtime_source_lock"]
+    record[field] = "another/path.json" if field == "source_path" else "c" * 40
+    with pytest.raises(ValueError, match="provenance"):
+        preparer.validate_lock(runtime_materials.lock)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "build_hash",
+        "build_size",
+        "build_blob",
+        "manifest_hash",
+        "source_head",
+        "source_tree",
+        "ci_run",
+        "canonical",
+    ],
+)
+def test_source_lock_must_bind_original_producer_materials_before_runtime(
+    tmp_path, runtime_materials, change
+):
+    def alter_build(value):
+        if change == "build_hash":
+            value["lock"]["sha256"] = "f" * 64
+        elif change == "build_size":
+            value["lock"]["size"] += 1
+        elif change == "build_blob":
+            value["lock"]["git_blob"] = "f" * 40
+        elif change == "source_head":
+            value["source"]["commit"] = "c" * 40
+        elif change == "ci_run":
+            value["ci"]["GITHUB_RUN_ID"] = "124"
+
+    def alter_manifest(value):
+        if change == "manifest_hash":
+            value["materials_lock_sha256"] = "e" * 64
+        elif change == "source_tree":
+            value["source"]["tree"] = "c" * 40
+
+    fixture = runtime_materials.assemble(
+        build_change=alter_build,
+        manifest_change=alter_manifest,
+        canonical_raw=b'{"authored":"different material"}\n'
+        if change == "canonical"
+        else runtime_materials.canonical,
+    )
+    original = fixture.artifact.read_bytes()
+    output = tmp_path / "prepared"
+    output.mkdir()
+    with pytest.raises(ValueError, match="bind|provenance|content"):
+        preparer.prepare(fixture.artifact, fixture.lock, output, runtime_source_lock=fixture.source)
+    assert not (output / "Maple 私有 Python").exists()
+    assert not (output / "component-materials/runtime-source-lock.json").exists()
+    assert (output / "component-materials/material-lock.json").read_bytes() == fixture.canonical
+    assert fixture.source.read_bytes() == fixture.source_raw
+    assert fixture.artifact.read_bytes() == original
+
+
+def test_source_lock_changed_while_copying_materials_cannot_publish_runtime(
+    tmp_path, runtime_materials, monkeypatch
+):
+    write = preparer.write
+
+    def change_source(path, raw):
+        write(path, raw)
+        if path.name == "material-lock.json":
+            runtime_materials.source.write_bytes(b'{"authored":"changed during preparation"}\n')
+
+    monkeypatch.setattr(preparer, "write", change_source)
+    output = tmp_path / "prepared"
+    output.mkdir()
+    with pytest.raises(ValueError, match="runtime source-lock.*identity"):
+        preparer.prepare(
+            runtime_materials.artifact,
+            runtime_materials.lock,
+            output,
+            runtime_source_lock=runtime_materials.source,
+        )
+    assert not (output / "Maple 私有 Python").exists()
+    assert not (output / "component-materials/runtime-source-lock.json").exists()
+    assert (
+        output / "component-materials/material-lock.json"
+    ).read_bytes() == runtime_materials.canonical
+
+
+def test_source_lock_copy_changed_during_runtime_extraction_remains_failed(
+    tmp_path, runtime_materials, monkeypatch
+):
+    output = tmp_path / "prepared"
+    lock_path = tmp_path / "reuse-lock.json"
+    lock_raw = preparer.json_bytes(runtime_materials.lock)
+    lock_path.write_bytes(lock_raw)
+    write = preparer.write
+
+    def change_copy(path, raw):
+        write(path, raw)
+        if path.name == "python.exe":
+            (output / "component-materials/runtime-source-lock.json").write_bytes(b"changed copy")
+
+    monkeypatch.setattr(preparer, "write", change_copy)
+    assert (
+        preparer.main(
+            [
+                "--lock",
+                str(lock_path),
+                "--output",
+                str(output),
+                "--artifact",
+                str(runtime_materials.artifact),
+                "--runtime-source-lock",
+                str(runtime_materials.source),
+            ]
+        )
+        == 1
+    )
+    report = preparer.strict_json((output / "preparation-report.json").read_bytes())
+    assert report["passed"] is False
+    assert "input or copy changed" in report["error_detail"]
+    assert report["runtime_executed"] is False
+    assert (
+        output / "Maple 私有 Python/python.exe"
+    ).is_file()  # Preserve the failed partial output.
+    assert (output / "component-materials/runtime-source-lock.json").read_bytes() == b"changed copy"
+    assert runtime_materials.source.read_bytes() == runtime_materials.source_raw
+    assert lock_path.read_bytes() == lock_raw
+
+
+def test_preparation_receipt_keeps_reuse_lock_and_runtime_source_lock_distinct(
+    tmp_path, runtime_materials
+):
+    output = tmp_path / "prepared"
+    lock_path = tmp_path / "reuse-lock.json"
+    lock_raw = preparer.json_bytes(runtime_materials.lock)
+    lock_path.write_bytes(lock_raw)
+    assert (
+        preparer.main(
+            [
+                "--lock",
+                str(lock_path),
+                "--output",
+                str(output),
+                "--artifact",
+                str(runtime_materials.artifact),
+                "--runtime-source-lock",
+                str(runtime_materials.source),
+            ]
+        )
+        == 0
+    )
+    report = preparer.strict_json((output / "preparation-report.json").read_bytes())
+    assert report["passed"] is True and report["runtime_executed"] is False
+    assert report["source_lock_sha256"] == preparer.sha(lock_raw)
+    assert report["runtime_source_lock"]["sha256"] == preparer.sha(runtime_materials.source_raw)
+    assert report["source_lock_sha256"] != report["runtime_source_lock"]["sha256"]
+    assert report["runtime_source_lock"]["producer_raw_artifact_recovered"] is False
+
+
+def test_cli_requires_source_lock_and_rejects_output_containing_the_input(
+    tmp_path, runtime_materials
+):
+    output = tmp_path / "prepared"
+    lock_path = tmp_path / "reuse-lock.json"
+    lock_path.write_bytes(preparer.json_bytes(runtime_materials.lock))
+    arguments = ["--lock", str(lock_path), "--output", str(output)]
+    with pytest.raises(SystemExit) as error:
+        preparer.main(arguments)
+    assert error.value.code == 2 and not output.exists()
+    with pytest.raises(ValueError, match="overlaps original inputs"):
+        preparer.main([*arguments, "--runtime-source-lock", str(output / "source.json")])
+    assert not output.exists()
 
 
 def _stat_view(info, **changes):

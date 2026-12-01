@@ -23,6 +23,19 @@
 
 准备器 `scripts/prepare_private_player_runtime.py` 只读取这一个被锁定的工件，核对外层 ZIP、五份指定材料、内外一致的 manifest，以及全部 5,518 个 runtime payload 文件。所有目录必须新建，原输入不覆盖，错误和部分输出保留。GitHub Authorization 仅用于仓库 API 请求，不转发给存储重定向。准备器不会执行运行时，也不会把解包成功写成应用安装成功。
 
+原 producer 有两份 JSON 值相同、原始字节不同的材料锁。manifest 绑定构建时 checkout 工程文件的原始字节；工件中的 `material-lock.json` 则是 producer 另行输出的排序紧凑 JSON，不能拿它替代原输入。
+
+| 材料 | 大小 | SHA-256 |
+|---|---:|---|
+| 原 manifest 绑定的 checkout source-lock | 3,350 B | `7ecc2e1e0e103e920098ef4e56f5e395ba5490e070045d2c495a4d6eaab61709` |
+| 原工件 `material-lock.json` | 2,704 B | `b5feb7d1e0dcca01423a283966e7289fe8505a1fd1c7dcfaddd5f9643353c265` |
+
+工作流显式将实际 checkout 的 `engineering/private-python-runtime-v1.json` 作为 `--runtime-source-lock` 传入。准备器要求实际读取的大小、SHA-256 和原字节 Git-style blob `11358f9f4af1bbfe1dfdec17c3c1faf6c9f832fc` 同时符合原 build-report/manifest 和复用锁；来源仓库 blob `20c717c658fa969ef257e24c104e50af858c3100` 是独立字段，不能与工作区原字节 blob 混用。通过后才将实际输入原样复制为 `component-materials/runtime-source-lock.json`，并保留原工件的 `material-lock.json`。准备器不会转换换行或重新序列化来满足摘要；实际输入不匹配就失败。原工件没有归档 raw source-lock，本次复制是新的、符合原 producer 字节身份的明确 checkout 输入，不能声称找回了旧工件中的原文件。
+
+安装 driver 只接受准备目录下的固定 runtime、manifest 和两份材料锁路径。它重新核对原字节大小、摘要、Git-style blob、来源记录及原 canonical member，再把新独立 source-lock 交给原来的严格 `bind_runtime_materials`；该校验器保持不变。校验器返回的 manifest/source 摘要也必须等于预先批准的身份，避免读取期间替换成另一组自洽材料。工程 driver 复用准备器的有界、无链接、路径/句柄稳定性读取器；五份 checkout 外的 driver 原字节均纳入前后绑定，导入后恢复原 `sys.path`。安装结束再次读取原复用锁、准备报告和全部材料，不能用此时的新值刷新最初基准。
+
+工作流启动解释器时同样从已知准备目录推导固定路径，不能先执行准备报告指定的解释器，再等 Python driver 检查路径。准备报告中的原组件身份必须与批准复用锁逐字段、逐类型一致；最终安装报告从批准锁输出组件身份，不能复制未经核对的来源声明。
+
 运行时直接解包到含中文和空格的最终实验路径。后续 venv 从此处创建，整个实验期间不再移动基座、不移动已建 venv，也不重写 `pyvenv.cfg` 来接纳其他 base 的环境。
 
 ## 材料获取与安装分别记录
@@ -60,8 +73,10 @@ pip 的 [installation report](https://pip.pypa.io/en/stable/reference/installati
 
 独立审阅还从两个固定版本的官方源码确认另一个差异：[path stat](https://github.com/python/cpython/blob/v3.12.10/Modules/posixmodule.c) 会为文件名以 `.exe/.bat/.cmd/.com` 结尾的普通文件合成 `0111` 执行位，[fd stat](https://github.com/python/cpython/blob/v3.12.10/Python/fileutils.c) 则只使用文件属性。对应 C 文件与固定 3.12.16 源码的 Git blob 完全相同。只修 ctime 的候选仍会拒绝 `python.exe` 的强制读回，因此保留阻断收据并继续修正：仅在 Windows、上述明确后缀及完整合成执行位这一情形，跨接口比较先去除路径视图的合成位；文件类型、真实读写权限和其他身份仍严格比较。同一路径或句柄前后的完整 mode/ctime 不归一化，其他平台、其他后缀及反向/部分执行位差异不接受。确定性本地 API 反例与真实 Windows 测试分别记录。
 
+第二次实际 Windows 执行 [46698087501](https://github.com/www1350/maple-vision-platform/actions/runs/46698087501) 使用冻结源码 `313e529eccd96d489c5bf2a433085ed846b97fc7`、tree `c48aeef6d79dd7e306671096b5d5bca2346648c3`。修复后的准备阶段成功核验并保留全部 5,518 个 runtime 文件 / 95,211,402 B；随后应用 `preflight` 在 `Frozen runtime manifest does not bind the actual material-lock bytes` 处失败。入口误传的是原工件 2,704 B 的 canonical member，严格校验正确拒绝了它，尚未进入依赖获取和应用安装。官方工件 `15513554788`（1,540,278 B，SHA-256 `ab3861de1491bf42953ff0fd33580569186737155d5d7e0923e712b816248375`）及原失败报告保留。显式 raw source-lock 交接修复须在新冻结源码上另行验证，不能回写旧执行或用本地 authored 反例代替 Windows 成果。
+
 每个阶段都保留实际失败，成功字段只在全部实际流程与证据收集完成后写入。受管子进程的失败清理放在 `finally` 中，保存失败收据本身出错也必须释放本次持有的 Popen；它不能被记为正常业务退出。
 
-工件包含原始 wheel smoke、精确 B 包、组件复用锁、准备收据、完整运行时 manifest、实际获取的 wheel/锁/report、管理记录、原生依赖 ready/exit 和界面图片。运行时组件完整原 ZIP 由明确的外部工件身份引用，不复制为新源码的运行时构建成果。包含 venv 的 `temporary` 目录不上传；必要的管理事件、程序所有权与卸载收据已由现有保留器复制到正式证据目录。
+工件包含原始 wheel smoke、精确 B 包、组件复用锁、此次 checkout 的原始 source-lock、其独立原字节复制件、准备收据、完整运行时 manifest、原 canonical material-lock、实际获取的 wheel/锁/report、管理记录、原生依赖 ready/exit 和界面图片。运行时组件完整原 ZIP 由明确的外部工件身份引用，不复制为新源码的运行时构建成果。包含 venv 的 `temporary` 目录不上传；必要的管理事件、程序所有权与卸载收据已由现有保留器复制到正式证据目录。
 
 主要结果在 `private-installation-report.json`。`passed=true` 仍只表示本文件定义的工程候选通过；`clean_machine_verified`、`full_a_b_matrix_verified`、`outer_installer_verified` 和 `ready_for_user_acceptance` 保持 false。最终外层安装入口、共享运行时卸载责任、旧系统 base 的明确迁移和没有预装 Python/Tk 的 Windows 实测仍需后续工程结果。

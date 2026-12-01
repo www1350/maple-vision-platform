@@ -31,6 +31,7 @@ DRIVERS = Path(__file__).resolve().parent
 _original_import_path = list(sys.path)
 sys.path.insert(0, str(DRIVERS))
 try:
+    import prepare_private_player_runtime as runtime_preparation
     import verify_player_version_manager_native as manager_native
     import verify_private_python_runtime as runtime_native
 finally:
@@ -48,6 +49,113 @@ def write(path: Path, value: object) -> None:
 def configure_streams() -> None:
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="strict")
+
+
+def prepared_material_paths(preparation: dict, preparation_report: Path) -> tuple[Path, ...]:
+    """Resolve only the fixed prepared layout, before any runtime inventory read."""
+    prepared = runtime_preparation.plain_path(preparation_report.parent)
+    material_root = prepared / "component-materials"
+    manifest_path = material_root / "runtime-manifest.json"
+    source_path = material_root / "runtime-source-lock.json"
+    canonical_path = material_root / "material-lock.json"
+    for field, expected in (
+        ("runtime", prepared / "Maple 私有 Python"),
+        ("manifest_path", manifest_path),
+        ("runtime_source_lock_path", source_path),
+    ):
+        supplied = preparation.get(field)
+        runtime_preparation.require(
+            isinstance(supplied, str)
+            and Path(supplied).is_absolute()
+            and ".." not in Path(supplied).parts
+            and Path(supplied) == expected,
+            "preparation report redirected the fixed runtime material layout",
+        )
+    return prepared / "Maple 私有 Python", manifest_path, source_path, canonical_path
+
+
+def bind_prepared_runtime_materials(
+    *,
+    preparation: dict,
+    lock: dict,
+    preparation_report: Path,
+    runtime: Path,
+    baseline: dict,
+) -> dict:
+    """Bind the approved raw source copy, retaining the original artifact member."""
+    expected_runtime, manifest_path, source_path, canonical_path = prepared_material_paths(
+        preparation, preparation_report
+    )
+    runtime_preparation.require(runtime == expected_runtime, "runtime differs from prepared layout")
+    expected_component = {key: lock[key] for key in ("repository", "run_id", "head", "tree")}
+    runtime_preparation.require(
+        canonical(preparation.get("original_component")) == canonical(expected_component),
+        "preparation component provenance differs from the approved original identity",
+    )
+    expected_source = runtime_preparation.runtime_source_record(lock)
+    source_receipt = preparation.get("runtime_source_lock")
+    runtime_preparation.require(
+        isinstance(source_receipt, dict)
+        and all(
+            type(source_receipt.get(key)) is type(expected_source[key])
+            and source_receipt.get(key) == expected_source[key]
+            for key in expected_source
+        )
+        and source_receipt.get("origin")
+        == "explicit_checkout_input_matching_original_producer_bytes"
+        and source_receipt.get("producer_raw_artifact_recovered") is False,
+        "preparation source-lock receipt differs from the approved original identity",
+    )
+    approved = {}
+    originals = {}
+    for path in (manifest_path, canonical_path):
+        records = [row for row in lock["members"] if row.get("path") == path.name]
+        runtime_preparation.require(
+            len(records) == 1, "component omitted an exact material identity"
+        )
+        record = records[0]
+        raw = runtime_preparation.read(path, 16 * 1024 * 1024)
+        runtime_preparation.require(
+            type(record.get("bytes")) is int
+            and len(raw) == record["bytes"]
+            and manager_native.sha(raw) == record.get("sha256"),
+            "prepared material differs from its original artifact member",
+        )
+        approved[path.name] = record
+        originals[path] = raw
+    source_raw = runtime_preparation.read(source_path, 128 * 1024)
+    source_blob = hashlib.sha1(
+        b"blob " + str(len(source_raw)).encode("ascii") + b"\0" + source_raw
+    ).hexdigest()
+    runtime_preparation.require(
+        len(source_raw) == expected_source["bytes"]
+        and manager_native.sha(source_raw) == expected_source["sha256"]
+        and source_blob == expected_source["git_blob"],
+        "prepared source-lock bytes differ from the approved original identity",
+    )
+    originals[source_path] = source_raw
+    runtime_preparation.require(
+        canonical(runtime_preparation.strict_json(source_raw))
+        == canonical(runtime_preparation.strict_json(originals[canonical_path])),
+        "original source-lock and artifact material-lock have different JSON content",
+    )
+    runtime_preparation.require(
+        preparation.get("manifest_sha256") == approved[manifest_path.name]["sha256"],
+        "preparation changed the approved runtime manifest identity",
+    )
+    binding = runtime_native.bind_runtime_materials(
+        runtime, baseline, manifest_path=manifest_path, lock_path=source_path
+    )
+    runtime_preparation.require(
+        binding["runtime_manifest_sha256"] == approved[manifest_path.name]["sha256"]
+        and binding["materials_lock_sha256"] == expected_source["sha256"],
+        "runtime binder consumed materials outside the approved original identities",
+    )
+    runtime_preparation.require(
+        all(runtime_preparation.read(path, len(raw)) == raw for path, raw in originals.items()),
+        "prepared materials changed during binding",
+    )
+    return binding
 
 
 def dependency_worker() -> int:
@@ -475,6 +583,7 @@ def verify(args, output: Path, report: dict) -> None:
     os.environ.update(inherited)
     driver_names = (
         "verify_private_player_installation.py",
+        "prepare_private_player_runtime.py",
         "verify_private_python_runtime.py",
         "verify_player_version_manager_native.py",
         "collect_player_wheelhouse.py",
@@ -487,9 +596,11 @@ def verify(args, output: Path, report: dict) -> None:
         for name in driver_names
     }
     write(output / "driver-inputs.json", driver_inputs)
-    lock_raw = args.component_lock.read_bytes()
-    lock = manager_native.strict_json(lock_raw)
-    preparation = manager_native.strict_json(args.preparation_report.read_bytes())
+    lock_raw = runtime_preparation.read(args.component_lock, 64 * 1024)
+    lock = runtime_preparation.strict_json(lock_raw)
+    runtime_preparation.validate_lock(lock)
+    preparation_raw = runtime_preparation.read(args.preparation_report, 128 * 1024)
+    preparation = runtime_preparation.strict_json(preparation_raw)
     require(
         preparation.get("passed") is True
         and preparation.get("source_lock_sha256") == hashlib.sha256(lock_raw).hexdigest(),
@@ -498,7 +609,7 @@ def verify(args, output: Path, report: dict) -> None:
     expected_manifest = next(
         row["sha256"] for row in lock["members"] if row["path"] == "runtime-manifest.json"
     )
-    runtime = Path(preparation["runtime"]).absolute()
+    runtime, _, _, _ = prepared_material_paths(preparation, args.preparation_report)
     require(
         preparation["manifest_sha256"] == expected_manifest,
         "preparation changed the approved runtime manifest",
@@ -525,15 +636,18 @@ def verify(args, output: Path, report: dict) -> None:
     )
     before = runtime_native.inventory(runtime)
     write(output / "runtime-before.json", before)
-    binding = runtime_native.bind_runtime_materials(
-        runtime,
-        before,
-        manifest_path=Path(preparation["manifest_path"]),
-        lock_path=Path(preparation["manifest_path"]).with_name("material-lock.json"),
+    binding = bind_prepared_runtime_materials(
+        runtime=runtime,
+        baseline=before,
+        preparation=preparation,
+        lock=lock,
+        preparation_report=args.preparation_report,
     )
+    write(output / "runtime-material-binding.json", binding)
     report.update(
         actual_windows=True,
-        runtime_component=preparation["original_component"],
+        runtime_component={key: lock[key] for key in ("repository", "run_id", "head", "tree")},
+        runtime_source_lock=preparation["runtime_source_lock"],
         candidate={
             "zip_sha256": original_zip_sha,
             "package": manifest["package"],
@@ -674,6 +788,23 @@ def verify(args, output: Path, report: dict) -> None:
         write(output / "runtime-after.json", after)
         require(before == after, "private runtime changed during application operations")
         require(
+            runtime_preparation.read(args.component_lock, 64 * 1024) == lock_raw
+            and runtime_preparation.read(args.preparation_report, 128 * 1024) == preparation_raw,
+            "original component lock or preparation report changed during application operations",
+        )
+        final_binding = bind_prepared_runtime_materials(
+            runtime=runtime,
+            baseline=after,
+            preparation=preparation,
+            lock=lock,
+            preparation_report=args.preparation_report,
+        )
+        write(output / "runtime-material-binding-after.json", final_binding)
+        require(
+            final_binding == binding,
+            "runtime material bindings changed during application operations",
+        )
+        require(
             manager_native.sha(candidate.read_bytes()) == original_zip_sha,
             "original B ZIP changed during installation/removal/reinstallation",
         )
@@ -720,8 +851,20 @@ def main() -> int:
     parser.add_argument("--forbid-checkout", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    output = args.output.absolute()
-    require(".." not in output.parts and not output.exists(), "gate output must be a fresh path")
+    output = runtime_preparation.plain_path(args.output, missing=True)
+    require(not output.exists(), "gate output must be a fresh path")
+    require(
+        all(
+            not output.is_relative_to(runtime_preparation.plain_path(root))
+            for root in (
+                args.forbid_checkout,
+                args.preparation_report.parent,
+                args.candidate_dir,
+                DRIVERS,
+            )
+        ),
+        "gate output overlaps its original inputs or prepared runtime",
+    )
     output.mkdir(parents=True)
     report = {
         "schema_version": 1,
