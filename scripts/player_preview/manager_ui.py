@@ -303,7 +303,9 @@ class SerialTasks:
         if self.pending is not None:
             raise RuntimeError("操作尚未结束，不能关闭后台工作队列。")
         self.closed = True
-        self._pool.shutdown(wait=False)
+        # Publishing a completion does not prove that its worker has released
+        # the operation/exception frames. Join before disposing the owner UI.
+        self._pool.shutdown(wait=True)
 
 
 class ManagerController:
@@ -348,6 +350,7 @@ class ManagerController:
         self.error = self.error_detail = ""
         self.busy_kind = kind
         self.notice = _BUSY[kind]
+        service = self.service
 
         def execute() -> Completion:
             try:
@@ -356,7 +359,7 @@ class ManagerController:
                 recovered = None
                 if kind != "refresh":
                     try:
-                        recovered = self.service.status()
+                        recovered = service.status()
                     except Exception:
                         pass
                 return Completion(0, kind, error=error, recovered_status=recovered)
@@ -372,10 +375,11 @@ class ManagerController:
     def _prepare(self, kind: str, operation: Callable[[], dict[str, Any]]) -> bool:
         if not self.status_current:
             return False
+        status = self.service.status
 
         def prepare() -> tuple[dict[str, Any], dict[str, Any]]:
             plan = operation()
-            return plan, self.service.status()
+            return plan, status()
 
         return self._submit(kind, prepare)
 
@@ -385,11 +389,11 @@ class ManagerController:
         self.selected_zip = Path(path)
         self.selected_zip_release_id = ""
         self.closing_after_stop = False
+        plan_import = self.service.plan_import
+        selected = Path(path)
         return self._prepare(
             "retry" if new_installation_attempt else "import",
-            lambda: self.service.plan_import(
-                Path(path), new_installation_attempt=new_installation_attempt
-            ),
+            lambda: plan_import(selected, new_installation_attempt=new_installation_attempt),
         )
 
     def retry_installation(self) -> bool:
@@ -425,7 +429,8 @@ class ManagerController:
             return False
         self.closing_after_stop = False
         identity = self.selected_release_id
-        return self._prepare("switch", lambda: self.service.plan_switch(identity))
+        plan_switch = self.service.plan_switch
+        return self._prepare("switch", lambda: plan_switch(identity))
 
     def prepare_start(self) -> bool:
         self.closing_after_stop = False
@@ -458,11 +463,12 @@ class ManagerController:
         close_after = self.closing_after_stop and action == "stop"
         kind = "commit_" + action if action in {"start", "stop"} else action
         method = getattr(self.service, action)
+        close_service = self.service.close
 
         def commit() -> dict[str, Any]:
             value = method(token, revision)
             if close_after:
-                self.service.close()
+                close_service()
             return {"status": value, "close_after": close_after, "action": action}
 
         return self._submit(kind, commit)
@@ -607,6 +613,8 @@ class VersionManagerWindow:
         from tkinter import filedialog, ttk
 
         self.root, self.tk, self.ttk, self.filedialog = root, tk, ttk, filedialog
+        self._disposed = False
+        self._poll_after: str | None = None
         self.controller = ManagerController(
             service, on_change=self.render, open_browser=open_browser
         )
@@ -614,7 +622,7 @@ class VersionManagerWindow:
         self._table_rows: tuple[Any, ...] = ()
         self._build()
         self.root.protocol("WM_DELETE_WINDOW", self.request_close)
-        self.root.after(80, self._poll)
+        self._poll_after = self.root.after(80, self._poll)
         self.controller.refresh()
 
     def _build(self) -> None:
@@ -653,7 +661,9 @@ class VersionManagerWindow:
         summary = ttk.LabelFrame(page, text="当前实际状态", padding=12)
         summary.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         summary.columnconfigure(0, weight=1)
-        self.current_var, self.runtime_var, self.workspace_var = (tk.StringVar() for _ in range(3))
+        self.current_var, self.runtime_var, self.workspace_var = (
+            tk.StringVar(master=root) for _ in range(3)
+        )
         ttk.Label(summary, textvariable=self.current_var, style="Heading.TLabel").grid(sticky="w")
         ttk.Label(summary, textvariable=self.runtime_var).grid(row=1, sticky="w", pady=(4, 0))
         ttk.Label(summary, textvariable=self.workspace_var, wraplength=970).grid(
@@ -760,7 +770,7 @@ class VersionManagerWindow:
         footer.columnconfigure(0, weight=1)
         self.progress = ttk.Progressbar(footer, mode="indeterminate")
         self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        self.notice_var, self.error_var = tk.StringVar(), tk.StringVar()
+        self.notice_var, self.error_var = tk.StringVar(master=root), tk.StringVar(master=root)
         ttk.Label(footer, textvariable=self.notice_var, style="Status.TLabel", wraplength=900).grid(
             row=1, column=0, sticky="w"
         )
@@ -784,14 +794,16 @@ class VersionManagerWindow:
             self.controller.prepare_import(Path(path))
 
     def _version_selected(self, _event: Any = None) -> None:
-        if not self._rendering:
+        if not self._disposed and not self._rendering:
             values = self.version_table.selection()
             self.controller.select_release(values[0] if values else "")
 
     def render(self) -> None:
+        if self._disposed:
+            return
         controller, state = self.controller, self.controller.status or {}
         if controller.closed:
-            self.root.destroy()
+            self.dispose()
             return
         runtime, active, workspace = (
             state.get("runtime", {}),
@@ -1004,9 +1016,48 @@ class VersionManagerWindow:
         text.configure(state="disabled")
 
     def _poll(self) -> None:
+        self._poll_after = None
+        if self._disposed:
+            return
         self.controller.poll()
-        if not self.controller.closed:
-            self.root.after(80, self._poll)
+        if not self.controller.closed and not self._disposed:
+            self._poll_after = self.root.after(80, self._poll)
+
+    def dispose(self) -> None:
+        """Release Tk-owned references synchronously on their creating thread.
+
+        This is the final UI stage of a proved successful business close. It is
+        deliberately unavailable while work is pending or a service close has
+        failed. No worker is allowed to inherit this view via controller hooks.
+        """
+        if threading.get_ident() != self.controller.ui_thread:
+            raise RuntimeError("界面资源只能在创建它的主线程释放。")
+        if self._disposed:
+            return
+        if not self.controller.closed or self.controller.busy:
+            raise RuntimeError("版本管理操作尚未正常结束，不能释放界面。")
+        self.controller.tasks.close()
+        root = self.root
+        self.progress.stop()
+        self._progress_running = False
+        if self._poll_after is not None:
+            root.after_cancel(self._poll_after)
+            self._poll_after = None
+        # A bound render method would retain this window, its five Variables
+        # and the Tcl interpreter until arbitrary-thread cyclic collection.
+        self.controller.on_change = lambda: None
+        self.controller.open_browser = webbrowser.open
+        self._disposed = True
+        try:
+            root.destroy()
+        finally:
+            # Widgets have master/children links and Variables own tkapp refs.
+            # Release every directly owned Tk object here, even if the driver
+            # keeps the now-closed pure controller for its evidence report.
+            for name, value in tuple(vars(self).items()):
+                if isinstance(value, (self.tk.Misc, self.tk.Variable)):
+                    setattr(self, name, None)
 
     def request_close(self) -> None:
-        self.controller.request_close()
+        if not self._disposed:
+            self.controller.request_close()

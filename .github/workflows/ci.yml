@@ -22,9 +22,14 @@ jobs:
     # environments, failed-install recovery and native rollback after the full
     # suite. Run 46592011757 kept advancing without an assertion failure but
     # reached only 71% after 60 minutes on a slower hosted runner, before any
-    # A/B environment or browser check could run. Keep every check and a
-    # finite two-hour Windows bound; Linux keeps its independent bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 120 || 20 }}
+    # A/B environment or browser check could run. Run 46622480731 then spent
+    # 78m06s before native verification and 37m45s in native before a real Tcl
+    # lifecycle failure (not a job timeout), leaving only 4m09s for unfinished
+    # stop/report/evidence work. Maintenance and import add further operations.
+    # Keep every check and final evidence capture within a finite 180-minute
+    # Windows bound; this is a budget, not proof that qualification will pass.
+    # Linux keeps its independent 20-minute bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 180 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +80,14 @@ jobs:
           python -m pytest -q
           tests/test_player_windows_startup.py::test_actual_windows_venv_service_is_the_exact_owned_process
           --junitxml=artifacts/pytest-windows-owned-interpreter.xml
+      - name: Verify native Tk close and reopen ownership in an isolated process
+        if: runner.os == 'Windows'
+        env:
+          MAPLE_TK_LIFECYCLE_ARTIFACT_DIR: artifacts/manager-tk-lifecycle
+        run: >-
+          python -m pytest -q
+          tests/test_player_manager_tk_lifecycle.py
+          --junitxml=artifacts/pytest-windows-manager-tk-lifecycle.xml
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
