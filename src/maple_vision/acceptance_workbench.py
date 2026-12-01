@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Callable, Sequence
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -22,8 +23,9 @@ from .acceptance_ledger import (
 )
 from .acceptance_resources import materialize_packaged_plan, observed_binding
 from .catalog import canonical_json, strict_json
-from .feedback_bundle import FeedbackConflict, FeedbackStore
+from .feedback_bundle import FeedbackConflict, FeedbackStore, _recording_ranges
 from .local_files import publish_new, read_regular
+from .recording_feedback import CapturedRecordingProjection, validate_recording_projection_metadata
 
 MAX_WORKBENCH_EVIDENCE = 128
 FEEDBACK_EXTENSIONS = {".png", ".txt", ".log", ".json", ".jsonl"}
@@ -32,6 +34,10 @@ SavedRunProvider = Callable[[], dict[str, Any]]
 SavedRunProjectionAssetsProvider = Callable[..., tuple[dict[str, Any], dict[str, bytes]]]
 MAX_SAVED_RUN_PROJECTIONS = 128
 MAX_SAVED_RUN_PROJECTION_BYTES = 16 << 20
+MAX_RECORDING_PROJECTIONS = 128
+MAX_RECORDING_RECEIPT_BYTES = 64 << 10
+RecordingCatalogProvider = Callable[[], dict[str, Any]]
+RecordingProjectionProvider = Callable[..., CapturedRecordingProjection]
 
 
 def _sha(raw: bytes) -> str:
@@ -60,6 +66,8 @@ class AcceptanceWorkbench:
         installed_bundle: Path | None = None,
         saved_run_provider: SavedRunProvider | None = None,
         saved_run_projection_assets_provider: SavedRunProjectionAssetsProvider | None = None,
+        recording_catalog_provider: RecordingCatalogProvider | None = None,
+        recording_projection_provider: RecordingProjectionProvider | None = None,
     ) -> None:
         root = Path(root).absolute()
         if any(path.is_symlink() for path in (root, *root.parents)):
@@ -73,6 +81,39 @@ class AcceptanceWorkbench:
         )
         self._saved_run_provider = saved_run_provider
         self._saved_run_projection_assets_provider = saved_run_projection_assets_provider
+        self._recording_catalog_provider = recording_catalog_provider
+        self._recording_projection_provider = recording_projection_provider
+
+    def configure_recording_sources(
+        self,
+        catalog_provider: RecordingCatalogProvider,
+        projection_provider: RecordingProjectionProvider,
+    ) -> None:
+        """Bind the API's configured sessions; this is never an HTTP input."""
+        self._recording_catalog_provider = catalog_provider
+        self._recording_projection_provider = projection_provider
+
+    def _recording_evidence(self) -> dict[str, Any]:
+        catalog = (
+            {"configured": False, "sessions": []}
+            if self._recording_catalog_provider is None
+            else self._recording_catalog_provider()
+        )
+        return {
+            "configured": catalog["configured"],
+            "sessions": deepcopy(catalog["sessions"]),
+            "scope": "configured_saved_recording_sessions",
+            "is_execution_attempt": False,
+            "ready_for_user_acceptance": False,
+        }
+
+    def recording_catalog(self, ledger_id: str) -> dict[str, Any]:
+        snapshot = self._reader(ledger_id).get(ledger_id)
+        return {
+            **self._recording_evidence(),
+            "ledger_id": ledger_id,
+            "ledger_revision": snapshot["revision"],
+        }
 
     def _saved_runs(self) -> dict[str, Any]:
         if self._saved_run_provider is None:
@@ -257,6 +298,123 @@ class AcceptanceWorkbench:
             )
         return references, summaries
 
+    def _recording_projection_references(
+        self, snapshot: dict[str, Any]
+    ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+        parent = self.root / "recording-projections" / snapshot["ledger_id"]
+        if not parent.exists():
+            return {}, []
+        if parent.is_symlink() or not parent.is_dir() or parent.resolve() != parent:
+            raise FeedbackConflict("已保存的录像投影目录发生变化。")
+        directories = sorted(parent.iterdir(), key=lambda path: path.name)
+        if len(directories) > MAX_RECORDING_PROJECTIONS:
+            raise FeedbackConflict("已保存的录像投影超过本地数量限制。")
+        references = {}
+        receipts = []
+        identity_keys = {"ledger_id", "ledger_revision", "plan_sha256", "binding_sha256", "capture"}
+        for directory in directories:
+            if (
+                directory.is_symlink()
+                or not directory.is_dir()
+                or re.fullmatch(r"[0-9a-f]{64}", directory.name) is None
+            ):
+                raise FeedbackConflict("已保存的录像投影目录无效。")
+            raw = read_regular(
+                directory / "receipt.json",
+                MAX_RECORDING_RECEIPT_BYTES,
+                "saved recording projection receipt",
+            )
+            try:
+                receipt = strict_json(raw.decode("utf-8"))
+                if (
+                    not isinstance(receipt, dict)
+                    or set(receipt)
+                    != {
+                        "schema_version",
+                        "kind",
+                        "projection_id",
+                        "ready_for_user_acceptance",
+                        *identity_keys,
+                    }
+                    or type(receipt["schema_version"]) is not int
+                    or receipt["schema_version"] != 1
+                    or receipt["kind"] != "acceptance_recording_projection"
+                    or receipt["projection_id"] != directory.name
+                    or receipt["ledger_id"] != snapshot["ledger_id"]
+                    or receipt["plan_sha256"] != snapshot["plan_sha256"]
+                    or receipt["binding_sha256"] != snapshot["binding_sha256"]
+                    or type(receipt["ledger_revision"]) is not int
+                    or not 0 <= receipt["ledger_revision"] <= snapshot["revision"]
+                    or receipt["ready_for_user_acceptance"] is not False
+                ):
+                    raise ValueError("recording projection receipt fields changed")
+                identity = {key: receipt[key] for key in identity_keys}
+                if _sha(canonical_json(identity).encode("utf-8")) != directory.name:
+                    raise ValueError("recording projection identity changed")
+                capture = validate_recording_projection_metadata(receipt["capture"])
+            except (UnicodeError, ValueError) as exc:
+                raise FeedbackConflict("已保存的录像投影身份或时间信息发生变化。") from exc
+            expected = {"receipt.json"}
+            for frame in capture["frames"]:
+                path = directory / frame["file"]
+                contents = read_regular(path, MAX_SAVED_RUN_PROJECTION_BYTES, "recording frame")
+                if (_sha(contents), len(contents)) != (frame["sha256"], frame["bytes"]):
+                    raise FeedbackConflict("已保存的录像帧字节发生变化。")
+                relative = path.relative_to(self.root).as_posix()
+                references[relative] = {
+                    "path": relative,
+                    "sha256": frame["sha256"],
+                    "bytes": frame["bytes"],
+                    "recording_projection_id": receipt["projection_id"],
+                    "recording_projection_revision": receipt["ledger_revision"],
+                    "recording_capture": capture,
+                    "recording_frame": frame,
+                }
+                expected.add(frame["file"])
+            if {path.name for path in directory.iterdir()} != expected:
+                raise FeedbackConflict("已保存的录像投影包含未登记文件。")
+            receipts.append(receipt)
+        return references, receipts
+
+    def _recording_projection_summaries(
+        self, receipts: Sequence[dict[str, Any]], sources: Sequence[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        by_path = {source["source_path"]: source for source in sources}
+        summaries = []
+        for receipt in receipts:
+            capture = receipt["capture"]
+            base = f"recording-projections/{receipt['ledger_id']}/{receipt['projection_id']}/"
+            summaries.append(
+                {
+                    "projection_id": receipt["projection_id"],
+                    "ledger_revision": receipt["ledger_revision"],
+                    **{
+                        key: deepcopy(capture[key])
+                        for key in (
+                            "session_id",
+                            "capture_sha256",
+                            "source_manifest_sha256",
+                            "frame_count",
+                            "source_start_frame",
+                            "timing",
+                            "selected_range",
+                            "selected_frame_count",
+                            "omitted_before",
+                            "omitted_after",
+                        )
+                    },
+                    "frames": [
+                        {
+                            **{key: value for key, value in frame.items() if key != "file"},
+                            "source_id": by_path[base + frame["file"]]["source_id"],
+                        }
+                        for frame in capture["frames"]
+                    ],
+                    "ready_for_user_acceptance": False,
+                }
+            )
+        return summaries
+
     def _evidence(self, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         identities: dict[str, tuple[str, int] | None] = {}
         result = []
@@ -392,7 +550,9 @@ class AcceptanceWorkbench:
 
     def _feedback_store(
         self, snapshot: dict[str, Any]
-    ) -> tuple[FeedbackStore, dict[str, dict[str, Any]], int, list[dict[str, Any]]]:
+    ) -> tuple[
+        FeedbackStore, dict[str, dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]]
+    ]:
         if snapshot["plan_sha256"] != self._plan_sha256:
             raise FeedbackConflict(
                 "该记录属于历史验收计划，可查看与导出原记录；新反馈需使用当前计划。"
@@ -417,6 +577,11 @@ class AcceptanceWorkbench:
             if name in references:
                 raise FeedbackConflict("任务投影与验收证据路径冲突。")
             references[name] = reference
+        recording_refs, recording_receipts = self._recording_projection_references(snapshot)
+        for name, reference in recording_refs.items():
+            if name in references:
+                raise FeedbackConflict("录像投影与已登记证据路径冲突。")
+            references[name] = reference
         return (
             FeedbackStore(
                 self.root, self.root / "feedback" / snapshot["ledger_id"], list(references)
@@ -424,7 +589,21 @@ class AcceptanceWorkbench:
             references,
             len(unsupported),
             summaries,
+            recording_receipts,
         )
+
+    def _preflight_feedback_assets(
+        self, snapshot: dict[str, Any], stage: Path, files: Sequence[dict[str, Any]]
+    ) -> None:
+        store, references, _, _, _ = self._feedback_store(snapshot)
+        for row in files:
+            relative = (stage / row["path"]).relative_to(self.root).as_posix()
+            if relative in references:
+                raise FeedbackConflict("新投影与验收证据路径冲突。")
+            references[relative] = {**row, "path": relative}
+        combined = FeedbackStore(self.root, store.storage_root, list(references))
+        for source in combined.inventory()["sources"]:
+            self._registered_source(source, references)
 
     @staticmethod
     def _registered_source(
@@ -436,11 +615,17 @@ class AcceptanceWorkbench:
             reference["bytes"],
         ):
             raise FeedbackConflict("素材与已登记的证据不同，请重新核查。")
+        frame = reference.get("recording_frame")
+        if frame is not None and (
+            source["kind"] != "png"
+            or (source.get("width"), source.get("height")) != (frame["width"], frame["height"])
+        ):
+            raise FeedbackConflict("录像素材与已登记的帧尺寸不一致。")
         return source
 
     def feedback_inventory(self, ledger_id: str) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, excluded, projections = self._feedback_store(snapshot)
+        store, references, excluded, projections, recordings = self._feedback_store(snapshot)
         inventory = store.inventory()
         for source in inventory["sources"]:
             self._registered_source(source, references)
@@ -454,6 +639,10 @@ class AcceptanceWorkbench:
             "saved_run_evidence": self._saved_runs(),
             "saved_run_projection_ids": [row["projection_id"] for row in projections],
             "saved_run_projections": projections,
+            "recording_evidence": self._recording_evidence(),
+            "recording_projections": self._recording_projection_summaries(
+                recordings, inventory["sources"]
+            ),
             "user_action_required_now": False,
         }
 
@@ -461,7 +650,7 @@ class AcceptanceWorkbench:
         self, ledger_id: str, source_id: str, expected_sha256: str
     ) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _, _ = self._feedback_store(snapshot)
+        store, references, _, _, _ = self._feedback_store(snapshot)
         result = store.source_detail(source_id, expected_sha256)
         self._registered_source(result, references)
         return result
@@ -470,7 +659,7 @@ class AcceptanceWorkbench:
         self, ledger_id: str, source_id: str, expected_sha256: str
     ) -> tuple[bytes, str]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _, _ = self._feedback_store(snapshot)
+        store, references, _, _, _ = self._feedback_store(snapshot)
         source = self._registered_source(store.source_identity(source_id), references)
         if expected_sha256 != source["sha256"]:
             raise FeedbackConflict("请求的素材版本与已登记的证据不同。")
@@ -480,6 +669,7 @@ class AcceptanceWorkbench:
     def _feedback_context(
         snapshot: dict[str, Any],
         sources: Sequence[dict[str, Any]],
+        references: dict[str, dict[str, Any]],
         *,
         at_revision: int | None = None,
     ) -> dict[str, Any]:
@@ -515,6 +705,58 @@ class AcceptanceWorkbench:
         if projection_ids:
             result["context_scope"] = "acceptance_record_and_saved_run_projection"
             result["saved_run_projection_ids"] = projection_ids
+        recording_sources = [
+            source
+            for source in sources
+            if "recording_projection_id" in references[source["source_path"]]
+        ]
+        recording_ids = {
+            references[source["source_path"]]["recording_projection_id"]
+            for source in recording_sources
+        }
+        if len(recording_ids) > 1:
+            raise FeedbackConflict("一次反馈只能选择一份录像投影，可以同时选择其他已有证据。")
+        if recording_sources:
+            reference = references[recording_sources[0]["source_path"]]
+            if reference["recording_projection_revision"] > revision:
+                raise FeedbackConflict("录像投影晚于本次固定记录版本。")
+            capture = reference["recording_capture"]
+            frames = sorted(
+                [
+                    {
+                        "source_id": source["source_id"],
+                        **{
+                            key: references[source["source_path"]]["recording_frame"][key]
+                            for key in ("sequence", "source_frame_index", "timestamp_ms", "pts")
+                        },
+                    }
+                    for source in recording_sources
+                ],
+                key=lambda frame: frame["sequence"],
+            )
+            sequences = [frame["sequence"] for frame in frames]
+            result["context_scope"] = "acceptance_record_and_recording_projection"
+            result["saved_run_projection_ids"] = projection_ids
+            result["recording_projection"] = {
+                "projection_id": reference["recording_projection_id"],
+                **{
+                    key: capture[key]
+                    for key in (
+                        "session_id",
+                        "source_manifest_sha256",
+                        "capture_sha256",
+                        "frame_count",
+                        "source_start_frame",
+                    )
+                },
+                "projection_range": deepcopy(capture["selected_range"]),
+                "included_ranges": _recording_ranges(sequences),
+                "omitted_ranges": _recording_ranges(
+                    [number for number in range(capture["frame_count"]) if number not in sequences]
+                ),
+                "timing": deepcopy(capture["timing"]),
+                "frames": frames,
+            }
         return result
 
     def create_saved_run_projection(
@@ -655,15 +897,123 @@ class AcceptanceWorkbench:
                     # sources. Check the actual combined inventory before
                     # making it visible, including ordinary ledger evidence
                     # and every existing projection under the same write lock.
-                    store, references, _, _ = self._feedback_store(snapshot)
-                    for row in identity_input["files"]:
-                        relative = (stage / row["path"]).relative_to(self.root).as_posix()
-                        if relative in references:
-                            raise FeedbackConflict("任务投影与验收证据路径冲突。")
-                        references[relative] = {**row, "path": relative}
-                    combined = FeedbackStore(self.root, store.storage_root, list(references))
-                    for source in combined.inventory()["sources"]:
-                        self._registered_source(source, references)
+                    self._preflight_feedback_assets(snapshot, stage, identity_input["files"])
+                    stage.rename(directory)
+        return receipt
+
+    def create_recording_projection(
+        self,
+        ledger_id: str,
+        *,
+        session_id: str,
+        expected_revision: int,
+        start_sequence: int,
+        frame_count: int,
+    ) -> dict[str, Any]:
+        _id(session_id, 64)
+        if (
+            type(start_sequence) is not int
+            or not 0 <= start_sequence < 10_000
+            or type(frame_count) is not int
+            or not 1 <= frame_count <= 16
+        ):
+            raise ValueError("请选择同一录像会话的 1 至 16 张连续原帧。")
+        if self._recording_projection_provider is None:
+            raise ValueError("当前工作台未配置已保存录像。")
+        with self.ledger.locked_snapshot(
+            ledger_id, expected_revision=expected_revision
+        ) as snapshot:
+            if snapshot["plan_sha256"] != self._plan_sha256:
+                raise FeedbackConflict("历史验收计划不能创建新的录像投影。")
+            captured = self._recording_projection_provider(
+                session_id=session_id, start_sequence=start_sequence, frame_count=frame_count
+            )
+            capture = validate_recording_projection_metadata(captured.metadata)
+            if (
+                capture["session_id"] != session_id
+                or capture["selected_range"]
+                != {"start": start_sequence, "end_exclusive": start_sequence + frame_count}
+                or capture["selected_frame_count"] != frame_count
+            ):
+                raise FeedbackConflict("录像投影来源或帧区间与请求不一致。")
+            assets = dict(captured.files)
+            if set(assets) != {frame["file"] for frame in capture["frames"]}:
+                raise FeedbackConflict("录像投影文件清单与固定区间不一致。")
+            for frame in capture["frames"]:
+                raw = assets[frame["file"]]
+                if not isinstance(raw, bytes) or (_sha(raw), len(raw)) != (
+                    frame["sha256"],
+                    frame["bytes"],
+                ):
+                    raise FeedbackConflict("录像投影字节与固定帧身份不一致。")
+            identity = {
+                "ledger_id": ledger_id,
+                "ledger_revision": expected_revision,
+                "plan_sha256": snapshot["plan_sha256"],
+                "binding_sha256": snapshot["binding_sha256"],
+                "capture": capture,
+            }
+            projection_id = _sha(canonical_json(identity).encode("utf-8"))
+            receipt = {
+                "schema_version": 1,
+                "kind": "acceptance_recording_projection",
+                "projection_id": projection_id,
+                **identity,
+                "ready_for_user_acceptance": False,
+            }
+            parent = self.root / "recording-projections" / ledger_id
+            for ancestor in (parent.parent, parent):
+                if ancestor.exists() and (
+                    ancestor.is_symlink() or not ancestor.is_dir() or ancestor.resolve() != ancestor
+                ):
+                    raise FeedbackConflict("已保存的录像投影目录发生变化。")
+            parent.mkdir(parents=True, exist_ok=True)
+            directory = parent / projection_id
+            if directory.exists():
+                if (
+                    directory.is_symlink()
+                    or not directory.is_dir()
+                    or directory.resolve() != directory
+                ):
+                    raise FeedbackConflict("已保存的录像投影目录发生变化。")
+                previous = strict_json(
+                    read_regular(
+                        directory / "receipt.json",
+                        MAX_RECORDING_RECEIPT_BYTES,
+                        "recording projection receipt",
+                    ).decode("utf-8")
+                )
+                if canonical_json(previous) != canonical_json(receipt):
+                    raise FeedbackConflict("已保存的录像投影身份发生冲突。")
+                self._recording_projection_references(snapshot)
+            else:
+                if len(list(parent.iterdir())) >= MAX_RECORDING_PROJECTIONS:
+                    raise FeedbackConflict("已保存的录像投影达到本地数量限制。")
+                with TemporaryDirectory(prefix="projection-", dir=parent.parent) as temporary:
+                    stage = Path(temporary)
+                    for name, raw in assets.items():
+                        publish_new(
+                            stage / name, raw, MAX_SAVED_RUN_PROJECTION_BYTES, "recording frame"
+                        )
+                    publish_new(
+                        stage / "receipt.json",
+                        (canonical_json(receipt) + "\n").encode("utf-8"),
+                        MAX_RECORDING_RECEIPT_BYTES,
+                        "recording projection receipt",
+                    )
+                    self._preflight_feedback_assets(
+                        snapshot,
+                        stage,
+                        [
+                            {
+                                "path": frame["file"],
+                                "sha256": frame["sha256"],
+                                "bytes": frame["bytes"],
+                                "recording_frame": frame,
+                            }
+                            for frame in capture["frames"]
+                        ],
+                    )
                     stage.rename(directory)
         return receipt
 
@@ -678,7 +1028,7 @@ class AcceptanceWorkbench:
         with self.ledger.locked_snapshot(
             ledger_id, expected_revision=expected_revision
         ) as snapshot:
-            store, references, _, _ = self._feedback_store(snapshot)
+            store, references, _, _, _ = self._feedback_store(snapshot)
             sources = [
                 self._registered_source(store.source_identity(row["source_id"]), references)
                 for row in selections
@@ -688,7 +1038,9 @@ class AcceptanceWorkbench:
                 for row, source in zip(selections, sources, strict=True)
             ):
                 raise FeedbackConflict("选择的素材版本与已登记的证据不同。")
-            result = store.preview(selections, context=self._feedback_context(snapshot, sources))
+            result = store.preview(
+                selections, context=self._feedback_context(snapshot, sources, references)
+            )
         return {**result, "ledger_revision": expected_revision}
 
     def _checked_feedback_preview(
@@ -713,14 +1065,14 @@ class AcceptanceWorkbench:
             self._registered_source(store.source_identity(row["source_id"]), references)
             for row in preview["files"]
         ]
-        expected = self._feedback_context(snapshot, sources, at_revision=revision)
-        if context != expected:
+        expected = self._feedback_context(snapshot, sources, references, at_revision=revision)
+        if canonical_json(context) != canonical_json(expected):
             raise FeedbackConflict("反馈预览与固定的记录版本或证据来源不一致。")
         return preview
 
     def feedback_get_preview(self, ledger_id: str, preview_id: str) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _, _ = self._feedback_store(snapshot)
+        store, references, _, _, _ = self._feedback_store(snapshot)
         result = self._checked_feedback_preview(snapshot, store, references, preview_id)
         return {**result, "ledger_revision": result["context"]["ledger_revision"]}
 
@@ -728,7 +1080,7 @@ class AcceptanceWorkbench:
         self, ledger_id: str, preview_id: str, file_id: str
     ) -> tuple[bytes, str]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _, _ = self._feedback_store(snapshot)
+        store, references, _, _, _ = self._feedback_store(snapshot)
         self._checked_feedback_preview(snapshot, store, references, preview_id)
         return store.read_preview_asset(preview_id, file_id)
 
@@ -741,7 +1093,7 @@ class AcceptanceWorkbench:
         confirmed: bool,
     ) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _, _ = self._feedback_store(snapshot)
+        store, references, _, _, _ = self._feedback_store(snapshot)
         preview = self._checked_feedback_preview(
             snapshot, store, references, preview_id, require_current_revision=True
         )
@@ -749,7 +1101,7 @@ class AcceptanceWorkbench:
         # A concurrent append cannot commit between the context check and publication,
         # including when the local database uses WAL mode.
         with self.ledger.locked_snapshot(ledger_id, expected_revision=revision) as current:
-            store, references, _, _ = self._feedback_store(current)
+            store, references, _, _, _ = self._feedback_store(current)
             self._checked_feedback_preview(
                 current, store, references, preview_id, require_current_revision=True
             )

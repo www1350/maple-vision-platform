@@ -1,6 +1,8 @@
 # 原始 v8 总纲与当前实现对照
 
-**当前增量（2026-12-01）**　第 16、19、20、22 章在既有[已保存任务登记](SAVED_RUN_EVIDENCE.md)之外，为[原生自有逐步路线](OWNED_ROUTE_EVIDENCE.md)增加首决策前稳定 attempt ID、明确合成 producer identity 及完成／接管后的完整执行文件封存；后续展示进入独立 `derived/`，不再改写封存 review。被动复核不运行模拟器、模型、回放或输入。该生产者已通过明确导入接入 D07/D08 只读目录及有界反馈，保留独立来源、原始终态和缺帧说明；完整录像、发布资格和真实准入仍未完成；`real_client_result=false`、全部原始范围及未知状态保留，当前不要求用户测试。
+**当前增量（2026-12-01）**　第 16、19、20、22 章与 D08 新增[已保存录像原帧反馈](SAVED_RECORDING_FEEDBACK.md)：从已配置规范化会话固定连续 1–16 帧，保留原源帧索引、会话原点、PTS／有理数时基或名义 FPS，通过实际像素遮挡和逐份预览导出所选 PNG 与精确清单。未选择范围只描述当前导入会话；录像不成为执行 attempt，用户历史与任务分母不变。普通、任务和录像素材共用原容量与原子发布检查。长视频、跨窗口拼接、真实模型、实际客户端和最终发布仍需独立闭合，完整 v8 及 `ready_for_user_acceptance=false` 保留。
+
+**原生路线增量（2026-12-01）**　第 16、19、20、22 章在既有[已保存任务登记](SAVED_RUN_EVIDENCE.md)之外，为[原生自有逐步路线](OWNED_ROUTE_EVIDENCE.md)增加首决策前稳定 attempt ID、明确合成 producer identity 及完成／接管后的完整执行文件封存；后续展示进入独立 `derived/`，不再改写封存 review。被动复核不运行模拟器、模型、回放或输入。该生产者已通过明确导入接入 D07/D08 只读目录及有界反馈，保留独立来源、原始终态和缺帧说明；完整录像、发布资格和真实准入仍未完成；`real_client_result=false`、全部原始范围及未知状态保留，当前不要求用户测试。
 
 **上一增量（2026-12-01）**　第 16、19、20、22 章及 D07/D08 在既有[中文验收工作台](ACCEPTANCE_WORKBENCH.md)上新增[已保存任务的不可变证据登记](SAVED_RUN_EVIDENCE.md)：完成的 structured offline Workbench run 使用真实 UUID 和 schema 2 manifest 幂等登记，登记失败不改写任务结果，派生作业不增加分母；D07 自动显示登记状态，D08 可固定有界 trace 和恰好存在的 PNG 并沿用实际隐私预览／ZIP。当前生产者仍明确是 project-owned synthetic，原生 owned route 当时尚无独立生产者合同。全部原始范围及未知状态保留。
 

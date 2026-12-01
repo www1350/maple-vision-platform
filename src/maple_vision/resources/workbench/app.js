@@ -878,6 +878,85 @@ function renderFeedbackProjectionHistory() {
     container.append(item);
   }
 }
+function feedbackRecordingSessions() { return feedbackInventory?.recording_evidence?.sessions || []; }
+function feedbackRecordingFrame(sourceId) {
+  for (const projection of feedbackInventory?.recording_projections || []) {
+    const frame = projection.frames.find(item => item.source_id === sourceId);
+    if (frame) return {projection, frame};
+  }
+  return null;
+}
+function feedbackDecimal(value) {
+  if (typeof value !== "string" || !/^-?\d+$/.test(value)) throw new Error("录像时间或源帧号缺少精确十进制记录，请重新读取。");
+  return value;
+}
+function feedbackTimingLabel(timing) {
+  if (timing?.accuracy === "source_pts" && timing.video_clock) {
+    return "原始 PTS（source_pts）· 时基 " + timing.video_clock.numerator + "/" + timing.video_clock.denominator + " 秒/刻度。PTS 按原始整数保留，毫秒仅作辅助显示。";
+  }
+  if (timing?.accuracy === "nominal_fps_only") return "仅名义帧率时间（nominal_fps_only）· " + timing.fps + " 帧/秒。没有原始 PTS，不能视为精确视频时间。";
+  return "时间精度尚未确认。";
+}
+function feedbackFrameLabel(frame, timing) {
+  return "原片源帧 " + feedbackDecimal(frame.source_frame_index) + " · 会话内第 " + frame.sequence + " 帧 · " + feedbackDecimal(frame.timestamp_ms) + " ms · " + (timing?.accuracy === "source_pts" ? "PTS " + feedbackDecimal(frame.pts) : "无原始 PTS（仅名义时间）");
+}
+function feedbackTimingTable(frames, timing, files = null) {
+  const wrapper = acceptanceNode("div", "", "feedback-timing-table-wrap"), table = acceptanceNode("table", "", "feedback-timing-table");
+  table.append(acceptanceNode("caption", "原片源帧与当前已导入会话内帧分别保留；所有序号均从 0 开始。"));
+  const head = document.createElement("thead"), heading = document.createElement("tr");
+  for (const name of ["会话内帧", "原片源帧", "原始 PTS", "会话时间（ms）", ...(files ? ["实际输出文件"] : [])]) {
+    const cell = acceptanceNode("th", name); cell.setAttribute("scope", "col"); heading.append(cell);
+  }
+  head.append(heading); table.append(head);
+  const body = document.createElement("tbody");
+  for (const frame of frames) {
+    const row = document.createElement("tr"); row.dataset.sourceId = frame.source_id; row.dataset.sequence = String(frame.sequence);
+    for (const value of [frame.sequence, feedbackDecimal(frame.source_frame_index), timing?.accuracy === "source_pts" ? feedbackDecimal(frame.pts) : "无（仅名义时间）", feedbackDecimal(frame.timestamp_ms)]) row.append(acceptanceNode("td", value));
+    if (files) row.append(acceptanceNode("td", files.get(frame.source_id).archive_path, "feedback-output-name"));
+    body.append(row);
+  }
+  table.append(body); wrapper.append(table); return wrapper;
+}
+function renderFeedbackRecordingSession(reset = false) {
+  const session = feedbackRecordingSessions().find(item => item.session_id === el("feedback-recording-select").value);
+  if (!session) { text("feedback-recording-scope", "尚未选择已登记的录像会话。"); return; }
+  if (reset) { el("feedback-recording-start").value = "0"; el("feedback-recording-count").value = String(Math.min(3, session.frame_count)); }
+  el("feedback-recording-start").max = String(session.frame_count - 1);
+  text("feedback-recording-scope", session.label + " · 当前已导入 " + session.frame_count + " 帧 · 原片起始帧 " + feedbackDecimal(session.source_start_frame) + "\n" + feedbackTimingLabel(session.timing) + "\n保存录像只证明已有画面，不是本软件执行任务的结果，也不代表用户验收。");
+}
+function renderFeedbackRecordingHistory() {
+  const projections = feedbackInventory?.recording_projections || [], list = el("feedback-recording-projection-list"); list.replaceChildren();
+  show("feedback-recording-history", projections.length > 0); text("feedback-recording-projection-count", projections.length);
+  for (const projection of projections) {
+    const article = acceptanceNode("article", "", "acceptance-history-entry"); article.dataset.recordingProjectionId = projection.projection_id;
+    const range = projection.selected_range, title = document.createElement("header");
+    title.append(acceptanceNode("strong", "录像 " + projection.session_id.slice(0, 12) + " · 会话内第 " + range.start + "–" + range.end_exclusive + " 帧（结束帧不含）"));
+    article.append(title, acceptanceNode("p", feedbackTimingLabel(projection.timing), "field-help"), feedbackTimingTable(projection.frames, projection.timing));
+    article.append(acceptanceNode("p", "本段固定保存 " + projection.selected_frame_count + " 帧；当前已导入会话中，此前 " + projection.omitted_before + " 帧、此后 " + projection.omitted_after + " 帧未纳入本段。尚未自动加入任何反馈内容。", "field-help"));
+    list.append(article);
+  }
+}
+function feedbackRecordingSelections() {
+  const selected = [];
+  for (const projection of feedbackInventory?.recording_projections || []) {
+    const frames = projection.frames.filter(frame => feedbackDrafts.get(frame.source_id)?.included);
+    if (frames.length) selected.push({projection, frames});
+  }
+  return selected;
+}
+function renderFeedbackPreviewRecording(preview = null) {
+  const context = preview?.manifest?.context?.recording_projection, container = el("feedback-preview-recording-frames");
+  show("feedback-preview-recording", false); container.replaceChildren();
+  text("feedback-preview-recording-scope", ""); text("feedback-preview-recording-omitted", "");
+  if (!context) return;
+  const files = new Map((preview.manifest.files || []).map(file => [file.source_id, file]));
+  if (!Array.isArray(context.frames) || !context.frames.length || new Set(context.frames.map(frame => frame.source_id)).size !== context.frames.length || context.frames.some(frame => files.get(frame.source_id)?.media_type !== "image/png")) throw new Error("录像时间清单与实际输出 PNG 不一致，不能确认导出。");
+  container.append(feedbackTimingTable(context.frames, context.timing, files));
+  text("feedback-preview-recording-scope", "录像 " + context.session_id.slice(0, 12) + " · 本次实际输出 " + context.frames.length + " 帧。" + feedbackTimingLabel(context.timing));
+  const omitted = context.omitted_ranges || [];
+  text("feedback-preview-recording-omitted", omitted.length ? "当前已导入会话内未导出范围：" + omitted.map(range => "[" + range.start + ", " + range.end_exclusive + ")").join("、") + "。范围从 0 编号，结束帧不含；这些帧的 PNG 不在反馈包中，不代表原视频全长覆盖。" : "当前已导入会话全部帧均已明确选入本次输出，不代表原视频全长覆盖。");
+  show("feedback-preview-recording", true);
+}
 function feedbackBase() { return "acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId) + "/feedback"; }
 function feedbackCurrent(request, ledger = feedbackLedgerId) {
   return request === feedbackRequestRevision && activeView === "feedback" && ledger === feedbackLedgerId;
@@ -896,6 +975,7 @@ function invalidateFeedbackPreview(message = "选择已更新，请重新生成�
   feedbackPreviewRevision++; feedbackPreview = null; feedbackViewedFiles = new Set(); feedbackActiveFile = "";
   feedbackPreviewFileLoading = false; el("feedback-confirm").checked = false;
   clearFeedbackPreviewImage(); show("feedback-preview-section", false);
+  renderFeedbackPreviewRecording();
   text("feedback-export-status", ""); text("feedback-preview-status", message);
 }
 function leaveFeedbackView() {
@@ -944,6 +1024,8 @@ function renderFeedbackSources() {
     const button = acceptanceNode("button", "", "feedback-source-open"); button.type = "button";
     if (source.source_id === feedbackSelectedSource) button.setAttribute("aria-current", "true");
     button.append(acceptanceNode("strong", source.local_label), acceptanceNode("small", (feedbackKindNames[source.kind] || source.kind) + " · " + source.bytes + " 字节"));
+    const recordingFrame = feedbackRecordingFrame(source.source_id);
+    if (recordingFrame) button.append(acceptanceNode("small", feedbackFrameLabel(recordingFrame.frame, recordingFrame.projection.timing)));
     button.addEventListener("click", () => { if (!feedbackBusy && !feedbackNeedsRefresh) selectFeedbackSource(source.source_id).catch(fail); });
     row.append(include, button); container.append(row);
   }
@@ -959,6 +1041,7 @@ function updateFeedbackControls() {
   el("feedback-refresh").disabled = feedbackBusy || !feedbackLedgerId;
   el("feedback-create-run-projection").disabled = blocked || !feedbackLedgerId || !el("feedback-saved-run-select").value;
   for (const id of ["feedback-saved-run-select", "feedback-trace-offset", "feedback-trace-limit", "feedback-frame-sequences"]) el(id).disabled = blocked || !feedbackLedgerId || !el("feedback-saved-run-select").value;
+  for (const id of ["feedback-recording-select", "feedback-recording-start", "feedback-recording-count", "feedback-recording-create"]) el(id).disabled = blocked || !feedbackLedgerId || !el("feedback-recording-select").value;
   el("feedback-choose-ledger").disabled = feedbackBusy;
   el("feedback-sources").querySelectorAll("button, input").forEach(node => { node.disabled = blocked; });
   const editingDisabled = blocked || feedbackSourceLoading || !feedbackSourceDetail;
@@ -973,7 +1056,11 @@ function updateFeedbackControls() {
     if (source.kind !== "png" && !draft.line_numbers.length && !draft.json_fields.length) incomplete++;
   }
   text("feedback-selection-summary", included ? "已加入 " + included + " 份素材 · " + masks + " 处图片遮挡 · " + selectedParts + " 项文字内容" + (incomplete ? "；其中 " + incomplete + " 份文字素材还未选择具体内容。" : "。") : "尚未选择素材。每份素材均需明确勾选加入。");
-  el("feedback-generate").disabled = blocked || feedbackSourceLoading || !included || incomplete > 0;
+  const recordings = feedbackRecordingSelections();
+  show("feedback-recording-selection-note", recordings.length > 0);
+  el("feedback-recording-selection-note").classList.toggle("error", recordings.length > 1);
+  text("feedback-recording-selection-note", recordings.length > 1 ? "一次反馈只能包含一个录像帧段。请取消其他录像帧段的素材，再生成预览；其他任务证据可以一起保留。" : recordings.length ? "已选择本录像帧段中的 " + recordings[0].frames.length + " / " + recordings[0].projection.selected_frame_count + " 帧；其余帧未加入。实际导出范围会在预览中逐帧列明。" : "");
+  el("feedback-generate").disabled = blocked || feedbackSourceLoading || !included || incomplete > 0 || recordings.length > 1;
   const files = feedbackPreview?.files || [], allViewed = files.length > 0 && files.every(file => feedbackViewedFiles.has(file.file_id));
   el("feedback-confirm").disabled = blocked || feedbackPreviewFileLoading || !allViewed;
   el("feedback-export").disabled = blocked || feedbackPreviewFileLoading || !allViewed || !el("feedback-confirm").checked;
@@ -982,12 +1069,15 @@ function updateFeedbackControls() {
 }
 async function loadFeedback() {
   const previousAttempt = feedbackLedgerId === acceptanceLedgerId ? el("feedback-saved-run-select").value : "";
+  const previousRecording = feedbackLedgerId === acceptanceLedgerId ? el("feedback-recording-select").value : "";
   const request = ++feedbackRequestRevision; feedbackSourceRevision++; feedbackLedgerId = acceptanceLedgerId;
   feedbackLedgerRevision = null; feedbackInventory = null; feedbackDrafts = new Map(); feedbackSelectedSource = "";
   feedbackSourceDetail = null; feedbackImage = null; feedbackMaskPointer = null; feedbackNeedsRefresh = false;
   feedbackBusy = Boolean(feedbackLedgerId); feedbackLoaded = false; feedbackSourceLoading = false;
   invalidateFeedbackPreview(); show("feedback-workspace", false); show("feedback-empty", true); show("feedback-editor", false);
   show("feedback-saved-runs", false); el("feedback-saved-run-select").replaceChildren();
+  show("feedback-recordings", false); el("feedback-recording-select").replaceChildren(); el("feedback-recording-select").value = "";
+  renderFeedbackRecordingSession(); renderFeedbackRecordingHistory(); show("feedback-source-recording", false);
   renderFeedbackSelectedRun(); renderFeedbackProjectionHistory();
   el("feedback-status").classList.remove("error");
   text("feedback-record-label", feedbackLedgerId ? "本地记录 " + feedbackLedgerId.slice(0, 8) : "尚未选择记录");
@@ -998,6 +1088,12 @@ async function loadFeedback() {
     const [detail, inventory] = await Promise.all([api("acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId)), api(feedbackBase())]);
     if (!feedbackCurrent(request)) return;
     feedbackLedgerRevision = detail.ledger.revision; feedbackInventory = inventory; feedbackLoaded = true;
+    const recordingSessions = feedbackRecordingSessions(), recordingSelect = el("feedback-recording-select");
+    for (const session of recordingSessions) recordingSelect.append(new Option(session.label + " · " + session.frame_count + " 帧 · " + (session.timing.accuracy === "source_pts" ? "原始 PTS" : "仅名义时间"), session.session_id));
+    recordingSelect.value = recordingSessions.some(session => session.session_id === previousRecording) ? previousRecording : recordingSessions[0]?.session_id || "";
+    show("feedback-recordings", recordingSessions.length > 0);
+    renderFeedbackRecordingSession(recordingSelect.value !== previousRecording); renderFeedbackRecordingHistory();
+    text("feedback-recording-status", inventory.recording_projections?.length ? "已恢复 " + inventory.recording_projections.length + " 段固定录像原帧；所选输出范围以生成后的预览清单为准。" : "选定范围后，关联到本地候选素材。这里不会自动选入反馈内容。");
     const savedRuns = (inventory.saved_run_evidence?.runs || []).filter(run => run.state === "registered" && run.evidence_availability !== "invalid");
     const savedRunSelect = el("feedback-saved-run-select"); savedRunSelect.replaceChildren();
     for (const run of savedRuns) savedRunSelect.append(new Option(savedRunProducerLabel(run.producer) + " · " + (run.attempt_id || run.job_id).slice(0, 12) + " · " + savedRunResultLabel(run.result?.status), run.attempt_id || run.job_id));
@@ -1036,6 +1132,25 @@ async function createSavedRunProjection() {
   } catch (error) { if (feedbackCurrent(request, ledger)) feedbackError(error, "feedback-run-projection-status"); }
   finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; updateFeedbackControls(); } }
 }
+async function createRecordingProjection() {
+  if (feedbackBusy || feedbackNeedsRefresh || !feedbackLedgerId) return;
+  const sessionId = el("feedback-recording-select").value, session = feedbackRecordingSessions().find(item => item.session_id === sessionId);
+  const startText = el("feedback-recording-start").value.trim(), countText = el("feedback-recording-count").value.trim();
+  const start = Number(startText), count = Number(countText);
+  if (!session || !/^\d+$/.test(startText) || !/^\d+$/.test(countText) || !Number.isSafeInteger(start) || start < 0 || !Number.isInteger(count) || count < 1 || count > 16 || start + count > session.frame_count) {
+    text("feedback-recording-status", "请选择本会话内连续 1–16 帧。起点从 0 编号，末帧不能超出已保存范围。"); return;
+  }
+  const request = feedbackRequestRevision, ledger = feedbackLedgerId;
+  invalidateFeedbackPreview("正在关联已有录像帧。完成后请重新选择、预览和确认。");
+  feedbackBusy = true; updateFeedbackControls();
+  text("feedback-recording-status", "正在关联 " + session.label + " 的会话内第 " + start + "–" + (start + count) + " 帧（结束帧不含），只固定已有 PNG 和时间记录…");
+  try {
+    await api(feedbackBase() + "/recording-projections", {session_id:sessionId, expected_revision:feedbackLedgerRevision, start_sequence:start, frame_count:count});
+    if (!feedbackCurrent(request, ledger)) return;
+    feedbackBusy = false; await loadFeedback();
+  } catch (error) { if (feedbackCurrent(request, ledger)) feedbackError(error, "feedback-recording-status"); }
+  finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; updateFeedbackControls(); } }
+}
 async function selectFeedbackSource(id, request = feedbackRequestRevision) {
   const source = feedbackSource(id); if (!source) return;
   const selection = ++feedbackSourceRevision, ledger = feedbackLedgerId;
@@ -1063,6 +1178,9 @@ function renderFeedbackEditor() {
   if (!source || !data) return;
   show("feedback-editor", true); show("feedback-image-editor", source.kind === "png"); show("feedback-text-editor", source.kind !== "png");
   text("feedback-source-label", source.local_label); el("feedback-include").checked = draft.included;
+  const recordingFrame = feedbackRecordingFrame(source.source_id);
+  show("feedback-source-recording", Boolean(recordingFrame));
+  text("feedback-source-recording", recordingFrame ? feedbackFrameLabel(recordingFrame.frame, recordingFrame.projection.timing) + "\n" + feedbackTimingLabel(recordingFrame.projection.timing) : "");
   if (source.kind === "png") { drawFeedbackImage(); renderFeedbackMasks(); return; }
   el("feedback-literals").value = draft.redact_literals.join("\n");
   const list = el("feedback-field-list"); list.replaceChildren();
@@ -1148,6 +1266,7 @@ async function generateFeedbackPreview() {
     const result = await api(feedbackBase() + "/previews", {expected_revision:feedbackLedgerRevision, selections});
     if (!feedbackCurrent(request, ledger) || revision !== feedbackPreviewRevision) return;
     if (!Array.isArray(result.files) || !result.files.length || !result.manifest) throw new Error("预览缺少实际文件或打包清单，不能导出。");
+    renderFeedbackPreviewRecording(result);
     feedbackPreview = result; feedbackViewedFiles = new Set(); feedbackActiveFile = "";
     show("feedback-preview-section", true); text("feedback-preview-manifest", pretty(result.manifest));
     text("feedback-preview-status", "反馈包将包含 " + result.files.length + " 份处理后的文件和一份打包清单。请逐份打开检查，核对内容后再确认本地导出。");
@@ -1212,6 +1331,8 @@ bind("feedback-choose-ledger", "click", () => { location.hash = "acceptance"; })
 bind("feedback-refresh", "click", loadFeedback);
 bind("feedback-create-run-projection", "click", createSavedRunProjection);
 bind("feedback-saved-run-select", "change", renderFeedbackSelectedRun);
+bind("feedback-recording-select", "change", () => { renderFeedbackRecordingSession(true); updateFeedbackControls(); });
+bind("feedback-recording-create", "click", createRecordingProjection);
 bind("feedback-include", "change", () => { feedbackDraft().included = el("feedback-include").checked; renderFeedbackSources(); feedbackDraftEdited(); });
 bind("feedback-literals", "input", () => { feedbackDraft().redact_literals = [...new Set(el("feedback-literals").value.split(/\r?\n/).filter(value => value.length))]; feedbackDraftEdited(); });
 bind("feedback-mask-form", "submit", () => addFeedbackRectangle(Object.fromEntries(["x", "y", "width", "height"].map(key => [key, Number(el("feedback-mask-" + key).value)]))));

@@ -176,13 +176,231 @@ def verify_installed_acceptance(origin, workspace):
     }
 
 
+def seed_installed_feedback_recording(workspace):
+    """Normalize actual authored PNGs using the installed package, without video extras."""
+    from PIL import Image, ImageDraw, PngImagePlugin
+
+    from maple_vision.recordings import import_recording
+
+    source = workspace.parent / "authored-PRIVATE-NICK-recording-input"
+    recordings = workspace.parent / "authored-feedback-recordings"
+    source.mkdir()
+    recordings.mkdir()
+    for sequence in range(5):
+        image = Image.new("RGB", (32, 24), (20 + sequence * 30, 90, 160))
+        ImageDraw.Draw(image).rectangle((0, 0, 7, 7), fill=(215, 30, 100))
+        info = PngImagePlugin.PngInfo()
+        info.add_text("Comment", "PRIVATE-NICK-METADATA")
+        image.save(source / f"PRIVATE-NICK-frame-{sequence:03d}.png", pnginfo=info)
+    session = recordings / "authored-window"
+    summary = import_recording(
+        source,
+        session,
+        source_uri="urn:maple:PRIVATE-SOURCE-URI:authored-installed-feedback",
+        permission="self_authored",
+        license="PRIVATE-LICENSE-TEXT; authored engineering fixture, no player results",
+        fps=25,
+        start_frame=1,
+        max_frames=4,
+    )
+    require(summary["schema_version"] == 3, "authored recording window schema missing")
+    return {"recordings": recordings, "session": session, "session_id": summary["session_id"]}
+
+
+def verify_installed_recording_feedback(origin, fixture):
+    """Use installed HTTP and exact saved PNGs; this is not a browser or player result."""
+    from PIL import Image
+
+    source_bytes = {
+        path.relative_to(fixture["session"]).as_posix(): path.read_bytes()
+        for path in fixture["session"].rglob("*")
+        if path.is_file()
+    }
+    denominator = request_json(origin, "/api/saved-run-evidence")["attempt_denominator"]
+    ledger = request_json(origin, "/api/acceptance/ledgers", {})["ledger"]
+    base = "/api/acceptance/ledgers/" + ledger["ledger_id"]
+    inventory = request_json(origin, base + "/feedback")
+    sessions = inventory["recording_evidence"]["sessions"]
+    require(len(sessions) == 1, "installed recording catalog is missing its authored session")
+    session = sessions[0]
+    require(session["session_id"] == fixture["session_id"], "installed catalog changed session")
+    require(
+        session["source_start_frame"] == "1"
+        and session["frame_count"] == 4
+        and session["timing"]["accuracy"] == "nominal_fps_only",
+        "installed recording window or declared timing was changed",
+    )
+    require(
+        session["is_execution_attempt"] is False
+        and session["claims_action_success"] is False
+        and session["ready_for_user_acceptance"] is False,
+        "recording catalog manufactured execution or acceptance claims",
+    )
+    require(inventory["sources"] == [], "recording catalog automatically included feedback")
+    request = {
+        "session_id": fixture["session_id"],
+        "expected_revision": ledger["revision"],
+        "start_sequence": 1,
+        "frame_count": 2,
+    }
+    receipt = request_json(origin, base + "/feedback/recording-projections", request)
+    require(
+        receipt["capture"]["selected_range"] == {"start": 1, "end_exclusive": 3},
+        "installed capture changed the requested consecutive range",
+    )
+    require(
+        request_json(origin, base + "/feedback/recording-projections", request) == receipt,
+        "installed recording projection is not idempotent",
+    )
+    require(receipt["ready_for_user_acceptance"] is False, "recording projection claims ready")
+    inventory = request_json(origin, base + "/feedback")
+    require(len(inventory["recording_projections"]) == 1, "duplicate recording projection")
+    projection = inventory["recording_projections"][0]
+    require(projection["projection_id"] == receipt["projection_id"], "wrong fixed frame segment")
+    require(
+        [frame["sequence"] for frame in projection["frames"]] == [1, 2],
+        "installed projection omitted or substituted a requested recording frame",
+    )
+    selected = next(row for row in projection["frames"] if row["sequence"] == 1)
+    source = next(row for row in inventory["sources"] if row["source_id"] == selected["source_id"])
+    preview = request_json(
+        origin,
+        base + "/feedback/previews",
+        {
+            "expected_revision": ledger["revision"],
+            "selections": [
+                {
+                    "source_id": source["source_id"],
+                    "expected_sha256": source["sha256"],
+                    "rectangles": [{"x": 0, "y": 0, "width": 8, "height": 8}],
+                }
+            ],
+        },
+    )
+    require(len(preview["files"]) == 1, "unselected recording frames entered the preview")
+    context = preview["context"]["recording_projection"]
+    require(
+        context["session_id"] == fixture["session_id"]
+        and context["projection_id"] == receipt["projection_id"]
+        and context["projection_range"] == {"start": 1, "end_exclusive": 3}
+        and context["timing"]["accuracy"] == "nominal_fps_only"
+        and context["timing"]["session_origin"]
+        == {"sequence": 0, "source_frame_index": "1", "timestamp_ms": "0", "pts": None},
+        "installed preview changed recording identity or timing precision",
+    )
+    require(
+        context["frames"]
+        == [
+            {
+                "source_id": source["source_id"],
+                "sequence": 1,
+                "source_frame_index": "2",
+                "timestamp_ms": "40",
+                "pts": None,
+            }
+        ],
+        "installed output does not map exactly to the selected source frame/time",
+    )
+    require(
+        context["included_ranges"] == [{"start": 1, "end_exclusive": 2}]
+        and context["omitted_ranges"]
+        == [{"start": 0, "end_exclusive": 1}, {"start": 2, "end_exclusive": 4}],
+        "unselected normalized-session frames were not explicitly omitted",
+    )
+    file = preview["files"][0]
+    require(file["source_id"] == source["source_id"], "output file lost its timing association")
+    with urlopen(
+        origin + base + "/feedback/previews/" + preview["preview_id"] + "/files/" + file["file_id"],
+        timeout=5,
+    ) as reply:
+        inspected = reply.read()
+    require(hashlib.sha256(inspected).hexdigest() == file["sha256"], "preview bytes changed")
+    with Image.open(io.BytesIO(inspected)) as masked:
+        require(not masked.info, "recording feedback retained PNG metadata")
+        require(set(masked.crop((0, 0, 8, 8)).getdata()) == {(0, 0, 0)}, "mask is not pixels")
+        with Image.open(io.BytesIO(source_bytes["frames/000001.png"])) as original:
+            require(
+                masked.getpixel((10, 10)) == original.convert("RGB").getpixel((10, 10)),
+                "installed feedback substituted a neighboring frame",
+            )
+    bundle = request_json(
+        origin,
+        base + "/feedback/exports",
+        {
+            "preview_id": preview["preview_id"],
+            "expected_preview_sha256": preview["preview_sha256"],
+            "confirmed": True,
+        },
+    )
+    with urlopen(origin + bundle["download_url"], timeout=5) as reply:
+        zipped = reply.read()
+    with zipfile.ZipFile(io.BytesIO(zipped)) as archive:
+        require(len(archive.namelist()) == 2, "recording ZIP included unreviewed frames or source")
+        require(
+            archive.read(file["archive_path"]) == inspected, "recording ZIP differs from preview"
+        )
+        manifest = archive.read("manifest.json")
+        require(
+            hashlib.sha256(manifest).hexdigest() == preview["preview_sha256"]
+            and json.loads(manifest)["context"]["recording_projection"] == context,
+            "ZIP timing/processing manifest differs from its reviewed identity",
+        )
+        exported_bytes = b"\n".join(archive.read(name) for name in archive.namelist())
+        require(
+            not any(
+                token in exported_bytes
+                for token in (b"PRIVATE-NICK", b"PRIVATE-SOURCE-URI", b"PRIVATE-LICENSE-TEXT")
+            ),
+            "private recording names/provenance entered the feedback ZIP",
+        )
+    require(request_json(origin, base)["ledger"] == ledger, "recording feedback changed history")
+    require(
+        request_json(origin, "/api/saved-run-evidence")["attempt_denominator"] == denominator,
+        "recording feedback changed the execution attempt denominator",
+    )
+    require(
+        {
+            path.relative_to(fixture["session"]).as_posix(): path.read_bytes()
+            for path in fixture["session"].rglob("*")
+            if path.is_file()
+        }
+        == source_bytes,
+        "recording feedback modified the source session",
+    )
+    return {
+        "passed": True,
+        "scope": "authored_normalized_png_window_installed_http_not_player_acceptance",
+        "session_id": fixture["session_id"],
+        "projection_id": receipt["projection_id"],
+        "timing_accuracy": "nominal_fps_only",
+        "exact_saved_frame_and_time_mapping": True,
+        "unselected_frames_explicitly_omitted": True,
+        "actual_pixel_mask_and_metadata_removal": True,
+        "preview_and_zip_bytes_equal": True,
+        "private_source_fields_excluded": True,
+        "task_denominator_and_user_history_unchanged": True,
+        "feedback_sha256": hashlib.sha256(zipped).hexdigest(),
+        "ready_for_user_acceptance": False,
+    }
+
+
 def verify_workbench(executable, workspace, output, environment):
+    recording_fixture = seed_installed_feedback_recording(workspace)
     with socket.socket() as candidate:
         candidate.bind(("127.0.0.1", 0))
         port = candidate.getsockname()[1]
     origin = f"http://127.0.0.1:{port}"
     log_path = output / "workbench-server.log"
-    command = [str(executable), "workbench", "--workspace", str(workspace), "--port", str(port)]
+    command = [
+        str(executable),
+        "workbench",
+        "--workspace",
+        str(workspace),
+        "--port",
+        str(port),
+        "--recordings",
+        str(recording_fixture["recordings"]),
+    ]
     with log_path.open("wb") as log:
         process = subprocess.Popen(
             command, cwd=Path.cwd(), env=environment, stdout=log, stderr=subprocess.STDOUT
@@ -230,6 +448,7 @@ def verify_workbench(executable, workspace, output, environment):
                     require(b'id="feedback-preview-section"' in raw, "local feedback UI is missing")
                 assets[path] = hashlib.sha256(raw).hexdigest()
             acceptance = verify_installed_acceptance(origin, workspace)
+            recording_feedback = verify_installed_recording_feedback(origin, recording_fixture)
             saved_results = request_json(origin, "/api/recording-results")
             require(
                 saved_results["configured"] is False
@@ -329,6 +548,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "served_assets_sha256": assets,
                 "saved_recording_result_viewer_available": True,
                 "acceptance_and_feedback": acceptance,
+                "saved_recording_feedback": recording_feedback,
                 "transport": "real_loopback_http",
                 "browser_clicks_tested": False,
             }

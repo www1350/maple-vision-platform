@@ -221,6 +221,20 @@
             <div class="panel-heading"><h2 id="feedback-projection-heading">已关联任务证据与缺失说明</h2><span id="feedback-projection-count" class="count">0</span></div>
             <div class="acceptance-panel-body"><p class="field-help">这里显示已保存关联的实际读取范围和截图状态。重新读取后仍可查看；这些记录不会成为用户验收结果。</p><div id="feedback-projection-list" class="acceptance-history"></div></div>
           </section>
+          <section id="feedback-recordings" class="panel acceptance-history-panel hidden" aria-labelledby="feedback-recordings-heading">
+            <div class="panel-heading"><h2 id="feedback-recordings-heading">关联已保存录像帧</h2><span class="count">连续 1–16 帧</span></div>
+            <div class="acceptance-panel-body feedback-recording-form">
+              <p class="field-help">从本机已登记的规范化录像中选择连续原帧。这里只读取已有 PNG 和原时间记录；不会重新解码原视频、运行模型或创建任务尝试。</p>
+              <label for="feedback-recording-select">已登记录像会话</label><select id="feedback-recording-select" disabled></select>
+              <p id="feedback-recording-scope" class="notice" role="status">尚未选择录像会话。</p>
+              <div class="field-row"><label for="feedback-recording-start">会话内起始帧（从 0 编号）<input id="feedback-recording-start" type="number" min="0" step="1" value="0" disabled></label><label for="feedback-recording-count">连续帧数<input id="feedback-recording-count" type="number" min="1" max="16" step="1" value="1" disabled></label></div>
+              <div class="button-row"><button id="feedback-recording-create" class="button subtle" type="button" disabled>关联这段已保存原帧</button><span id="feedback-recording-status" class="field-help" role="status" aria-live="polite"></span></div>
+            </div>
+          </section>
+          <section id="feedback-recording-history" class="panel acceptance-history-panel hidden" aria-labelledby="feedback-recording-history-heading">
+            <div class="panel-heading"><h2 id="feedback-recording-history-heading">已关联录像帧段与时间</h2><span id="feedback-recording-projection-count" class="count">0</span></div>
+            <div class="acceptance-panel-body"><p class="field-help">这些固定帧段可在重新读取后恢复。每帧仍需明确加入反馈草稿；未选帧不会导出。一次反馈最多包含一个录像帧段，可同时加入其他已保存证据。</p><div id="feedback-recording-projection-list" class="acceptance-history"></div></div>
+          </section>
           <div id="feedback-empty" class="notice">选定记录后，可查看本机已经登记、允许用于反馈的素材。</div>
           <div id="feedback-workspace" class="hidden">
             <div class="feedback-edit-grid">
@@ -229,6 +243,7 @@
                 <p id="feedback-source-status" class="field-help" role="status" aria-live="polite">点击一份素材，查看可选择的内容。</p>
                 <div id="feedback-editor" class="hidden">
                   <h3 id="feedback-source-label" class="feedback-source-label"></h3>
+                  <p id="feedback-source-recording" class="notice hidden"></p>
                   <label class="acceptance-check"><input id="feedback-include" type="checkbox"><span>将这份素材加入反馈草稿</span></label>
                   <div id="feedback-image-editor" class="hidden">
                     <p class="field-help">在原图上拖动框选要遮挡的区域，也可输入像素坐标。下方黑框是编辑示意，生成后的实际文件在第 3 步检查。</p>
@@ -240,9 +255,10 @@
                 </div>
               </div></section>
             </div>
-            <div class="feedback-generate panel"><div><h2>生成待检查的反馈文件</h2><p id="feedback-selection-summary" class="field-help">尚未选择素材。</p><p class="field-help">仅生成本地预览；修改素材、选项或遮挡后，需要重新生成并确认。</p></div><button id="feedback-generate" class="button primary" type="button" disabled>生成脱敏预览</button></div>
+            <div class="feedback-generate panel"><div><h2>生成待检查的反馈文件</h2><p id="feedback-selection-summary" class="field-help">尚未选择素材。</p><p id="feedback-recording-selection-note" class="field-help hidden" role="status"></p><p class="field-help">仅生成本地预览；修改素材、选项或遮挡后，需要重新生成并确认。</p></div><button id="feedback-generate" class="button primary" type="button" disabled>生成脱敏预览</button></div>
             <section id="feedback-preview-section" class="panel feedback-preview-section hidden" aria-labelledby="feedback-preview-heading"><div class="panel-heading"><span class="section-number">03</span><h2 id="feedback-preview-heading">检查将要导出的实际内容</h2><span id="feedback-review-progress" class="count">0 / 0 已打开</span></div><div class="acceptance-panel-body">
               <p id="feedback-preview-status" class="notice" role="status" aria-live="polite"></p>
+              <section id="feedback-preview-recording" class="feedback-recording-preview hidden" aria-labelledby="feedback-preview-recording-heading"><h3 id="feedback-preview-recording-heading">本次将导出的录像帧与原时间</h3><p id="feedback-preview-recording-scope" class="field-help"></p><div id="feedback-preview-recording-frames"></div><p id="feedback-preview-recording-omitted" class="field-help"></p><p class="field-help">时间对应下方实际输出 PNG，并保存在同一打包清单中。这里只逐帧查看，不将动画播放速度当作原视频时序。</p></section>
               <div id="feedback-preview-files" class="feedback-preview-files" aria-label="待导出的文件"></div>
               <p id="feedback-preview-file-status" class="field-help" role="status" aria-live="polite"></p>
               <div id="feedback-preview-viewport" class="feedback-preview-viewport hidden"><img id="feedback-preview-image" alt="将被打包的实际脱敏图片" class="hidden"><pre id="feedback-preview-text" class="feedback-preview-text hidden" tabindex="0"></pre></div>

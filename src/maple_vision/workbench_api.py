@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
+from copy import deepcopy
 from fractions import Fraction
 from importlib.resources import files
 from pathlib import Path
@@ -29,6 +30,12 @@ from .recording_evaluation import (
     _recording_window_report,
     _verify_event_report,
     _verify_recording_window_report,
+)
+from .recording_feedback import (
+    CapturedRecordingProjection,
+    RecordingFeedbackConflict,
+    capture_recording_projection,
+    recording_catalog_entry,
 )
 from .recording_result_viewer import RecordingResults
 from .recording_tracking import _source_identity, build_recording_actor_selection
@@ -101,6 +108,12 @@ class FeedbackExportInput(StrictModel):
     preview_id: Identifier
     expected_preview_sha256: RecordingIdentifier
     confirmed: bool
+
+
+class RecordingProjectionInput(AcceptanceRevisionInput):
+    session_id: RecordingIdentifier
+    start_sequence: Annotated[int, Field(ge=0, le=9999)]
+    frame_count: Annotated[int, Field(ge=1, le=16)]
 
 
 class SavedRunProjectionInput(AcceptanceRevisionInput):
@@ -292,7 +305,12 @@ def _recording_catalog(
         identity = manifest["session_id"]
         if identity in catalog:
             raise ValueError("recordings directory contains duplicate session identities")
-        catalog[identity] = {"root": child, "manifest": manifest, "events": []}
+        catalog[identity] = {
+            "root": child,
+            "manifest": manifest,
+            "events": [],
+            "feedback_catalog": recording_catalog_entry(child, session_id=identity),
+        }
     if event_reports is None:
         return catalog
     report_root = _plain_directory(event_reports, "recording event reports")
@@ -518,6 +536,40 @@ def create_app(
                 saved_run_provider=manager.saved_run_catalog,
                 saved_run_projection_assets_provider=manager.saved_run_projection_assets,
             )
+
+            def capture_configured_recording(
+                *, session_id: str, start_sequence: int, frame_count: int
+            ) -> CapturedRecordingProjection:
+                entry = app.state.recordings.get(session_id)
+                if entry is None:
+                    raise KeyError(session_id)
+                captured = capture_recording_projection(
+                    entry["root"],
+                    session_id=session_id,
+                    start_sequence=start_sequence,
+                    frame_count=frame_count,
+                )
+                for key in (
+                    "source_manifest_schema_version",
+                    "source_manifest_sha256",
+                    "source_manifest_bytes",
+                ):
+                    if captured.metadata[key] != entry["feedback_catalog"][key]:
+                        raise RecordingFeedbackConflict(
+                            "已配置的录像清单发生变化，请核查原始素材。"
+                        )
+                return captured
+
+            app.state.acceptance.configure_recording_sources(
+                lambda: {
+                    "configured": recordings is not None,
+                    "sessions": [
+                        deepcopy(entry["feedback_catalog"])
+                        for _, entry in sorted(app.state.recordings.items())
+                    ],
+                },
+                capture_configured_recording,
+            )
             app.state.recording_coverages = _recording_coverages(
                 app.state.recordings, recording_coverages
             )
@@ -625,7 +677,9 @@ def create_app(
         return JSONResponse(
             {"detail": str(exc)},
             status_code=409
-            if isinstance(exc, (Conflict, AcceptanceConflict, FeedbackConflict))
+            if isinstance(
+                exc, (Conflict, AcceptanceConflict, FeedbackConflict, RecordingFeedbackConflict)
+            )
             else 422,
         )
 
@@ -731,6 +785,16 @@ def create_app(
         identity: Identifier, config: SavedRunProjectionInput
     ) -> dict[str, Any]:
         return acceptance().create_saved_run_projection(identity, **config.model_dump())
+
+    @api.get("/api/acceptance/ledgers/{identity}/feedback/recordings")
+    def feedback_recording_catalog(identity: Identifier) -> dict[str, Any]:
+        return acceptance().recording_catalog(identity)
+
+    @api.post("/api/acceptance/ledgers/{identity}/feedback/recording-projections", status_code=201)
+    def create_recording_feedback_projection(
+        identity: Identifier, config: RecordingProjectionInput
+    ) -> dict[str, Any]:
+        return acceptance().create_recording_projection(identity, **config.model_dump())
 
     @api.get("/api/acceptance/ledgers/{identity}/feedback/sources/{source_id}")
     def saved_feedback_source(

@@ -239,6 +239,24 @@
 .feedback-preview-text{background:#f8faf5;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:18px;color:#465b40;min-height:120px}
 .feedback-export-controls{border-top:1px solid var(--line);margin-top:20px;padding-top:2px}
 .feedback-export-controls .field-help{margin-bottom:0}
+.feedback-recording-form>label{display:block;font-size:11px;margin:16px 0 6px;color:#5a715a}
+.feedback-recording-form>.field-help{margin-top:0}
+.feedback-recording-form .field-row{grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0}
+.feedback-recording-form .field-row label{font-size:11px;color:#5a715a}
+.feedback-recording-form .field-row input{display:block;margin-top:6px}
+.feedback-recording-form .button-row{display:flex;align-items:start;flex-wrap:wrap;gap:12px}
+.feedback-recording-form .notice{overflow-wrap:anywhere;white-space:pre-wrap}
+.feedback-timing-table-wrap{max-width:100%;overflow:auto;margin:12px 0;border:1px solid #e0e7da;border-radius:5px}
+.feedback-timing-table{width:100%;border-collapse:collapse;font-size:11px;line-height:1.7;text-align:left}
+.feedback-timing-table caption{text-align:left;padding:10px;color:#63775c;font-size:10px}
+.feedback-timing-table th,.feedback-timing-table td{padding:9px 11px;border-bottom:1px solid #edf0ea;vertical-align:top;white-space:nowrap}
+.feedback-timing-table th{font-weight:550;color:#52694d;background:#f6f8f2}
+.feedback-timing-table td{font-variant-numeric:tabular-nums;color:#526850}
+.feedback-timing-table tbody tr:last-child td{border-bottom:0}
+.feedback-timing-table .feedback-output-name{white-space:normal;overflow-wrap:anywhere;min-width:120px;max-width:220px}
+.feedback-recording-preview{min-width:0;border:1px solid #dfe7d8;border-radius:6px;background:#fbfcf9;padding:14px;margin:16px 0}
+.feedback-recording-preview h3{font-size:12px;margin:0;color:#3e5745}
+.feedback-recording-preview .field-help{overflow-wrap:anywhere}
 #feedback-preview-status{margin-top:0}
 #feedback-export-status:empty{display:none}
 @media(min-width:761px){.sidebar{overflow-y:auto}}
