@@ -1039,3 +1039,157 @@ def test_interruption_between_actual_delete_and_receipt_stays_unknown_after_reop
         assert len(failures) == 1 and restarted.runtime.calls == []
     finally:
         restarted.close()
+
+
+def unavailable_data_directory(data, tmp_path, change):
+    """Keep the old bytes elsewhere; never delete or follow the external sentinel."""
+    data.rename(tmp_path / "preserved-original-data")
+    external = tmp_path / "external-data"
+    external.mkdir()
+    (external / "sentinel.txt").write_bytes(b"external bytes must remain unchanged")
+    if change == "regular_file":
+        data.write_bytes(b"replacement is not a workspace directory")
+    elif change == "link":
+        try:
+            data.symlink_to(external, target_is_directory=True)
+        except OSError:
+            pytest.skip("Host does not allow authored directory symlinks")
+    return external
+
+
+@pytest.mark.parametrize("change", ["missing", "regular_file", "link"])
+def test_reinstall_recovers_verified_snapshot_when_original_workspace_is_unavailable(
+    maintenance_manager, tmp_path, change
+):
+    service = maintenance_manager
+    archive = authored_release(tmp_path, "unavailable-original", "0.13.0")
+    state = install(service, archive)
+    release_id = state["active_release"]["release_id"]
+    workspace_id = state["active_workspace"]["workspace_id"]
+    data = Path(state["active_workspace"]["data_path"])
+    (data / "settings.json").write_bytes(b'{"authored_setting":7}\n')
+    (data / "saved-feedback.zip").write_bytes(b"authored saved feedback identity")
+    removed = confirm(service, "remove_program", service.plan_remove_program(release_id))
+    snapshot_id = removed["retained_versions"][0]["snapshot_id"]
+    external = unavailable_data_directory(data, tmp_path, change)
+    service.close()
+
+    restarted = manager_module.VersionManager(service.root)
+    try:
+        status = restarted.status()
+        assert status["releases"][0]["can_reinstall"] is True
+        assert status["retained_versions"][0]["data_directory_available"] is False
+        assert status["retained_versions"][0]["snapshot_verified"] is True
+        plan = restarted.plan_reinstall(release_id, archive)
+        assert plan["restore_snapshot_id"] == snapshot_id
+        detail = next(row for row in plan["retained_data"] if row["workspace_id"] == workspace_id)
+        assert detail["data_directory_available"] is False and detail["data_path"] is None
+        restored = confirm(restarted, "reinstall", plan)
+        new_data = Path(restored["active_workspace"]["data_path"])
+        assert new_data != data
+        assert (new_data / "settings.json").read_bytes() == b'{"authored_setting":7}\n'
+        assert (new_data / "saved-feedback.zip").read_bytes() == b"authored saved feedback identity"
+        assert restored["runtime"]["state"] == "stopped"
+        assert restarted.runtime.open is False
+        assert (external / "sentinel.txt").read_bytes() == b"external bytes must remain unchanged"
+        assert (
+            tmp_path / "preserved-original-data" / "settings.json"
+        ).read_bytes() == b'{"authored_setting":7}\n'
+        if change == "link":
+            assert data.is_symlink()
+        elif change == "regular_file":
+            assert data.read_bytes() == b"replacement is not a workspace directory"
+        else:
+            assert not data.exists()
+    finally:
+        restarted.close()
+
+
+@pytest.mark.parametrize("change", ["missing", "regular_file", "link"])
+def test_unavailable_older_workspace_does_not_block_healthy_program_removal(
+    maintenance_manager, tmp_path, change
+):
+    service = maintenance_manager
+    old = install(service, authored_release(tmp_path, "older-unavailable", "0.13.0"))
+    current = install(service, authored_release(tmp_path, "healthy-current", "0.14.0"))
+    old_id = old["active_workspace"]["workspace_id"]
+    current_id = current["active_workspace"]["workspace_id"]
+    old_data = Path(old["active_workspace"]["data_path"])
+    current_data = Path(current["active_workspace"]["data_path"])
+    (current_data / "current-data.txt").write_bytes(b"healthy current data")
+    external = unavailable_data_directory(old_data, tmp_path, change)
+    plan = service.plan_remove_program(current["active_release"]["release_id"])
+    details = {row["workspace_id"]: row for row in plan["retained_data"]}
+    assert details[old_id]["data_directory_available"] is False
+    assert details[old_id]["data_path"] is None
+    assert details[current_id]["data_directory_available"] is True
+    assert details[current_id]["data_path"] == str(current_data)
+    result = confirm(service, "remove_program", plan)
+    assert result["active_release"] is None
+    assert (current_data / "current-data.txt").read_bytes() == b"healthy current data"
+    assert (external / "sentinel.txt").read_bytes() == b"external bytes must remain unchanged"
+
+
+@pytest.mark.parametrize("change", ["missing", "changed"])
+def test_reinstall_refuses_unverified_snapshot_before_allocating_release(
+    maintenance_manager, tmp_path, change
+):
+    service = maintenance_manager
+    archive = authored_release(tmp_path, "damaged-snapshot", "0.13.0")
+    state = install(service, archive)
+    release_id = state["active_release"]["release_id"]
+    data = Path(state["active_workspace"]["data_path"])
+    (data / "settings.json").write_bytes(b'{"authored_setting":7}\n')
+    removed = confirm(service, "remove_program", service.plan_remove_program(release_id))
+    snapshot_path = Path(removed["retained_versions"][0]["snapshot_path"])
+    if change == "missing":
+        snapshot_path.rename(tmp_path / "preserved-snapshot")
+    else:
+        (snapshot_path / "settings.json").write_bytes(b"changed snapshot bytes")
+    registered = service.storage.list_releases()
+    calls = list(service.runtime.calls)
+    with pytest.raises(runtime_module.ManagerConflict, match="快照"):
+        service.plan_reinstall(release_id, archive)
+    assert service.storage.list_releases() == registered
+    assert service.runtime.calls == calls
+    assert (data / "settings.json").read_bytes() == b'{"authored_setting":7}\n'
+
+
+def test_reinstall_preflights_untrusted_history_before_allocating_release(
+    maintenance_manager, tmp_path
+):
+    service = maintenance_manager
+    archive = authored_release(tmp_path, "history-preflight", "0.13.0")
+    state = install(service, archive)
+    release_id = state["active_release"]["release_id"]
+    confirm(service, "remove_program", service.plan_remove_program(release_id))
+    unretained = service.storage.create_workspace()
+    receipt = service.root / "workspaces" / unretained["workspace_id"] / "receipt.json"
+    receipt.write_bytes(b"changed historical workspace receipt")
+    registered = service.storage.list_releases()
+    assert service.status()["releases"][0]["can_reinstall"] is True
+    for _ in range(2):
+        with pytest.raises(storage_module.ManagerStorageConflict, match="receipt"):
+            service.plan_reinstall(release_id, archive)
+        assert service.storage.list_releases() == registered
+
+
+@pytest.mark.parametrize("budget", ["events", "operations"])
+def test_reinstall_preflights_exhausted_manager_budget_before_allocating_release(
+    maintenance_manager, tmp_path, monkeypatch, budget
+):
+    service = maintenance_manager
+    archive = authored_release(tmp_path, "budget-preflight", "0.13.0")
+    state = install(service, archive)
+    release_id = state["active_release"]["release_id"]
+    confirm(service, "remove_program", service.plan_remove_program(release_id))
+    registered = service.storage.list_releases()
+    events = service._events()
+    if budget == "events":
+        monkeypatch.setattr(manager_module, "MAX_EVENTS", len(events))
+    else:
+        count = sum(event["kind"] == "operation_requested" for event in events)
+        monkeypatch.setattr(manager_module, "MAX_OPERATIONS", count)
+    with pytest.raises(runtime_module.ManagerConflict, match="full|exhausted"):
+        service.plan_reinstall(release_id, archive)
+    assert service.storage.list_releases() == registered

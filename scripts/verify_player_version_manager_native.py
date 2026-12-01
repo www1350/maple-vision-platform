@@ -27,6 +27,8 @@ import time
 import traceback
 import zipfile
 from contextlib import closing, contextmanager
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.error import HTTPError
@@ -75,6 +77,18 @@ def canonical(value: object) -> bytes:
 
 def sha(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def wheel_metadata_version(raw: bytes) -> str:
+    """Read the single RFC-style wheel version without assuming a line ending."""
+    metadata = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
+    require(not metadata.defects, "wheel metadata has malformed headers")
+    versions = metadata.get_all("Version", [])
+    require(
+        len(versions) == 1 and isinstance(versions[0], str),
+        "wheel metadata has an ambiguous distribution version",
+    )
+    return versions[0]
 
 
 def strict_json(raw: bytes) -> dict[str, Any]:
@@ -145,9 +159,9 @@ def bundle_payload(path: Path) -> tuple[dict[str, Any], dict[str, bytes]]:
     with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
         names = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
         require(len(names) == 1, "wheel has an ambiguous distribution identity")
-        metadata = archive.read(names[0]).decode()
+        metadata_version = wheel_metadata_version(archive.read(names[0]))
         require(
-            "\nVersion: " + manifest["package"]["version"] + "\n" in "\n" + metadata,
+            metadata_version == manifest["package"]["version"],
             "manifest version is not the actual wheel version",
         )
     return manifest, payload
@@ -600,7 +614,14 @@ class NativeManager:
             and plan["target_release"]["release_id"] == identity
             and plan["program_removal"]["program_root"] in text
             and "保留安装材料和数据" in text
-            and all(row["data_path"] in text for row in plan["retained_data"])
+            and all(
+                (
+                    row["data_path"] in text
+                    if row["data_directory_available"]
+                    else "原数据目录当前无法核验" in text
+                )
+                for row in plan["retained_data"]
+            )
             and all(path in text for path in plan["retained_materials"]),
             "native removal review omitted exact program, data or retained materials",
         )
@@ -1453,9 +1474,39 @@ def assert_program_maintenance(
         and not program_root.exists(),
         "removed state or data-recovery eligibility was lost after reopening",
     )
-    reinstall = native.review_reinstall(release_id, candidate)
+    # Preserve every authored byte while making only the original mutable data
+    # directory unavailable. Its registration remains intact; recovery must use
+    # the already verified same-code snapshot, never the relocated original.
+    retained_original = workspace.parent / "原工作副本 已保留"
+    require(not retained_original.exists(), "original-workspace retention target already exists")
+    workspace.rename(retained_original)
     require(
-        reinstall["restore_snapshot_id"] == normal_snapshot, "data recovery chose another snapshot"
+        not workspace.exists() and workspace_identity(retained_original) == before_data,
+        "controlled original-workspace relocation changed business content",
+    )
+    missing_original = native.reopen_without_start()
+    missing_retained = next(
+        row for row in missing_original["retained_versions"] if row["release_id"] == release_id
+    )
+    require(
+        missing_retained["data_directory_available"] is False
+        and missing_retained["data_path"] is None
+        and missing_retained["snapshot_verified"] is True
+        and native.select_release(release_id)["can_reinstall"] is True
+        and tree_identity(native.service.storage.snapshot_path(normal_snapshot))
+        == snapshot_identity,
+        "missing original data prevented recovery from its intact verified snapshot",
+    )
+    reinstall = native.review_reinstall(release_id, candidate)
+    retained_review = next(
+        row for row in reinstall["retained_data"] if row["workspace_id"] == workspace_id
+    )
+    require(
+        reinstall["restore_snapshot_id"] == normal_snapshot
+        and retained_review["data_directory_available"] is False
+        and retained_review["data_path"] is None
+        and "原数据目录当前无法核验" in native.window.plan_text.get("1.0", "end"),
+        "data recovery chose another snapshot or hid the missing original directory",
     )
     native.screenshot("review-maintenance-original-package-data-recovery")
     recovered = native.confirm("reinstall")
@@ -1479,7 +1530,8 @@ def assert_program_maintenance(
     assert_candidate_facts(origin, candidate_facts)
     native.stop()
     require(
-        workspace_identity(workspace) == before_data
+        not workspace.exists()
+        and workspace_identity(retained_original) == before_data
         and not program_root.exists()
         and tree_identity(native.service.storage.snapshot_path(normal_snapshot))
         == snapshot_identity
@@ -1512,6 +1564,14 @@ def assert_program_maintenance(
         "removed_interpreter_execution": executable_result,
         "retained_workspace_id": workspace_id,
         "retained_business_content": before_data,
+        "missing_original_workspace": {
+            "recorded_data_path": str(workspace),
+            "original_bytes_retained_at": str(retained_original),
+            "registration_preserved": True,
+            "directory_unavailable_shown": True,
+            "same_code_snapshot_verified": True,
+            "original_data_unchanged": True,
+        },
         "normal_snapshot_id": normal_snapshot,
         "reinstall_review": reinstall,
         "recovered_release_id": recovered["active_release"]["release_id"],

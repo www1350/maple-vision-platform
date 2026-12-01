@@ -20,12 +20,13 @@ jobs:
     # Keep its order and every check; allow the suite plus installed wheel,
     # native first-use and player packaging to finish. UA13 now adds real A/B
     # environments, failed-install recovery and native rollback after the full
-    # suite (recent Windows runs already take about 34 minutes). Keep every
-    # check. D10 additionally verifies the complete installed-file inventory,
-    # actual locked-file partial removal, retained raw per-file events and a
-    # fourth fresh environment for data recovery. Give these real operations
-    # a finite 75-minute Windows bound; Linux keeps its existing bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 75 || 20 }}
+    # suite. Run 46592011757 kept advancing without an assertion failure but
+    # reached only 71% after 60 minutes on a slower hosted runner, before any
+    # A/B environment or browser check could run. D10 also checks the complete
+    # installed-file inventory, locked-file partial removal, retained events
+    # and a fourth fresh environment for data recovery. Keep every check and
+    # a finite two-hour Windows bound; Linux keeps its independent bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 120 || 20 }}
     strategy:
       fail-fast: false
       matrix:

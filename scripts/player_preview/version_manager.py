@@ -602,6 +602,13 @@ class VersionManager:
                 "ready_for_user_acceptance": False,
             }
 
+    def _preflight_plan_capacity(self) -> None:
+        events = self._events()
+        if len(events) >= MAX_EVENTS:
+            raise ManagerConflict("manager journal is full")
+        if sum(event["kind"] == "operation_requested" for event in events) >= MAX_OPERATIONS:
+            raise ManagerConflict("manager operation budget is exhausted")
+
     def _prepare(
         self,
         action: str,
@@ -612,6 +619,7 @@ class VersionManager:
         preserve_failed_generation: bool = False,
         maintenance: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        self._preflight_plan_capacity()
         status = self.status()
         runtime = status["runtime"]
         if runtime["state"] == "unowned_pending":
@@ -691,14 +699,24 @@ class VersionManager:
 
     def _maintenance_details(self, release_id: str) -> dict[str, Any]:
         release_root = self.root / "releases" / release_id
-        return {
-            "retained_data": [
+        retained_data = []
+        for row in self.storage.list_workspaces():
+            try:
+                data_path: str | None = str(self.storage.workspace_path(row["workspace_id"]))
+            except (OSError, ValueError):
+                # A historical mutable copy is not the source of snapshot recovery.
+                # Keep its registration visible, without following a replacement
+                # link or claiming missing/unverified bytes are still available.
+                data_path = None
+            retained_data.append(
                 {
                     "workspace_id": row["workspace_id"],
-                    "data_path": str(self.storage.workspace_path(row["workspace_id"])),
+                    "data_path": data_path,
+                    "data_directory_available": data_path is not None,
                 }
-                for row in self.storage.list_workspaces()
-            ],
+            )
+        return {
+            "retained_data": retained_data,
             "retained_materials": [str(release_root / "archive.zip"), str(release_root / "bundle")],
         }
 
@@ -748,6 +766,7 @@ class VersionManager:
     def plan_reinstall(self, release_id: str, zip_path: Path) -> dict[str, Any]:
         with self.lock:
             _identity(release_id)
+            self._preflight_plan_capacity()
             status = self.status()
             selected = next(
                 (row for row in status["releases"] if row["release_id"] == release_id), None
@@ -773,6 +792,22 @@ class VersionManager:
                 and self._proved_recovery_exit(self.storage.state(), self._events()) is None
             ):
                 raise ManagerConflict("当前故障实例尚未核验自有退出；未创建新安装目录。")
+            # Validate registered history and build the review before allocating
+            # another release. A deterministic preparation failure must not consume
+            # a fresh installation slot; later filesystem races remain rechecked.
+            maintenance = {
+                **self._maintenance_details(release_id),
+                "program_removal": None,
+                "program_removal_mode": None,
+                "snapshot_before_removal": False,
+                "reinstall_of_release_id": release_id,
+                "data_restore_required": True,
+                "summary": (
+                    "使用完全匹配的原 ZIP 创建新的独立安装目录；从同一代码版本"
+                    "已验证的正常快照创建新工作副本。原程序残留、数据登记和仍可用的副本"
+                    "继续保留，旧任务不自动续跑。"
+                ),
+            }
             release = self.storage.import_release(path, digest, new_installation_attempt=True)
             if release["code_id"] != selected["code_id"]:
                 raise ManagerConflict("新安装目录与所选版本的代码身份不同。")
@@ -783,18 +818,7 @@ class VersionManager:
                 restore_snapshot_id=snapshot["snapshot_id"],
                 new_installation_attempt=True,
                 preserve_failed_generation=preserve_failed,
-                maintenance={
-                    **self._maintenance_details(release_id),
-                    "program_removal": None,
-                    "program_removal_mode": None,
-                    "snapshot_before_removal": False,
-                    "reinstall_of_release_id": release_id,
-                    "data_restore_required": True,
-                    "summary": (
-                        "使用完全匹配的原 ZIP 创建新的独立安装目录；从同一代码版本"
-                        "已验证的正常快照创建新工作副本。原程序残留和数据均保留，旧任务不自动续跑。"
-                    ),
-                },
+                maintenance=maintenance,
             )
 
     def plan_import(

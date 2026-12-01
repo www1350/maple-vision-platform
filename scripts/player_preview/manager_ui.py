@@ -221,8 +221,12 @@ def checked_plan(value: object, status: dict[str, Any]) -> dict[str, Any]:
             or any(
                 not isinstance(row, dict)
                 or not isinstance(row.get("workspace_id"), str)
-                or not isinstance(row.get("data_path"), str)
-                or not row["data_path"]
+                or type(row.get("data_directory_available")) is not bool
+                or (
+                    row["data_directory_available"] is True
+                    and (not isinstance(row.get("data_path"), str) or not row["data_path"])
+                )
+                or (row["data_directory_available"] is False and row.get("data_path") is not None)
                 for row in retained_data
             )
             or not isinstance(materials, list)
@@ -383,14 +387,21 @@ def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
                     + short_identity(plan["preserved_failed_workspace_id"])
                     + " 仅原位保留；不复制、不迁移，也不为其生成正常快照。"
                 )
-        lines.append("保留的数据位置：")
+        lines.append("数据位置与可用状态：")
         if plan["retained_data"]:
             lines.extend(
-                "  代际 " + short_identity(row["workspace_id"]) + " · " + row["data_path"]
+                "  代际 "
+                + short_identity(row["workspace_id"])
+                + " · "
+                + (
+                    row["data_path"]
+                    if row["data_directory_available"]
+                    else "原数据目录当前无法核验；保留登记不代表目录仍完整。"
+                )
                 for row in plan["retained_data"]
             )
         else:
-            lines.append("  此安装尚无已登记的数据工作副本。")
+            lines.append("  当前尚无已登记的数据工作副本。")
         lines.append("保留的安装材料：")
         lines.extend("  " + path for path in plan["retained_materials"])
         lines.append("所有快照、登记、安装及失败记录继续保留。")

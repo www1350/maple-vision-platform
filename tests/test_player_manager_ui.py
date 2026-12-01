@@ -251,7 +251,9 @@ class AuthoredMaintenanceService(AuthoredService):
             },
             program_removal_mode="normal_snapshot" if active else "inactive_preserved",
             snapshot_before_removal=active,
-            retained_data=[copy.deepcopy(self.saved_workspace)],
+            retained_data=[
+                {"data_directory_available": True, **copy.deepcopy(self.saved_workspace)}
+            ],
             retained_materials=["X:/自制 界面样例/B/bundle", "X:/自制 界面样例/B/original.zip"],
             restore_snapshot_id="2" * 32,
             reinstall_of_release_id=None,
@@ -275,7 +277,9 @@ class AuthoredMaintenanceService(AuthoredService):
         plan.update(
             program_removal=None,
             snapshot_before_removal=False,
-            retained_data=[copy.deepcopy(self.saved_workspace)],
+            retained_data=[
+                {"data_directory_available": True, **copy.deepcopy(self.saved_workspace)}
+            ],
             retained_materials=["X:/自制 界面样例/B/original.zip"],
             restore_snapshot_id="2" * 32,
             reinstall_of_release_id=identity,
@@ -336,8 +340,8 @@ def maintenance():
         controller.tasks.close()
 
 
-def finish(controller: ManagerController) -> None:
-    deadline = time.monotonic() + 3
+def finish(controller: ManagerController, *, timeout: float = 3) -> None:
+    deadline = time.monotonic() + timeout
     while controller.busy and time.monotonic() < deadline:
         controller.poll()
         if controller.busy:
@@ -399,6 +403,18 @@ def test_worker_never_calls_ui_and_serial_pending_work_keeps_main_thread_availab
         row[-1] != threading.get_ident() for row in service.calls if row[0] in {"status", "plan"}
     )
     assert not [row for row in service.calls if row[0] == "import"]
+
+
+def test_finish_retains_a_finite_deadline_for_a_blocked_worker(managed):
+    controller, service, _opened, _thread_ids = managed
+    service.block = threading.Event()
+    assert controller.prepare_start()
+    assert service.entered.wait(1)
+    with pytest.raises(AssertionError, match="worker did not complete"):
+        finish(controller, timeout=0.01)
+    assert controller.busy
+    service.block.set()
+    finish(controller)
 
 
 def test_revision_change_clears_original_confirmation_without_retry(managed):
@@ -783,7 +799,10 @@ def test_real_manager_dto_and_thread_ownership_without_install_or_native_claim(
         assert controller.status_current and controller.status["active_release"] is None
         original = Path(__file__).parent / "fixtures/releases/MapleVision-0.13.0-A.zip"
         controller.prepare_import(original)
-        finish(controller)
+        # This is a real immutable ZIP/manifest inspection.  A loaded Windows
+        # CI runner can take longer than the authored in-memory controller's
+        # three-second bound, while the production UI remains responsive.
+        finish(controller, timeout=15)
         assert not controller.error
         assert controller.plan["target_release"]["package"]["version"] == "0.13.0"
         assert controller.status["active_release"] is None
@@ -962,6 +981,47 @@ def test_removed_data_reinstall_requires_original_zip_new_directory_and_confirma
         "remove_program",
         "reinstall",
     ]
+
+
+def test_reinstall_review_discloses_unavailable_original_workspace_with_valid_snapshot(maintenance):
+    controller, service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.confirm()
+    finish(controller)
+    service.saved_workspace.update(data_path=None, data_directory_available=False)
+
+    assert controller.prepare_reinstall(Path("same-original.zip"))
+    finish(controller)
+    assert not controller.error
+    plan = controller.plan
+    description = plan_description(plan, controller.status)
+    assert plan["restore_snapshot_id"] == "2" * 32
+    assert "原数据目录当前无法核验" in description
+    assert "保留登记不代表目录仍完整" in description
+    assert "同一代码的已验证正常快照" in description
+    assert service.saved_workspace["workspace_id"][:12] in description
+    assert "None" not in description
+    assert [call[1] for call in service.calls if call[0] == "commit"] == ["remove_program"]
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert controller.status["active_workspace"]["data_path"] is not None
+
+
+@pytest.mark.parametrize(
+    ("available", "path"),
+    [(True, None), (False, "X:/unverified/location"), (1, "X:/authored/location"), (None, None)],
+)
+def test_maintenance_review_rejects_inconsistent_data_availability(maintenance, available, path):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    incomplete = copy.deepcopy(controller.plan)
+    incomplete["retained_data"][0].update(data_directory_available=available, data_path=path)
+    with pytest.raises(ValueError, match="保留范围不完整"):
+        checked_plan(incomplete, controller.status)
 
 
 def test_unsupported_legacy_install_never_prepares_removal_from_new_scan(maintenance):

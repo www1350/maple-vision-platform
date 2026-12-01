@@ -9,11 +9,35 @@ import sqlite3
 import sys
 import tempfile
 import time
+import zipfile
 from contextlib import closing, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from scripts import verify_player_version_manager_native as driver
+
+
+def test_unchanged_previous_bundle_accepts_its_real_crlf_wheel_metadata():
+    previous = Path(__file__).parent / "fixtures/releases/MapleVision-0.13.0-A.zip"
+    manifest, payload = driver.bundle_payload(previous)
+    wheel = payload[manifest["package"]["wheel"]]
+    with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
+        metadata_name = next(
+            name for name in archive.namelist() if name.endswith(".dist-info/METADATA")
+        )
+        metadata = archive.read(metadata_name)
+    assert b"\r\nVersion: 0.13.0\r\n" in metadata
+    assert manifest["package"]["version"] == "0.13.0"
+
+
+def test_wheel_metadata_version_rejects_duplicate_version_headers():
+    metadata = (
+        b"Metadata-Version: 2.4\r\nName: example\r\nVersion: 0.13.0\r\nVersion: 0.14.0\r\n\r\n"
+    )
+    with pytest.raises(AssertionError, match="ambiguous distribution version"):
+        driver.wheel_metadata_version(metadata)
 
 
 @contextmanager
