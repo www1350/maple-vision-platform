@@ -105,11 +105,15 @@ class FeedbackExportInput(StrictModel):
 
 class SavedRunProjectionInput(AcceptanceRevisionInput):
     attempt_id: Identifier
-    trace_offset: Annotated[int, Field(ge=0, le=2500)] = 0
+    trace_offset: Annotated[int, Field(ge=0, le=999999)] = 0
     trace_limit: Annotated[int, Field(ge=1, le=64)] = 16
     frame_sequences: Annotated[
         list[Annotated[int, Field(ge=0, le=999999)]], Field(max_length=16)
     ] = Field(default_factory=list)
+
+
+class OwnedRouteEvidenceImportInput(StrictModel):
+    route_path: Annotated[str, Field(min_length=1, max_length=4096)]
 
 
 class SceneInput(StrictModel):
@@ -942,7 +946,7 @@ def create_app(
     @api.get("/api/saved-run-evidence/{identity}/projection")
     def saved_run_evidence_projection(
         identity: Identifier,
-        trace_offset: Annotated[int, Query(ge=0, le=2500)] = 0,
+        trace_offset: Annotated[int, Query(ge=0, le=999999)] = 0,
         trace_limit: Annotated[int, Query(ge=1, le=64)] = 16,
         frame_sequence: Annotated[list[int] | None, Query(max_length=16)] = None,
     ) -> dict[str, Any]:
@@ -952,6 +956,16 @@ def create_app(
             trace_limit=trace_limit,
             frame_sequences=() if frame_sequence is None else frame_sequence,
         )
+
+    @api.post("/api/owned-route-evidence/import", status_code=201)
+    def import_owned_route_evidence(
+        config: OwnedRouteEvidenceImportInput,
+    ) -> dict[str, Any]:
+        return manager().register_owned_route_evidence(Path(config.route_path))
+
+    @api.get("/api/owned-route-evidence/{identity}")
+    def owned_route_evidence_registration(identity: Identifier) -> dict[str, Any]:
+        return manager().owned_route_evidence_registration(identity)
 
     @api.post("/api/jobs/{identity}/evidence-registration")
     def retry_saved_run_evidence_registration(

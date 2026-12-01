@@ -14,9 +14,11 @@ from datetime import UTC, datetime
 from importlib.util import find_spec
 from itertools import islice
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid4
 
+from .catalog import canonical_json
 from .class_package import ClassPackage, load_class_package
 from .failure_bundle import export_failure_bundle, verify_failure_bundle
 from .input_bindings import (
@@ -29,6 +31,12 @@ from .map_pack import MapPack, load_map_pack
 from .mission_program import MissionProgram, load_mission_program
 from .navigation_graph import WorldMapGraph, load_world_graph
 from .onnx_detector import OnnxDetector
+from .owned_route_evidence import (
+    OwnedRouteEvidenceConflict,
+    capture_owned_route,
+    collect_owned_route_projection_assets,
+    validate_owned_route_registration,
+)
 from .runtime_pipeline import RuntimeConfig
 from .saved_run_evidence import (
     SavedRunEvidenceConflict,
@@ -103,6 +111,9 @@ class Workbench:
                     CREATE TABLE IF NOT EXISTS run_evidence_registrations (
                         job_id TEXT PRIMARY KEY, state TEXT NOT NULL, attempts INTEGER NOT NULL,
                         manifest_sha256 TEXT, receipt TEXT, error TEXT, updated TEXT NOT NULL);
+                    CREATE TABLE IF NOT EXISTS owned_route_evidence_registrations (
+                        attempt_id TEXT PRIMARY KEY, state TEXT NOT NULL, attempts INTEGER NOT NULL,
+                        manifest_sha256 TEXT, receipt TEXT, error TEXT, updated TEXT NOT NULL);
                 """)
                 columns = {row["name"] for row in db.execute("PRAGMA table_info(key_steps)")}
                 if "profile_id" not in columns:
@@ -112,6 +123,12 @@ class Workbench:
                 )
                 db.execute(
                     "UPDATE run_evidence_registrations "
+                    "SET state='error',error=COALESCE(error,'registration interrupted'),updated=? "
+                    "WHERE state='registering'",
+                    (datetime.now(UTC).isoformat(),),
+                )
+                db.execute(
+                    "UPDATE owned_route_evidence_registrations "
                     "SET state='error',error=COALESCE(error,'registration interrupted'),updated=? "
                     "WHERE state='registering'",
                     (datetime.now(UTC).isoformat(),),
@@ -339,7 +356,7 @@ class Workbench:
                 captured = capture_saved_run(
                     self.root / identity / "run", identity, row["config"].get("_submission_context")
                 )
-                if captured.receipt != receipt:
+                if canonical_json(captured.receipt) != canonical_json(receipt):
                     raise SavedRunEvidenceConflict("registered run bytes or receipt changed")
                 return self.evidence_registration(identity)
             attempts = 1 if existing is None else existing["attempts"] + 1
@@ -413,8 +430,122 @@ class Workbench:
             result["receipt"] = json.loads(result["receipt"])
         return result
 
+    def _owned_route_root(self, attempt_id: str) -> Path:
+        return self.root / "owned-route-evidence" / attempt_id
+
+    def register_owned_route_evidence(self, source: Path) -> dict[str, Any]:
+        """Import one already-sealed route without executing its producer."""
+
+        captured = capture_owned_route(Path(source))
+        attempt_id = captured.receipt["attempt_id"]
+        with self.registration_lock:
+            with self.db() as db:
+                if db.execute("SELECT 1 FROM jobs WHERE id=?", (attempt_id,)).fetchone():
+                    raise Conflict("owned route attempt identity conflicts with a Workbench job")
+                existing = db.execute(
+                    "SELECT * FROM owned_route_evidence_registrations WHERE attempt_id=?",
+                    (attempt_id,),
+                ).fetchone()
+                if existing is not None and existing["state"] == "registered":
+                    receipt = json.loads(existing["receipt"])
+                    validate_owned_route_registration(self._owned_route_root(attempt_id), receipt)
+                    if canonical_json(captured.receipt) != canonical_json(receipt):
+                        raise OwnedRouteEvidenceConflict(
+                            "owned route attempt identity is already bound to different bytes"
+                        )
+                    return self.owned_route_evidence_registration(attempt_id)
+                attempts = 1 if existing is None else existing["attempts"] + 1
+                db.execute(
+                    """
+                    INSERT INTO owned_route_evidence_registrations
+                        (attempt_id,state,attempts,manifest_sha256,receipt,error,updated)
+                    VALUES (?, 'registering', ?, NULL, NULL, NULL, ?)
+                    ON CONFLICT(attempt_id) DO UPDATE SET
+                        state='registering', attempts=excluded.attempts,
+                        manifest_sha256=NULL, receipt=NULL, error=NULL, updated=excluded.updated
+                    """,
+                    (attempt_id, attempts, datetime.now(UTC).isoformat()),
+                )
+            try:
+                parent = self.root / "owned-route-evidence"
+                if parent.exists() and (
+                    parent.is_symlink() or not parent.is_dir() or parent.resolve() != parent
+                ):
+                    raise ValueError("owned route evidence storage changed")
+                parent.mkdir(parents=True, exist_ok=True)
+                target = self._owned_route_root(attempt_id)
+                if target.exists():
+                    validate_owned_route_registration(target, captured.receipt)
+                else:
+                    with TemporaryDirectory(prefix="route-registration-", dir=parent) as temporary:
+                        stage = Path(temporary)
+                        for relative, raw in captured.files.items():
+                            path = stage / relative
+                            path.parent.mkdir(parents=True, exist_ok=True)
+                            path.write_bytes(raw)
+                        validate_owned_route_registration(stage, captured.receipt)
+                        stage.rename(target)
+            except Exception as exc:
+                with self.db() as db:
+                    db.execute(
+                        "UPDATE owned_route_evidence_registrations "
+                        "SET state='error',error=?,updated=? "
+                        "WHERE attempt_id=? AND state='registering'",
+                        (
+                            f"{type(exc).__name__}: {exc}"[:1000],
+                            datetime.now(UTC).isoformat(),
+                            attempt_id,
+                        ),
+                    )
+                raise
+            with self.db() as db:
+                db.execute(
+                    """UPDATE owned_route_evidence_registrations
+                       SET state='registered',manifest_sha256=?,receipt=?,error=NULL,updated=?
+                       WHERE attempt_id=? AND state='registering'""",
+                    (
+                        captured.receipt["source_manifest"]["sha256"],
+                        captured.receipt_json,
+                        datetime.now(UTC).isoformat(),
+                        attempt_id,
+                    ),
+                )
+            return self.owned_route_evidence_registration(attempt_id)
+
+    def owned_route_evidence_registration(self, attempt_id: str) -> dict[str, Any]:
+        with self.db() as db:
+            row = db.execute(
+                "SELECT * FROM owned_route_evidence_registrations WHERE attempt_id=?",
+                (attempt_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(attempt_id)
+        result = dict(row)
+        result["attempt_denominator_contribution"] = 1
+        if result["receipt"] is not None:
+            result["receipt"] = json.loads(result["receipt"])
+        if result["state"] == "registered":
+            try:
+                validate_owned_route_registration(
+                    self._owned_route_root(attempt_id), result["receipt"]
+                )
+            except Exception as exc:
+                result["evidence_availability"] = "invalid"
+                result["evidence_error"] = f"{type(exc).__name__}: {exc}"[:1000]
+            else:
+                result["evidence_availability"] = "available"
+                result["evidence_error"] = None
+        else:
+            result["evidence_availability"] = "unavailable"
+            result["evidence_error"] = result.get("error")
+        return result
+
     def saved_run_catalog(self) -> dict[str, Any]:
         with self.db() as db:
+            # sqlite3 does not start a read transaction for these SELECTs by
+            # itself. Keep totals and displayed rows on one snapshot, including
+            # while another connection commits a registration in WAL mode.
+            db.execute("BEGIN")
             counts = db.execute(
                 """SELECT COUNT(*) AS attempts,
                           COALESCE(SUM(CASE WHEN reg.state='registered' THEN 1 ELSE 0 END),0)
@@ -433,6 +564,17 @@ class Workbench:
                    WHERE jobs.kind='run' AND jobs.state='finished'
                    ORDER BY jobs.rowid DESC LIMIT 200"""
             ).fetchall()
+            route_counts = db.execute(
+                """SELECT COUNT(*) AS attempts,
+                          COALESCE(SUM(CASE WHEN state='registered' THEN 1 ELSE 0 END),0)
+                              AS registered
+                   FROM owned_route_evidence_registrations"""
+            ).fetchone()
+            route_rows = db.execute(
+                """SELECT attempt_id,state,attempts,manifest_sha256,receipt,error,updated
+                   FROM owned_route_evidence_registrations
+                   ORDER BY rowid DESC LIMIT 200"""
+            ).fetchall()
         items = []
         for row in rows:
             item = dict(row)
@@ -447,12 +589,48 @@ class Workbench:
                     registration_sha256=receipt["registration_sha256"],
                 )
             items.append(item)
+        for row in route_rows:
+            item = dict(row)
+            receipt = None if item.pop("receipt") is None else json.loads(row["receipt"])
+            if receipt is not None:
+                item.update(
+                    producer=receipt["producer"],
+                    result=receipt["result"],
+                    trace=receipt["trace"],
+                    screenshots=receipt["screenshots"],
+                    registration_sha256=receipt["registration_sha256"],
+                )
+            if item["state"] == "registered" and receipt is not None:
+                try:
+                    validate_owned_route_registration(
+                        self._owned_route_root(item["attempt_id"]), receipt
+                    )
+                except Exception as exc:
+                    item["evidence_availability"] = "invalid"
+                    item["evidence_error"] = f"{type(exc).__name__}: {exc}"[:1000]
+                else:
+                    item["evidence_availability"] = "available"
+                    item["evidence_error"] = None
+            else:
+                item["evidence_availability"] = "unavailable"
+                item["evidence_error"] = item.get("error")
+            items.append(item)
         return {
             "schema_version": 1,
             "kind": "saved_workbench_run_evidence_catalog",
             "runs": items,
-            "attempt_denominator": counts["attempts"],
-            "registered_attempts": counts["registered"],
+            "attempt_denominator": counts["attempts"] + route_counts["attempts"],
+            "registered_attempts": counts["registered"] + route_counts["registered"],
+            "producer_counts": {
+                "workbench_offline_run": {
+                    "attempts": counts["attempts"],
+                    "registered": counts["registered"],
+                },
+                "owned_live_route_execution": {
+                    "attempts": route_counts["attempts"],
+                    "registered": route_counts["registered"],
+                },
+            },
             "derived_jobs_increase_denominator": False,
             "ready_for_user_acceptance": False,
         }
@@ -465,7 +643,20 @@ class Workbench:
         trace_limit: int = 16,
         frame_sequences: list[int] | tuple[int, ...] = (),
     ) -> dict[str, Any]:
-        registration = self.evidence_registration(identity)
+        try:
+            registration = self.evidence_registration(identity)
+        except KeyError:
+            registration = self.owned_route_evidence_registration(identity)
+            if registration["state"] != "registered":
+                raise Conflict("owned route evidence registration is unavailable")
+            projection, _ = collect_owned_route_projection_assets(
+                self._owned_route_root(identity),
+                registration["receipt"],
+                trace_offset=trace_offset,
+                trace_limit=trace_limit,
+                frame_sequences=frame_sequences,
+            )
+            return projection
         if registration["state"] != "registered":
             raise Conflict("saved run evidence registration is unavailable")
         source_id = registration["attempt_id"]
@@ -485,7 +676,19 @@ class Workbench:
         trace_limit: int = 16,
         frame_sequences: list[int] | tuple[int, ...] = (),
     ) -> tuple[dict[str, Any], dict[str, bytes]]:
-        registration = self.evidence_registration(identity)
+        try:
+            registration = self.evidence_registration(identity)
+        except KeyError:
+            registration = self.owned_route_evidence_registration(identity)
+            if registration["state"] != "registered":
+                raise Conflict("owned route evidence registration is unavailable")
+            return collect_owned_route_projection_assets(
+                self._owned_route_root(identity),
+                registration["receipt"],
+                trace_offset=trace_offset,
+                trace_limit=trace_limit,
+                frame_sequences=frame_sequences,
+            )
         if registration["state"] != "registered":
             raise Conflict("saved run evidence registration is unavailable")
         source_id = registration["attempt_id"]

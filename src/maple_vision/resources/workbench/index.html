@@ -159,6 +159,7 @@
               <dl id="acceptance-context" class="acceptance-context"></dl>
               <details id="acceptance-blockers-details"><summary>查看尚未满足的交付条件</summary><ul id="acceptance-blockers" class="acceptance-list"></ul></details>
               <details><summary>版本、环境与计划来源</summary><pre id="acceptance-context-json" class="json-view" tabindex="0"></pre></details>
+              <details class="acceptance-technical"><summary>导入已封存的项目自有路线证据</summary><p class="field-help">填写 OwnedLiveRouteExecution 已封存目录。这里只被动复制并核对原 manifest 和字节，不会执行路线、重放、重推理、调用模型或发送游戏输入。</p><div class="field-row"><label for="owned-route-evidence-path">本机路线目录<input id="owned-route-evidence-path" type="text" maxlength="4096" autocomplete="off" placeholder="例如 C:\MapleVision\routes\20261201-..." /></label></div><div class="button-row"><button id="owned-route-evidence-import" class="button subtle" type="button">导入固定证据</button><span id="owned-route-evidence-status" class="field-help" role="status" aria-live="polite"></span></div></details>
             </div>
           </section>
           <div class="acceptance-toolbar panel">
@@ -172,7 +173,7 @@
             <div class="acceptance-record-heading"><div><h2>本次记录</h2><p id="acceptance-record-label" class="field-help"></p></div><button id="acceptance-export" class="button subtle" type="button" disabled>导出记录 JSON</button></div>
             <p id="acceptance-record-status" class="notice" role="status" aria-live="polite"></p>
             <p id="acceptance-evidence-issues" class="notice error hidden" role="alert"></p>
-            <details id="acceptance-saved-runs" class="acceptance-technical hidden"><summary>已保存任务尝试 · <span id="acceptance-saved-run-count">0</span></summary><p class="field-help">这里只登记实际保存的离线工作台任务，不会把合成任务写成国服实机或用户验收。</p><div id="acceptance-saved-run-list" class="acceptance-history"></div></details>
+            <details id="acceptance-saved-runs" class="acceptance-technical hidden"><summary>已保存任务尝试 · <span id="acceptance-saved-run-count">0</span></summary><p class="field-help">这里统一列出实际保存的离线工作台任务与项目自有窗口路线；两者都保留原生产者作用域，不会写成国服实机或用户验收。</p><div id="acceptance-saved-run-list" class="acceptance-history"></div></details>
             <div class="acceptance-grid">
               <aside class="panel acceptance-step-panel" aria-labelledby="acceptance-steps-heading"><div class="panel-heading"><h2 id="acceptance-steps-heading">用户验收步骤</h2><span id="acceptance-case-count" class="count">15</span></div><div id="acceptance-steps" class="acceptance-steps"></div></aside>
               <section class="panel acceptance-case-panel" aria-labelledby="acceptance-case-title">
@@ -205,7 +206,21 @@
           <div class="page-title"><div><p class="eyebrow">选择 · 脱敏 · 本地保存</p><h1>本地反馈</h1><p class="subtitle">从已保存的证据中明确选择内容，逐份查看处理结果，再导出反馈包。</p></div><span class="scope-pill">仅保存在本机</span></div>
           <p id="feedback-status" class="notice" role="status" aria-live="polite">先在“本次验收”中选择一份本地记录。</p>
           <div class="feedback-toolbar panel"><div><h2 id="feedback-record-label">尚未选择记录</h2><p class="field-help">这里只处理已有证据，不会采集画面、运行模型或重新执行任务。当前不要求你提交反馈。</p></div><div class="feedback-toolbar-actions"><button id="feedback-choose-ledger" class="button subtle" type="button">选择本地记录</button><button id="feedback-refresh" class="button subtle" type="button" disabled>重新读取并清空选择</button></div></div>
-          <section id="feedback-saved-runs" class="panel hidden" aria-labelledby="feedback-saved-runs-heading"><div class="panel-heading"><h2 id="feedback-saved-runs-heading">关联已保存任务证据</h2><span id="feedback-saved-run-count" class="count">0</span></div><div class="acceptance-panel-body"><p class="field-help">选择真实已保存的离线任务 UUID，只投影原 manifest、摘要、指定 trace 区间和恰好存在的截图。不会重放、重推理或用邻帧补图。</p><div class="field-row"><label for="feedback-saved-run-select">任务尝试<select id="feedback-saved-run-select"></select></label><label for="feedback-trace-offset">Trace 起始行<input id="feedback-trace-offset" type="number" min="0" max="2500" step="1" value="0"></label><label for="feedback-trace-limit">Trace 行数<input id="feedback-trace-limit" type="number" min="1" max="64" step="1" value="16"></label></div><label for="feedback-frame-sequences">截图序号（可选，逗号分隔，最多 16 个）</label><input id="feedback-frame-sequences" type="text" maxlength="160" placeholder="例如 0, 8, 16"><div class="button-row"><button id="feedback-create-run-projection" class="button subtle" type="button">加入这段已保存证据</button><span id="feedback-run-projection-status" class="field-help" role="status" aria-live="polite"></span></div></div></section>
+          <section id="feedback-saved-runs" class="panel hidden" aria-labelledby="feedback-saved-runs-heading">
+            <div class="panel-heading"><h2 id="feedback-saved-runs-heading">关联已保存任务证据</h2><span id="feedback-saved-run-count" class="count">0</span></div>
+            <div class="acceptance-panel-body">
+              <p class="field-help">选择一项已登记的任务尝试，只读取原清单、摘要、指定轨迹区间和恰好存在的截图。各来源沿用自身真实保存策略；不会重放、重推理或用邻帧补图。</p>
+              <label for="feedback-saved-run-select">任务尝试</label><select id="feedback-saved-run-select" disabled></select>
+              <p id="feedback-saved-run-scope" class="field-help" role="status">尚未选择已登记的任务尝试。</p>
+              <div class="field-row"><label for="feedback-trace-offset">轨迹起始行（从 0 编号）<input id="feedback-trace-offset" type="number" min="0" step="1" value="0" disabled></label><label for="feedback-trace-limit">轨迹行数<input id="feedback-trace-limit" type="number" min="1" max="64" step="1" value="16" disabled></label></div>
+              <label for="feedback-frame-sequences">截图序号（可选，逗号分隔，最多 16 个）</label><input id="feedback-frame-sequences" type="text" maxlength="160" placeholder="例如 0, 1, 8" disabled>
+              <div class="button-row"><button id="feedback-create-run-projection" class="button subtle" type="button" disabled>加入这段已保存证据</button><span id="feedback-run-projection-status" class="field-help" role="status" aria-live="polite"></span></div>
+            </div>
+          </section>
+          <section id="feedback-projection-history" class="panel acceptance-history-panel hidden" aria-labelledby="feedback-projection-heading">
+            <div class="panel-heading"><h2 id="feedback-projection-heading">已关联任务证据与缺失说明</h2><span id="feedback-projection-count" class="count">0</span></div>
+            <div class="acceptance-panel-body"><p class="field-help">这里显示已保存关联的实际读取范围和截图状态。重新读取后仍可查看；这些记录不会成为用户验收结果。</p><div id="feedback-projection-list" class="acceptance-history"></div></div>
+          </section>
           <div id="feedback-empty" class="notice">选定记录后，可查看本机已经登记、允许用于反馈的素材。</div>
           <div id="feedback-workspace" class="hidden">
             <div class="feedback-edit-grid">

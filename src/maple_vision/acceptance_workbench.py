@@ -10,6 +10,7 @@ import hashlib
 import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid4
 
@@ -145,7 +146,7 @@ class AcceptanceWorkbench:
 
     def _saved_run_projection_references(
         self, snapshot: dict[str, Any]
-    ) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
         parent = self.root / "saved-run-projections" / snapshot["ledger_id"]
         if not parent.exists():
             return {}, []
@@ -155,7 +156,7 @@ class AcceptanceWorkbench:
         if len(directories) > MAX_SAVED_RUN_PROJECTIONS:
             raise FeedbackConflict("已保存的任务投影超过本地数量限制。")
         references = {}
-        identities = []
+        summaries = []
         for directory in directories:
             if (
                 directory.is_symlink()
@@ -167,6 +168,7 @@ class AcceptanceWorkbench:
                 directory / "receipt.json", MAX_PLAN_BYTES, "saved run projection receipt"
             )
             receipt = strict_json(raw.decode("utf-8"))
+            schema_version = receipt.get("schema_version") if isinstance(receipt, dict) else None
             identity_keys = {
                 "ledger_id",
                 "ledger_revision",
@@ -178,6 +180,8 @@ class AcceptanceWorkbench:
                 "screenshots",
                 "files",
             }
+            if schema_version == 2:
+                identity_keys.add("producer")
             if (
                 not isinstance(receipt, dict)
                 or set(receipt)
@@ -188,7 +192,8 @@ class AcceptanceWorkbench:
                     *identity_keys,
                     "ready_for_user_acceptance",
                 }
-                or receipt.get("schema_version") != 1
+                or type(schema_version) is not int
+                or schema_version not in {1, 2}
                 or receipt.get("kind") != "acceptance_saved_run_projection"
                 or receipt.get("projection_id") != directory.name
                 or receipt.get("ledger_id") != snapshot["ledger_id"]
@@ -228,8 +233,29 @@ class AcceptanceWorkbench:
                 expected.add(row["path"])
             if {path.name for path in directory.iterdir()} != expected:
                 raise FeedbackConflict("已保存的任务投影包含未登记文件。")
-            identities.append(receipt["projection_id"])
-        return references, identities
+            # These values come from the same captured, fully verified receipt
+            # as the file references above. Schema 1 is the historical offline
+            # Workbench contract; it has no owned-route producer or real-client
+            # context to backfill.
+            summaries.append(
+                {
+                    "projection_id": receipt["projection_id"],
+                    "attempt_id": receipt["attempt_id"],
+                    "producer": receipt["producer"]
+                    if schema_version == 2
+                    else {
+                        "kind": "workbench_offline_run",
+                        "scope": "project_owned_synthetic_fixture",
+                        "real_client_result": False,
+                    },
+                    "trace": {
+                        key: value for key, value in receipt["trace"].items() if key != "rows"
+                    },
+                    "screenshots": receipt["screenshots"],
+                    "ready_for_user_acceptance": False,
+                }
+            )
+        return references, summaries
 
     def _evidence(self, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         identities: dict[str, tuple[str, int] | None] = {}
@@ -366,7 +392,7 @@ class AcceptanceWorkbench:
 
     def _feedback_store(
         self, snapshot: dict[str, Any]
-    ) -> tuple[FeedbackStore, dict[str, dict[str, Any]], int]:
+    ) -> tuple[FeedbackStore, dict[str, dict[str, Any]], int, list[dict[str, Any]]]:
         if snapshot["plan_sha256"] != self._plan_sha256:
             raise FeedbackConflict(
                 "该记录属于历史验收计划，可查看与导出原记录；新反馈需使用当前计划。"
@@ -386,7 +412,7 @@ class AcceptanceWorkbench:
             if previous is not None and previous != reference:
                 raise FeedbackConflict("同一证据路径存在不同版本，请先核查历史记录。")
             references[name] = reference
-        projections, _ = self._saved_run_projection_references(snapshot)
+        projections, summaries = self._saved_run_projection_references(snapshot)
         for name, reference in projections.items():
             if name in references:
                 raise FeedbackConflict("任务投影与验收证据路径冲突。")
@@ -397,6 +423,7 @@ class AcceptanceWorkbench:
             ),
             references,
             len(unsupported),
+            summaries,
         )
 
     @staticmethod
@@ -413,11 +440,10 @@ class AcceptanceWorkbench:
 
     def feedback_inventory(self, ledger_id: str) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, excluded = self._feedback_store(snapshot)
+        store, references, excluded, projections = self._feedback_store(snapshot)
         inventory = store.inventory()
         for source in inventory["sources"]:
             self._registered_source(source, references)
-        _, projection_ids = self._saved_run_projection_references(snapshot)
         return {
             **inventory,
             "configured": True,
@@ -426,7 +452,8 @@ class AcceptanceWorkbench:
             "excluded_unsupported_sources": excluded,
             "context_scope": "acceptance_record_only",
             "saved_run_evidence": self._saved_runs(),
-            "saved_run_projection_ids": projection_ids,
+            "saved_run_projection_ids": [row["projection_id"] for row in projections],
+            "saved_run_projections": projections,
             "user_action_required_now": False,
         }
 
@@ -434,7 +461,7 @@ class AcceptanceWorkbench:
         self, ledger_id: str, source_id: str, expected_sha256: str
     ) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _ = self._feedback_store(snapshot)
+        store, references, _, _ = self._feedback_store(snapshot)
         result = store.source_detail(source_id, expected_sha256)
         self._registered_source(result, references)
         return result
@@ -443,7 +470,7 @@ class AcceptanceWorkbench:
         self, ledger_id: str, source_id: str, expected_sha256: str
     ) -> tuple[bytes, str]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _ = self._feedback_store(snapshot)
+        store, references, _, _ = self._feedback_store(snapshot)
         source = self._registered_source(store.source_identity(source_id), references)
         if expected_sha256 != source["sha256"]:
             raise FeedbackConflict("请求的素材版本与已登记的证据不同。")
@@ -518,7 +545,11 @@ class AcceptanceWorkbench:
                 raise FeedbackConflict("任务投影来源与请求不一致。")
             metadata = {**projection, "trace": {**projection["trace"], "rows": []}}
             trace_header = {
-                "kind": "saved_workbench_trace_projection_header",
+                "kind": (
+                    "owned_live_route_trace_projection_header"
+                    if projection["producer"].get("kind") == "owned_live_route_execution"
+                    else "saved_workbench_trace_projection_header"
+                ),
                 "attempt_id": attempt_id,
                 "registration_sha256": projection["registration_sha256"],
                 "producer": projection["producer"],
@@ -560,9 +591,14 @@ class AcceptanceWorkbench:
                     for name, raw in sorted(assets.items())
                 ],
             }
+            projection_schema = (
+                2 if projection["producer"].get("kind") == "owned_live_route_execution" else 1
+            )
+            if projection_schema == 2:
+                identity_input["producer"] = projection["producer"]
             projection_id = _sha(canonical_json(identity_input).encode("utf-8"))
             receipt = {
-                "schema_version": 1,
+                "schema_version": projection_schema,
                 "kind": "acceptance_saved_run_projection",
                 "projection_id": projection_id,
                 **identity_input,
@@ -594,26 +630,41 @@ class AcceptanceWorkbench:
                     raise FeedbackConflict("已保存的任务投影身份发生冲突。")
                 self._saved_run_projection_references(snapshot)
             else:
-                directory.mkdir(parents=True)
-                try:
+                if len(list(parent.iterdir())) >= MAX_SAVED_RUN_PROJECTIONS:
+                    raise FeedbackConflict("已保存的任务投影达到本地数量限制。")
+                # Never expose a partial projection to a concurrent inventory
+                # read. Stage outside the per-ledger directory that readers
+                # scan, then publish the complete directory in one rename.
+                # TemporaryDirectory only cleans this call's own staging area.
+                with TemporaryDirectory(prefix="projection-", dir=parent.parent) as temporary:
+                    stage = Path(temporary)
                     for name, raw in assets.items():
                         publish_new(
-                            directory / name,
+                            stage / name,
                             raw,
                             MAX_SAVED_RUN_PROJECTION_BYTES,
                             "saved run projection",
                         )
                     publish_new(
-                        directory / "receipt.json",
+                        stage / "receipt.json",
                         (canonical_json(receipt) + "\n").encode("utf-8"),
                         MAX_PLAN_BYTES,
                         "saved run projection receipt",
                     )
-                except Exception:
-                    for child in directory.iterdir():
-                        child.unlink(missing_ok=True)
-                    directory.rmdir()
-                    raise
+                    # A projection directory can contribute many feedback
+                    # sources. Check the actual combined inventory before
+                    # making it visible, including ordinary ledger evidence
+                    # and every existing projection under the same write lock.
+                    store, references, _, _ = self._feedback_store(snapshot)
+                    for row in identity_input["files"]:
+                        relative = (stage / row["path"]).relative_to(self.root).as_posix()
+                        if relative in references:
+                            raise FeedbackConflict("任务投影与验收证据路径冲突。")
+                        references[relative] = {**row, "path": relative}
+                    combined = FeedbackStore(self.root, store.storage_root, list(references))
+                    for source in combined.inventory()["sources"]:
+                        self._registered_source(source, references)
+                    stage.rename(directory)
         return receipt
 
     def feedback_preview(
@@ -627,7 +678,7 @@ class AcceptanceWorkbench:
         with self.ledger.locked_snapshot(
             ledger_id, expected_revision=expected_revision
         ) as snapshot:
-            store, references, _ = self._feedback_store(snapshot)
+            store, references, _, _ = self._feedback_store(snapshot)
             sources = [
                 self._registered_source(store.source_identity(row["source_id"]), references)
                 for row in selections
@@ -669,7 +720,7 @@ class AcceptanceWorkbench:
 
     def feedback_get_preview(self, ledger_id: str, preview_id: str) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _ = self._feedback_store(snapshot)
+        store, references, _, _ = self._feedback_store(snapshot)
         result = self._checked_feedback_preview(snapshot, store, references, preview_id)
         return {**result, "ledger_revision": result["context"]["ledger_revision"]}
 
@@ -677,7 +728,7 @@ class AcceptanceWorkbench:
         self, ledger_id: str, preview_id: str, file_id: str
     ) -> tuple[bytes, str]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _ = self._feedback_store(snapshot)
+        store, references, _, _ = self._feedback_store(snapshot)
         self._checked_feedback_preview(snapshot, store, references, preview_id)
         return store.read_preview_asset(preview_id, file_id)
 
@@ -690,7 +741,7 @@ class AcceptanceWorkbench:
         confirmed: bool,
     ) -> dict[str, Any]:
         snapshot = self._reader(ledger_id).get(ledger_id)
-        store, references, _ = self._feedback_store(snapshot)
+        store, references, _, _ = self._feedback_store(snapshot)
         preview = self._checked_feedback_preview(
             snapshot, store, references, preview_id, require_current_revision=True
         )
@@ -698,7 +749,7 @@ class AcceptanceWorkbench:
         # A concurrent append cannot commit between the context check and publication,
         # including when the local database uses WAL mode.
         with self.ledger.locked_snapshot(ledger_id, expected_revision=revision) as current:
-            store, references, _ = self._feedback_store(current)
+            store, references, _, _ = self._feedback_store(current)
             self._checked_feedback_preview(
                 current, store, references, preview_id, require_current_revision=True
             )
