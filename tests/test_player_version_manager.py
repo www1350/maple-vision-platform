@@ -210,6 +210,202 @@ def install(service, path):
     return confirm(service, "install_and_switch", service.plan_import(path))
 
 
+def authored_legacy_source(tmp_path, *, schema=1):
+    """A storage-contract fixture, not evidence of a real previous application."""
+    source = tmp_path / "旧工作台 独立数据"
+    source.mkdir()
+    (source / "owner.sqlite").write_bytes(b"")
+    with closing(sqlite3.connect(source / "sessions.sqlite")) as db:
+        for table in ("jobs", "key_steps", "sims"):
+            db.execute("CREATE TABLE " + table + " (" + storage_module._TABLES[table] + ")")
+        db.execute(
+            "INSERT INTO jobs VALUES (?,?,?,?,?,?,?)",
+            ("old-task", "run", "finished", "2026-12-01", '{"seed":7}', '{"steps":3}', None),
+        )
+        db.commit()
+    acceptance_database(source / "acceptance/acceptance.sqlite", schema)
+    (source / "saved-output.txt").write_bytes(b"authored completed source artifact")
+    return source
+
+
+def legacy_source_bytes(source):
+    return {
+        path.relative_to(source).as_posix(): path.read_bytes()
+        for path in source.rglob("*")
+        if path.is_file()
+    }
+
+
+def test_legacy_import_copies_new_generation_without_claiming_source_snapshot(manager, tmp_path):
+    initial = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    target = initial["active_release"]["release_id"]
+    old_workspace = initial["active_workspace"]["workspace_id"]
+    old_data = manager.storage.workspace_path(old_workspace)
+    (old_data / "managed-only.txt").write_text("existing managed data")
+    source = authored_legacy_source(tmp_path)
+    original = legacy_source_bytes(source)
+    before = manager.storage.state()
+    plan = manager.plan_import_legacy(target, source)
+    assert manager.storage.state() == before
+    assert len(manager.storage.list_workspaces()) == 1
+    assert manager.storage.list_snapshots() == []
+    assert plan["legacy_import"]["producer_version"] is None
+    assert plan["legacy_import"]["normal_stop_snapshot"] is False
+    assert plan["legacy_import"]["record_counts"] == {
+        "tasks": 1,
+        "completed_tasks": 1,
+        "ledgers": 0,
+    }
+    imported = confirm(manager, "import_legacy", plan)
+    workspace = imported["active_workspace"]["workspace_id"]
+    assert workspace != old_workspace
+    assert imported["active_release"]["release_id"] == target
+    assert imported["runtime"]["state"] == "stopped"
+    receipt = manager.storage.workspace(workspace)
+    assert receipt["snapshot_id"] is None and receipt["source_workspace_id"] is None
+    assert receipt["manifest_scope"] == "creation_copy"
+    copied = manager.storage.workspace_path(workspace)
+    assert (copied / "saved-output.txt").read_bytes() == original["saved-output.txt"]
+    assert not (copied / "managed-only.txt").exists()
+    assert (old_data / "managed-only.txt").read_text() == "existing managed data"
+    with closing(sqlite3.connect(copied / "sessions.sqlite")) as db:
+        assert db.execute("SELECT id,state FROM jobs").fetchall() == [("old-task", "finished")]
+    with closing(sqlite3.connect(copied / "acceptance/acceptance.sqlite")) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert legacy_source_bytes(source) == original
+    assert len(manager.storage.list_releases()) == 1
+    assert {row["source_workspace_id"] for row in manager.storage.list_snapshots()} == {
+        old_workspace
+    }
+    phases = [e["data"]["phase"] for e in manager._events() if e["kind"] == "operation_phase"]
+    assert phases.index("legacy_source_verified_unchanged") < phases.index("snapshot_created")
+
+
+def test_legacy_source_changed_after_review_fails_before_new_generation(manager, tmp_path):
+    initial = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    source = authored_legacy_source(tmp_path)
+    plan = manager.plan_import_legacy(initial["active_release"]["release_id"], source)
+    active = manager.storage.state()
+    (source / "saved-output.txt").write_text("changed after review")
+    with pytest.raises(ValueError):
+        confirm(manager, "import_legacy", plan)
+    assert manager.storage.state() == active
+    assert len(manager.storage.list_workspaces()) == 1
+    assert manager.storage.list_snapshots() == []
+    assert manager.status()["last_operation"]["phase"] == "legacy_source_capture"
+    assert manager.status()["last_operation"]["state"] == "failed"
+
+
+def test_legacy_source_changed_after_copy_does_not_activate(manager, tmp_path, monkeypatch):
+    initial = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    source = authored_legacy_source(tmp_path)
+    plan = manager.plan_import_legacy(initial["active_release"]["release_id"], source)
+    active = manager.storage.state()
+    create = manager.storage.create_workspace_from_capture
+
+    def changed(data, manifest):
+        copied = create(data, manifest)
+        (source / "saved-output.txt").write_text("independent writer changed the source")
+        return copied
+
+    monkeypatch.setattr(manager.storage, "create_workspace_from_capture", changed)
+    with pytest.raises(ValueError):
+        confirm(manager, "import_legacy", plan)
+    assert manager.storage.state() == active
+    assert len(manager.storage.list_workspaces()) == 2
+    assert manager.storage.list_snapshots() == []
+    assert manager.status()["last_operation"]["phase"] == "legacy_source_capture"
+    assert not any(
+        event["kind"] == "operation_phase"
+        and event["data"]["phase"] == "legacy_source_verified_unchanged"
+        for event in manager._events()
+    )
+
+
+@pytest.mark.parametrize("failure", ["migration", "startup"])
+def test_legacy_import_preserves_source_and_active_pointer_on_target_failure(
+    manager, tmp_path, monkeypatch, failure
+):
+    initial = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    source = authored_legacy_source(tmp_path)
+    original = legacy_source_bytes(source)
+    plan = manager.plan_import_legacy(initial["active_release"]["release_id"], source)
+    active = manager.storage.state()
+    if failure == "startup":
+        manager.runtime.fail_start = True
+    else:
+
+        def fail(*args):
+            raise runtime_module.ManagerFailure("authored copy migration failure")
+
+        monkeypatch.setattr(manager.runtime, "migrate", fail)
+    with pytest.raises(runtime_module.ManagerFailure):
+        confirm(manager, "import_legacy", plan)
+    assert manager.storage.state() == active
+    assert legacy_source_bytes(source) == original
+    assert len(manager.storage.list_workspaces()) == 2
+    assert manager.status()["last_operation"]["phase"] == (
+        "migration" if failure == "migration" else "startup_verification"
+    )
+    assert manager.status()["last_operation"]["state"] == "failed"
+
+
+def test_repeated_legacy_confirmation_cannot_allocate_or_replay(manager, tmp_path):
+    initial = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    source = authored_legacy_source(tmp_path)
+    plan = manager.plan_import_legacy(initial["active_release"]["release_id"], source)
+    confirm(manager, "import_legacy", plan)
+    active = manager.storage.state()
+    workspaces = manager.storage.list_workspaces()
+    snapshots = manager.storage.list_snapshots()
+    calls = list(manager.runtime.calls)
+    with pytest.raises(runtime_module.ManagerConflict, match="stale"):
+        confirm(manager, "import_legacy", plan)
+    assert manager.storage.state() == active
+    assert manager.storage.list_workspaces() == workspaces
+    assert manager.storage.list_snapshots() == snapshots
+    assert manager.runtime.calls == calls
+
+
+def test_busy_manager_refuses_legacy_review_before_reading_source(manager, tmp_path, monkeypatch):
+    initial = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    confirm(manager, "start")
+    manager.runtime.busy = True
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("busy source review must not inspect external data")
+
+    monkeypatch.setattr(manager_module, "inspect_legacy_source", unexpected)
+    with pytest.raises(runtime_module.ManagerConflict):
+        manager.plan_import_legacy(initial["active_release"]["release_id"], tmp_path / "missing")
+    assert len(manager.storage.list_workspaces()) == 1
+    assert manager.storage.list_snapshots() == []
+
+
+def test_legacy_v2_source_cannot_be_opened_by_old_a(manager, tmp_path):
+    initial = install(manager, authored_release(tmp_path, "a", "0.13.0"))
+    source = authored_legacy_source(tmp_path, schema=2)
+    plan = manager.plan_import_legacy(initial["active_release"]["release_id"], source)
+    active = manager.storage.state()
+    with pytest.raises(runtime_module.ManagerConflict, match="新记录格式"):
+        confirm(manager, "import_legacy", plan)
+    assert manager.storage.state() == active
+    assert len(manager.storage.list_workspaces()) == 1
+    assert manager.storage.list_snapshots() == []
+
+
+def test_legacy_source_inside_manager_storage_is_not_external(manager, tmp_path):
+    initial = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    active = manager.storage.state()
+    with pytest.raises(ValueError, match="管理器"):
+        manager.plan_import_legacy(
+            initial["active_release"]["release_id"],
+            Path(initial["active_workspace"]["data_path"]),
+        )
+    assert manager.storage.state() == active
+    assert len(manager.storage.list_workspaces()) == 1
+
+
 def test_authored_a_b_a_preserves_original_and_newer_data_with_real_independent_copies(
     manager, tmp_path
 ):

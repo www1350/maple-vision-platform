@@ -37,11 +37,12 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 PREVIOUS_VERSION = "0.13.0"
-CANDIDATE_VERSION = "0.15.0"
+CANDIDATE_VERSION = "0.16.0"
 PREVIOUS_SHA256 = "6b7ffbc59af9410f1207221fa6493f5a8ae3444182ddce2b063cf6bc1c0e4ea4"
 HELPERS = (
     "preview_common",
     "manager_storage",
+    "manager_legacy",
     "manager_programs",
     "manager_runtime",
     "managed_server",
@@ -206,6 +207,11 @@ def extract_bootstrap(payload: dict[str, bytes], root: Path, forbidden: Path) ->
         == modules["preview_common"].VERSION_MAINTENANCE_CONTRACT,
         "candidate does not carry the verified program maintenance contract",
     )
+    require(
+        manifest.get("legacy_preview_import")
+        == modules["preview_common"].LEGACY_PREVIEW_IMPORT_CONTRACT,
+        "candidate does not carry the explicit legacy import contract",
+    )
     return modules
 
 
@@ -232,7 +238,14 @@ def api(origin: str, path: str, body: object | None = None, *, expected: int = 2
     return json.loads(request(origin, path, body, expected=expected))
 
 
-def dialog_select_zip(path: Path, errors: list[str], evidence: list[dict[str, Any]]) -> None:
+def dialog_select_zip(
+    path: Path,
+    errors: list[str],
+    evidence: list[dict[str, Any]],
+    *,
+    dialog_title: str = "选择 Maple Vision 安装包",
+    directory: bool = False,
+) -> None:
     """Fill only this process's real Windows file dialog; never type into another app."""
     from ctypes import wintypes
 
@@ -266,17 +279,17 @@ def dialog_select_zip(path: Path, errors: list[str], evidence: list[dict[str, An
                 user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
                 title = ctypes.create_unicode_buffer(512)
                 user32.GetWindowTextW(hwnd, title, len(title))
-                if pid.value == os.getpid() and title.value == "选择 Maple Vision 安装包":
+                if pid.value == os.getpid() and title.value == dialog_title:
                     found.append(hwnd)
                 return True
 
             user32.EnumWindows(collect, 0)
             if found:
-                require(len(found) == 1, "multiple same-process ZIP dialogs are ambiguous")
+                require(len(found) == 1, "multiple same-process selection dialogs are ambiguous")
                 dialog = found[0]
                 break
             time.sleep(0.05)
-        require(dialog is not None, "the real Windows ZIP picker did not appear")
+        require(dialog is not None, "the real Windows picker did not appear: " + dialog_title)
 
         @callback_type
         def child_control(hwnd, _parameter):
@@ -299,7 +312,9 @@ def dialog_select_zip(path: Path, errors: list[str], evidence: list[dict[str, An
 
         user32.EnumChildWindows(dialog, child_control, 0)
         # Legacy common dialogs expose edt1. Modern dialogs nest the visible
-        # filename Edit in a ComboBox; the search box is a different parent.
+        # filename/folder Edit in a ComboBox; the search box is a different parent.
+        # Current Tk chooseDirectory uses the native IFileDialog folder picker.
+        # Do not send legacy SHBrowseForFolder messages to that modern dialog.
         filename_controls = [
             row
             for row in controls
@@ -314,24 +329,28 @@ def dialog_select_zip(path: Path, errors: list[str], evidence: list[dict[str, An
         ]
         require(
             len(filename_controls) == 1,
-            "Windows ZIP picker did not expose one unambiguous filename control: " + repr(controls),
+            "Windows picker did not expose one unambiguous path control: " + repr(controls),
         )
         filename = filename_controls[0]["handle"]
         value = ctypes.create_unicode_buffer(str(path))
         require(
             user32.SendMessageW(filename, 0x000C, 0, ctypes.cast(value, ctypes.c_void_p).value),
-            "the ZIP picker did not accept the filename",
+            "the Windows picker did not accept the selected path",
         )
         user32.PostMessageW(dialog, 0x0111, 1, 0)
         deadline = time.monotonic() + 15
         while user32.IsWindow(dialog) and time.monotonic() < deadline:
             time.sleep(0.05)
-        require(not user32.IsWindow(dialog), "the ZIP picker did not complete selection")
+        require(not user32.IsWindow(dialog), "the Windows picker did not complete selection")
         evidence.append(
             {
                 "native_dialog": True,
                 "same_process_only": True,
-                "selected_zip": path.name,
+                "dialog_title": dialog_title,
+                "selection_kind": "directory" if directory else "zip",
+                ("selected_directory" if directory else "selected_zip"): (
+                    str(path) if directory else path.name
+                ),
                 "filename_control": {
                     key: value for key, value in filename_controls[0].items() if key != "handle"
                 },
@@ -342,6 +361,8 @@ def dialog_select_zip(path: Path, errors: list[str], evidence: list[dict[str, An
             {
                 "native_dialog": dialog is not None,
                 "same_process_only": True,
+                "dialog_title": dialog_title,
+                "selection_kind": "directory" if directory else "zip",
                 "selection_completed": False,
                 "controls": controls,
             }
@@ -710,6 +731,58 @@ class NativeManager:
             and plan["data_restore_required"] is True
             and "同一代码的已验证正常快照" in self.window.plan_text.get("1.0", "end"),
             "native recovery review did not bind original ZIP and same-code snapshot",
+        )
+        return plan
+
+    def review_import_legacy(
+        self, identity: str, path: Path, *, error: bool = False
+    ) -> dict[str, Any] | None:
+        selected = self.select_release(identity)
+        require(
+            selected["can_import_legacy_data"] is True
+            and str(self.window.import_legacy_button.cget("state")) == "normal",
+            "healthy installed target has no explicit legacy-directory import control",
+        )
+        failures: list[str] = []
+        chooser = threading.Thread(
+            target=dialog_select_zip,
+            args=(path, failures, self.dialog_evidence),
+            kwargs={"dialog_title": "选择旧工作台数据目录", "directory": True},
+            daemon=True,
+        )
+        chooser.start()
+        self.window.import_legacy_button.invoke()
+        chooser.join(timeout=1)
+        require(
+            not chooser.is_alive() and not failures,
+            "native legacy-directory picker failed: " + repr(failures),
+        )
+        self.wait(error=error)
+        if error:
+            require(self.controller.plan is None, "refused legacy source retained confirmation")
+            return None
+        plan = copy.deepcopy(self.controller.plan)
+        text = self.window.plan_text.get("1.0", "end")
+        require(
+            plan
+            and plan["action"] == "import_legacy_data"
+            and plan["target_release"]["release_id"] == identity
+            and Path(plan["legacy_import"]["source_path"]) == path
+            and plan["legacy_import"]["producer_version"] is None
+            and plan["legacy_import"]["normal_stop_snapshot"] is False
+            and plan["legacy_import"]["external_paths_followed"] is False
+            and re.fullmatch(r"[0-9a-f]{64}", plan["legacy_import"]["source_sha256"])
+            and all(
+                phrase in text
+                for phrase in (
+                    str(path),
+                    "来源程序版本尚未证明",
+                    "不是原版正常快照",
+                    "不跟随外部素材路径",
+                    "旧任务不会自动继续",
+                )
+            ),
+            "native import review misrepresented the source, target or evidence limits",
         )
         return plan
 
@@ -1638,6 +1711,596 @@ def assert_program_maintenance(
     }
 
 
+LEGACY_SERVER_WRAPPER = r'''"""Test-owned control around the unchanged installed A application."""
+import hashlib
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+import threading
+import time
+
+import maple_vision
+from maple_vision import workbench_api
+import uvicorn
+
+bundle, workspace, ready_path, exit_path = map(Path, sys.argv[1:5])
+nonce = sys.argv[5]
+prefix = Path(sys.prefix).resolve()
+assert prefix == (bundle / ".venv").resolve()
+assert Path(workbench_api.__file__).resolve().is_relative_to(prefix)
+assert importlib.metadata.version("maple-vision-platform") == "0.13.0"
+app = workbench_api.create_app(
+    workspace,
+    Path(maple_vision.__file__).with_name("resources") / "practice",
+    installed_bundle=bundle,
+)
+listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+listener.bind(("127.0.0.1", 0))
+listener.listen(128)
+server = uvicorn.Server(uvicorn.Config(app, proxy_headers=False, log_level="info"))
+control = {"normal_stop_requested": False, "parent_disconnected": False}
+
+def commands():
+    for line in sys.stdin:
+        command = json.loads(line)
+        if command == {"command": "stop", "nonce": nonce}:
+            control["normal_stop_requested"] = True
+            server.should_exit = True
+            return
+        raise ValueError("unknown private lifecycle command")
+    control["parent_disconnected"] = True
+    server.should_exit = True
+
+def ready():
+    while not server.started and not server.should_exit:
+        time.sleep(0.02)
+    if server.started:
+        record = {
+            "pid": os.getpid(), "prefix": str(prefix), "python": sys.executable,
+            "module": str(Path(workbench_api.__file__).resolve()),
+            "module_sha256": hashlib.sha256(Path(workbench_api.__file__).read_bytes()).hexdigest(),
+            "version": importlib.metadata.version("maple-vision-platform"),
+            "workspace": str(workspace), "bundle": str(bundle),
+            "url": "http://127.0.0.1:" + str(listener.getsockname()[1]),
+            "launch_method": "installed_A_create_app_uvicorn_private_stdin_test_wrapper",
+            "old_cmd_or_old_ui_launch_tested": False,
+        }
+        staged = ready_path.with_suffix(".writing")
+        staged.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+        staged.rename(ready_path)
+
+threading.Thread(target=commands, daemon=True).start()
+threading.Thread(target=ready, daemon=True).start()
+try:
+    server.run(sockets=[listener])
+finally:
+    listener.close()
+    receipt = {**control, "server_started": server.started, "pid": os.getpid()}
+    exit_path.write_text(json.dumps(receipt), encoding="utf-8")
+assert server.started and control["normal_stop_requested"] and not control["parent_disconnected"]
+'''
+
+
+LEGACY_FEEDBACK_WRAPPER = r'''"""Prepare an A ZIP only from this run's real HTTP-produced files.
+
+The original A has no public HTTP/UI source-registration flow for these files.
+This uses its installed public Python API and makes no acceptance verdict.
+"""
+import hashlib
+import importlib.metadata
+import json
+from pathlib import Path
+import sys
+
+from maple_vision.feedback_bundle import FeedbackStore
+
+workspace, facts_path, receipt_path = map(Path, sys.argv[1:4])
+facts = json.loads(facts_path.read_bytes())
+assert importlib.metadata.version("maple-vision-platform") == "0.13.0"
+paths = [facts["job_id"] + "/result.json", "acceptance/exports/" + facts["export_id"] + ".json"]
+assert json.loads((workspace / paths[0]).read_bytes()) == facts["job_result"]
+assert hashlib.sha256((workspace / paths[1]).read_bytes()).hexdigest() == facts["export_sha256"]
+store = FeedbackStore(workspace, workspace / "acceptance/feedback" / facts["ledger_id"], paths)
+inventory = store.inventory()
+selections = []
+for source in inventory["sources"]:
+    detail = store.source_detail(source["source_id"], source["sha256"])
+    fields = [row for row in detail["fields"] if row["selectable"]]
+    if source["source_path"] == paths[0]:
+        fields = [row for row in fields if row["pointer"] in {"/status", "/steps"}]
+        assert len(fields) == 2
+    else:
+        fields = fields[:2]
+    assert fields
+    selections.append({
+        "source_id": source["source_id"], "expected_sha256": source["sha256"],
+        "json_fields": [{"line": row["line"], "pointer": row["pointer"]} for row in fields],
+    })
+preview = store.preview(selections)
+exported = store.export(preview["preview_id"], preview["preview_sha256"], True)
+raw, media_type = store.read_export(exported["export_id"])
+assert hashlib.sha256(raw).hexdigest() == exported["sha256"]
+receipt = {
+    "fixture_method": "unchanged_A_installed_FeedbackStore_public_Python_API",
+    "package_version": importlib.metadata.version("maple-vision-platform"),
+    "module": str(Path(sys.modules[FeedbackStore.__module__].__file__).resolve()),
+    "sources": inventory["sources"], "selections": selections,
+    "preview": preview, "export": exported, "media_type": media_type,
+    "zip_relative_path": str(store.export_path(exported["export_id"]).relative_to(workspace)),
+    "download_url": "/api/acceptance/ledgers/" + facts["ledger_id"]
+        + "/feedback/exports/" + exported["export_id"],
+    "old_A_http_or_ui_zip_creation_tested": False,
+    "acceptance_verdict_added": False, "ready_for_user_acceptance": False,
+}
+receipt_path.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8")
+'''
+
+
+class StandalonePrevious:
+    """Own only the Popen we created; no port/PID adoption and no package edits."""
+
+    def __init__(self, bundle: Path, workspace: Path, output: Path, native: NativeManager):
+        self.bundle, self.workspace, self.output, self.native = bundle, workspace, output, native
+        self.python = bundle / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        self.child: subprocess.Popen | None = None
+        self.log = None
+        self.nonce = uuid4().hex
+        self.identity: dict[str, Any] | None = None
+
+    def start(self) -> str:
+        self.output.mkdir()
+        script = self.output / "actual-A-server.py"
+        script.write_text(LEGACY_SERVER_WRAPPER, encoding="utf-8")
+        ready, exited = self.output / "ready.json", self.output / "exit.json"
+        self.log = (self.output / "actual-A-server.log").open("wb")
+        command, environment = self.native.modules["manager_runtime"].owned_python_launch(
+            self.python, script
+        )
+        self.child = subprocess.Popen(
+            [
+                *command,
+                str(self.bundle),
+                str(self.workspace),
+                str(ready),
+                str(exited),
+                self.nonce,
+            ],
+            cwd=self.workspace.parent,
+            env=environment,
+            stdin=subprocess.PIPE,
+            stdout=self.log,
+            stderr=subprocess.STDOUT,
+        )
+        deadline = time.monotonic() + 90
+        while not ready.is_file():
+            require(self.child.poll() is None, "standalone original A exited before readiness")
+            require(time.monotonic() < deadline, "standalone original A startup timed out")
+            self.native.pump()
+        self.identity = json.loads(ready.read_bytes())
+        identity = self.identity
+        require(
+            identity["pid"] == self.child.pid
+            and identity["version"] == PREVIOUS_VERSION
+            and Path(identity["prefix"]) == (self.bundle / ".venv").resolve()
+            and Path(identity["module"]).is_relative_to(Path(identity["prefix"]))
+            and not Path(identity["module"]).is_relative_to(self.native.forbidden)
+            and Path(identity["workspace"]) == self.workspace
+            and Path(identity["bundle"]) == self.bundle
+            and self.child.poll() is None,
+            "standalone A identity did not match its actual installed environment and Popen",
+        )
+        require(api(identity["url"], "/api/jobs") == [], "fresh standalone A already had tasks")
+        return identity["url"]
+
+    def stop(self) -> dict[str, Any]:
+        require(
+            self.child is not None and self.child.poll() is None, "original A is not owned live"
+        )
+        require(self.child.stdin is not None, "original A private control pipe is unavailable")
+        self.child.stdin.write(canonical({"command": "stop", "nonce": self.nonce}) + b"\n")
+        self.child.stdin.flush()
+        self.child.stdin.close()
+        deadline = time.monotonic() + 60
+        while self.child.poll() is None and time.monotonic() < deadline:
+            self.native.pump()
+        require(self.child.poll() == 0, "original A did not exit normally through its own handle")
+        receipt = json.loads((self.output / "exit.json").read_bytes())
+        require(
+            receipt["normal_stop_requested"] is True
+            and receipt["parent_disconnected"] is False
+            and receipt["server_started"] is True
+            and receipt["pid"] == self.child.pid,
+            "original A has no matching normal-exit receipt",
+        )
+        return {**receipt, "exit_code": self.child.returncode, "held_Popen_observed": True}
+
+    def close(self) -> None:
+        try:
+            if self.child is not None and self.child.poll() is None:
+                try:
+                    self.stop()
+                except BaseException as error:
+                    # Cleanup is limited to this exact held child and never counts as a pass.
+                    self.child.terminate()
+                    try:
+                        self.child.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        self.child.kill()
+                        self.child.wait(timeout=15)
+                    (self.output / "abnormal-cleanup.json").write_bytes(
+                        canonical({"error": str(error), "exit_code": self.child.returncode})
+                    )
+                    raise
+        finally:
+            if self.log is not None:
+                self.log.close()
+
+
+def preserve_legacy_source(source: Path, output: Path) -> dict[str, Any]:
+    """Retain the stopped external input, including failed inputs, before temp cleanup."""
+    target = output / "source-retained"
+    target.mkdir()
+    records, errors = [], []
+    total = 0
+    pending = [source]
+    while pending:
+        path = pending.pop()
+        name = path.relative_to(source).as_posix()
+        try:
+            info = path.lstat()
+            require(
+                not path.is_symlink()
+                and not path.is_junction()
+                and not getattr(info, "st_file_attributes", 0) & 0x400,
+                "legacy evidence contains a link or reparse point",
+            )
+            if stat.S_ISDIR(info.st_mode):
+                (target / name).mkdir(exist_ok=True)
+                pending.extend(sorted(path.iterdir(), reverse=True))
+                continue
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "not a private regular file")
+            require(info.st_size <= EVIDENCE_FILE_BYTES, "legacy evidence file exceeds budget")
+            require(len(records) < EVIDENCE_MAX_FILES, "legacy evidence inventory exceeds budget")
+            raw = path.read_bytes()
+            total += len(raw)
+            require(total <= EVIDENCE_TOTAL_BYTES, "legacy evidence exceeds total budget")
+            after = path.stat()
+            require(
+                (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                == (
+                    after.st_dev,
+                    after.st_ino,
+                    after.st_size,
+                    after.st_mtime_ns,
+                    after.st_ctime_ns,
+                ),
+                "legacy evidence changed during preservation",
+            )
+            with (target / name).open("xb") as stream:
+                stream.write(raw)
+            records.append({"source_path": name, "bytes": len(raw), "sha256": sha(raw)})
+        except BaseException as error:
+            errors.append({"source_path": name, "error": type(error).__name__ + ": " + str(error)})
+    receipt = {
+        "source_path": str(source),
+        "artifact_path": str(target),
+        "method": "original_stopped_source_bytes",
+        "files": records,
+        "errors": errors,
+        "complete": not errors,
+        "total_bytes": total,
+    }
+    (output / "source-preservation.json").write_bytes(canonical(receipt) + b"\n")
+    return receipt
+
+
+def assert_legacy_preview_import(
+    native: NativeManager, previous: Path, release_a: str, required_paths: list[str]
+) -> dict[str, Any]:
+    """Actual old A source, actual native directory review, actual installed B migration."""
+    before = copy.deepcopy(native.controller.status)
+    target_id = before["active_release"]["release_id"]
+    old_workspace = before["active_workspace"]["workspace_id"]
+    old_data = Path(before["active_workspace"]["data_path"])
+    old_business = workspace_identity(old_data)
+    require(
+        before["runtime"]["state"] == "stopped"
+        and before["active_release"]["package"]["version"] == CANDIDATE_VERSION,
+        "legacy import did not begin after completed maintenance into healthy B",
+    )
+    source = native.manager_root.parent / "旧独立工作台 数据"
+    output = native.output / "legacy-preview"
+    require(not source.exists(), "standalone legacy source must be new")
+    require(
+        not source.is_relative_to(native.manager_root)
+        and not source.is_relative_to(native.forbidden)
+        and " " in str(source)
+        and re.search(r"[\u4e00-\u9fff]", str(source)),
+        "legacy source is not an independent Chinese/space path outside checkout and manager",
+    )
+    original = next(row for row in before["releases"] if row["release_id"] == release_a)
+    require(
+        original["installed"]
+        and original["integrity_state"] == "valid"
+        and original["bundle_sha256"] == PREVIOUS_SHA256,
+        "standalone source must run the still-healthy unchanged A installation",
+    )
+    bundle = native.service.storage.release_path(release_a)
+    fixture = StandalonePrevious(bundle, source, output, native)
+    succeeded = False
+    try:
+        origin = fixture.start()
+        a_manifest, a_payload = bundle_payload(previous)
+        with zipfile.ZipFile(io.BytesIO(a_payload[a_manifest["package"]["wheel"]])) as wheel:
+            expected_api_sha = sha(wheel.read("maple_vision/workbench_api.py"))
+        require(
+            fixture.identity["module_sha256"] == expected_api_sha,
+            "standalone fixture did not load original A workbench API bytes",
+        )
+        facts = seed_actual_previous(origin, native)
+        exported = api(
+            origin,
+            "/api/acceptance/ledgers/" + facts["ledger_id"] + "/exports",
+            {"expected_revision": facts["ledger"]["revision"]},
+            expected=201,
+        )
+        export_bytes = request(origin, exported["download_url"])
+        facts.update(export_id=exported["export_id"], export_sha256=sha(export_bytes))
+        (output / "actual-A-http-facts.json").write_bytes(canonical(facts) + b"\n")
+        (output / "actual-A-ledger-export.json").write_bytes(export_bytes)
+        registry_before = native.service.storage.state()
+        workspaces_before = native.service.storage.list_workspaces()
+        native.review_import_legacy(target_id, source, error=True)
+        require(
+            native.service.storage.state() == registry_before
+            and native.service.storage.list_workspaces() == workspaces_before
+            and fixture.child.poll() is None,
+            "running source refusal changed managed state or stopped the unowned old workbench",
+        )
+        native.screenshot("legacy-running-original-A-source-refused")
+        exit_receipt = fixture.stop()
+        script = output / "actual-A-feedback.py"
+        script.write_text(LEGACY_FEEDBACK_WRAPPER, encoding="utf-8")
+        with (output / "actual-A-feedback.log").open("wb") as log:
+            completed = subprocess.run(
+                [
+                    str(fixture.python),
+                    "-I",
+                    "-B",
+                    str(script),
+                    str(source),
+                    str(output / "actual-A-http-facts.json"),
+                    str(output / "actual-A-feedback.json"),
+                ],
+                cwd=source.parent,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=60,
+                check=False,
+            )
+        require(completed.returncode == 0, "original A public FeedbackStore API failed")
+        feedback = json.loads((output / "actual-A-feedback.json").read_bytes())
+        zip_bytes = (source / feedback["zip_relative_path"]).read_bytes()
+        require(sha(zip_bytes) == feedback["export"]["sha256"], "completed original A ZIP changed")
+        (output / "actual-A-completed-feedback.zip").write_bytes(zip_bytes)
+        source_business = workspace_identity(source)
+        source_bytes = tree_identity(source)
+        # Exercise the external-source capture boundary separately from the
+        # installed-program removal junction checked earlier in this gate.
+        outside = native.manager_root.parent / "旧数据导入 外部保护哨兵"
+        outside.mkdir()
+        sentinel = outside / "保留.txt"
+        sentinel.write_bytes(b"Explicit legacy-import sentinel; keep external bytes untouched.\n")
+        outside_bytes = tree_identity(outside)
+        junction = source / "测试 外部素材联接"
+        snapshots_before_junction = native.service.storage.list_snapshots()
+        try:
+            linked = subprocess.run(
+                ["cmd.exe", "/d", "/c", "mklink", "/J", str(junction), str(outside)],
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+            require(
+                linked.returncode == 0 and junction.is_junction(),
+                "actual Windows source junction creation failed",
+            )
+            native.review_import_legacy(target_id, source, error=True)
+            require(
+                native.controller.plan is None
+                and native.service.storage.state() == registry_before
+                and native.service.storage.list_workspaces() == workspaces_before
+                and native.service.storage.list_snapshots() == snapshots_before_junction
+                and native.service.runtime.child is None
+                and junction.is_junction()
+                and tree_identity(outside) == outside_bytes,
+                "source junction refusal changed confirmation, registered data or external bytes",
+            )
+            native.screenshot("legacy-source-junction-rejected-outside-data-retained")
+        finally:
+            if junction.is_junction():
+                os.rmdir(junction)
+        source_after_junction = tree_identity(source)
+        outside_after_junction = tree_identity(outside)
+        require(
+            not junction.exists()
+            and not junction.is_junction()
+            and source_after_junction == source_bytes
+            and workspace_identity(source) == source_business
+            and outside_after_junction == outside_bytes,
+            "source junction review or test-link cleanup changed retained source/external data",
+        )
+        source_junction_check = {
+            "scope": "actual_windows_native_legacy_source_junction_refusal",
+            "junction_path": str(junction),
+            "outside_directory": str(outside),
+            "sentinel_path": str(sentinel),
+            "sentinel_sha256": sha(sentinel.read_bytes()),
+            "source_sha256_before": source_bytes["sha256"],
+            "source_sha256_after": source_after_junction["sha256"],
+            "external_sha256_before": outside_bytes["sha256"],
+            "external_sha256_after": outside_after_junction["sha256"],
+            "native_directory_review_refused": True,
+            "confirmation_cleared": True,
+            "active_workspace_and_snapshot_registrations_unchanged": True,
+            "test_junction_removed_only": True,
+        }
+        review = native.review_import_legacy(target_id, source)
+        require(
+            review["legacy_import"]["acceptance_schema"] == 1
+            and review["legacy_import"]["record_counts"]
+            == {"tasks": 1, "completed_tasks": 1, "ledgers": 1},
+            "native source review did not report the actual old task and v1 ledger",
+        )
+        marker = source / "explicit-source-change.txt"
+        marker.write_bytes(b"test-owned change after native review, before confirmation\n")
+        native.confirm("import_legacy_data", error=True)
+        required_paths.extend(
+            f"runtime/operations/{review['token']}/legacy-source/{name}"
+            for name in ("started.json", "source-review.json", "failure.json")
+        )
+        require(
+            native.service.storage.state() == registry_before
+            and native.service.storage.list_workspaces() == workspaces_before
+            and native.service.runtime.child is None,
+            "changed source allocated a workspace, started a task or changed activation",
+        )
+        native.screenshot("legacy-source-changed-after-review-refused")
+        marker.rename(output / "retained-source-change-marker.txt")
+        reopened = native.reopen_without_start()
+        require(
+            native.service.storage.state() == registry_before
+            and native.service.storage.list_workspaces() == workspaces_before
+            and reopened["active_workspace"]["workspace_id"] == old_workspace
+            and tree_identity(source) == source_bytes,
+            "reopening retried a failed import or changed its source",
+        )
+        snapshots_before = native.service.storage.list_snapshots()
+        review = native.review_import_legacy(target_id, source)
+        native.screenshot("review-explicit-legacy-directory-import")
+        imported = native.confirm("import_legacy_data")
+        imported_workspace = imported["active_workspace"]["workspace_id"]
+        require(
+            imported["active_release"]["release_id"] == target_id
+            and imported_workspace != old_workspace
+            and imported["runtime"]["state"] == "stopped"
+            and acceptance_schema(imported) == 2
+            and tree_identity(source) == source_bytes
+            and workspace_identity(old_data) == old_business,
+            "legacy import did not preserve source/old generation and publish a stopped v2 copy",
+        )
+        added_snapshots = [
+            row for row in native.service.storage.list_snapshots() if row not in snapshots_before
+        ]
+        require(
+            len(added_snapshots) == 1
+            and added_snapshots[0]["source_workspace_id"] == old_workspace
+            and native.service.storage.workspace(imported_workspace)["snapshot_id"] is None,
+            "external source was misregistered as a normal managed snapshot",
+        )
+        phases = [
+            row["data"]
+            for row in native.service._events()
+            if row["kind"] == "operation_phase" and row["data"]["operation_id"] == review["token"]
+        ]
+        require(
+            {
+                "legacy_source_captured",
+                "legacy_copy_created",
+                "legacy_source_verified_unchanged",
+                "copy_migration_completed",
+            }
+            <= {row["phase"] for row in phases},
+            "actual legacy capture/migration phase evidence is incomplete",
+        )
+        origin, _ = native.start(CANDIDATE_VERSION)
+        assert_previous_facts(origin, facts)
+        require(
+            request(origin, exported["download_url"]) == export_bytes
+            and request(origin, feedback["download_url"]) == zip_bytes,
+            "installed B HTTP changed the original completed ledger export or feedback ZIP",
+        )
+        native.stop()
+        require(
+            tree_identity(source) == source_bytes
+            and workspace_identity(source) == source_business
+            and workspace_identity(old_data) == old_business,
+            "explicit B readback altered the old independent source or retained managed data",
+        )
+        native.screenshot("legacy-imported-records-and-completed-feedback-readable")
+        operation = f"runtime/operations/{review['token']}"
+        required_paths.extend(
+            (
+                f"{operation}/legacy-source/source-review.json",
+                f"workspaces/{imported_workspace}/receipt.json",
+            )
+        )
+        report = {
+            "scope": "actual_windows_native_original_A_legacy_directory_into_installed_B",
+            "source_path": str(source),
+            "source_fixture_identity": fixture.identity,
+            "source_original_A_zip_sha256": PREVIOUS_SHA256,
+            "source_exit": exit_receipt,
+            "source_business": source_business,
+            "source_file_bytes": source_bytes,
+            "actual_old_http_facts": facts,
+            "feedback_fixture_preparation": feedback,
+            "native_review": review,
+            "actual_import_phases": phases,
+            "running_original_A_refused_without_stopping_it": True,
+            "source_junction_rejection": source_junction_check,
+            "source_changed_after_review_refused_before_workspace_allocation": True,
+            "reopened_without_retry_or_start": True,
+            "source_files_unchanged": True,
+            "source_registered_as_normal_snapshot": False,
+            "old_active_workspace_id": old_workspace,
+            "old_active_business_preserved": True,
+            "imported_workspace_id": imported_workspace,
+            "final_runtime_state": "stopped",
+            "actual_copy_migration_v1_to_v2": True,
+            "actual_B_http_original_records_and_completed_ZIP_readable": True,
+            "old_tasks_automatically_restarted": False,
+            "ready_for_user_acceptance": False,
+        }
+        (output / "legacy-import.json").write_bytes(canonical(report) + b"\n")
+        succeeded = True
+        return report
+    finally:
+        original_error = sys.exc_info()[0] is not None
+        try:
+            fixture.close()
+        except BaseException:
+            if not original_error:
+                raise
+        finally:
+            if source.exists() and output.exists():
+                try:
+                    retained = preserve_legacy_source(source, output)
+                    if succeeded:
+                        require(
+                            retained["complete"], "completed legacy input evidence is incomplete"
+                        )
+                except BaseException as artifact_error:
+                    if not original_error:
+                        raise
+                    # The original failed action remains the primary error.
+                    try:
+                        (output / "source-preservation-error.json").write_bytes(
+                            canonical(
+                                {
+                                    "error": type(artifact_error).__name__
+                                    + ": "
+                                    + str(artifact_error)
+                                }
+                            )
+                        )
+                    except OSError:
+                        pass
+
+
 def tree_identity(path: Path) -> dict[str, Any]:
     records = []
     for source in sorted(path.rglob("*")):
@@ -2275,6 +2938,9 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             program_maintenance = assert_program_maintenance(
                 native, candidate, previous_facts, candidate_facts, maintenance_required
             )
+            legacy_import = assert_legacy_preview_import(
+                native, previous, release_a, maintenance_required
+            )
             for identity, before in snapshots.items():
                 require(
                     tree_identity(native.service.storage.snapshot_path(identity)) == before,
@@ -2310,8 +2976,18 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                 "candidate_zip_unchanged": True,
                 "manager_contract": b_manifest["version_manager"],
                 "maintenance_contract": b_manifest["version_maintenance"],
+                "legacy_preview_import_contract": b_manifest["legacy_preview_import"],
                 "helpers_loaded_from_verified_extracted_bundle": True,
-                "actual_native_zip_dialogs": native.dialog_evidence,
+                "actual_native_zip_dialogs": [
+                    row
+                    for row in native.dialog_evidence
+                    if row.get("selection_kind") != "directory"
+                ],
+                "actual_native_directory_dialogs": [
+                    row
+                    for row in native.dialog_evidence
+                    if row.get("selection_kind") == "directory"
+                ],
                 "actual_installed_owned_identities": native.identities,
                 "actual_old_http_ledger_config_and_completed_task": previous_facts,
                 "actual_inflight_request_stop_rejection": busy_receipt,
@@ -2324,6 +3000,7 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                 },
                 "actual_damaged_managed_copy_recovery": damaged_copy_recovery,
                 "actual_program_maintenance_and_data_recovery": program_maintenance,
+                "actual_standalone_legacy_preview_import": legacy_import,
                 "explicit_same_code_reinstall_not_a_new_version": True,
                 "changed_zip_rejected": True,
                 "stale_plan_rejected_without_retry": True,
