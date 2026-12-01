@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "kind": "actor_text_pixel_source_public_execution_receipt",
+  "protocol_id": "actor-text-pixel-source-contract-v1-20261201",
+  "amendment_id": "actor-text-pixel-source-contract-v1-20261201-amendment-1",
+  "status": "blocked_and_stopped",
+  "actual_private_executions": 1,
+  "automatic_retry_authorized": false,
+  "started_utc": "2026-12-01T03:07:58.036229+00:00",
+  "completed_utc": "2026-12-01T03:08:04.955327+00:00",
+  "failure_stage": "pixel_reconstruction",
+  "failure_reason": "pixel_source_execution_validation_failed",
+  "runtime_guard_blocked_operations": 1,
+  "fixed_source_frames_bound": 8,
+  "saved_crop_claims_compared": 0,
+  "private_overlays_published": 0,
+  "public_pixel_summary_published": false,
+  "diagnostic_calls": {
+    "ocr_calls": 0,
+    "model_calls": 0,
+    "training_runs": 0,
+    "state_updates": 0,
+    "selector_calls": 0,
+    "observation_replay_calls": 0,
+    "game_input_calls": 0,
+    "native_version_queries": 0
+  },
+  "implementation_commit": "11e7c86f5ca805a432836c34cfadea5726a7d2fd",
+  "implementation_tree": "c1854632ab764221f1ff4c17d7157878fbacc0df",
+  "implementation_freeze_sha256": "823727d27a94d7c4237208b2ca04359dc74cdb00c48bbadd3eba7ad15c40aaaf",
+  "protocol_sha256": "2ab45300baa214c9e5f3554f604e01a9dd034fddede0a531a626bd6a9ef022bb",
+  "parent_private_package": {
+    "bytes": 428463,
+    "sha256": "4e879b934e27d9ed2f7bfced9ef0fef7296f9685c519c9f1a13f9950b2529e9a"
+  },
+  "authorized_sources": [
+    {
+      "bytes": 45243557,
+      "sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+    },
+    {
+      "bytes": 62898077,
+      "sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040"
+    }
+  ],
+  "run_claim_sha256": "477b242b6129073460408d6bebe6fbb2aece932ae21a14522fecf1888ac7cf3f",
+  "private_failure_receipt_sha256": "c5d21031dbd59123d961504215aaa9c25e679bd22941e587ba36f86a412c35fc",
+  "private_failure_package": {
+    "bytes": 7948,
+    "sha256": "fcb6b104ebd1d5316172f0669375d49c992a090f6c9fddad6a0f33211fa094cc",
+    "library_id": "libfile_fde3_f-4eea27ea0ee88191a1ad7970c91a04e6_aca3c38641ac81919767675c988dffbf",
+    "members": 7
+  },
+  "old_results_modified": false,
+  "source_pixels_fully_verified": false,
+  "crop_pixels_verified": false,
+  "processed_pixels_verified": false,
+  "text_accuracy_measured": false,
+  "owner_identity_verified": false,
+  "actionable": false,
+  "real_client_result": false,
+  "ready_for_user_acceptance": false,
+  "action_execution": "none"
+}
