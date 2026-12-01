@@ -8,10 +8,12 @@ the candidate. No original runtime file may change, including bytecode caches.
 
 from __future__ import annotations
 
+import _imp
 import argparse
 import ctypes
 import hashlib
 import importlib
+import importlib.machinery
 import json
 import os
 import re
@@ -49,6 +51,26 @@ MODULES = (
     "tkinter",
     "_tkinter",
 )
+FILE_MODULES = tuple(name for name in MODULES if name != "zlib")
+CPYTHON_SOURCE = {
+    "repository": "python/cpython",
+    "commit": "2c2462afc5d978d31f3d073001fc202d269917ff",
+    "tree": "651657f50f69ae28523382065aeee39e4cf465eb",
+    "version": EXPECTED_VERSION,
+}
+ZLIB_SOURCE = {
+    "directory": "zlib-1.3.1",
+    "repository": "python/cpython-source-deps",
+    "commit": "4dc98e1909830e2bdc2a9cc2236e3c5d5037335b",
+    "tree": "7a0132f74b8152a3c8cab5cdaaac42234181d5b5",
+}
+BUILD_MATERIAL_HASHES = {
+    "upstream_materials_sha256",
+    "toolchain_materials_sha256",
+    "compiled_source_report_sha256",
+    "input_files_sha256",
+    "compiled_files_sha256",
+}
 HELPERS = ("manager_runtime.py", "manager_programs.py", "manager_storage.py", "preview_common.py")
 
 
@@ -172,6 +194,129 @@ def inventory_changes(before: dict[str, Any], after: dict[str, Any]) -> dict[str
     }
 
 
+def material_json(path: Path, *, limit: int) -> tuple[dict[str, Any], str]:
+    """Read bounded external evidence without accepting duplicate fields or links."""
+    path = absolute(path)
+    directory(path.parent)
+    before = plain(path, directory=False)
+    require(before.st_size <= limit, "Runtime material evidence exceeds its budget")
+
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result = {}
+        for key, value in pairs:
+            require(key not in result, "Duplicate runtime material field")
+            result[key] = value
+        return result
+
+    with path.open("rb") as stream:
+        opened = os.fstat(stream.fileno())
+        raw = stream.read(limit + 1)
+        after_open = os.fstat(stream.fileno())
+    after = plain(path, directory=False)
+    require(
+        len(raw) == before.st_size <= limit
+        and len(
+            {
+                (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns)
+                for item in (before, opened, after_open, after)
+            }
+        )
+        == 1,
+        "Runtime material evidence changed during its read",
+    )
+    value = json.loads(raw, object_pairs_hook=unique)
+    require(isinstance(value, dict), "Runtime material evidence must be an object")
+    return value, hashlib.sha256(raw).hexdigest()
+
+
+def bind_runtime_materials(
+    runtime: Path,
+    baseline: dict[str, Any],
+    *,
+    manifest_path: Path,
+    lock_path: Path,
+) -> dict[str, Any]:
+    require(
+        not within(absolute(manifest_path), [runtime])
+        and not within(absolute(lock_path), [runtime]),
+        "Runtime material evidence must remain outside the candidate",
+    )
+    manifest, manifest_sha256 = material_json(manifest_path, limit=16 * 1024**2)
+    lock, lock_sha256 = material_json(lock_path, limit=128 * 1024)
+    require(
+        type(manifest.get("schema_version")) is int
+        and manifest["schema_version"] == 1
+        and manifest.get("scope") == "engineering_runtime_candidate_only"
+        and manifest.get("candidate_id") == "private-cpython-3.12.16-windows-amd64-v1"
+        and manifest.get("ready_for_user_acceptance") is False
+        and manifest.get("qualification_report_is_external") is True,
+        "Unexpected frozen runtime manifest",
+    )
+    require(
+        manifest.get("materials_lock_sha256") == lock_sha256,
+        "Frozen runtime manifest does not bind the actual material-lock bytes",
+    )
+    source = lock.get("source")
+    require(
+        isinstance(source, dict)
+        and all(source.get(key) == val for key, val in CPYTHON_SOURCE.items()),
+        "Built-in zlib requires the exact qualified CPython source",
+    )
+    dependencies = lock.get("externals")
+    require(isinstance(dependencies, list), "Missing locked runtime dependencies")
+    zlib = [
+        item
+        for item in dependencies
+        if isinstance(item, dict) and item.get("directory") == ZLIB_SOURCE["directory"]
+    ]
+    require(zlib == [ZLIB_SOURCE], "Built-in zlib requires its exact locked source dependency")
+    materials = manifest.get("build_materials")
+    require(
+        isinstance(materials, dict)
+        and set(materials) == BUILD_MATERIAL_HASHES
+        and all(
+            isinstance(val, str) and re.fullmatch(r"[0-9a-f]{64}", val)
+            for val in materials.values()
+        ),
+        "Frozen runtime omitted its actual build-material bindings",
+    )
+    declared = manifest.get("runtime")
+    require(isinstance(declared, dict), "Missing frozen runtime inventory")
+    files = declared.get("files")
+    require(isinstance(files, dict), "Missing frozen runtime files")
+    actual = {row["path"]: row for row in baseline["files"]}
+    require(set(files) == set(actual), "Runtime paths differ from the frozen manifest")
+    require(
+        declared.get("files_sha256") == hashlib.sha256(canonical(files)).hexdigest(),
+        "Frozen runtime file-index digest differs",
+    )
+    for name, row in files.items():
+        require(
+            isinstance(row, dict)
+            and type(row.get("size")) is int
+            and row["size"] == actual[name]["bytes"]
+            and row.get("sha256") == actual[name]["sha256"],
+            "Actual runtime bytes differ from the frozen manifest: " + name,
+        )
+    require("python312.dll" in actual, "Frozen runtime lacks its required Python core DLL")
+    core = actual["python312.dll"]
+    return {
+        "runtime_manifest_sha256": manifest_sha256,
+        "materials_lock_sha256": lock_sha256,
+        "cpython_source": source,
+        "zlib_source": zlib[0],
+        "build_materials": materials,
+        "runtime_files_sha256": declared["files_sha256"],
+        "runtime_inventory_sha256": baseline["inventory_sha256"],
+        "python_core": {
+            "name": "python312.dll",
+            "path": str(runtime / "python312.dll"),
+            "bytes": core["bytes"],
+            "sha256": core["sha256"],
+        },
+    }
+
+
 def restricted_environment() -> dict[str, str]:
     allowed = {
         "SYSTEMROOT",
@@ -283,15 +428,48 @@ def loaded_modules() -> list[dict[str, str]]:
 
 def provenance(root: Any, runtime: Path) -> dict[str, Any]:
     modules = {
-        name: str(Path(importlib.import_module(name).__file__).absolute()) for name in MODULES
+        name: str(Path(importlib.import_module(name).__file__).absolute()) for name in FILE_MODULES
     }
+    zlib = importlib.import_module("zlib")
+    spec = zlib.__spec__
     # Exercise the supplied stable ABI DLL explicitly, as ordinary stdlib imports
     # need not load this optional-but-required layout component.
     stable = ctypes.WinDLL(str(runtime / "python3.dll"))
     require(bool(stable._handle), "Stable ABI DLL did not load")
+    loaded = loaded_modules()
+    cores = [row for row in loaded if row["name"].lower() == "python312.dll"]
+    require(len(cores) == 1, "Expected exactly one actually loaded Python core DLL")
+    core = checked_location(cores[0]["path"], [runtime], [])
+    directory(core.parent)
+    info = plain(core, directory=False)
+    # PC/config.c and pythoncore.vcxproj in the locked source build this one
+    # module into python312.dll. Do not invent a __file__ for it or grant the
+    # same exception to other modules with missing file provenance.
+    built_in = {
+        "name": zlib.__name__,
+        "imp_is_builtin": _imp.is_builtin("zlib"),
+        "loader_is_builtin_importer": zlib.__loader__ is importlib.machinery.BuiltinImporter,
+        "spec_name": getattr(spec, "name", None),
+        "origin": getattr(spec, "origin", None),
+        "spec_loader_is_builtin_importer": getattr(spec, "loader", None)
+        is importlib.machinery.BuiltinImporter,
+        "has_location": getattr(spec, "has_location", None),
+        "has_file": hasattr(zlib, "__file__"),
+        "file": getattr(zlib, "__file__", None),
+        "compile_version": zlib.ZLIB_VERSION,
+        "runtime_version": zlib.ZLIB_RUNTIME_VERSION,
+        "container": {
+            "name": "python312.dll",
+            "path": str(core),
+            "bytes": info.st_size,
+            "sha256": digest(core),
+        },
+    }
     return {
         "modules": modules,
-        "loaded_modules": loaded_modules(),
+        "actual_builtin_names": list(sys.builtin_module_names),
+        "builtins": {"zlib": built_in},
+        "loaded_modules": loaded,
         "system_root": str(Path(os.environ["SystemRoot"]).absolute()),
         "tcl_library": str(root.tk.eval("info library")),
         "tk_library": str(root.tk.eval("set tk_library")),
@@ -305,13 +483,20 @@ def provenance(root: Any, runtime: Path) -> dict[str, Any]:
 
 
 def validate_provenance(
-    value: dict[str, Any], *, runtime: Path, prefix: Path, forbidden: list[Path], system_root: Path
+    value: dict[str, Any],
+    *,
+    runtime: Path,
+    prefix: Path,
+    forbidden: list[Path],
+    system_root: Path,
+    material_binding: dict[str, Any],
 ) -> None:
     system_root = directory(system_root)
     require(value.get("system_root") == str(system_root), "Worker changed its Windows SystemRoot")
     modules = value.get("modules")
     require(
-        isinstance(modules, dict) and set(modules) == set(MODULES), "Incomplete module provenance"
+        isinstance(modules, dict) and set(modules) == set(FILE_MODULES),
+        "Incomplete module provenance",
     )
     for name, path in modules.items():
         checked_location(path, [prefix] if name == "pip" else [runtime], forbidden)
@@ -381,6 +566,50 @@ def validate_provenance(
         ),
         "Native dependency DLL provenance is incomplete",
     )
+    builtin_names = value.get("actual_builtin_names")
+    require(
+        isinstance(builtin_names, list)
+        and all(isinstance(name, str) and name for name in builtin_names)
+        and len(builtin_names) == len(set(builtin_names))
+        and "zlib" in builtin_names,
+        "zlib is absent from the actual unique built-in module list",
+    )
+    builtins = value.get("builtins")
+    require(
+        isinstance(builtins, dict) and set(builtins) == {"zlib"}, "Unexpected built-in provenance"
+    )
+    zlib = builtins["zlib"]
+    require(
+        isinstance(zlib, dict)
+        and zlib.get("name") == zlib.get("spec_name") == "zlib"
+        and type(zlib.get("imp_is_builtin")) is int
+        and zlib["imp_is_builtin"] == 1
+        and zlib.get("loader_is_builtin_importer") is True
+        and zlib.get("spec_loader_is_builtin_importer") is True
+        and zlib.get("origin") == "built-in"
+        and zlib.get("has_location") is False
+        and zlib.get("has_file") is False
+        and "file" in zlib
+        and zlib["file"] is None,
+        "zlib did not report the required actual BuiltinImporter identity",
+    )
+    require(
+        zlib.get("compile_version") == zlib.get("runtime_version") == "1.3.1",
+        "Built-in zlib compile/runtime versions differ from the fixed dependency",
+    )
+    core = zlib.get("container")
+    require(
+        isinstance(core, dict)
+        and type(core.get("bytes")) is int
+        and core == material_binding["python_core"],
+        "Built-in zlib container differs from the frozen runtime core DLL",
+    )
+    cores = [row for row in loaded if row["name"].lower() == "python312.dll"]
+    require(
+        len(cores) == 1
+        and Path(cores[0]["path"]) == Path(core["path"]) == runtime / "python312.dll",
+        "Built-in zlib container is not the actual loaded candidate core DLL",
+    )
 
 
 def emit(configuration: dict[str, Any], event: str, **value: Any) -> None:
@@ -420,6 +649,7 @@ def worker() -> int:
                 "dialog_cancelled",
                 selected=selected,
                 window_alive=bool(root.winfo_exists()),
+                provenance=provenance(root, Path(configuration["runtime"])),
             )
         raw = sys.stdin.readline(MAX_MESSAGE)
         require(bool(raw), "Parent disconnected before an explicit stop")
@@ -513,6 +743,7 @@ def run_owned(
     version: str,
     forbidden: list[Path],
     dialog: bool,
+    material_binding: dict[str, Any],
 ) -> dict[str, Any]:
     output.mkdir()
     configuration = {
@@ -542,6 +773,7 @@ def run_owned(
             prefix=prefix,
             forbidden=forbidden,
             system_root=Path(os.environ["SystemRoot"]).absolute(),
+            material_binding=material_binding,
         )
         require(ready.get("window_visible") is True, "The actual Tk window was not visible")
         dialog_result = None
@@ -558,6 +790,14 @@ def run_owned(
             )
             dialog_result["cancelled"] = cancelled
             write_json(output / "native-dialog.json", dialog_result)
+            validate_provenance(
+                cancelled["provenance"],
+                runtime=runtime,
+                prefix=prefix,
+                forbidden=forbidden,
+                system_root=Path(os.environ["SystemRoot"]).absolute(),
+                material_binding=material_binding,
+            )
         response = owner.command("stop")
         require(response.get("stopped") is True, "Owned worker did not accept normal stop")
         exited = owner.wait_event("exit")
@@ -776,6 +1016,19 @@ def qualify(args: argparse.Namespace, output: Path, report: dict[str, Any]) -> N
     report["runtime"] = str(runtime)
     report["runtime_inventory_before"] = before["inventory_sha256"]
     try:
+        report["phase"] = "runtime_material_binding"
+        require(
+            args.runtime_manifest is not None and args.materials_lock is not None,
+            "The frozen runtime manifest and actual material-lock paths are required",
+        )
+        material_binding = bind_runtime_materials(
+            runtime,
+            before,
+            manifest_path=args.runtime_manifest,
+            lock_path=args.materials_lock,
+        )
+        write_json(output / "runtime-materials-binding.json", material_binding)
+        report["runtime_materials"] = material_binding
         report["phase"] = "helper_validation"
         helpers = directory(args.manager_helpers)
         require(not within(helpers, forbidden), "Application helpers are in a forbidden build tree")
@@ -807,6 +1060,7 @@ def qualify(args: argparse.Namespace, output: Path, report: dict[str, Any]) -> N
             version=args.expected_version,
             forbidden=forbidden,
             dialog=True,
+            material_binding=material_binding,
         )
         report["phase"] = "fresh_venv_and_offline_ensurepip"
         temporary = output / "temporary"
@@ -841,6 +1095,7 @@ def qualify(args: argparse.Namespace, output: Path, report: dict[str, Any]) -> N
             version=args.expected_version,
             forbidden=forbidden,
             dialog=False,
+            material_binding=material_binding,
         )
         report["phase"] = "missing_private_dependency_negatives"
         tcl = Path(report["base"]["provenance"]["tcl_library"]) / "init.tcl"
@@ -885,6 +1140,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--forbid-path", type=Path, action="append", required=True)
     parser.add_argument("--expected-version", default=EXPECTED_VERSION)
+    parser.add_argument("--runtime-manifest", type=Path)
+    parser.add_argument("--materials-lock", type=Path)
     parser.add_argument(
         "--manager-helpers", type=Path, default=Path(__file__).parent / "player_preview"
     )
