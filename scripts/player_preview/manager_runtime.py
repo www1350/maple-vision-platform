@@ -113,6 +113,82 @@ def write_new(path: Path, value: object) -> None:
         os.fsync(stream.fileno())
 
 
+def _windows_python_launch(python: Path, environment: dict[str, str]) -> Path:
+    """Bypass only a verified venv redirector, retaining the exact owned PID.
+
+    CPython 3.12's Windows multiprocessing launcher uses the same base-runtime
+    plus __PYVENV_LAUNCHER__ mechanism. The venv's configuration must identify
+    this manager's actual base runtime; arbitrary configured executables are
+    never selected. Normal package/environment handshake checks still apply.
+    """
+    python = safe_runtime_file(Path(python).absolute())
+    base_value = getattr(sys, "_base_executable", None)
+    if not isinstance(base_value, str) or not Path(base_value).is_absolute():
+        raise ManagerConflict("the current Python base executable is not verifiable")
+    base = safe_runtime_file(Path(base_value))
+    environment.pop("__PYVENV_LAUNCHER__", None)
+    if python.samefile(base):
+        return base
+    if python.name != "python.exe" or python.parent.name != "Scripts":
+        raise ManagerConflict("the managed Windows interpreter is not a supported venv path")
+    configuration = safe_runtime_file(python.parent.parent / "pyvenv.cfg")
+
+    def file_stamp(info: os.stat_result) -> tuple[int, int, int, int]:
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+    before = configuration.stat()
+    with configuration.open("rb") as stream:
+        if file_stamp(os.fstat(stream.fileno())) != file_stamp(before):
+            raise ManagerConflict("the opened managed venv configuration differs from its path")
+        raw = stream.read(32 * 1024 + 1)
+        if file_stamp(os.fstat(stream.fileno())) != file_stamp(before):
+            raise ManagerConflict("the opened managed venv configuration changed during reading")
+    after = safe_runtime_file(configuration).stat()
+    if (
+        len(raw) > 32 * 1024
+        or len(raw) != before.st_size
+        or file_stamp(before) != file_stamp(after)
+    ):
+        raise ManagerConflict("the managed venv configuration changed or exceeds its budget")
+    values: dict[str, str] = {}
+    for line in raw.decode("utf-8").splitlines():
+        if not line.strip():
+            continue
+        key, separator, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if not separator or not key or key in values:
+            raise ManagerConflict("the managed venv configuration is ambiguous")
+        values[key] = value
+    if not {"home", "executable", "version", "include-system-site-packages"} <= values.keys():
+        raise ManagerConflict("the managed venv configuration omits its base-runtime identity")
+    version = values["version"].split(".")
+    if (
+        len(version) != 3
+        or any(not part.isdecimal() for part in version)
+        or tuple(map(int, version[:2])) != sys.version_info[:2]
+        or values["include-system-site-packages"] != "false"
+    ):
+        raise ManagerConflict("the managed venv has an incompatible runtime or isolation policy")
+    home, executable = Path(values["home"]), Path(values["executable"])
+    if not home.is_absolute() or not executable.is_absolute():
+        raise ManagerConflict("the managed venv base paths must be absolute")
+    if not safe_directory(home).samefile(base.parent) or not safe_runtime_file(executable).samefile(
+        base
+    ):
+        raise ManagerConflict("the managed venv belongs to another base interpreter")
+    environment["__PYVENV_LAUNCHER__"] = str(python)
+    return base
+
+
+def owned_python_launch(python: Path, runner: Path) -> tuple[list[str], dict[str, str]]:
+    """Return a direct owned-process launch with the intended isolated venv."""
+    environment = clean_environment()
+    environment.pop("__PYVENV_LAUNCHER__", None)
+    executable = _windows_python_launch(python, environment) if os.name == "nt" else Path(python)
+    # -I ignores PYTHONDONTWRITEBYTECODE, so enforce -B on the command line.
+    return [str(executable), "-I", "-B", str(runner)], environment
+
+
 def environment_python(bundle: Path) -> Path:
     return Path(bundle) / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
@@ -301,10 +377,11 @@ class OwnedProcess:
         self.events: list[dict[str, Any]] = []
         self.log = (self.directory / "child.log").open("xb")
         try:
+            command, environment = owned_python_launch(python, runner)
             self.process = subprocess.Popen(
-                [str(python), "-I", "-B", str(runner)],
+                command,
                 cwd=self.directory,
-                env=clean_environment(),
+                env=environment,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=self.log,
@@ -608,17 +685,51 @@ class RuntimeController:
                 timeout=self.timeout,
             )
             ready = child.wait_event("ready")
-            check_identity(ready.get("identity"), expected)
-            if (
-                type(ready.get("pid")) is not int
-                or ready["pid"] != child.process.pid
-                or ready.get("instance_id") != instance_id
-                or ready.get("workspace") != str(workspace.absolute())
-                or ready.get("bundle") != str(bundle.absolute())
-                or ready.get("admission_open") is not False
-                or not isinstance(ready.get("url"), str)
-                or re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}/", ready["url"]) is None
-            ):
+            expected_fields = {
+                "pid": child.process.pid,
+                "instance_id": instance_id,
+                "workspace": str(workspace.absolute()),
+                "bundle": str(bundle.absolute()),
+                "admission_open": False,
+            }
+            checks = {
+                key: type(ready.get(key)) is type(value) and ready.get(key) == value
+                for key, value in expected_fields.items()
+            }
+            checks["url"] = (
+                isinstance(ready.get("url"), str)
+                and re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}/", ready["url"]) is not None
+            )
+            identity_error = None
+            try:
+                check_identity(ready.get("identity"), expected)
+            except (ValueError, TypeError, KeyError, OSError) as error:
+                identity_error = error
+            checks["identity"] = identity_error is None
+            actual_identity = ready.get("identity")
+            observed_identity = (
+                {key: actual_identity.get(key) for key in (*expected, "module")}
+                if isinstance(actual_identity, dict)
+                else None
+            )
+            # Persist only explicit comparison fields, never the authenticated
+            # pipe token, launch nonce, commands or arbitrary child properties.
+            write_new(
+                instance_directory / "startup-check.json",
+                {
+                    "schema_version": 1,
+                    "strict_owned_pid_required": True,
+                    "expected": {**expected_fields, "identity": expected},
+                    "observed": {
+                        **{key: ready.get(key) for key in (*expected_fields, "url")},
+                        "identity": observed_identity,
+                    },
+                    "checks": checks,
+                },
+            )
+            if identity_error is not None:
+                raise identity_error
+            if not all(checks.values()):
                 raise ManagerConflict("managed startup belongs to another instance or workspace")
             if child.process.poll() is not None:
                 raise ManagerFailure("managed instance exited after its startup handshake")
