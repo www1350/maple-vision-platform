@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "kind": "actor_text_pixel_source_contract_amendment",
+  "amendment_id": "actor-text-pixel-source-contract-v1-20261201-amendment-1",
+  "registered_at": "2026-12-01T03:08:00Z",
+  "parent_protocol_id": "actor-text-pixel-source-contract-v1-20261201",
+  "parent_protocol_sha256": "2ab45300baa214c9e5f3554f604e01a9dd034fddede0a531a626bd6a9ef022bb",
+  "first_published_implementation": {
+    "commit": "b0c0231e9315fe96a74508f6f23855842a43b77a",
+    "tree": "b732c3659d03a169039a9146d216fbc542e66164"
+  },
+  "package_only_preflight": {
+    "parent_package_sha256": "4e879b934e27d9ed2f7bfced9ef0fef7296f9685c519c9f1a13f9950b2529e9a",
+    "parent_package_bytes": 428463,
+    "failure_code": "embedded_parent_summary_mismatch",
+    "cause": "The parent public-summary member is exact-hash-bound pretty JSON while its embedded object is semantically identical; the first implementation incorrectly required canonical re-encoding to equal the original member bytes.",
+    "source_recordings_materialized": 0,
+    "decoded_frames": 0,
+    "reconstructed_crops": 0,
+    "overlays": 0,
+    "private_executions": 0,
+    "ocr_calls": 0,
+    "model_calls": 0,
+    "state_or_selector_or_replay_calls": 0
+  },
+  "authorized_narrow_fix": {
+    "retain_exact_parent_member_hash_and_receipt_binding": true,
+    "compare_embedded_and_standalone_summary_as_strict_json_values": true,
+    "record_the_original_parent_receipt_digest_instead_of_a_reencoding_digest": true,
+    "add_authored_pretty_json_and_semantic_mismatch_regressions": true
+  },
+  "unchanged_scope": {
+    "fixed_frames": 8,
+    "primary_crops": 10,
+    "oracle_crops": 46,
+    "pixel_transform": "unchanged",
+    "saved_boxes_and_tolerances": "unchanged",
+    "source_selection": "unchanged",
+    "forbidden_operations": "unchanged",
+    "privacy_allowlist": "unchanged",
+    "product_claims": "unchanged",
+    "automatic_retry_after_actual_private_execution": false
+  },
+  "next_gate": "Publish and review the corrected frozen implementation before materializing either source recording or creating the actual one-run claim."
+}

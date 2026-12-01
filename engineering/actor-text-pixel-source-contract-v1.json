@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "kind": "actor_text_pixel_source_contract_protocol",
+  "protocol_id": "actor-text-pixel-source-contract-v1-20261201",
+  "registered_at": "2026-12-01T02:40:00Z",
+  "purpose": "Bind the closed saved actor-text geometry records to the exact authorized source-frame pixels and independently reconstructed crop/processed pixels, so later producer-contract work can inspect real geometry without rerunning OCR, a detector, tracking, selection, or a game task.",
+  "parent_scope": {
+    "protocol_id": "actor-text-saved-geometry-audit-v1-20261130",
+    "status": "closed_no_rerun",
+    "private_package": {
+      "bytes": 428463,
+      "sha256": "4e879b934e27d9ed2f7bfced9ef0fef7296f9685c519c9f1a13f9950b2529e9a"
+    },
+    "public_summary_sha256": "656e8e8cde1553bb778475d3439f6d96ddaf1316101bbe98f50d8b1c207b54e9",
+    "execution_receipt_sha256": "e526bb4ffce538f9ccb1888176fabf8d3ef96c62ef2df5e92e9156ad69a7c55e"
+  },
+  "authorized_sources": [
+    {
+      "source_id": "dead_forest_i_authorized_recording",
+      "sha256": "274efc91aa9bb0d63d0c3546bc2ef1810189ccabe9bb217a7f22ef6e9c901d8f"
+    },
+    {
+      "source_id": "dead_forest_ii_authorized_recording",
+      "sha256": "dd4ccde5c8c05bcfda4823c8b4b818b52b35e56e000694ecdefde90dccc33040"
+    }
+  ],
+  "fixed_selection": {
+    "source_frames": "exactly_the_eight_frames_referenced_by_the_closed_private_diagnostic",
+    "primary_crop_records": 10,
+    "manual_line_oracle_crop_records": 46,
+    "recomputation_records": "identity_only_not_reclassified_or_recounted",
+    "historical_conflicting_word_records": 22,
+    "historical_exact_text_values": "all_null_preserved"
+  },
+  "pixel_reconstruction_contract": {
+    "source_frame_identity": "video_sha256_plus_stored_frame_sequence_plus_decoded_rgb_sha256",
+    "crop_bbox": "stored_integer_source_bbox_without_refit_or_expansion",
+    "resize": "nearest_scale_4",
+    "color_transform": "rgb_channelwise_invert",
+    "padding": "10_white_processed_pixels_on_each_side",
+    "comparison": "exact_processed_rgb_bytes_and_exact_png_bytes_when_the_parent_stored_claim_defines_that_encoding",
+    "native_line_and_word_boxes": "unchanged_saved_processed_coordinates",
+    "source_rounding_or_tolerance_fitting": false,
+    "adjacent_frame_substitution": false
+  },
+  "allowed_operations": {
+    "read_closed_private_diagnostic": true,
+    "hash_authorized_source_files": true,
+    "decode_only_referenced_source_frames": true,
+    "reconstruct_saved_crops_and_processed_pixels": true,
+    "render_private_geometry_overlays": true,
+    "publish_allowlisted_aggregates": true
+  },
+  "forbidden_operations": {
+    "ocr_calls": 0,
+    "model_calls": 0,
+    "training_runs": 0,
+    "state_updates": 0,
+    "selector_calls": 0,
+    "observation_replay_calls": 0,
+    "game_input_calls": 0,
+    "native_version_queries": 0,
+    "text_transcription_or_correction": false,
+    "threshold_or_box_changes": false,
+    "old_parser_result_rewrite": false,
+    "owner_identity_claim": false,
+    "model_promotion": false
+  },
+  "budgets": {
+    "private_executions": 1,
+    "authorized_source_files": 2,
+    "decoded_distinct_frames_max": 8,
+    "classified_crop_records_max": 56,
+    "private_overlays_max": 56,
+    "source_dimension_max": 65536,
+    "decoded_frame_pixels_total_max": 67108864,
+    "processed_pixels_total_max": 67108864,
+    "private_output_bytes_max": 268435456,
+    "public_summary_bytes_max": 65536
+  },
+  "execution_order": [
+    "publish_this_protocol_before_private_materialization",
+    "implement_and_test_with_authored_pixels_only",
+    "complete_independent_read_only_review",
+    "publish_the_frozen_implementation",
+    "create_a_durable_single_run_claim",
+    "materialize_only_the_parent_package_and_source_recordings_actually_referenced",
+    "execute_once_and_preserve_complete_or_discrepant_results",
+    "review_private_outputs_before_public_projection"
+  ],
+  "outcomes": {
+    "complete_match": "Every fixed record is reconstructed and every applicable saved pixel claim matches exactly.",
+    "complete_discrepancy": "Every fixed record is reconstructed but one or more saved pixel claims differ; the discrepancy is the final result and does not authorize a retry or tolerance change.",
+    "blocked": "A source, frame, crop, encoding, or parent binding is absent or ambiguous; unknown remains unknown and no pixels are substituted."
+  },
+  "stop_conditions": [
+    "any input SHA-256 differs",
+    "the closed diagnostic or its receipt cannot be bound exactly",
+    "a referenced source cannot be mapped to one authorized recording",
+    "a referenced frame cannot be decoded exactly once",
+    "a crop is out of bounds or requires geometry repair",
+    "an operation exceeds a fixed budget",
+    "any forbidden operation is attempted",
+    "any private input or frozen implementation byte changes during execution"
+  ],
+  "privacy": {
+    "private_only": [
+      "source frames",
+      "crop and processed pixels",
+      "geometry overlays",
+      "raw text and TSV",
+      "private paths and source filenames"
+    ],
+    "public_allowlist": [
+      "protocol and implementation identities",
+      "input digests and byte counts",
+      "numeric inventory and match counts",
+      "fixed transform description",
+      "failure reason codes",
+      "explicit unknown and unsupported conclusions"
+    ]
+  },
+  "product_claims": {
+    "serves_real_multiplayer_positioning": "Provides pixel-backed caption geometry needed to evaluate caption/body association and reject unsupported producer assumptions in a later separately registered candidate.",
+    "text_accuracy_measured": false,
+    "owner_identity_verified": false,
+    "actionable": false,
+    "real_client_result": false,
+    "ready_for_user_acceptance": false,
+    "action_execution": "none"
+  }
+}
