@@ -213,6 +213,9 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-developer-plan .acceptance-plan-item")).to_have_count(30)
     expect(page.locator("#acceptance-readiness")).to_have_text("统一验收尚未开放")
     expect(page.locator("#owned-route-evidence-import")).to_be_disabled()
+    page.locator("details").filter(has=page.locator("#owned-route-evidence-path")).locator(
+        "summary"
+    ).click()
     page.fill("#owned-route-evidence-path", "/not/imported/by-this-browser-check")
     expect(page.locator("#owned-route-evidence-import")).to_be_enabled()
     page.fill("#owned-route-evidence-path", "")
