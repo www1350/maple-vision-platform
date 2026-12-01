@@ -21,8 +21,11 @@ jobs:
     # native first-use and player packaging to finish. UA13 now adds real A/B
     # environments, failed-install recovery and native rollback after the full
     # suite (recent Windows runs already take about 34 minutes). Keep every
-    # check and a finite 60-minute Windows bound; Linux keeps its bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 20 }}
+    # check. D10 additionally verifies the complete installed-file inventory,
+    # actual locked-file partial removal, retained raw per-file events and a
+    # fourth fresh environment for data recovery. Give these real operations
+    # a finite 75-minute Windows bound; Linux keeps its existing bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 75 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -108,7 +111,7 @@ jobs:
       - name: Package the verified Windows player preview
         if: runner.os == 'Windows'
         run: python scripts/build_player_bundle.py --output-dir dist/player-preview
-      - name: Verify real Windows version update and rollback
+      - name: Verify real Windows version update, rollback and program maintenance
         if: runner.os == 'Windows'
         run: >-
           python scripts/verify_player_version_manager_native.py

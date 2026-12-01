@@ -22,6 +22,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from manager_programs import (
+    begin_installation_ownership,
+    complete_installation_ownership,
+    program_status,
+)
 from preview_common import clean_environment, file_hash, read_json, regular_file, verify_bundle
 
 MAX_MESSAGE = 128 * 1024
@@ -246,12 +251,34 @@ def installation_state(bundle: Path, release: dict[str, Any]) -> str:
         ):
             raise ManagerConflict("installation receipt belongs to another release")
         checked_environment(bundle, required=True)
+        if (Path(bundle) / "manager-install-failure.json").exists():
+            return "failed"
         return "installed"
     if (Path(bundle) / ".venv").exists() or (
         Path(bundle) / "manager-install-failure.json"
     ).exists():
         return "failed"
     return "not_installed"
+
+
+def checked_program_ownership(bundle: Path, release: dict[str, Any]) -> None:
+    value = program_status(bundle, release)
+    if value["state"] == "installed":
+        return
+    if value["state"] == "unsupported" and not any(
+        (bundle / name).exists() or (bundle / name).is_symlink()
+        for name in (
+            "program-installation-claim.json",
+            "program-ownership.json",
+            "program-maintenance.sqlite",
+            "program-maintenance.lock",
+            "program-removals",
+        )
+    ):
+        # This retains the old, explicitly unsupported-for-removal install
+        # contract; it does not seal or broaden that environment's ownership.
+        return
+    raise ManagerConflict("程序所有权不完整、已经移除或实际文件改变，不能执行该环境。")
 
 
 class OwnedProcess:
@@ -275,7 +302,7 @@ class OwnedProcess:
         self.log = (self.directory / "child.log").open("xb")
         try:
             self.process = subprocess.Popen(
-                [str(python), "-I", str(runner)],
+                [str(python), "-I", "-B", str(runner)],
                 cwd=self.directory,
                 env=clean_environment(),
                 stdin=subprocess.PIPE,
@@ -463,8 +490,13 @@ class RuntimeController:
         if sys.version_info[:2] != (3, 12) or struct.calcsize("P") != 8:
             raise ValueError("the managed preview requires 64-bit Python 3.12")
         if state == "installed":
+            checked_program_ownership(bundle, release)
             return self._once("probe", bundle, release, operation_directory)
         pins = pinned_dependencies(bundle)
+        operation_id = operation_directory.parent.name
+        if re.fullmatch(r"[a-f0-9]{32}", operation_id) is None:
+            raise ManagerConflict("installation must belong to its recorded manager operation")
+        claim = begin_installation_ownership(bundle, release, operation_id=operation_id)
         log_path = operation_directory / "install.log"
         try:
             with log_path.open("xb") as log:
@@ -522,6 +554,7 @@ class RuntimeController:
                 "ready_for_user_acceptance": False,
             }
             write_new(bundle / "installation.json", receipt)
+            complete_installation_ownership(bundle, release, claim, probe["identity"])
             return receipt
         except BaseException as exc:
             failure = bundle / "manager-install-failure.json"
@@ -540,6 +573,7 @@ class RuntimeController:
     def migrate(
         self, bundle: Path, release: dict[str, Any], workspace: Path, operation_directory: Path
     ) -> dict[str, Any]:
+        checked_program_ownership(bundle, release)
         return self._once("migrate", bundle, release, operation_directory, workspace=str(workspace))
 
     def start(
@@ -549,6 +583,7 @@ class RuntimeController:
             raise ManagerConflict("this manager still owns a child handle")
         bundle, workspace, instance_directory = map(Path, (bundle, workspace, instance_directory))
         self.directory(instance_directory)
+        checked_program_ownership(bundle, release)
         expected = expected_identity(bundle, release)
         instance_id = instance_directory.name
         configuration = {

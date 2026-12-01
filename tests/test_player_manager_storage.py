@@ -35,6 +35,57 @@ def test_new_manager_has_no_active_version_or_workspace(storage_module, tmp_path
     assert len(state["nonce"]) == 32
 
 
+def test_deactivate_only_clears_exact_active_pointer_and_preserves_data(storage_module, tmp_path):
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    release = installed(service, tmp_path)
+    workspace = service.create_workspace()
+    data = service.workspace_path(workspace["workspace_id"]) / "keep.txt"
+    data.write_bytes(b"self-authored business bytes, retained")
+    before = activate(service, release, workspace)
+    after = service.deactivate(
+        release["release_id"], expected_revision=before["revision"], expected_nonce=before["nonce"]
+    )
+    assert after["release_id"] is after["workspace_id"] is None
+    assert after["revision"] == before["revision"] + 1 and after["nonce"] != before["nonce"]
+    assert data.read_bytes() == b"self-authored business bytes, retained"
+    assert service.list_releases() == [release]
+    assert service.workspace(workspace["workspace_id"]) == workspace
+    with pytest.raises(ValueError):
+        service.deactivate(
+            release["release_id"],
+            expected_revision=before["revision"],
+            expected_nonce=before["nonce"],
+        )
+
+
+@pytest.mark.parametrize("wrong", ["release", "nonce", "revision", "bool", "float"])
+def test_deactivate_rejects_stale_or_typed_invalid_cas(storage_module, tmp_path, wrong):
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    release = installed(service, tmp_path)
+    workspace = service.create_workspace()
+    state = activate(service, release, workspace)
+    identity = "f" * 32 if wrong == "release" else release["release_id"]
+    revision = {"revision": state["revision"] + 1, "bool": True, "float": 1.0}.get(
+        wrong, state["revision"]
+    )
+    nonce = "f" * 32 if wrong == "nonce" else state["nonce"]
+    with pytest.raises(ValueError):
+        service.deactivate(identity, expected_revision=revision, expected_nonce=nonce)
+    assert service.state() == state
+
+
+def test_activation_does_not_accept_incomplete_maintenance_claim(storage_module, tmp_path):
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    release = installed(service, tmp_path)
+    workspace = service.create_workspace()
+    path = service.release_path(release["release_id"])
+    (path / "program-installation-claim.json").write_text('{"untrusted":true}')
+    state = service.state()
+    with pytest.raises(ValueError):
+        activate(service, release, workspace)
+    assert service.state() == state
+
+
 def test_workspace_restore_is_a_real_new_copy(storage_module, tmp_path):
     service = storage_module.ManagerStorage(tmp_path / "manager")
     source = tmp_path / "original"

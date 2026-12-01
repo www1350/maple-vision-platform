@@ -19,13 +19,14 @@ import re
 import socket
 import sqlite3
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
 import time
 import traceback
 import zipfile
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.error import HTTPError
@@ -34,20 +35,23 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 PREVIOUS_VERSION = "0.13.0"
-CANDIDATE_VERSION = "0.14.0"
+CANDIDATE_VERSION = "0.15.0"
 PREVIOUS_SHA256 = "6b7ffbc59af9410f1207221fa6493f5a8ae3444182ddce2b063cf6bc1c0e4ea4"
 HELPERS = (
     "preview_common",
     "manager_storage",
+    "manager_programs",
     "manager_runtime",
     "managed_server",
     "version_manager",
     "manager_ui",
     "manage",
 )
-EVIDENCE_FILE_BYTES = 64 * 1024 * 1024
-EVIDENCE_TOTAL_BYTES = 256 * 1024 * 1024
-EVIDENCE_MAX_FILES = 4096
+EVIDENCE_FILE_BYTES = 128 * 1024 * 1024
+EVIDENCE_TOTAL_BYTES = 512 * 1024 * 1024
+# A complete owned environment can produce 40,000 per-entry removal receipts.
+# Keep the partial first attempt and the explicitly confirmed remaining attempt.
+EVIDENCE_MAX_FILES = 85_000
 
 
 def configure_output_streams() -> None:
@@ -162,10 +166,11 @@ def extract_bootstrap(payload: dict[str, bytes], root: Path, forbidden: Path) ->
             stream.write(raw)
     sys.path.insert(0, str(root))
     modules = {}
+    require(
+        all(name not in sys.modules for name in HELPERS),
+        "management helper was imported before bundle verification",
+    )
     for name in HELPERS:
-        require(
-            name not in sys.modules, "management helper was imported before bundle verification"
-        )
         module = importlib.import_module(name)
         source = Path(module.__file__).resolve()
         require(
@@ -181,6 +186,11 @@ def extract_bootstrap(payload: dict[str, bytes], root: Path, forbidden: Path) ->
     require(
         manifest.get("version_manager") == modules["preview_common"].VERSION_MANAGER_CONTRACT,
         "candidate does not carry the independent manager contract",
+    )
+    require(
+        manifest.get("version_maintenance")
+        == modules["preview_common"].VERSION_MAINTENANCE_CONTRACT,
+        "candidate does not carry the verified program maintenance contract",
     )
     return modules
 
@@ -331,6 +341,7 @@ class NativeManager:
     def __init__(self, modules: dict[str, Any], root: Path, output: Path, forbidden: Path) -> None:
         import tkinter as tk
 
+        self.modules, self.manager_root = modules, root
         self.root = tk.Tk()
         self.service = modules["version_manager"].VersionManager(root)
         self.open_requests: list[str] = []
@@ -386,16 +397,17 @@ class NativeManager:
         )
         return copy.deepcopy(self.controller.status)
 
-    def screenshot(self, name: str) -> None:
+    def screenshot(self, name: str, *, window: Any = None) -> None:
         from PIL import ImageGrab
 
-        self.root.lift()
+        window = self.root if window is None else window
+        window.lift()
         self.pump()
         box = (
-            self.root.winfo_rootx(),
-            self.root.winfo_rooty(),
-            self.root.winfo_rootx() + self.root.winfo_width(),
-            self.root.winfo_rooty() + self.root.winfo_height(),
+            window.winfo_rootx(),
+            window.winfo_rooty(),
+            window.winfo_rootx() + window.winfo_width(),
+            window.winfo_rooty() + window.winfo_height(),
         )
         ImageGrab.grab(bbox=box).save(self.output / (name + ".png"))
 
@@ -558,6 +570,132 @@ class NativeManager:
             "switch selected another version or restarted an old task automatically",
         )
         return state
+
+    def select_release(self, identity: str) -> dict[str, Any]:
+        require(identity in self.window.version_table.get_children(), "selected release is missing")
+        self.window.version_table.selection_set(identity)
+        self.window.version_table.event_generate("<<TreeviewSelect>>")
+        self.pump()
+        require(self.controller.selected_release_id == identity, "native release selection failed")
+        return next(
+            row for row in self.controller.status["releases"] if row["release_id"] == identity
+        )
+
+    def review_removal(self, identity: str, *, error: bool = False) -> dict[str, Any] | None:
+        self.select_release(identity)
+        require(
+            str(self.window.remove_button.cget("state")) == "normal",
+            "selected owned program has no explicit removal review control",
+        )
+        self.window.remove_button.invoke()
+        self.wait(error=error)
+        if error:
+            require(self.controller.plan is None, "failed removal review retained consent")
+            return None
+        plan = copy.deepcopy(self.controller.plan)
+        text = self.window.plan_text.get("1.0", "end")
+        require(
+            plan
+            and plan["action"] == "remove_program"
+            and plan["target_release"]["release_id"] == identity
+            and plan["program_removal"]["program_root"] in text
+            and "保留安装材料和数据" in text
+            and all(row["data_path"] in text for row in plan["retained_data"])
+            and all(path in text for path in plan["retained_materials"]),
+            "native removal review omitted exact program, data or retained materials",
+        )
+        return plan
+
+    def review_reinstall(self, identity: str, path: Path) -> dict[str, Any]:
+        selected = self.select_release(identity)
+        require(
+            str(self.window.reinstall_button.cget("state")) == "normal",
+            "data recovery does not expose its explicit original-ZIP picker",
+        )
+        failures: list[str] = []
+        chooser = threading.Thread(
+            target=dialog_select_zip, args=(path, failures, self.dialog_evidence), daemon=True
+        )
+        chooser.start()
+        self.window.reinstall_button.invoke()
+        chooser.join(timeout=1)
+        require(
+            not chooser.is_alive() and not failures,
+            "native data-recovery ZIP picker failed: " + repr(failures),
+        )
+        self.wait()
+        plan = copy.deepcopy(self.controller.plan)
+        require(
+            plan
+            and plan["action"] == "reinstall"
+            and plan["reinstall_of_release_id"] == identity
+            and plan["target_release"]["release_id"] != identity
+            and plan["target_release"]["code_id"] == selected["code_id"]
+            and plan["target_release"]["bundle_sha256"] == sha(path.read_bytes())
+            and plan["restore_snapshot_id"]
+            and plan["data_restore_required"] is True
+            and "同一代码的已验证正常快照" in self.window.plan_text.get("1.0", "end"),
+            "native recovery review did not bind original ZIP and same-code snapshot",
+        )
+        return plan
+
+    def reopen_without_start(self) -> dict[str, Any]:
+        self.window.request_close()
+        deadline = time.monotonic() + 10
+        while not self.controller.closed and time.monotonic() < deadline:
+            self.pump()
+        require(self.controller.closed, "maintenance manager did not close normally")
+        dialogs, identities = self.dialog_evidence, self.identities
+        modules, root, output, forbidden = (
+            self.modules,
+            self.manager_root,
+            self.output,
+            self.forbidden,
+        )
+        self.__init__(modules, root, output, forbidden)
+        self.dialog_evidence[:0], self.identities[:0] = dialogs, identities
+        require(
+            self.controller.plan is None
+            and self.controller.status["runtime"]["state"] == "stopped"
+            and self.controller.status["runtime"]["url"] is None
+            and self.service.runtime.child is None,
+            "reopening a maintenance result resumed an old plan or process",
+        )
+        return copy.deepcopy(self.controller.status)
+
+    def review_retained_locations(self, release_id: str, workspace: Path, snapshot: Path) -> None:
+        retained = next(
+            row
+            for row in self.controller.status["retained_versions"]
+            if row["release_id"] == release_id
+        )
+        require(
+            retained["data_directory_available"] is True
+            and retained["snapshot_verified"] is True
+            and Path(retained["data_path"]) == workspace
+            and Path(retained["snapshot_path"]) == snapshot,
+            "reopened manager did not report verified actual retained locations",
+        )
+        self.window.details_button.invoke()
+        self.pump()
+        dialogs = [
+            child for child in self.root.winfo_children() if child.winfo_class() == "Toplevel"
+        ]
+        require(len(dialogs) == 1, "native retained-data details did not open unambiguously")
+        dialog = dialogs[0]
+        texts = [child for child in dialog.winfo_children() if child.winfo_class() == "Text"]
+        require(len(texts) == 1, "retained-data details have no readable content")
+        body = texts[0].get("1.0", "end")
+        require(
+            str(workspace) in body
+            and str(snapshot) in body
+            and retained["workspace_id"] in body
+            and retained["snapshot_id"] in body,
+            "native details omitted exact saved data and snapshot paths",
+        )
+        self.screenshot("maintenance-reopened-retained-data-locations", window=dialog)
+        dialog.destroy()
+        self.pump()
 
 
 def assert_actual_busy_stop(native: NativeManager) -> dict[str, Any]:
@@ -1040,6 +1178,353 @@ def assert_damaged_managed_copy_recovery(
     }
 
 
+@contextmanager
+def windows_readable_delete_lock(path: Path):
+    """Hold a real Windows file handle that permits reads but denies deletion."""
+    from ctypes import wintypes
+
+    require(os.name == "nt", "sharing-violation oracle needs actual Windows handles")
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.restype = wintypes.BOOL
+    handle = kernel.CreateFileW(str(path), 0x80000000, 0x1 | 0x2, None, 3, 0x80, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        yield
+    finally:
+        if not kernel.CloseHandle(handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+
+def assert_removed_interpreter_cannot_start(path: Path) -> dict[str, Any]:
+    require(not path.exists(), "removed installation still has its owned interpreter")
+    try:
+        completed = subprocess.run(
+            [str(path), "-I", "-c", "import maple_vision"],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except FileNotFoundError as error:
+        return {
+            "interpreter": str(path),
+            "execution_attempted": True,
+            "outcome": "executable_not_found",
+            "errno": error.errno,
+            "winerror": getattr(error, "winerror", None),
+        }
+    raise AssertionError(
+        "removed program could still create a process; exit=" + str(completed.returncode)
+    )
+
+
+def assert_program_maintenance(
+    native: NativeManager,
+    candidate: Path,
+    previous_facts: dict[str, Any],
+    candidate_facts: dict[str, Any],
+    required_paths: list[str],
+) -> dict[str, Any]:
+    """Actual UI/file-system D10 flow after the complete original UA13 sequence."""
+    initial = copy.deepcopy(native.controller.status)
+    selected = initial["active_release"]
+    release_id = selected["release_id"]
+    require(
+        initial["runtime"]["state"] == "stopped"
+        and selected["package"]["version"] == CANDIDATE_VERSION
+        and selected["can_remove_program"] is True
+        and selected["program_ownership"]["state"] == "installed",
+        "maintenance must start with the actually installed healthy B",
+    )
+    bundle = native.service.storage.release_path(release_id)
+    program_root = Path(selected["program_ownership"]["program_root"])
+    require(
+        program_root == bundle / ".venv"
+        and program_root.is_relative_to(native.manager_root)
+        and " " in str(native.manager_root)
+        and re.search(r"[\u4e00-\u9fff]", str(native.manager_root)),
+        "actual maintenance does not exercise the declared Chinese/space path scope",
+    )
+    workspace_id = initial["active_workspace"]["workspace_id"]
+    workspace = Path(initial["active_workspace"]["data_path"])
+    before_data = workspace_identity(workspace)
+    before_program = tree_identity(program_root)
+    before_materials = {
+        name: sha((bundle / name).read_bytes())
+        for name in (
+            "manifest.json",
+            "installation.json",
+            "README.txt",
+            selected["package"]["wheel"],
+        )
+    }
+    before_snapshots = {
+        row["snapshot_id"]: tree_identity(native.service.storage.snapshot_path(row["snapshot_id"]))
+        for row in native.service.storage.list_snapshots()
+    }
+    interpreter = Path(native.identities[-1]["identity"]["python"])
+    require(interpreter.is_relative_to(program_root), "old interpreter is not this installation")
+    shared_python_sha = sha(Path(sys.executable).read_bytes())
+    inventory = strict_json((bundle / "program-ownership.json").read_bytes())
+    required_paths.extend(
+        f"releases/{release_id}/bundle/{name}"
+        for name in (
+            "program-installation-claim.json",
+            "program-ownership.json",
+            "program-maintenance.sqlite",
+        )
+    )
+    entries = sorted(
+        (row for row in inventory["entries"] if row["kind"] == "file"), key=lambda row: row["path"]
+    )
+    require(len(entries) >= 2, "actual installed environment has too few files for lock oracle")
+    first_path, locked_path = (bundle / row["path"] for row in entries[:2])
+    locked_sha = sha(locked_path.read_bytes())
+
+    stale = native.review_removal(release_id)
+    native.service.plan_remove_program(release_id)
+    native.confirm("remove_program", error=True)
+    require(
+        native.controller.status["revision"] > stale["expected_revision"]
+        and native.controller.status["active_release"]["release_id"] == release_id
+        and tree_identity(program_root) == before_program,
+        "stale removal confirmation deleted program files or changed the active version",
+    )
+
+    # Add only an explicit test junction, never a user path. A rejected review
+    # must neither traverse it nor remove any installed file. Directory stable
+    # identities survive creation/removal of this independently owned entry.
+    outside = native.manager_root.parent / "外部 保护哨兵"
+    outside.mkdir()
+    sentinel = outside / "保留.txt"
+    sentinel.write_bytes(b"Explicit native maintenance sentinel; never an owned program.\n")
+    sentinel_sha = sha(sentinel.read_bytes())
+    junction = program_root / "测试 外部目录联接"
+    native.window.refresh_button.invoke()
+    native.wait()
+    native.select_release(release_id)
+    linked = subprocess.run(
+        ["cmd.exe", "/d", "/c", "mklink", "/J", str(junction), str(outside)],
+        capture_output=True,
+        timeout=10,
+        check=False,
+    )
+    require(
+        linked.returncode == 0 and junction.is_junction(), "actual Windows junction creation failed"
+    )
+    try:
+        native.review_removal(release_id, error=True)
+        require(
+            sha(sentinel.read_bytes()) == sentinel_sha
+            and junction.is_junction()
+            and native.controller.status["active_release"]["release_id"] == release_id,
+            "junction rejection altered the outside sentinel or selected generation",
+        )
+        native.screenshot("maintenance-junction-rejected-outside-data-retained")
+    finally:
+        if junction.is_junction():
+            os.rmdir(junction)
+    require(
+        tree_identity(program_root) == before_program, "junction review deleted installed files"
+    )
+    native.window.refresh_button.invoke()
+    native.wait()
+
+    with windows_readable_delete_lock(locked_path):
+        require(
+            sha(locked_path.read_bytes()) == locked_sha, "test handle unexpectedly blocks reads"
+        )
+        removal = native.review_removal(release_id)
+        require(
+            removal["program_removal_mode"] == "normal_snapshot"
+            and removal["snapshot_before_removal"] is True,
+            "active removal did not prepare normal exit and snapshot preservation",
+        )
+        native.screenshot("review-maintenance-exact-program-and-data-scope")
+        partial = native.confirm("remove_program", error=True)
+        required_paths.extend(
+            f"releases/{release_id}/bundle/{name}"
+            for name in (
+                "program-maintenance.sqlite",
+                f"program-removals/{removal['token']}/started.json",
+                f"program-removals/{removal['token']}/result.json",
+            )
+        )
+        partial_release = next(
+            row for row in partial["releases"] if row["release_id"] == release_id
+        )
+        require(
+            partial_release["program_ownership"]["state"] == "partial"
+            and partial_release["program_ownership"]["removed_files"] >= 1
+            and partial_release["program_ownership"]["remaining_files"] >= 1
+            and not first_path.exists()
+            and sha(locked_path.read_bytes()) == locked_sha
+            and partial["active_release"] is None
+            and partial["active_workspace"] is None
+            and partial["runtime"]["state"] == "stopped",
+            "real sharing failure did not retain exact partial removal and clear active pointer",
+        )
+        require(
+            "仅部分移除" in native.window.maintenance_var.get()
+            and "没有自动重试" in native.window.notice_var.get()
+            and str(native.window.start_button.cget("state")) == "disabled",
+            "partial result is hidden or incorrectly remains startable",
+        )
+        native.screenshot("maintenance-real-locked-file-partial-result")
+
+    normal_snapshot = next(
+        row["snapshot_id"]
+        for row in partial["retained_versions"]
+        if row["release_id"] == release_id
+    )
+    snapshot_identity = tree_identity(native.service.storage.snapshot_path(normal_snapshot))
+    partial_program = tree_identity(program_root)
+    partial_operations = copy.deepcopy(partial["operations"])
+    reopened_partial = native.reopen_without_start()
+    row = native.select_release(release_id)
+    require(
+        row["program_ownership"]["state"] == "partial"
+        and row["program_ownership"]["remaining_files"]
+        == partial_release["program_ownership"]["remaining_files"]
+        and reopened_partial["active_release"] is None
+        and reopened_partial["operations"] == partial_operations
+        and tree_identity(program_root) == partial_program
+        and workspace_identity(workspace) == before_data,
+        "reopening partial maintenance silently resumed deletion or changed preserved data",
+    )
+    native.screenshot("maintenance-reopened-partial-no-automatic-continuation")
+    native.review_retained_locations(
+        release_id, workspace, native.service.storage.snapshot_path(normal_snapshot)
+    )
+    remaining = native.review_removal(release_id)
+    require(
+        remaining["token"] != removal["token"]
+        and remaining["program_removal_mode"] == "inactive_preserved"
+        and remaining["snapshot_before_removal"] is False
+        and remaining["program_removal"]["remaining_files"]
+        == row["program_ownership"]["remaining_files"],
+        "remaining deletion reused old consent or fabricated another active snapshot",
+    )
+    removed = native.confirm("remove_program")
+    required_paths.extend(
+        f"releases/{release_id}/bundle/program-removals/{remaining['token']}/{name}"
+        for name in ("started.json", "result.json")
+    )
+    removed_release = next(item for item in removed["releases"] if item["release_id"] == release_id)
+    require(
+        removed_release["program_ownership"]["state"] == "removed"
+        and removed_release["program_ownership"]["remaining_files"] == 0
+        and removed_release["installed"] is False
+        and removed["active_release"] is None
+        and not program_root.exists(),
+        "completed removal did not actually remove only the selected installed environment",
+    )
+    executable_result = assert_removed_interpreter_cannot_start(interpreter)
+    require(
+        workspace_identity(workspace) == before_data
+        and all(
+            sha((bundle / name).read_bytes()) == digest for name, digest in before_materials.items()
+        )
+        and sha(Path(sys.executable).read_bytes()) == shared_python_sha
+        and sha(sentinel.read_bytes()) == sentinel_sha
+        and tree_identity(native.service.storage.snapshot_path(normal_snapshot))
+        == snapshot_identity,
+        "program removal changed data, installation material, shared Python or outside files",
+    )
+    native.screenshot("maintenance-program-removed-data-retained")
+    reopened_removed = native.reopen_without_start()
+    removed_row = native.select_release(release_id)
+    require(
+        removed_row["program_ownership"]["state"] == "removed"
+        and removed_row["can_reinstall"] is True
+        and reopened_removed["active_release"] is None
+        and "程序已卸载" in native.window.maintenance_var.get()
+        and not program_root.exists(),
+        "removed state or data-recovery eligibility was lost after reopening",
+    )
+    reinstall = native.review_reinstall(release_id, candidate)
+    require(
+        reinstall["restore_snapshot_id"] == normal_snapshot, "data recovery chose another snapshot"
+    )
+    native.screenshot("review-maintenance-original-package-data-recovery")
+    recovered = native.confirm("reinstall")
+    required_paths.extend(
+        f"releases/{recovered['active_release']['release_id']}/bundle/{name}"
+        for name in (
+            "program-installation-claim.json",
+            "program-ownership.json",
+            "program-maintenance.sqlite",
+        )
+    )
+    require(
+        recovered["active_release"]["release_id"] != release_id
+        and recovered["active_release"]["code_id"] == selected["code_id"]
+        and recovered["active_workspace"]["workspace_id"] != workspace_id
+        and recovered["runtime"]["state"] == "stopped",
+        "reinstallation did not create a distinct same-code environment and data generation",
+    )
+    origin, recovered = native.start(CANDIDATE_VERSION)
+    assert_previous_facts(origin, previous_facts)
+    assert_candidate_facts(origin, candidate_facts)
+    native.stop()
+    require(
+        workspace_identity(workspace) == before_data
+        and not program_root.exists()
+        and tree_identity(native.service.storage.snapshot_path(normal_snapshot))
+        == snapshot_identity
+        and all(
+            tree_identity(native.service.storage.snapshot_path(identity)) == before
+            for identity, before in before_snapshots.items()
+        ),
+        "data recovery rewrote removed installation data or an immutable prior snapshot",
+    )
+    native.screenshot("maintenance-reinstalled-original-records-and-feedback-readable")
+    return {
+        "scope": "actual_windows_native_owned_program_removal_and_same_code_data_recovery",
+        "removed_release_id": release_id,
+        "code_id": selected["code_id"],
+        "program_root": str(program_root),
+        "chinese_and_space_paths": True,
+        "stale_review_rejected_without_deletion": True,
+        "junction_sentinel": {"path": str(sentinel), "sha256": sentinel_sha, "unchanged": True},
+        "real_delete_lock": {
+            "path": entries[1]["path"],
+            "sha256": locked_sha,
+            "read_shared": True,
+            "delete_shared": False,
+        },
+        "partial_review": removal,
+        "partial_ownership": partial_release["program_ownership"],
+        "partial_reopened_without_resuming": True,
+        "remaining_review": remaining,
+        "removed_ownership": removed_release["program_ownership"],
+        "removed_interpreter_execution": executable_result,
+        "retained_workspace_id": workspace_id,
+        "retained_business_content": before_data,
+        "normal_snapshot_id": normal_snapshot,
+        "reinstall_review": reinstall,
+        "recovered_release_id": recovered["active_release"]["release_id"],
+        "recovered_workspace_id": recovered["active_workspace"]["workspace_id"],
+        "actual_old_and_new_http_records_and_zip_restored": True,
+        "old_tasks_not_resumed": True,
+        "retained_materials_sha256": before_materials,
+        "shared_python_unchanged": True,
+        "required_evidence": list(required_paths),
+        "ready_for_user_acceptance": False,
+    }
+
+
 def tree_identity(path: Path) -> dict[str, Any]:
     records = []
     for source in sorted(path.rglob("*")):
@@ -1179,7 +1664,7 @@ def preserve_manager_evidence(
             raise ValueError("manager evidence is not a single regular file")
         return info
 
-    def add(name: str, *, mandatory: bool = False) -> None:
+    def add(name: str, *, mandatory: bool = False, method: str = "original_bytes") -> None:
         relative = PurePosixPath(name)
         if (
             relative.is_absolute()
@@ -1191,7 +1676,9 @@ def preserve_manager_evidence(
             raise ValueError("evidence inventory contains an unsafe relative path")
         if mandatory:
             required.add(name)
-        candidates.setdefault(name, "original_bytes")
+        if relative.name == "program-maintenance.sqlite":
+            method = "sqlite_consistent_backup"
+        candidates.setdefault(name, method)
         if len(candidates) > EVIDENCE_MAX_FILES:
             raise ValueError("manager evidence file count exceeds its fixed budget")
 
@@ -1279,6 +1766,7 @@ def preserve_manager_evidence(
     # Registry-backed receipts are required even if their source directory was
     # accidentally removed. Discovering only present files would miss that loss.
     saved_registry = capture / "manager.sqlite"
+    evidence_directories = [manager_root / "runtime/operations", manager_root / "runtime/instances"]
     if saved_registry.is_file():
         try:
             with closing(
@@ -1301,10 +1789,16 @@ def preserve_manager_evidence(
                     add(f"releases/{identity}/bundle/manifest.json", mandatory=True)
                     add(f"releases/{identity}/bundle/installation.json")
                     add(f"releases/{identity}/bundle/manager-install-failure.json")
+                    prefix = f"releases/{identity}/bundle"
+                    ownership = manager_root / prefix / "program-ownership.json"
+                    for name in ("program-installation-claim.json", "program-ownership.json"):
+                        add(f"{prefix}/{name}", mandatory=ownership.exists())
+                    add(f"{prefix}/program-maintenance.sqlite", mandatory=ownership.exists())
+                    evidence_directories.append(manager_root / prefix / "program-removals")
         except Exception as error:
             artifact_error("manager.sqlite", "read_receipt_inventory", error)
 
-    for directory in (manager_root / "runtime/operations", manager_root / "runtime/instances"):
+    for directory in evidence_directories:
         pending = [directory]
         visited = 0
         while pending:
@@ -1316,7 +1810,7 @@ def preserve_manager_evidence(
                     visited += 1
                     require(
                         visited <= EVIDENCE_MAX_FILES,
-                        "runtime evidence inventory exceeds its budget",
+                        "runtime or maintenance evidence inventory exceeds its budget",
                     )
                     checked(child, directory=child.is_dir())
                     if child.is_dir():
@@ -1328,14 +1822,14 @@ def preserve_manager_evidence(
                     {"source_path": name, "required": False, "reason": "not_created_or_removed"}
                 )
             except Exception as error:
-                artifact_error(name, "inventory_runtime_records", error)
+                artifact_error(name, "inventory_runtime_or_maintenance_records", error)
     for name in required_paths:
         try:
             add(name, mandatory=True)
         except Exception as error:
             artifact_error(name, "validate_required_path", error)
     for name, method in sorted(candidates.items()):
-        if method != "sqlite_consistent_backup":
+        if name not in {"manager.sqlite", "manager-runtime.sqlite"}:
             retain(name, method)
 
     index = {
@@ -1472,11 +1966,12 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             "native installed generations must be outside checkout",
         )
         modules = extract_bootstrap(b_payload, area / "independent-manager", forbidden)
-        manager_root = area / "managed-versions"
+        manager_root = area / "受管版本 维护演练"
         native = None
         failure_error: BaseException | None = None
         failure_record: dict[str, Any] | None = None
         required_evidence: tuple[str, ...] = ()
+        maintenance_required: list[str] = []
         try:
             native = NativeManager(modules, manager_root, output, forbidden)
             native.choose(previous, PREVIOUS_VERSION)
@@ -1664,6 +2159,9 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             damaged_copy_recovery = assert_damaged_managed_copy_recovery(
                 native, candidate, release_a, release_b, previous_facts, candidate_facts
             )
+            program_maintenance = assert_program_maintenance(
+                native, candidate, previous_facts, candidate_facts, maintenance_required
+            )
             for identity, before in snapshots.items():
                 require(
                     tree_identity(native.service.storage.snapshot_path(identity)) == before,
@@ -1698,6 +2196,7 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                 "candidate_zip_sha256_after": candidate_sha256_after,
                 "candidate_zip_unchanged": True,
                 "manager_contract": b_manifest["version_manager"],
+                "maintenance_contract": b_manifest["version_maintenance"],
                 "helpers_loaded_from_verified_extracted_bundle": True,
                 "actual_native_zip_dialogs": native.dialog_evidence,
                 "actual_installed_owned_identities": native.identities,
@@ -1711,6 +2210,7 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                     "failed_environment_preserved": True,
                 },
                 "actual_damaged_managed_copy_recovery": damaged_copy_recovery,
+                "actual_program_maintenance_and_data_recovery": program_maintenance,
                 "explicit_same_code_reinstall_not_a_new_version": True,
                 "changed_zip_rejected": True,
                 "stale_plan_rejected_without_retry": True,
@@ -1728,7 +2228,7 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             retained = preserve_manager_evidence(
                 manager_root,
                 output,
-                required_paths=required_evidence,
+                required_paths=(*required_evidence, *maintenance_required),
                 capture_state="completed_run_after_normal_manager_close",
             )
             require(
@@ -1781,7 +2281,7 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                     output,
                     failure_error,
                     record=failure_record,
-                    required_paths=required_evidence,
+                    required_paths=(*required_evidence, *maintenance_required),
                 )
 
 

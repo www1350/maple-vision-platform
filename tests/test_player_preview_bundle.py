@@ -433,11 +433,19 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
             "manager_runtime": "base_python_3.12_tk",
             "data_strategy": "separate_workspace_generations",
         }
+        assert manifest["version_maintenance"] == {
+            "schema_version": 1,
+            "entrypoint": "Manage-Versions.cmd",
+            "operation": "remove_installed_environment_preserve_data",
+            "ownership": "installation_time_file_inventory",
+            "reinstall": "new_environment_from_original_package",
+        }
         assert {
             "Manage-Versions.cmd",
             "manage.py",
             "manager_ui.py",
             "manager_storage.py",
+            "manager_programs.py",
             "manager_runtime.py",
             "version_manager.py",
             "managed_server.py",

@@ -16,10 +16,13 @@ import pytest
 
 from scripts.player_preview.manager_ui import (
     ManagerController,
+    VersionManagerWindow,
     checked_plan,
     checked_status,
     confirmation_label,
+    maintenance_description,
     plan_description,
+    program_state_label,
     workbench_url,
 )
 
@@ -96,9 +99,11 @@ class AuthoredService:
             "action": action,
             "target_release": copy.deepcopy(target),
             "source_release": copy.deepcopy(self.value["active_release"]),
-            "source_workspace_id": self.value["active_workspace"]["workspace_id"],
+            "source_workspace_id": (self.value["active_workspace"] or {}).get("workspace_id"),
             "restore_snapshot_id": "2" * 32 if action == "switch_release" else None,
-            "retained_workspace_ids": [self.value["active_workspace"]["workspace_id"]],
+            "retained_workspace_ids": [self.value["active_workspace"]["workspace_id"]]
+            if self.value["active_workspace"]
+            else [],
             "summary": "明确自制的界面协议样例，不是实际安装或跨版本验收。",
             "scope": "managed_project_owned_preview",
             "ready_for_user_acceptance": False,
@@ -190,6 +195,145 @@ class AuthoredService:
         self.calls.append(("close",))
         assert self.value["runtime"]["state"] != "running"
         self.closed = True
+
+
+class AuthoredMaintenanceService(AuthoredService):
+    """Maintenance DTO-only fixture; never deletes a real program or user data."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.b = release("b" * 64, "0.15.0")
+        self.b.update(
+            can_remove_program=True,
+            remove_program_reason="可信安装时清单已核验。",
+            can_reinstall=True,
+            reinstall_reason="存在同代码正常快照。",
+            program_ownership={
+                "state": "installed",
+                "program_root": "X:/自制 界面样例/B/.venv",
+                "remaining_files": 8,
+                "remaining_bytes": 160,
+                "removed_files": 0,
+                "unknown_files": 0,
+                "scope": "installed_environment_only",
+                "inventory_sha256": "e" * 64,
+                "ready_for_user_acceptance": False,
+            },
+        )
+        self.a.update(
+            can_remove_program=False,
+            remove_program_reason="旧安装没有可信清单，不能自动移除。",
+            can_reinstall=False,
+            reinstall_reason="尚无同代码正常快照。",
+            program_ownership={"state": "unsupported"},
+        )
+        self.value.update(
+            active_release=copy.deepcopy(self.b),
+            releases=[copy.deepcopy(self.a), copy.deepcopy(self.b)],
+        )
+        self.saved_workspace = copy.deepcopy(self.value["active_workspace"])
+        self.partial = False
+
+    def plan_remove_program(self, identity: str) -> dict[str, Any]:
+        target = next(row for row in self.value["releases"] if row["release_id"] == identity)
+        plan = self._plan("remove_program", target)
+        ownership = target["program_ownership"]
+        active = (self.value["active_release"] or {}).get("release_id") == identity
+        plan.update(
+            program_removal={
+                "program_root": ownership["program_root"],
+                "remaining_files": ownership["remaining_files"],
+                "remaining_bytes": ownership["remaining_bytes"],
+                "inventory_sha256": ownership["inventory_sha256"],
+                "state_sha256": "f" * 64,
+                "removal_revision": 0,
+                "plan_sha256": "0" * 64,
+            },
+            program_removal_mode="normal_snapshot" if active else "inactive_preserved",
+            snapshot_before_removal=active,
+            retained_data=[copy.deepcopy(self.saved_workspace)],
+            retained_materials=["X:/自制 界面样例/B/bundle", "X:/自制 界面样例/B/original.zip"],
+            restore_snapshot_id="2" * 32,
+            reinstall_of_release_id=None,
+            data_restore_required=False,
+        )
+        self.plans[plan["token"]] = copy.deepcopy(plan)
+        return plan
+
+    def plan_reinstall(self, identity: str, path: Path) -> dict[str, Any]:
+        self.calls.append(("reinstall_input", identity, path))
+        target = copy.deepcopy(self.b)
+        target.update(
+            release_id="c" * 64,
+            same_code_as=identity,
+            installed=False,
+            installation_state="not_installed",
+        )
+        self.value["releases"].append(copy.deepcopy(target))
+        self.value["revision"] += 1
+        plan = self._plan("reinstall", target)
+        plan.update(
+            program_removal=None,
+            snapshot_before_removal=False,
+            retained_data=[copy.deepcopy(self.saved_workspace)],
+            retained_materials=["X:/自制 界面样例/B/original.zip"],
+            restore_snapshot_id="2" * 32,
+            reinstall_of_release_id=identity,
+            data_restore_required=True,
+        )
+        self.plans[plan["token"]] = copy.deepcopy(plan)
+        return plan
+
+    def remove_program(self, token: str, revision: int) -> dict[str, Any]:
+        self._commit("remove_program", token, revision)
+        identity = self.plans[token]["target_release"]["release_id"]
+        target = next(row for row in self.value["releases"] if row["release_id"] == identity)
+        target["program_ownership"].update(
+            state="partial" if self.partial else "removed",
+            remaining_files=7 if self.partial else 0,
+            remaining_bytes=140 if self.partial else 0,
+            removed_files=1 if self.partial else 8,
+        )
+        target.update(installed=False, installation_state="partial" if self.partial else "removed")
+        if (self.value["active_release"] or {}).get("release_id") == identity:
+            self.value["active_release"] = self.value["active_workspace"] = None
+            self.value["retained_versions"] = [
+                {
+                    "release_id": identity,
+                    "snapshot_id": "2" * 32,
+                    "workspace_id": self.saved_workspace["workspace_id"],
+                }
+            ]
+        if self.partial:
+            raise ManagerFailure("所选程序有文件仍被占用，实际已移除一项，其余保留。")
+        target["can_remove_program"] = False
+        return self.status()
+
+    def reinstall(self, token: str, revision: int) -> dict[str, Any]:
+        self._commit("reinstall", token, revision)
+        target = copy.deepcopy(self.plans[token]["target_release"])
+        target.update(installed=True, installation_state="installed")
+        self.value["active_release"] = target
+        self.value["active_workspace"] = {
+            "workspace_id": "5" * 32,
+            "data_path": "X:/自制 界面样例/恢复副本",
+        }
+        return self.status()
+
+
+@pytest.fixture
+def maintenance():
+    service = AuthoredMaintenanceService()
+    controller = ManagerController(service, open_browser=lambda _url: None)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    yield controller, service
+    if service.block:
+        service.block.set()
+    finish(controller)
+    if not controller.tasks.closed:
+        controller.tasks.close()
 
 
 def finish(controller: ManagerController) -> None:
@@ -679,3 +823,216 @@ def test_native_workspace_oracle_compares_raw_business_rows_not_coordination_byt
         database.execute("UPDATE saved SET value=?", ('{"kept":true}',))
         database.commit()
     assert workspace_identity(source) != before
+
+
+def test_remove_review_names_verified_scope_and_preservation_without_deleting(maintenance):
+    controller, service = maintenance
+    before = copy.deepcopy(service.value)
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert not controller.error
+    assert service.value == before
+    assert not any(call[0] == "commit" for call in service.calls)
+    plan = controller.plan
+    body = plan_description(plan, controller.status)
+    assert "卸载所选版本已安装的程序，保留安装材料和数据" in body
+    assert plan["program_removal"]["program_root"] in body
+    assert "8 个文件，160 字节" in body
+    assert all(item["data_path"] in body for item in plan["retained_data"])
+    assert all(path in body for path in plan["retained_materials"])
+    assert "先正常停止并核验退出" in body
+    assert "管理器、共享 Python、其他版本和外部录像不在删除范围" in body
+    assert confirmation_label(plan) == "确认卸载 0.15.0 程序，保留数据"
+
+
+def test_inactive_remove_binds_selected_target_without_replacing_active(maintenance):
+    controller, service = maintenance
+    service.value["active_release"] = copy.deepcopy(service.a)
+    controller.refresh()
+    finish(controller)
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.plan["source_release"]["release_id"] == service.a["release_id"]
+    assert controller.plan["target_release"]["release_id"] == service.b["release_id"]
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert controller.status["active_release"]["release_id"] == service.a["release_id"]
+    assert controller.status["active_workspace"]["workspace_id"] == "1" * 32
+
+
+def test_stale_remove_plan_clears_confirmation_without_automatic_retry(maintenance):
+    controller, service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    service.value["revision"] += 1
+    assert controller.confirm()
+    finish(controller)
+    assert "旧确认已作废" in controller.error
+    assert controller.plan is None
+    assert controller.selected_release()["program_ownership"]["state"] == "installed"
+    assert len([call for call in service.calls if call[0] == "commit"]) == 1
+    assert not controller.confirm()
+
+
+def test_partial_remove_preserves_actual_state_and_requires_fresh_explicit_review(maintenance):
+    controller, service = maintenance
+    service.partial = True
+    old_workspace = copy.deepcopy(service.value["active_workspace"])
+    assert controller.prepare_remove_program()
+    finish(controller)
+    old_token = controller.plan["token"]
+    assert controller.confirm()
+    finish(controller)
+    assert controller.status_current and controller.error
+    assert controller.plan is None
+    target = controller.selected_release()
+    assert target["program_ownership"]["state"] == "partial"
+    assert target["program_ownership"]["removed_files"] == 1
+    assert target["program_ownership"]["remaining_files"] == 7
+    assert controller.status["active_workspace"] is None
+    assert controller.status["active_release"] is None
+    assert service.saved_workspace == old_workspace
+    assert "仅部分移除" in program_state_label(target)
+    assert "未自动继续删除" in maintenance_description(target)
+    assert "没有自动重试" in controller.notice
+    controller.refresh()
+    finish(controller)
+    assert len([call for call in service.calls if call[0] == "commit"]) == 1
+    assert not controller.confirm()
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.plan["token"] != old_token
+    assert controller.plan["program_removal"]["remaining_files"] == 7
+    assert controller.plan["program_removal_mode"] == "inactive_preserved"
+    assert controller.plan["snapshot_before_removal"] is False
+    assert len([call for call in service.calls if call[0] == "commit"]) == 1
+    first_entry_failed = copy.deepcopy(target)
+    first_entry_failed["program_ownership"].update(removed_files=0, remaining_files=8)
+    assert program_state_label(first_entry_failed) == "程序卸载未完成，尚无文件被移除"
+    assert "未自动继续删除" in maintenance_description(first_entry_failed)
+
+
+def test_removed_data_reinstall_requires_original_zip_new_directory_and_confirmation(maintenance):
+    controller, service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert "程序已卸载" in controller.notice
+    assert controller.selected_release()["installed"] is False
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert controller.status["active_release"] is None
+    original_workspace = copy.deepcopy(service.saved_workspace)
+    current_a_workspace = {"workspace_id": "6" * 32, "data_path": "X:/自制 界面样例/A当前副本"}
+    service.value.update(
+        active_release=copy.deepcopy(service.a), active_workspace=current_a_workspace
+    )
+    controller.refresh()
+    finish(controller)
+    path = Path("X:/自制 原始包/Maple 0.15.0.zip")
+    assert controller.prepare_reinstall(path)
+    finish(controller)
+    assert not controller.error
+    plan = controller.plan
+    assert plan["action"] == "reinstall"
+    assert plan["reinstall_of_release_id"] == service.b["release_id"]
+    assert plan["target_release"]["release_id"] != service.b["release_id"]
+    assert plan["target_release"]["code_id"] == service.b["code_id"]
+    assert controller.status["active_workspace"] == current_a_workspace
+    assert ("reinstall_input", service.b["release_id"], path) in service.calls
+    description = plan_description(plan, controller.status)
+    assert "同一代码的已验证正常快照" in description
+    assert "不是版本升级" in description
+    assert "完成后需另行启动" in description
+    assert "当前版本 0.13.0 → 找回数据后的 0.15.0" in description
+    assert "当前数据代际：" + current_a_workspace["workspace_id"][:12] in description
+    assert "先正常停止仍在运行的当前工作台并保留其正常快照" in description
+    assert "切换后保持停止" in description
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert (
+        controller.status["active_workspace"]["workspace_id"] != original_workspace["workspace_id"]
+    )
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert "请另行启动" in controller.notice
+    assert [call[1] for call in service.calls if call[0] == "commit"] == [
+        "remove_program",
+        "reinstall",
+    ]
+
+
+def test_unsupported_legacy_install_never_prepares_removal_from_new_scan(maintenance):
+    controller, service = maintenance
+    controller.select_release(service.a["release_id"])
+    before = list(service.calls)
+    assert not controller.prepare_remove_program()
+    assert not controller.prepare_reinstall(Path("anything.zip"))
+    assert service.calls == before
+    assert "无可信程序清单" in maintenance_description(controller.selected_release())
+    assert "旧安装没有可信清单" in maintenance_description(controller.selected_release())
+
+
+def test_pending_remove_captures_selected_id_and_rejects_interleaved_operations(maintenance):
+    controller, service = maintenance
+    service.block = threading.Event()
+    service.entered.clear()
+    assert controller.prepare_remove_program()
+    assert service.entered.wait(1)
+    controller.select_release(service.a["release_id"])
+    assert controller.selected_release_id == service.b["release_id"]
+    assert not controller.prepare_reinstall(Path("changed.zip"))
+    assert not controller.refresh()
+    assert not controller.confirm()
+    service.block.set()
+    finish(controller)
+    assert controller.plan["target_release"]["release_id"] == service.b["release_id"]
+    assert not any(call[0] == "commit" for call in service.calls)
+
+
+def test_reinstall_picker_cancellation_clears_old_review(maintenance):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.controller, window.root = controller, object()
+    window.filedialog = SimpleNamespace(askopenfilename=lambda **_kwargs: "")
+    window.choose_reinstall()
+    assert controller.plan is None
+    assert not controller.confirm()
+
+
+def test_maintenance_review_rejects_missing_scope_or_wrong_reinstall_snapshot(maintenance):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    incomplete = copy.deepcopy(controller.plan)
+    incomplete["program_removal"].pop("program_root")
+    with pytest.raises(ValueError, match="实际程序删除范围"):
+        checked_plan(incomplete, controller.status)
+    controller.cancel_plan()
+    assert controller.prepare_reinstall(Path("same-original.zip"))
+    finish(controller)
+    incomplete = copy.deepcopy(controller.plan)
+    incomplete["restore_snapshot_id"] = None
+    with pytest.raises(ValueError, match="恢复快照"):
+        checked_plan(incomplete, controller.status)
+
+
+def test_failed_generation_removal_does_not_qualify_a_normal_restore(maintenance):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    plan = copy.deepcopy(controller.plan)
+    plan.update(
+        program_removal_mode="preserve_failed_generation",
+        snapshot_before_removal=False,
+        restore_snapshot_id=None,
+    )
+    plan["target_release"]["can_reinstall"] = False
+    body = plan_description(checked_plan(plan, controller.status), controller.status)
+    assert "故障代际仅在原位置保留" in body
+    assert "不为其生成正常快照，不能保证可找回" in body
+    assert "保留数据不代表已经具备自动找回条件" in body

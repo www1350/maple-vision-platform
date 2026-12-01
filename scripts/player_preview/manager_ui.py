@@ -27,14 +27,18 @@ class ManagerService(Protocol):
     def plan_switch(self, release_id: str) -> dict[str, Any]: ...
     def plan_start(self) -> dict[str, Any]: ...
     def plan_stop(self) -> dict[str, Any]: ...
+    def plan_remove_program(self, release_id: str) -> dict[str, Any]: ...
+    def plan_reinstall(self, release_id: str, zip_path: Path) -> dict[str, Any]: ...
     def install_and_switch(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def switch_release(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def start(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def stop(self, token: str, expected_revision: int) -> dict[str, Any]: ...
+    def remove_program(self, token: str, expected_revision: int) -> dict[str, Any]: ...
+    def reinstall(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def close(self) -> None: ...
 
 
-_ACTIONS = {"install_and_switch", "switch_release", "start", "stop"}
+_ACTIONS = {"install_and_switch", "switch_release", "start", "stop", "remove_program", "reinstall"}
 _BUSY = {
     "refresh": "正在读取实际版本、数据与运行状态…",
     "open": "正在重新核对当前工作台的运行状态与归属…",
@@ -43,10 +47,14 @@ _BUSY = {
     "switch": "正在核对所选版本与可恢复的数据快照…",
     "start": "正在准备本次启动方案…",
     "stop": "正在核对本次工作台与正常停止条件…",
+    "remove_review": "正在核对所选版本的可信程序清单、运行状态和保留数据…",
+    "reinstall_review": "正在核对完整原包与同一代码的正常快照，尚未安装…",
     "install_and_switch": "正在安装独立环境并切换；下载依赖可能需要一些时间…",
     "switch_release": "正在从已验证快照创建新的工作副本，保留现有数据…",
     "commit_start": "正在启动并核对本管理器拥有的工作台…",
     "commit_stop": "正在正常停止工作台，等待进程与数据写入结束…",
+    "remove_program": "正在按已确认范围移除程序；安装材料、数据与阶段记录继续保留…",
+    "reinstall": "正在新目录安装并恢复同一代码的已验证快照；不会自动启动旧任务…",
     "close": "正在关闭管理器…",
 }
 
@@ -57,6 +65,57 @@ def version_name(release: dict[str, Any] | None) -> str:
 
 def short_identity(value: object) -> str:
     return str(value)[:12] if value else "无"
+
+
+def program_state_label(release: dict[str, Any]) -> str:
+    ownership = release.get("program_ownership") or {}
+    if ownership.get("state") == "partial" and ownership.get("removed_files") == 0:
+        return "程序卸载未完成，尚无文件被移除"
+    return {
+        "installed": "程序清单已核验",
+        "removed": "程序已卸载，数据已保留",
+        "partial": "程序仅部分移除，数据已保留",
+        "unknown": "程序移除状态待核实，未自动继续",
+        "unsupported": "无可信程序清单，不能自动移除",
+        "invalid": "程序文件核对失败，不能自动移除",
+    }.get(str(ownership.get("state")), "尚无程序维护状态")
+
+
+def maintenance_description(release: dict[str, Any] | None) -> str:
+    if release is None:
+        return "选择具体版本，可查看程序移除和数据找回条件。"
+    ownership = release.get("program_ownership") or {}
+    lines = ["所选 " + version_name(release) + "：" + program_state_label(release)]
+    for capability, reason, positive in (
+        ("can_remove_program", "remove_program_reason", "可准备卸载方案"),
+        ("can_reinstall", "reinstall_reason", "可选择完整原包，核对数据找回方案"),
+    ):
+        if release.get(capability) is True:
+            lines.append(positive)
+        elif release.get(reason):
+            raw = str(release[reason])
+            translated = {
+                "trusted_fresh_inventory_unavailable": "没有可信的安装时程序清单，不能自动授权删除",
+                "program_bytes_or_inventory_changed": "程序内容或清单已变化，不能按旧范围删除",
+                "unrecorded_missing_or_interrupted_removal": (
+                    "有文件缺失或阶段未记录，需先核实，未自动续删"
+                ),
+                "verified_remaining_programs": "剩余范围已核验，需要新的明确确认",
+                "ownership_or_current_bytes_unverified": (
+                    "程序归属、当前文件或路径无法核实，已停止自动移除"
+                ),
+            }.get(raw)
+            lines.append(
+                translated
+                or (
+                    raw
+                    if re.search(r"[\u4e00-\u9fff]", raw)
+                    else "当前条件未满足，请查看操作记录与详情"
+                )
+            )
+    if ownership.get("state") == "partial":
+        lines.append("未自动继续删除。需要重新核对剩余范围，并再次明确确认。")
+    return "。".join(lines)
 
 
 def workbench_url(status: dict[str, Any]) -> str | None:
@@ -146,19 +205,60 @@ def checked_plan(value: object, status: dict[str, Any]) -> dict[str, Any]:
     if recovery not in {"none", "restore_saved_version_preserve_failed_generation"}:
         raise ValueError("故障恢复方式未知，未开放确认。")
     if recovery != "none" and (
-        value["action"] != "switch_release"
+        value["action"] not in {"switch_release", "reinstall"}
         or value.get("source_generation_verified_for_copy") is not False
         or value.get("return_to_failed_version_ready") is not False
         or value.get("preserved_failed_workspace_id") != value.get("source_workspace_id")
         or not value.get("restore_snapshot_id")
     ):
         raise ValueError("故障代际保留或快照恢复说明不完整，请重新核对。")
+    if value["action"] in {"remove_program", "reinstall"}:
+        retained_data, materials = value.get("retained_data"), value.get("retained_materials")
+        if (
+            type(value.get("snapshot_before_removal")) is not bool
+            or type(value.get("data_restore_required")) is not bool
+            or not isinstance(retained_data, list)
+            or any(
+                not isinstance(row, dict)
+                or not isinstance(row.get("workspace_id"), str)
+                or not isinstance(row.get("data_path"), str)
+                or not row["data_path"]
+                for row in retained_data
+            )
+            or not isinstance(materials, list)
+            or any(not isinstance(path, str) or not path for path in materials)
+        ):
+            raise ValueError("程序维护的保留范围不完整，未开放确认。")
+        if value["action"] == "remove_program":
+            removal = value.get("program_removal")
+            if (
+                not isinstance(removal, dict)
+                or not isinstance(removal.get("program_root"), str)
+                or not removal["program_root"]
+                or any(
+                    type(removal.get(field)) is not int or removal[field] < 0
+                    for field in ("remaining_files", "remaining_bytes", "removal_revision")
+                )
+                or value.get("program_removal_mode")
+                not in {"normal_snapshot", "preserve_failed_generation", "inactive_preserved"}
+                or value["snapshot_before_removal"]
+                is not (value.get("program_removal_mode") == "normal_snapshot")
+            ):
+                raise ValueError("实际程序删除范围尚未核实，未开放确认。")
+        elif (
+            value.get("program_removal") is not None
+            or not isinstance(value.get("reinstall_of_release_id"), str)
+            or not value.get("restore_snapshot_id")
+            or value.get("data_restore_required") is not True
+            or value["target_release"].get("release_id") == value["reinstall_of_release_id"]
+        ):
+            raise ValueError("原安装、全新目录或同代码恢复快照不完整，未开放确认。")
     return copy.deepcopy(value)
 
 
 def needs_new_installation(plan: dict[str, Any]) -> bool:
     target = plan["target_release"]
-    return plan["action"] != "stop" and (
+    return plan["action"] in {"install_and_switch", "switch_release", "start"} and (
         target.get("integrity_state") == "invalid"
         or target.get("installation_state") in {"failed", "invalid"}
     )
@@ -174,8 +274,18 @@ def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
         "switch_release": "故障恢复到已保存版本" if recovery else "切换到已保存的版本",
         "start": "启动当前工作台",
         "stop": "正常停止当前工作台",
+        "remove_program": "卸载所选版本已安装的程序，保留安装材料和数据",
+        "reinstall": "重新安装并找回数据",
     }[action]
-    lines = [heading + "：" + (target if action in {"start", "stop"} else source + " → " + target)]
+    lines = [
+        heading
+        + "："
+        + (
+            target
+            if action in {"start", "stop", "remove_program", "reinstall"}
+            else source + " → " + target
+        )
+    ]
     if action in {"install_and_switch", "switch_release"}:
         workspace = status.get("active_workspace") or {}
         if workspace.get("workspace_id"):
@@ -217,6 +327,73 @@ def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
             lines.append(
                 "此安装目录保留了先前失败，不能原地重试；请明确选择“重新安装同一版本到新目录”。"
             )
+    elif action in {"remove_program", "reinstall"}:
+        lines.append("所选安装：" + short_identity(plan["target_release"].get("release_id")))
+        if action == "remove_program":
+            removal = plan["program_removal"]
+            lines.extend(
+                (
+                    "实际删除范围：" + removal["program_root"],
+                    f"本次核对的剩余程序：{removal['remaining_files']:,} 个文件，"
+                    f"{removal['remaining_bytes']:,} 字节。",
+                    "只移除此安装的独立运行环境（应用、独立解释器与依赖）。",
+                    "管理器、共享 Python、其他版本和外部录像不在删除范围。",
+                )
+            )
+            if type(removal.get("remaining_directories")) is int:
+                lines.append(
+                    f"同时移除已核验程序范围内的 {removal['remaining_directories']:,} 个目录。"
+                )
+            mode = plan["program_removal_mode"]
+            if mode == "normal_snapshot":
+                lines.append("先正常停止并核验退出，保存正常快照成功后，才移除程序。")
+            elif mode == "preserve_failed_generation":
+                lines.append("故障代际仅在原位置保留；本次不为其生成正常快照，不能保证可找回。")
+            else:
+                lines.append("所选安装当前未运行；其已有数据与快照保持原样。")
+            if plan.get("restore_snapshot_id"):
+                lines.append("已有正常恢复快照：" + short_identity(plan["restore_snapshot_id"]))
+            elif plan["target_release"].get("can_reinstall") is True:
+                lines.append("已有可用于找回数据的同代码正常快照；重新安装时会再核对具体来源。")
+            elif not plan["snapshot_before_removal"]:
+                lines.append("本方案未承诺自动找回；保留数据不代表已经具备自动找回条件。")
+            lines.append("若锁定或异常导致部分完成，会保留实际阶段；重开不会自动继续删除。")
+        else:
+            if plan.get("source_release"):
+                lines.append("当前版本 " + source + " → 找回数据后的 " + target + "。")
+                lines.append("当前数据代际：" + short_identity(plan.get("source_workspace_id")))
+                if not recovery:
+                    lines.append(
+                        "将先正常停止仍在运行的当前工作台并保留其正常快照，"
+                        "再切换到找回数据后的版本；切换后保持停止。"
+                    )
+            lines.extend(
+                (
+                    "原安装：" + short_identity(plan["reinstall_of_release_id"]),
+                    "恢复来源：同一代码的已验证正常快照 "
+                    + short_identity(plan["restore_snapshot_id"]),
+                    "使用完整匹配的原 ZIP，在全新目录安装并创建新的可写数据副本。",
+                    "这是同一代码的数据找回，不是版本升级；原安装记录和保留数据不覆盖。",
+                    "完成后需另行启动工作台，旧任务不会自动恢复。",
+                )
+            )
+            if recovery:
+                lines.append(
+                    "当前故障代际 "
+                    + short_identity(plan["preserved_failed_workspace_id"])
+                    + " 仅原位保留；不复制、不迁移，也不为其生成正常快照。"
+                )
+        lines.append("保留的数据位置：")
+        if plan["retained_data"]:
+            lines.extend(
+                "  代际 " + short_identity(row["workspace_id"]) + " · " + row["data_path"]
+                for row in plan["retained_data"]
+            )
+        else:
+            lines.append("  此安装尚无已登记的数据工作副本。")
+        lines.append("保留的安装材料：")
+        lines.extend("  " + path for path in plan["retained_materials"])
+        lines.append("所有快照、登记、安装及失败记录继续保留。")
     elif action == "start":
         lines.append("只启动当前版本和当前数据代际；握手核对成功后打开本机工作台。")
         lines.append("已有记录保持可读，旧任务不会自动恢复。")
@@ -249,6 +426,8 @@ def confirmation_label(plan: dict[str, Any] | None, *, closing: bool = False) ->
         + version,
         "start": "确认启动 " + version,
         "stop": "确认正常停止并关闭" if closing else "确认正常停止",
+        "remove_program": "确认卸载 " + version + " 程序，保留数据",
+        "reinstall": "确认重新安装 " + version + " 并找回数据",
     }[plan["action"]]
 
 
@@ -435,12 +614,45 @@ class ManagerController:
         self.closing_after_stop = closing
         return self._prepare("stop", self.service.plan_stop)
 
+    def selected_release(self) -> dict[str, Any] | None:
+        return next(
+            (
+                row
+                for row in (self.status or {}).get("releases", [])
+                if row["release_id"] == self.selected_release_id
+            ),
+            None,
+        )
+
+    def can_maintain(self, capability: str) -> bool:
+        return bool(
+            self.status_current
+            and not self.busy
+            and (self.selected_release() or {}).get(capability) is True
+        )
+
+    def prepare_remove_program(self) -> bool:
+        if not self.can_maintain("can_remove_program"):
+            return False
+        identity = self.selected_release_id
+        self.closing_after_stop = False
+        return self._prepare("remove_review", lambda: self.service.plan_remove_program(identity))
+
+    def prepare_reinstall(self, path: Path) -> bool:
+        if not self.can_maintain("can_reinstall"):
+            return False
+        identity, frozen_path = self.selected_release_id, Path(path)
+        self.closing_after_stop = False
+        return self._prepare(
+            "reinstall_review", lambda: self.service.plan_reinstall(identity, frozen_path)
+        )
+
     def cancel_plan(self) -> None:
         if self.busy:
             return
         self.plan = None
         self.closing_after_stop = False
-        self.notice = "已取消本次方案。未执行安装、切换或启动。"
+        self.notice = "已取消本次方案，没有执行该方案。已完成阶段与历史记录保持原样。"
         self._changed()
 
     def confirm(self) -> bool:
@@ -463,7 +675,12 @@ class ManagerController:
             value = method(token, revision)
             if close_after:
                 self.service.close()
-            return {"status": value, "close_after": close_after, "action": action}
+            return {
+                "status": value,
+                "close_after": close_after,
+                "action": action,
+                "target_release_id": plan["target_release"].get("release_id"),
+            }
 
         return self._submit(kind, commit)
 
@@ -529,7 +746,15 @@ class ManagerController:
                         except Exception as error:
                             self.notice = "当前工作台已核对，但浏览器未打开；可使用显示的本机地址。"
                             self.error_detail = str(error)
-                elif result.kind in {"import", "retry", "switch", "start", "stop"}:
+                elif result.kind in {
+                    "import",
+                    "retry",
+                    "switch",
+                    "start",
+                    "stop",
+                    "remove_review",
+                    "reinstall_review",
+                }:
                     plan, status = result.value
                     self._set_status(status)
                     self.plan = checked_plan(plan, self.status)
@@ -543,6 +768,19 @@ class ManagerController:
                     self.closed = result.value["close_after"]
                     action = result.value["action"]
                     self.closing_after_stop = False
+                    if action == "remove_program":
+                        target = next(
+                            (
+                                row
+                                for row in self.status["releases"]
+                                if row["release_id"] == result.value["target_release_id"]
+                            ),
+                            None,
+                        )
+                        if ((target or {}).get("program_ownership") or {}).get(
+                            "state"
+                        ) != "removed":
+                            raise ValueError("程序移除尚未完整结束，请查看实际状态；未自动继续。")
                     self.notice = {
                         "install_and_switch": "安装与切换已完成。数据代际如下；请另行启动工作台。",
                         "switch_release": (
@@ -550,6 +788,12 @@ class ManagerController:
                         ),
                         "start": "工作台已启动并核对归属；已请求浏览器打开本机地址。",
                         "stop": "工作台已正常停止。可以更新、回退或关闭管理器。",
+                        "remove_program": (
+                            "所选版本的程序已卸载。安装材料、数据与记录已保留；不会自动启动或续删。"
+                        ),
+                        "reinstall": (
+                            "已在新目录安装并找回同代码正常快照中的数据。请另行启动，旧任务未恢复。"
+                        ),
                     }[action]
                     if action == "start":
                         address = workbench_url(self.status)
@@ -640,7 +884,7 @@ class VersionManagerWindow:
         page.grid(sticky="nsew")
         page.columnconfigure(0, weight=1)
         page.rowconfigure(3, weight=1)
-        page.rowconfigure(4, weight=1)
+        page.rowconfigure(4, weight=2)
         title = ttk.Frame(page)
         title.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         title.columnconfigure(0, weight=1)
@@ -656,8 +900,11 @@ class VersionManagerWindow:
         self.current_var, self.runtime_var, self.workspace_var = (tk.StringVar() for _ in range(3))
         ttk.Label(summary, textvariable=self.current_var, style="Heading.TLabel").grid(sticky="w")
         ttk.Label(summary, textvariable=self.runtime_var).grid(row=1, sticky="w", pady=(4, 0))
-        ttk.Label(summary, textvariable=self.workspace_var, wraplength=970).grid(
-            row=2, sticky="w", pady=(4, 0)
+        workspace_label = ttk.Label(summary, textvariable=self.workspace_var, wraplength=970)
+        workspace_label.grid(row=2, sticky="w", pady=(4, 0))
+        summary.bind(
+            "<Configure>",
+            lambda event: workspace_label.configure(wraplength=max(300, event.width - 30)),
         )
 
         controls = ttk.Frame(page)
@@ -697,7 +944,7 @@ class VersionManagerWindow:
             versions,
             columns=("version", "installation", "role", "data"),
             show="headings",
-            height=4,
+            height=3,
             selectmode="browse",
         )
         for name, title, width in (
@@ -723,6 +970,23 @@ class VersionManagerWindow:
             actions, text="重新安装同一版本到新目录", command=self.controller.retry_installation
         )
         self.retry_button.grid(row=0, column=1, padx=(10, 0))
+        self.remove_button = ttk.Button(
+            actions, text="卸载此版本程序，保留数据", command=self.controller.prepare_remove_program
+        )
+        self.remove_button.grid(row=1, column=0, sticky="w", pady=(6, 0))
+        self.reinstall_button = ttk.Button(
+            actions, text="重新安装并找回数据", command=self.choose_reinstall
+        )
+        self.reinstall_button.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=(6, 0))
+        self.maintenance_var = tk.StringVar()
+        self.maintenance_label = ttk.Label(
+            versions, textvariable=self.maintenance_var, wraplength=920, style="Status.TLabel"
+        )
+        self.maintenance_label.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        versions.bind(
+            "<Configure>",
+            lambda event: self.maintenance_label.configure(wraplength=max(300, event.width - 28)),
+        )
 
         review = ttk.LabelFrame(page, text="本次操作方案 · 请先核对", padding=10)
         review.grid(row=4, column=0, sticky="nsew", pady=(0, 10))
@@ -730,7 +994,7 @@ class VersionManagerWindow:
         review.rowconfigure(0, weight=1)
         self.plan_text = tk.Text(
             review,
-            height=8,
+            height=6,
             wrap="word",
             state="disabled",
             borderwidth=0,
@@ -761,20 +1025,31 @@ class VersionManagerWindow:
         self.progress = ttk.Progressbar(footer, mode="indeterminate")
         self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 6))
         self.notice_var, self.error_var = tk.StringVar(), tk.StringVar()
-        ttk.Label(footer, textvariable=self.notice_var, style="Status.TLabel", wraplength=900).grid(
-            row=1, column=0, sticky="w"
+        notice_label = ttk.Label(
+            footer, textvariable=self.notice_var, style="Status.TLabel", wraplength=760
         )
-        ttk.Label(footer, textvariable=self.error_var, style="Error.TLabel", wraplength=900).grid(
-            row=2, column=0, sticky="w", pady=(4, 0)
+        notice_label.grid(row=1, column=0, sticky="w")
+        error_label = ttk.Label(
+            footer, textvariable=self.error_var, style="Error.TLabel", wraplength=760
         )
-        ttk.Button(footer, text="查看操作记录与详情", command=self.show_details).grid(
-            row=1, column=1, rowspan=2, padx=(10, 0), sticky="e"
+        error_label.grid(row=2, column=0, sticky="w", pady=(4, 0))
+
+        def fit_footer(event: Any) -> None:
+            width = max(300, event.width - 190)
+            notice_label.configure(wraplength=width)
+            error_label.configure(wraplength=width)
+
+        footer.bind("<Configure>", fit_footer)
+        self.details_button = ttk.Button(
+            footer, text="查看操作记录与详情", command=self.show_details
         )
+        self.details_button.grid(row=1, column=1, rowspan=2, padx=(10, 0), sticky="e")
         self._progress_running = False
 
     def choose_zip(self) -> None:
         if self.controller.busy:
             return
+        self.controller.cancel_plan()
         path = self.filedialog.askopenfilename(
             parent=self.root,
             title="选择 Maple Vision 安装包",
@@ -782,6 +1057,19 @@ class VersionManagerWindow:
         )
         if path:
             self.controller.prepare_import(Path(path))
+
+    def choose_reinstall(self) -> None:
+        if not self.controller.can_maintain("can_reinstall"):
+            return
+        identity = self.controller.selected_release_id
+        self.controller.cancel_plan()
+        path = self.filedialog.askopenfilename(
+            parent=self.root,
+            title="选择 Maple Vision 安装包",
+            filetypes=[("Maple Vision 完整原安装包", "*.zip")],
+        )
+        if path and identity == self.controller.selected_release_id:
+            self.controller.prepare_reinstall(Path(path))
 
     def _version_selected(self, _event: Any = None) -> None:
         if not self._rendering:
@@ -799,6 +1087,8 @@ class VersionManagerWindow:
             state.get("active_workspace") or {},
         )
         current = version_name(active)
+        if not active and state.get("releases"):
+            current = "当前未选择运行版本 · 保留的程序与数据见下表"
         if active:
             current = (
                 ("当前登记版本 " if active.get("integrity_state") == "invalid" else "当前版本 ")
@@ -835,6 +1125,8 @@ class VersionManagerWindow:
             + (
                 "。创建副本记录仅描述创建时状态，不代表当前所有数据内容。"
                 if workspace
+                else "。当前没有活动数据副本；保留位置与快照可在“操作记录与详情”查看。"
+                if state.get("releases")
                 else "。首次安装后创建独立数据目录。"
             )
         )
@@ -849,10 +1141,15 @@ class VersionManagerWindow:
             failed_generations = failures.get(identity, [])
             is_active = identity == (active or {}).get("release_id")
             role = "当前使用" if is_active else "可返回并查看保留记录" if old else "已登记安装包"
+            if old and old.get("return_ready") is False and not is_active:
+                role = "保留登记 · 当前不能直接返回"
             if release.get("same_code_as"):
                 role += " · 相同代码重装"
             if release.get("integrity_state") == "invalid":
                 role = "已登记身份 · 当前文件无效"
+            ownership_state = (release.get("program_ownership") or {}).get("state")
+            if ownership_state in {"removed", "partial", "unknown"}:
+                role = "仅保留安装材料与数据，不能启动"
             data = (
                 "代际 "
                 + short_identity(old.get("workspace_id"))
@@ -875,6 +1172,8 @@ class VersionManagerWindow:
                 "not_installed": "尚未安装",
                 "invalid": "文件核对失败（目录保留）",
             }.get(release.get("installation_state"), "尚未核对")
+            if ownership_state in {"removed", "partial", "unknown"}:
+                installation = program_state_label(release)
             rows.append((identity, version_name(release), installation, role, data))
         frozen_rows = tuple(rows)
         if frozen_rows != self._table_rows:
@@ -891,20 +1190,19 @@ class VersionManagerWindow:
         can_stop = runtime.get("can_stop", runtime.get("state") == "running") is True
         stopped = runtime.get("state") in {"stopped", "failed"} and not can_stop
         running = runtime.get("state") == "running"
-        selected = next(
-            (
-                row
-                for row in state.get("releases", [])
-                if row["release_id"] == controller.selected_release_id
-            ),
-            None,
-        )
+        selected = controller.selected_release()
+        self.maintenance_var.set(maintenance_description(selected))
         for button, enabled in (
             (self.choose_button, allowed and stopped),
             (self.refresh_button, not controller.busy),
             (
                 self.start_button,
-                allowed and stopped and bool(active) and active.get("installed") is True,
+                allowed
+                and stopped
+                and bool(active)
+                and active.get("installed") is True
+                and (active.get("program_ownership") or {}).get("state")
+                not in {"removed", "partial", "unknown"},
             ),
             (self.stop_button, allowed and can_stop),
             (self.open_button, allowed and running),
@@ -915,9 +1213,13 @@ class VersionManagerWindow:
                 and bool(selected)
                 and selected.get("installed") is True
                 and selected.get("integrity_state") != "invalid"
+                and (selected.get("program_ownership") or {}).get("state")
+                not in {"removed", "partial", "unknown"}
                 and selected.get("release_id") != (active or {}).get("release_id"),
             ),
             (self.retry_button, controller.can_retry_installation() and stopped),
+            (self.remove_button, controller.can_maintain("can_remove_program")),
+            (self.reinstall_button, controller.can_maintain("can_reinstall")),
             (
                 self.confirm_button,
                 allowed
@@ -942,7 +1244,8 @@ class VersionManagerWindow:
                 "尚未确认任何操作。\n\n"
                 "选择 ZIP 可查看安装方案；选择已保存版本可查看回退或返回方案。\n"
                 "开始前请结束工作台中的任务，再使用“正常停止”。\n"
-                "安装失败时原失败目录保留，可明确选择重新安装到新目录。"
+                "安装失败时原失败目录保留，可明确选择重新安装到新目录。\n"
+                "移除只针对已核验的所选版本程序；查看方案中的保留位置与数据找回条件。"
             )
         )
         if self.plan_text.get("1.0", "end-1c") != body:
@@ -981,6 +1284,22 @@ class VersionManagerWindow:
             )
             if release.get("same_code_as"):
                 lines.append("相同代码的原安装：" + str(release["same_code_as"]))
+            lines.append(maintenance_description(release))
+            ownership = release.get("program_ownership") or {}
+            for key in ("remove_program_reason", "reinstall_reason"):
+                if release.get(key):
+                    lines.append("维护条件详情：" + str(release[key]))
+            if ownership.get("program_root"):
+                lines.append("实际程序范围：" + str(ownership["program_root"]))
+            for key, label in (
+                ("remaining_files", "剩余程序文件"),
+                ("remaining_bytes", "剩余程序字节"),
+                ("removed_files", "已移除程序文件"),
+                ("unknown_files", "未核实文件"),
+                ("inventory_sha256", "安装时程序清单身份"),
+            ):
+                if key in ownership:
+                    lines.append(label + "：" + str(ownership[key]))
         for operation in reversed(state.get("operations", [])):
             lines.append(
                 "\n"
@@ -989,6 +1308,25 @@ class VersionManagerWindow:
                     for key in ("operation_id", "action", "state", "phase", "error_code")
                 )
             )
+        for retained in state.get("retained_versions", []):
+            lines.extend(
+                (
+                    "",
+                    "曾保存的正常数据 · 版本 " + str(retained.get("version", "未知")),
+                    "数据代际：" + str(retained["workspace_id"]),
+                    "已保存快照：" + str(retained["snapshot_id"]),
+                )
+            )
+            if retained.get("data_path"):
+                lines.append("原数据位置：" + str(retained["data_path"]))
+            if retained.get("snapshot_path"):
+                lines.append("快照位置：" + str(retained["snapshot_path"]))
+            if retained.get("data_directory_available") is False:
+                lines.append("原数据目录当前无法访问；保留登记不代表目录仍完整。")
+            if retained.get("snapshot_verified") is False:
+                lines.append("快照当前无法核验，不能作为本次恢复来源。")
+            if retained.get("return_ready") is not True:
+                lines.append("该安装目前不能直接启动；能否找回以所选版本的重新安装方案为准。")
         for retained in state.get("preserved_failed_generations", []):
             lines.extend(
                 (

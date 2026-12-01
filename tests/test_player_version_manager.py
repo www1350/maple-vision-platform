@@ -673,3 +673,369 @@ def test_first_b_not_activated_retry_can_still_migrate_normal_a(manager, tmp_pat
     assert (
         Path(completed["active_workspace"]["data_path"]) / "saved-a.txt"
     ).read_bytes() == b"authored A data"
+
+
+class AuthoredOwnedRuntime(AuthoredRuntime):
+    """Real ownership and storage around explicitly non-executed program bytes."""
+
+    def install(self, location, release, directory):
+        programs = importlib.import_module("manager_programs")
+        if (location / "installation.json").exists():
+            self.calls.append(("install", release["package"]["version"]))
+            return json.loads((location / "installation.json").read_bytes())
+        claim = programs.begin_installation_ownership(
+            location, release, operation_id=directory.parent.name
+        )
+        receipt = super().install(location, release, directory)
+        module = location / ".venv" / "authored-package" / "__init__.py"
+        module.parent.mkdir()
+        module.write_bytes(b"# authored package, never imported by the fixture\n")
+        (module.parent / "data.bin").write_bytes(b"authored package bytes")
+        identity = {
+            **receipt["installed_identity"],
+            "prefix": str(location / ".venv"),
+            "python": str(runtime_module.environment_python(location)),
+            "module": str(module),
+            "package_tree_sha256": hashlib.sha256(module.read_bytes()).hexdigest(),
+            "package_files": 1,
+            "runner_sha256": hashlib.sha256(b"authored runtime effect").hexdigest(),
+        }
+        receipt = {
+            **receipt,
+            "schema_version": 1,
+            "manager_installed": True,
+            "scope": release["scope"],
+            "installed_identity": identity,
+            "ready_for_user_acceptance": False,
+        }
+        (location / "installation.json").write_bytes(runtime_module.canonical(receipt))
+        programs.complete_installation_ownership(location, release, claim, identity)
+        return receipt
+
+
+@pytest.fixture
+def maintenance_manager(tmp_path, monkeypatch):
+    monkeypatch.setattr(manager_module, "RuntimeController", AuthoredOwnedRuntime)
+    service = manager_module.VersionManager(tmp_path / "maintenance-manager")
+    yield service
+    if service._closed:
+        return
+    if service.runtime.child is not None:
+        service.runtime.busy = False
+        confirm(service, "stop")
+    service.close()
+
+
+def test_legacy_program_without_installation_time_claim_cannot_be_authorized_by_scan(
+    manager, tmp_path
+):
+    state = install(manager, authored_release(tmp_path, "legacy", "0.13.0"))
+    target = state["active_release"]
+    assert target["program_ownership"]["state"] == "unsupported"
+    assert target["can_remove_program"] is False
+    location = manager.storage.release_path(target["release_id"])
+    before = runtime_module.environment_python(location).read_bytes()
+    with pytest.raises(runtime_module.ManagerConflict):
+        manager.plan_remove_program(target["release_id"])
+    assert runtime_module.environment_python(location).read_bytes() == before
+    assert not (location / "program-installation-claim.json").exists()
+
+
+def test_remove_active_program_normally_snapshots_and_reinstall_recovers_same_code_data(
+    maintenance_manager, tmp_path
+):
+    service = maintenance_manager
+    archive = authored_release(tmp_path, "owned-a", "0.13.0")
+    state = install(service, archive)
+    target = state["active_release"]
+    data = Path(state["active_workspace"]["data_path"])
+    (data / "settings.json").write_bytes(b'{"authored_setting":7}\n')
+    (data / "saved-feedback.zip").write_bytes(b"authored saved feedback identity")
+    program_root = Path(target["program_ownership"]["program_root"])
+    material = service.storage.release_path(target["release_id"])
+    media_before = (material / "README.txt").read_bytes()
+    confirm(service, "start")
+    plan = service.plan_remove_program(target["release_id"])
+    assert plan["snapshot_before_removal"] is True
+    assert plan["program_removal_mode"] == "normal_snapshot"
+    assert plan["source_workspace_id"] == state["active_workspace"]["workspace_id"]
+    removed = confirm(service, "remove_program", plan)
+    assert removed["active_release"] is removed["active_workspace"] is None
+    assert removed["runtime"]["state"] == "stopped"
+    old = next(row for row in removed["releases"] if row["release_id"] == target["release_id"])
+    assert old["program_ownership"]["state"] == "removed"
+    assert old["installed"] is False and old["can_reinstall"] is True
+    assert not program_root.exists()
+    assert (material / "README.txt").read_bytes() == media_before
+    assert (material / "installation.json").is_file()
+    assert (material.parent / "archive.zip").read_bytes() == archive.read_bytes()
+    assert (data / "saved-feedback.zip").read_bytes() == b"authored saved feedback identity"
+    retained = next(
+        row for row in removed["retained_versions"] if row["release_id"] == target["release_id"]
+    )
+    assert retained["return_ready"] is False
+    assert retained["data_path"] == str(data)
+    assert retained["data_directory_available"] is True
+    assert retained["data_manifest_scope"] == "creation_copy"
+    assert retained["snapshot_verified"] is True
+    assert Path(retained["snapshot_path"]).is_dir()
+    root = service.root
+    calls = list(service.runtime.calls)
+    service.close()
+    restarted = manager_module.VersionManager(root)
+    try:
+        reopened = restarted.status()
+        assert reopened["releases"][0]["program_ownership"]["state"] == "removed"
+        assert reopened["retained_versions"] == removed["retained_versions"]
+        assert restarted.runtime.calls == []
+        with pytest.raises(runtime_module.ManagerConflict, match="active"):
+            restarted.plan_start()
+        registered = restarted.storage.list_releases()
+        wrong_archive = authored_release(tmp_path, "different-code-same-version", "0.13.0")
+        with pytest.raises(runtime_module.ManagerConflict, match="原 ZIP"):
+            restarted.plan_reinstall(target["release_id"], wrong_archive)
+        assert restarted.storage.list_releases() == registered
+        restore = restarted.plan_reinstall(target["release_id"], archive)
+        assert restore["target_release"]["release_id"] != target["release_id"]
+        assert restore["target_release"]["code_id"] == target["code_id"]
+        assert restore["restore_snapshot_id"] == retained["snapshot_id"]
+        recovered = confirm(restarted, "reinstall", restore)
+        restored_data = Path(recovered["active_workspace"]["data_path"])
+        assert restored_data != data
+        assert (restored_data / "settings.json").read_bytes() == b'{"authored_setting":7}\n'
+        assert (
+            restored_data / "saved-feedback.zip"
+        ).read_bytes() == b"authored saved feedback identity"
+        assert recovered["runtime"]["state"] == "stopped"
+        assert (data / "settings.json").read_bytes() == b'{"authored_setting":7}\n'
+        assert not program_root.exists()
+        assert calls[-1] == ("stop", "0.13.0")
+    finally:
+        restarted.close()
+
+
+def test_busy_after_remove_confirmation_preserves_program_active_pointer_and_data(
+    maintenance_manager, tmp_path
+):
+    service = maintenance_manager
+    state = install(service, authored_release(tmp_path, "busy-owned", "0.13.0"))
+    confirm(service, "start")
+    plan = service.plan_remove_program(state["active_release"]["release_id"])
+    active = service.storage.state()
+    snapshots = service.storage.list_snapshots()
+    service.runtime.busy = True
+    with pytest.raises(runtime_module.ManagerBusy):
+        confirm(service, "remove_program", plan)
+    assert service.storage.state() == active
+    assert service.storage.list_snapshots() == snapshots
+    assert Path(plan["program_removal"]["program_root"]).is_dir()
+    service.runtime.busy = False
+
+
+@pytest.mark.parametrize("change", ["known_bytes", "unknown_file"])
+def test_changed_program_after_review_is_rejected_before_stop_or_pointer_change(
+    maintenance_manager, tmp_path, change
+):
+    service = maintenance_manager
+    state = install(service, authored_release(tmp_path, "changed-owned", "0.13.0"))
+    confirm(service, "start")
+    plan = service.plan_remove_program(state["active_release"]["release_id"])
+    root = Path(plan["program_removal"]["program_root"])
+    changed = root / ("authored-package/data.bin" if change == "known_bytes" else "unknown.txt")
+    changed.write_bytes(b"must not delete these changed bytes")
+    active = service.storage.state()
+    calls = list(service.runtime.calls)
+    with pytest.raises(ValueError):
+        confirm(service, "remove_program", plan)
+    assert changed.read_bytes() == b"must not delete these changed bytes"
+    assert service.storage.state() == active and service.runtime.calls == calls
+
+
+def test_remove_deactivation_cas_failure_keeps_all_program_files(
+    maintenance_manager, tmp_path, monkeypatch
+):
+    service = maintenance_manager
+    state = install(service, authored_release(tmp_path, "cas-owned", "0.13.0"))
+    target = state["active_release"]
+    plan = service.plan_remove_program(target["release_id"])
+    active = service.storage.state()
+
+    def reject(*args, **kwargs):
+        raise storage_module.ManagerStorageConflict("authored deactivation CAS failure")
+
+    monkeypatch.setattr(service.storage, "deactivate", reject)
+    with pytest.raises(ValueError, match="CAS"):
+        confirm(service, "remove_program", plan)
+    assert service.storage.state() == active
+    assert Path(target["program_ownership"]["program_root"]).is_dir()
+    assert service.status()["releases"][0]["program_ownership"]["state"] == "installed"
+    assert len(service.storage.list_snapshots()) == 1
+
+
+def test_remove_inactive_program_preserves_other_owned_idle_instance(maintenance_manager, tmp_path):
+    service = maintenance_manager
+    first = install(service, authored_release(tmp_path, "inactive-a", "0.13.0"))
+    current = install(service, authored_release(tmp_path, "active-b", "0.14.0"))
+    confirm(service, "start")
+    plan = service.plan_remove_program(first["active_release"]["release_id"])
+    assert plan["source_release"]["release_id"] == current["active_release"]["release_id"]
+    assert plan["target_release"]["release_id"] == first["active_release"]["release_id"]
+    assert plan["snapshot_before_removal"] is False
+    calls, active = list(service.runtime.calls), service.storage.state()
+    result = confirm(service, "remove_program", plan)
+    assert result["runtime"]["state"] == "running"
+    assert service.runtime.calls == calls and service.storage.state() == active
+
+
+def test_failed_generation_removal_preserves_data_without_inventing_a_normal_snapshot(
+    maintenance_manager, tmp_path
+):
+    service = maintenance_manager
+    archive = authored_release(tmp_path, "failed-owned", "0.13.0")
+    state = install(service, archive)
+    target = state["active_release"]
+    data = Path(state["active_workspace"]["data_path"])
+    (data / "unsnapshotted-data.txt").write_bytes(b"unverified generation remains private")
+    service.runtime.fail_start = True
+    with pytest.raises(runtime_module.ManagerFailure):
+        confirm(service, "start")
+    service.runtime.fail_start = False
+    plan = service.plan_remove_program(target["release_id"])
+    assert plan["program_removal_mode"] == "preserve_failed_generation"
+    assert plan["snapshot_before_removal"] is False
+    before = service.storage.list_snapshots()
+    result = confirm(service, "remove_program", plan)
+    assert service.storage.list_snapshots() == before == []
+    assert result["preserved_failed_generations"][-1]["snapshot_created"] is False
+    assert result["preserved_failed_generations"][-1]["return_ready"] is False
+    assert (
+        data / "unsnapshotted-data.txt"
+    ).read_bytes() == b"unverified generation remains private"
+    registrations = service.storage.list_releases()
+    with pytest.raises(runtime_module.ManagerConflict, match="正常快照"):
+        service.plan_reinstall(target["release_id"], archive)
+    assert service.storage.list_releases() == registrations
+
+
+def test_removal_confirmation_is_single_use_and_bound_to_the_exact_manager_revision(
+    maintenance_manager, tmp_path
+):
+    service = maintenance_manager
+    state = install(service, authored_release(tmp_path, "stale-owned", "0.13.0"))
+    target = state["active_release"]["release_id"]
+    old = service.plan_remove_program(target)
+    current = service.plan_remove_program(target)
+    with pytest.raises(runtime_module.ManagerConflict, match="stale"):
+        confirm(service, "remove_program", old)
+    confirm(service, "remove_program", current)
+    with pytest.raises(runtime_module.ManagerConflict, match="stale"):
+        confirm(service, "remove_program", current)
+
+
+def test_unverified_previous_owned_exit_blocks_remove_without_acquiring_or_killing_process(
+    maintenance_manager, tmp_path, monkeypatch
+):
+    service = maintenance_manager
+    state = install(service, authored_release(tmp_path, "unknown-owned", "0.13.0"))
+    target = state["active_release"]
+    active = service.storage.state()
+    before = list(service.runtime.calls)
+    monkeypatch.setattr(service, "_exit_for", lambda *args: None)
+    status = service.status()
+    assert status["runtime"]["state"] == "unowned_pending"
+    assert status["active_release"]["can_remove_program"] is False
+    with pytest.raises(runtime_module.ManagerConflict):
+        service.plan_remove_program(target["release_id"])
+    assert Path(target["program_ownership"]["program_root"]).is_dir()
+    assert service.storage.state() == active and service.runtime.calls == before
+
+
+def test_partial_removal_reopens_without_replay_and_new_confirmation_uses_same_snapshot(
+    maintenance_manager, tmp_path, monkeypatch
+):
+    service = maintenance_manager
+    programs = importlib.import_module("manager_programs")
+    state = install(service, authored_release(tmp_path, "partial-owned", "0.13.0"))
+    target = state["active_release"]
+    data = Path(state["active_workspace"]["data_path"])
+    (data / "saved-result.txt").write_bytes(b"authored record retained on partial removal")
+    real_remove = programs._remove_entry
+    attempted = []
+
+    def fail_second(bundle, entry, quarantine):
+        attempted.append(entry["path"])
+        if len(attempted) == 2:
+            raise PermissionError("authored second-file sharing failure")
+        return real_remove(bundle, entry, quarantine)
+
+    monkeypatch.setattr(programs, "_remove_entry", fail_second)
+    with pytest.raises(runtime_module.ManagerFailure, match="未全部完成"):
+        confirm(service, "remove_program", service.plan_remove_program(target["release_id"]))
+    partial = service.status()
+    assert partial["active_release"] is partial["active_workspace"] is None
+    row = next(item for item in partial["releases"] if item["release_id"] == target["release_id"])
+    assert row["program_ownership"]["state"] == "partial"
+    assert row["program_ownership"]["removed_files"] == 1
+    assert len(attempted) == 2
+    snapshots = service.storage.list_snapshots()
+    assert len(snapshots) == 1
+    assert (
+        data / "saved-result.txt"
+    ).read_bytes() == b"authored record retained on partial removal"
+    service.close()
+    restarted = manager_module.VersionManager(service.root)
+    try:
+        restored_status = restarted.status()
+        assert len(attempted) == 2
+        assert restored_status["releases"][0]["program_ownership"]["state"] == "partial"
+        assert restored_status["last_operation"]["state"] == "failed"
+        retry = restarted.plan_remove_program(target["release_id"])
+        assert retry["program_removal_mode"] == "inactive_preserved"
+        assert retry["snapshot_before_removal"] is False
+        assert (
+            retry["program_removal"]["remaining_files"]
+            == row["program_ownership"]["remaining_files"]
+        )
+        monkeypatch.setattr(programs, "_remove_entry", real_remove)
+        finished = confirm(restarted, "remove_program", retry)
+        assert finished["releases"][0]["program_ownership"]["state"] == "removed"
+        assert restarted.storage.list_snapshots() == snapshots
+        assert (data / "saved-result.txt").is_file()
+    finally:
+        restarted.close()
+
+
+def test_interruption_between_actual_delete_and_receipt_stays_unknown_after_reopen(
+    maintenance_manager, tmp_path, monkeypatch
+):
+    service = maintenance_manager
+    programs = importlib.import_module("manager_programs")
+    state = install(service, authored_release(tmp_path, "interrupted-owned", "0.13.0"))
+    target = state["active_release"]
+    real_save = programs._Store.save
+    failures = []
+
+    def fail_event(store, name, *args, **kwargs):
+        if name.endswith("/events/000001.json"):
+            failures.append(name)
+            raise OSError("authored interruption before removal fact publication")
+        return real_save(store, name, *args, **kwargs)
+
+    monkeypatch.setattr(programs._Store, "save", fail_event)
+    with pytest.raises(OSError, match="interruption"):
+        confirm(service, "remove_program", service.plan_remove_program(target["release_id"]))
+    assert len(failures) == 1
+    status = service.status()
+    assert status["active_release"] is None
+    assert status["releases"][0]["program_ownership"]["state"] == "unknown"
+    assert status["releases"][0]["can_remove_program"] is False
+    assert status["releases"][0]["program_ownership"]["removed_files"] == 0
+    service.close()
+    restarted = manager_module.VersionManager(service.root)
+    try:
+        assert restarted.status()["releases"][0]["program_ownership"]["state"] == "unknown"
+        with pytest.raises(runtime_module.ManagerConflict):
+            restarted.plan_remove_program(target["release_id"])
+        assert len(failures) == 1 and restarted.runtime.calls == []
+    finally:
+        restarted.close()

@@ -942,6 +942,23 @@ class ManagerStorage:
                 raise ManagerStorageConflict("Activation state or nonce changed")
             release = self._entry(db, "releases", release_id)
             bundle = self._verify_release(release)
+            # Existing schema-1 releases remain readable. A fresh ownership
+            # claim, however, cannot be ignored when a partial removal left an
+            # interpreter and installation.json behind.
+            if any(
+                (bundle / name).exists() or (bundle / name).is_symlink()
+                for name in (
+                    "program-installation-claim.json",
+                    "program-ownership.json",
+                    "program-maintenance.sqlite",
+                    "program-maintenance.lock",
+                    "program-removals",
+                )
+            ):
+                from manager_programs import program_status
+
+                if program_status(bundle, self._dto(release))["state"] != "installed":
+                    raise ManagerStorageConflict("Program ownership does not permit activation")
             installation = _json(_read(bundle / "installation.json", MAX_RECEIPT_BYTES))
             if (
                 installation.get("installed") is not True
@@ -975,6 +992,34 @@ class ManagerStorage:
                 "schema_version": 1,
                 "release_id": release_id,
                 "workspace_id": workspace_id,
+                "revision": expected_revision + 1,
+                "nonce": uuid4().hex,
+            }
+            raw = _canonical(value)
+            db.execute("UPDATE active SET raw=?,sha256=? WHERE id=1", (raw.decode(), _sha(raw)))
+            return value
+
+    def deactivate(
+        self, release_id: str, *, expected_revision: int, expected_nonce: str
+    ) -> dict[str, Any]:
+        """Clear only the confirmed active pointer; retain every data registration."""
+        _identity(release_id)
+        _identity(expected_nonce)
+        if type(expected_revision) is not int or not 0 <= expected_revision < 2**53:
+            raise ValueError("Deactivation revision must be an exact nonnegative integer")
+        with self._db(write=True) as db:
+            previous = self._state(db)
+            if (
+                previous["revision"] != expected_revision
+                or previous["nonce"] != expected_nonce
+                or previous["release_id"] != release_id
+            ):
+                raise ManagerStorageConflict("Deactivation identity, state or nonce changed")
+            self._entry(db, "releases", release_id)
+            value = {
+                "schema_version": 1,
+                "release_id": None,
+                "workspace_id": None,
                 "revision": expected_revision + 1,
                 "nonce": uuid4().hex,
             }
