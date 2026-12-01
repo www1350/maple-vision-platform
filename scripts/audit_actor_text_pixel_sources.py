@@ -16,6 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
+
 PROTOCOL = "engineering/actor-text-pixel-source-contract-v1.json"
 READER = "src/maple_vision/actor_text_pixel_source.py"
 RUNNER = "scripts/audit_actor_text_pixel_sources.py"
@@ -329,8 +331,14 @@ def run_pixel_audit(
     _write_new(output / "run-started.json", _json_bytes(started))
     _write_new(output / "implementation-freeze.json", freeze_raw)
     guard = _PassiveGuard()
-    stage = "parent_binding"
+    stage = "passive_runtime_preinitialization"
     try:
+        # Pillow's harmless plugin registration imports JpegImagePlugin, whose module
+        # imports subprocess without executing it.  Register the built-in codecs before
+        # the active guard so an import side effect is not confused with a forbidden
+        # subprocess operation.  The audit hook below still blocks every actual spawn.
+        Image.preinit()
+        stage = "parent_binding"
         with guard:
             reader = types.ModuleType("frozen_actor_text_pixel_source")
             reader.__file__ = "frozen/" + READER

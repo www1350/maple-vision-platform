@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import shutil
+import subprocess
 import zipfile
 from hashlib import sha256
 from pathlib import Path
@@ -359,3 +360,38 @@ def test_windows_identity_ignores_read_touched_ctime_only():
     after = SimpleNamespace(st_dev=1, st_ino=2, st_size=3, st_mtime_ns=4, st_ctime_ns=6)
     assert runner._identity(before, platform="nt") == runner._identity(after, platform="nt")
     assert runner._identity(before, platform="posix") != runner._identity(after, platform="posix")
+
+
+def test_pillow_plugin_registration_precedes_guard_but_real_spawn_stays_blocked(
+    tmp_path, monkeypatch
+):
+    case = build_case(tmp_path)
+    state = {"guard_active": False, "preinit_guard_states": []}
+    original_enter = runner._PassiveGuard.__enter__
+    original_exit = runner._PassiveGuard.__exit__
+    original_preinit = runner.Image.preinit
+
+    def enter(guard):
+        state["guard_active"] = True
+        return original_enter(guard)
+
+    def exit_guard(guard, *args):
+        state["guard_active"] = False
+        return original_exit(guard, *args)
+
+    def preinit():
+        state["preinit_guard_states"].append(state["guard_active"])
+        return original_preinit()
+
+    monkeypatch.setattr(runner._PassiveGuard, "__enter__", enter)
+    monkeypatch.setattr(runner._PassiveGuard, "__exit__", exit_guard)
+    monkeypatch.setattr(runner.Image, "preinit", preinit)
+    assert run(case)["status"] == "complete_match"
+    assert state["guard_active"] is False
+    assert state["preinit_guard_states"]
+    assert state["preinit_guard_states"][0] is False
+
+    guard = runner._PassiveGuard()
+    with guard, pytest.raises(RuntimeError, match="operation blocked"):
+        subprocess.run(["never-executed"], check=False)
+    assert guard.blocked == 1
