@@ -8,6 +8,10 @@
 
 Windows x64 Release 使用官方 [PCbuild/build.bat](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/PCbuild/build.bat)，显式 `BuildForRelease=true`。这是必要条件：[官方 _tkinter 项目](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/PCbuild/_tkinter.vcxproj)在其他构建中可以嵌入绝对 Tcl 构建路径。七个 external 目录在构建前已按锁核对；没有重新执行其浮动标签下载。
 
+首轮准确源码 `e984b909f1c3f922716ca9453dc74c3fc2f432f7` 的 [Windows 运行 46635328954](https://github.com/www1350/maple-vision-platform/actions/runs/46635328954)已完成编译，实际编译命令返回 0、140.609 秒、0 warning/0 error；随后的原字节核对在 `Include/internal/pycore_ast.h` 拒绝继续。官方构建日志同时记录重新生成该文件、`pycore_ast_state.h` 和 `Python-ast.c`。本轮没有进入 layout、迁移或原生探针，也没有产生 runtime ZIP；原失败 artifact 及其 SHA-256 `79f43ab8ab678466b5aaeb1aac8cfb4252bca0f7814e9692aeaf32c618df48e5` 保留。该工件没有生成后源文件原字节，不能把首轮差异直接断言为换行变化。
+
+后续后置检查先保存实际变更文件、原 Git blob、输入/编译后摘要和差异，再判断是否允许继续。[官方 `_RegenAST_H`](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/PCbuild/regen.targets)声明的这三个输出，仅允许严格 CRLF/LF 归一化后仍与原来源相同的变化；实际编译字节另行绑定。其生成器、ASDL 输入、其他源码和七份 external 材料继续按原身份核对。语义变化、未知文件变化、缺失、链接或超限仍须拒绝，并保留已经观察到的差异，不能通过忽略所有生成文件放行。
+
 使用新编译解释器运行官方 [PC/layout](https://github.com/python/cpython/tree/2c2462afc5d978d31f3d073001fc202d269917ff/PC/layout)，包含稳定 ABI、pip、Tcl/Tk、venv/ensurepip 及可重定位的预编译缓存。采用普通 `Lib`、`DLLs` 目录，不使用不含完整 Tk/pip 的 embedded 包。所有 staging 目录必须新建；清理继承的 Python/Tcl/Tk 变量，防止 layout 偷用构建机的 Tcl 或已有 site-packages。官方许可材料缺失直接失败，不能接受上游的 warning 继续生成候选。
 
 运行时生成后移动到中文、空格路径；原 source、build 和 layout 临时目录改名保留，原路径不再可用。随后只通过候选的绝对 `python.exe` 执行实际验证。完整运行时文件清单在验证前后必须相同；ensurepip 的子进程不会自动继承 `-B`，所以采用官方预编译布局，并对任何新增缓存或文件变化报错。

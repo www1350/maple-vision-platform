@@ -62,6 +62,177 @@ def test_undeclared_eol_change_is_not_silently_normalized(tmp_path):
         build.tracked_inventory("git", root, dict(os.environ))
 
 
+def compiled_material(tmp_path, *, crlf_input=False):
+    root = committed_material(tmp_path / "source")
+    paths = [
+        *sorted(build.GENERATED_AST_PATHS),
+        "PCbuild/regen.targets",
+        "Parser/asdl.py",
+        "Parser/asdl_c.py",
+    ]
+    for name in paths:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"/* original material */\nint value = 1;\n")
+    if crlf_input:
+        (root / ".gitattributes").write_text(
+            "".join(f"/{name} text eol=crlf\n" for name in sorted(build.GENERATED_AST_PATHS)),
+            encoding="utf-8",
+        )
+    subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", "test generated inputs"], check=True)
+    if crlf_input:
+        for name in build.GENERATED_AST_PATHS:
+            path = root / name
+            path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    original = build.tracked_inventory("git", root, dict(os.environ))
+    output = tmp_path / "evidence"
+    output.mkdir()
+    return root, original, output
+
+
+def assert_compiled_evidence(output, difference, original, after):
+    directory = output / difference["evidence_directory"]
+    assert json.loads((directory / "input-record.json").read_bytes()) == original
+    if after is not None:
+        saved = directory / "after-build.bin"
+        assert saved.read_bytes() == after
+        assert difference["after_bytes"]["sha256"] == build.byte_record(after)["sha256"]
+        assert difference["after_bytes"]["size"] == len(after)
+    source = directory / "original-git.bin"
+    assert build.file_record(source)["git_blob"] == original["source_git_blob"]
+    assert (directory / "difference.txt").stat().st_size <= build.MAX_COMPILED_DIFF_BYTES
+    assert json.loads((directory / "difference.json").read_bytes()) == difference
+
+
+@pytest.mark.parametrize("crlf_input", [False, True])
+def test_only_three_generated_eol_changes_keep_real_before_and_after_evidence(tmp_path, crlf_input):
+    root, original, output = compiled_material(tmp_path, crlf_input=crlf_input)
+    changed = {}
+    for name in build.GENERATED_AST_PATHS:
+        path = root / name
+        raw = path.read_bytes()
+        changed[name] = raw.replace(b"\r\n", b"\n") if crlf_input else raw.replace(b"\n", b"\r\n")
+        path.write_bytes(changed[name])
+    if not crlf_input:
+        # This is the old gate's actual failure mode on an authored EOL-only
+        # input, not a claim about the unavailable bytes of the failed CI run.
+        with pytest.raises(ValueError, match="differ from their Git blob"):
+            build.tracked_inventory("git", root, dict(os.environ))
+    report = build.verify_compiled_source("git", root, dict(os.environ), original, output)
+    assert report["passed"] is True
+    assert report["inspected_count"] == original["count"]
+    assert report["allowed_eol_count"] == 3
+    assert report["unchanged_count"] == original["count"] - 3
+    assert report["input_files_sha256"] != report["compiled_files_sha256"]
+    assert report["input_inventory_files_sha256"] == original["files_sha256"]
+    assert report["input_inventory"] == {
+        "path": "compiled-source-input.json",
+        **build.file_record(output / "compiled-source-input.json"),
+    }
+    assert json.loads((output / "compiled-source-input.json").read_bytes()) == original
+    assert json.loads((output / "compiled-source-report.json").read_bytes()) == report
+    for name, after in changed.items():
+        difference = report["differences"][name]
+        assert difference["classification"] == "generated_ast_crlf_lf_only"
+        assert_compiled_evidence(output, difference, original["files"][name], after)
+        assert difference["input_reconstruction"]["sha256"] == original["files"][name]["sha256"]
+        assert (root / name).read_bytes() == after
+        assert b"\\r\\n" in (output / difference["diff"]["path"]).read_bytes()
+
+
+@pytest.mark.parametrize("mutation", ["semantic", "whitespace", "lone_cr", "final_lf"])
+def test_generated_path_cannot_hide_other_changes_and_later_differences_survive(tmp_path, mutation):
+    root, original, output = compiled_material(tmp_path)
+    name = "Include/internal/pycore_ast.h"
+    raw = (root / name).read_bytes()
+    bad = {
+        "semantic": raw.replace(b"value = 1", b"value = 2"),
+        "whitespace": raw.replace(b"int value", b"int  value"),
+        "lone_cr": raw.replace(b"\n", b"\r"),
+        "final_lf": raw[:-1],
+    }[mutation]
+    (root / name).write_bytes(bad)
+    later = "Python/Python-ast.c"
+    (root / later).write_bytes((root / later).read_bytes().replace(b"\n", b"\r\n"))
+    with pytest.raises(ValueError, match="compiled-source-report.json"):
+        build.verify_compiled_source("git", root, dict(os.environ), original, output)
+    report = json.loads((output / "compiled-source-report.json").read_bytes())
+    assert report["passed"] is False
+    assert report["inspected_count"] == original["count"]
+    assert report["compiled_files_sha256"] is not None
+    assert report["differences"][name]["accepted"] is False
+    assert report["differences"][later]["accepted"] is True
+    assert_compiled_evidence(output, report["differences"][name], original["files"][name], bad)
+    assert_compiled_evidence(
+        output, report["differences"][later], original["files"][later], (root / later).read_bytes()
+    )
+
+
+def test_regeneration_inputs_do_not_gain_the_outputs_eol_exception(tmp_path):
+    root, original, output = compiled_material(tmp_path)
+    names = ["PCbuild/regen.targets", "Parser/asdl.py", "Parser/asdl_c.py"]
+    for name in names:
+        path = root / name
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    with pytest.raises(ValueError, match="compiled-source-report.json"):
+        build.verify_compiled_source("git", root, dict(os.environ), original, output)
+    report = json.loads((output / "compiled-source-report.json").read_bytes())
+    assert set(report["differences"]) == set(names)
+    assert report["allowed_eol_count"] == 0
+    assert report["inspected_count"] == original["count"]
+    for name in names:
+        assert report["differences"][name]["accepted"] is False
+        assert_compiled_evidence(
+            output, report["differences"][name], original["files"][name], (root / name).read_bytes()
+        )
+
+
+def test_missing_and_linked_outputs_are_all_reported_without_following_the_link(tmp_path):
+    root, original, output = compiled_material(tmp_path)
+    missing, linked = "Include/internal/pycore_ast.h", "Python/Python-ast.c"
+    (root / missing).unlink()
+    (root / linked).unlink()
+    external = tmp_path / "unowned.txt"
+    external.write_bytes(b"external contents must never be captured")
+    try:
+        (root / linked).symlink_to(external)
+    except OSError:
+        pytest.skip("Host cannot create the source-link counterexample")
+    with pytest.raises(ValueError, match="compiled-source-report.json"):
+        build.verify_compiled_source("git", root, dict(os.environ), original, output)
+    report = json.loads((output / "compiled-source-report.json").read_bytes())
+    assert report["passed"] is False
+    assert report["compiled_files_sha256"] is None
+    assert report["inspected_count"] == original["count"]
+    assert set(report["differences"]) == {missing, linked}
+    assert "FileNotFoundError" in report["differences"][missing]["errors"][0]
+    assert "Links/reparse points" in report["differences"][linked]["errors"][0]
+    for name in (missing, linked):
+        difference = report["differences"][name]
+        assert "after_bytes" not in difference
+        assert_compiled_evidence(output, difference, original["files"][name], None)
+    assert external.read_bytes() == b"external contents must never be captured"
+
+
+def test_oversized_output_keeps_a_labelled_prefix_and_never_qualifies(tmp_path, monkeypatch):
+    root, original, output = compiled_material(tmp_path)
+    monkeypatch.setattr(build, "MAX_COMPILED_FILE_BYTES", 64)
+    name = "Include/internal/pycore_ast.h"
+    (root / name).write_bytes(b"x" * 128)
+    with pytest.raises(ValueError, match="compiled-source-report.json"):
+        build.verify_compiled_source("git", root, dict(os.environ), original, output)
+    report = json.loads((output / "compiled-source-report.json").read_bytes())
+    assert report["passed"] is False
+    assert report["compiled_files_sha256"] is None
+    assert report["inspected_count"] == original["count"]
+    difference = report["differences"][name]
+    assert difference["after"]["observed_size"] == 128
+    assert difference["after"]["complete"] is False
+    assert difference["after"]["captured_bytes"] == build.byte_record(b"x" * 64)
+    assert_compiled_evidence(output, difference, original["files"][name], b"x" * 64)
+
+
 @pytest.mark.parametrize("mutation", ["ready", "build", "foreign", "floating", "duplicate"])
 def test_changed_material_scope_refuses_qualification(tmp_path, mutation):
     lock = json.loads((ROOT / "engineering/private-python-runtime-v1.json").read_bytes())
@@ -117,9 +288,19 @@ def test_archive_binds_original_runtime_and_external_qualification_contract(tmp_
     (runtime / "python.exe").write_bytes(b"test-executable-bytes")
     (runtime / "Lib/os.py").write_bytes(b"# test standard library\n")
     inventory = build.tree_inventory(runtime)
+    compiled = {"input_files_sha256": "1" * 64, "compiled_files_sha256": "2" * 64}
+    materials = {
+        "upstream-materials.json": b'{ "materials": "test upstream" }\r\n',
+        "toolchain-materials.json": b'{ "tools": "test compiler" }\n',
+        "compiled-source-report.json": build.canonical(compiled) + b"\n",
+    }
+    for name, raw in materials.items():
+        (tmp_path / name).write_bytes(raw)
+    bindings = build.build_material_bindings(tmp_path, compiled)
     manifest = {
         "scope": "test-only",
         "runtime": inventory,
+        "build_materials": bindings,
         "ready_for_user_acceptance": False,
         "qualification_report_is_external": True,
     }
@@ -134,6 +315,18 @@ def test_archive_binds_original_runtime_and_external_qualification_contract(tmp_
         }
         assert archive.read("python/python.exe") == b"test-executable-bytes"
         assert json.loads(archive.read("runtime-manifest.json")) == manifest
+        assert bindings == {
+            "upstream_materials_sha256": build.byte_record(materials["upstream-materials.json"])[
+                "sha256"
+            ],
+            "toolchain_materials_sha256": build.byte_record(materials["toolchain-materials.json"])[
+                "sha256"
+            ],
+            "compiled_source_report_sha256": build.byte_record(
+                materials["compiled-source-report.json"]
+            )["sha256"],
+            **compiled,
+        }
     assert build.tree_inventory(runtime) == inventory
 
 
