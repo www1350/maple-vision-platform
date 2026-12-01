@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "candidate_id": "private-cpython-3.12.16-windows-amd64-v1",
+  "scope": "engineering_runtime_candidate_only",
+  "ready_for_user_acceptance": false,
+  "source": {
+    "repository": "python/cpython",
+    "tag": "v3.12.16",
+    "tag_object": "0faab99157caf193e238b566bb207aeda2b47afa",
+    "commit": "2c2462afc5d978d31f3d073001fc202d269917ff",
+    "tree": "651657f50f69ae28523382065aeee39e4cf465eb",
+    "version": "3.12.16"
+  },
+  "externals": [
+    {
+      "directory": "bzip2-1.0.8",
+      "repository": "python/cpython-source-deps",
+      "commit": "05301997b2f9590f49c672cf3dfd3d3dfa7ad521",
+      "tree": "933e65e88f0a28f9bcbc8abe5a4c12e3f618c043"
+    },
+    {
+      "directory": "sqlite-3.49.1.0",
+      "repository": "python/cpython-source-deps",
+      "commit": "cb7a3997059739fe9c63b2819aeda7c6907510ef",
+      "tree": "8332b813a0d2048c4c35cc3396fe5f4cf772fe6e"
+    },
+    {
+      "directory": "xz-5.2.5",
+      "repository": "python/cpython-source-deps",
+      "commit": "c6bc0c612605622aaef101a33a751f9de2ecc193",
+      "tree": "2b8fb6a3c0b111c2175bec896b2a22448fd0ac4b"
+    },
+    {
+      "directory": "zlib-1.3.1",
+      "repository": "python/cpython-source-deps",
+      "commit": "4dc98e1909830e2bdc2a9cc2236e3c5d5037335b",
+      "tree": "7a0132f74b8152a3c8cab5cdaaac42234181d5b5"
+    },
+    {
+      "directory": "libffi-3.4.4",
+      "repository": "python/cpython-bin-deps",
+      "commit": "94cb9a1c7feb608adf2b9f8fe2dbd6925ffbf90d",
+      "tree": "bf8087b61bea675a2d4ab393e25e017a9eea9734"
+    },
+    {
+      "directory": "openssl-bin-3.0.16.2",
+      "repository": "python/cpython-bin-deps",
+      "commit": "1174fd43d858425c345b16d631716fb98ba492ea",
+      "tree": "6bb16a4a166dbbe80cf3c9b233abe8a7b272e4ab"
+    },
+    {
+      "directory": "tcltk-8.6.15.2",
+      "repository": "python/cpython-bin-deps",
+      "commit": "c807be2b19bafc06767b2ed8afec4d5f9a9553b2",
+      "tree": "a9b47c78a3375326839dfbc465be491c58600e79"
+    }
+  ],
+  "build": {
+    "platform": "x64",
+    "configuration": "Release",
+    "BuildForRelease": true,
+    "PlatformToolset": "v143",
+    "compiler_and_sdk": "select_installed_and_record_exact_paths_versions_and_hashes"
+  },
+  "layout": [
+    "--include-stable",
+    "--include-pip",
+    "--include-tcltk",
+    "--include-venv",
+    "--precompile"
+  ],
+  "required_files": [
+    "python.exe",
+    "pythonw.exe",
+    "python312.dll",
+    "python3.dll",
+    "LICENSE.txt",
+    "Lib/os.py",
+    "Lib/encodings/__init__.py",
+    "Lib/venv/scripts/nt/python.exe",
+    "Lib/venv/scripts/nt/pythonw.exe",
+    "Lib/ensurepip/__init__.py",
+    "Lib/site-packages/pip/__init__.py",
+    "DLLs/_tkinter.pyd",
+    "DLLs/_ssl.pyd",
+    "DLLs/_ctypes.pyd",
+    "DLLs/_sqlite3.pyd",
+    "tcl/tcl8.6/init.tcl",
+    "tcl/tk8.6/tk.tcl"
+  ],
+  "qualification_limits": [
+    "A hosted Windows runner already has Python and is not a clean-machine installation proof.",
+    "This does not build or qualify the final installer, app wheelhouse, A/B carrier or product uninstaller.",
+    "Existing preview archives, installed environments and all actual user acceptance cases remain unchanged.",
+    "Compiler and SDK bytes are recorded build materials, not a claim of bit-reproducible release builds."
+  ]
+}
