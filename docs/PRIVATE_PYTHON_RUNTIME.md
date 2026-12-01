@@ -10,7 +10,18 @@ Windows x64 Release 使用官方 [PCbuild/build.bat](https://github.com/python/c
 
 首轮准确源码 `e984b909f1c3f922716ca9453dc74c3fc2f432f7` 的 [Windows 运行 46635328954](https://github.com/www1350/maple-vision-platform/actions/runs/46635328954)已完成编译，实际编译命令返回 0、140.609 秒、0 warning/0 error；随后的原字节核对在 `Include/internal/pycore_ast.h` 拒绝继续。官方构建日志同时记录重新生成该文件、`pycore_ast_state.h` 和 `Python-ast.c`。本轮没有进入 layout、迁移或原生探针，也没有产生 runtime ZIP；原失败 artifact 及其 SHA-256 `79f43ab8ab678466b5aaeb1aac8cfb4252bca0f7814e9692aeaf32c618df48e5` 保留。该工件没有生成后源文件原字节，不能把首轮差异直接断言为换行变化。
 
-后续后置检查先保存实际变更文件、原 Git blob、输入/编译后摘要和差异，再判断是否允许继续。[官方 `_RegenAST_H`](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/PCbuild/regen.targets)声明的这三个输出，仅允许严格 CRLF/LF 归一化后仍与原来源相同的变化；实际编译字节另行绑定。其生成器、ASDL 输入、其他源码和七份 external 材料继续按原身份核对。语义变化、未知文件变化、缺失、链接或超限仍须拒绝，并保留已经观察到的差异，不能通过忽略所有生成文件放行。
+第二轮准确源码 `fe360e7d3964fc6bd4f4e0461d36fb0cc2ca44c9` 的 [Windows 运行 46639736260](https://github.com/www1350/maple-vision-platform/actions/runs/46639736260)编译命令同样返回 0，耗时 131.593 秒。新的来源检查完成全部 4,732 项，4,722 项原字节相同，10 项变化；已列入范围的三个 AST 输出获准，其余七项被准确拒绝。此轮保留了全部变化项的原 Git blob、编译前收据、实际编译后字节及有界 diff；独立被动复读确认这十项均仅为 LF→CRLF，所有内容与摘要相符，未执行工件代码。失败 artifact SHA-256 为 `4eb2a7d0f1ad44b0e25fbbbd91c874234ff4ba8fed0b4e8a2b5efbc979fc9ea1`；原失败不改写。此轮仍未进入后置 external 检查、layout、迁移或原生探针，没有产生 runtime ZIP；这也不能补证首轮缺失的编译后字节。
+
+后置检查只允许下表十个精确路径发生严格 CRLF/LF 转换，归一化后的完整字节必须同时匹配原 Git blob 与已核验的编译前工作字节。所有生成规则来自同一锁定 commit 的 [PCbuild/regen.targets](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/PCbuild/regen.targets)。
+
+| 官方生成步骤 | 精确输出路径 | 生成器与输入依据 |
+| --- | --- | --- |
+| `_RegenAST_H` | `Include/internal/pycore_ast.h`、`Include/internal/pycore_ast_state.h`、`Python/Python-ast.c` | [Parser/asdl_c.py](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Parser/asdl_c.py)，读取 `Parser/Python.asdl` 并使用 `Parser/asdl.py`。 |
+| `_RegenOpcodes` | `Include/opcode.h`、`Include/internal/pycore_opcode.h`、`Include/internal/pycore_intrinsics.h`、`Python/opcode_targets.h` | [generate_opcode_h.py](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Tools/build/generate_opcode_h.py) 与 [makeopcodetargets.py](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Python/makeopcodetargets.py)，读取 `Lib/opcode.py`。`pycore_intrinsics.h` 虽不在 `_OpcodeOutputs` 项中，但明确出现在官方 Exec 参数及生成器写入目标中。 |
+| `_RegenSbom` | `Misc/externals.spdx.json`、`Misc/sbom.spdx.json` | [generate_sbom.py](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Tools/build/generate_sbom.py)，读取原 SPDX 材料、`PCbuild/get_externals.bat` 与固定的受管源文件集合；这里只允许换行变化，不允许版本、校验和或其他 JSON 内容变化。 |
+| `_RegenTestFrozenmain` | `Programs/test_frozenmain.h` | [freeze_test_frozenmain.py](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Programs/freeze_test_frozenmain.py)，读取 `Programs/test_frozenmain.py`；官方目标同时依赖 opcode 输出。 |
+
+实际编译字节与原输入分别绑定；生成器、规则文件、ASDL/opcode 等输入、其他源码和七份 external 材料继续按原身份及字节核对。其他官方生成文件也不会自动获得豁免。任何语义或其他空白变化、未知文件变化、缺失、链接或超限仍须拒绝；必须先保存实际差异再判断，不能通过忽略生成文件放行。
 
 使用新编译解释器运行官方 [PC/layout](https://github.com/python/cpython/tree/2c2462afc5d978d31f3d073001fc202d269917ff/PC/layout)，包含稳定 ABI、pip、Tcl/Tk、venv/ensurepip 及可重定位的预编译缓存。采用普通 `Lib`、`DLLs` 目录，不使用不含完整 Tk/pip 的 embedded 包。所有 staging 目录必须新建；清理继承的 Python/Tcl/Tk 变量，防止 layout 偷用构建机的 Tcl 或已有 site-packages。官方许可材料缺失直接失败，不能接受上游的 warning 继续生成候选。
 

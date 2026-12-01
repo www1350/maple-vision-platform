@@ -24,6 +24,29 @@ assert SPEC and SPEC.loader
 build = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(build)
 
+OBSERVED_REGEN_OUTPUTS = (
+    "Include/internal/pycore_intrinsics.h",
+    "Include/internal/pycore_opcode.h",
+    "Include/opcode.h",
+    "Misc/externals.spdx.json",
+    "Misc/sbom.spdx.json",
+    "Programs/test_frozenmain.h",
+    "Python/opcode_targets.h",
+)
+REGEN_INPUTS = (
+    "PCbuild/regen.targets",
+    "Parser/asdl.py",
+    "Parser/asdl_c.py",
+    "Parser/Python.asdl",
+    "Tools/build/generate_opcode_h.py",
+    "Lib/opcode.py",
+    "Python/makeopcodetargets.py",
+    "Tools/build/generate_sbom.py",
+    "PCbuild/get_externals.bat",
+    "Programs/freeze_test_frozenmain.py",
+    "Programs/test_frozenmain.py",
+)
+
 
 def committed_material(tmp_path, attributes: bytes | None = None):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
@@ -65,24 +88,29 @@ def test_undeclared_eol_change_is_not_silently_normalized(tmp_path):
 def compiled_material(tmp_path, *, crlf_input=False):
     root = committed_material(tmp_path / "source")
     paths = [
-        *sorted(build.GENERATED_AST_PATHS),
-        "PCbuild/regen.targets",
-        "Parser/asdl.py",
-        "Parser/asdl_c.py",
+        *sorted(build.GENERATED_SOURCE_EOL_PATHS | frozenset(OBSERVED_REGEN_OUTPUTS)),
+        *REGEN_INPUTS,
+        "Include/internal/pycore_token.h",
     ]
     for name in paths:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"/* original material */\nint value = 1;\n")
+        path.write_bytes(
+            b'{"fixture_value": 1}\n'
+            if name.endswith(".json")
+            else b"/* original material */\nint value = 1;\n"
+        )
     if crlf_input:
         (root / ".gitattributes").write_text(
-            "".join(f"/{name} text eol=crlf\n" for name in sorted(build.GENERATED_AST_PATHS)),
+            "".join(
+                f"/{name} text eol=crlf\n" for name in sorted(build.GENERATED_SOURCE_EOL_PATHS)
+            ),
             encoding="utf-8",
         )
     subprocess.run(["git", "-C", str(root), "add", "."], check=True)
     subprocess.run(["git", "-C", str(root), "commit", "-qm", "test generated inputs"], check=True)
     if crlf_input:
-        for name in build.GENERATED_AST_PATHS:
+        for name in build.GENERATED_SOURCE_EOL_PATHS:
             path = root / name
             path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
     original = build.tracked_inventory("git", root, dict(os.environ))
@@ -105,11 +133,53 @@ def assert_compiled_evidence(output, difference, original, after):
     assert json.loads((directory / "difference.json").read_bytes()) == difference
 
 
+@pytest.mark.parametrize("name", OBSERVED_REGEN_OUTPUTS)
+@pytest.mark.parametrize("semantic_change", [False, True], ids=["crlf-only", "semantic"])
+def test_observed_official_outputs_allow_only_crlf_with_preserved_evidence(
+    tmp_path, name, semantic_change
+):
+    root, original, output = compiled_material(tmp_path)
+    raw = (root / name).read_bytes()
+    after = raw.replace(b"\n", b"\r\n")
+    if semantic_change:
+        after = (
+            after.replace(b": 1", b": 2")
+            if name.endswith(".json")
+            else after.replace(b"value = 1", b"value = 2")
+        )
+        assert after.replace(b"\r\n", b"\n") != raw
+    (root / name).write_bytes(after)
+    if semantic_change:
+        with pytest.raises(ValueError, match="compiled-source-report.json"):
+            build.verify_compiled_source("git", root, dict(os.environ), original, output)
+    else:
+        build.verify_compiled_source("git", root, dict(os.environ), original, output)
+    report = json.loads((output / "compiled-source-report.json").read_bytes())
+    assert report["passed"] is (not semantic_change)
+    assert report["inspected_count"] == original["count"]
+    assert set(report["differences"]) == {name}
+    difference = report["differences"][name]
+    assert difference["accepted"] is (not semantic_change)
+    assert difference["classification"] == (
+        "rejected" if semantic_change else "generated_source_crlf_lf_only"
+    )
+    assert_compiled_evidence(output, difference, original["files"][name], after)
+    assert (root / name).read_bytes() == after
+
+
 @pytest.mark.parametrize("crlf_input", [False, True])
-def test_only_three_generated_eol_changes_keep_real_before_and_after_evidence(tmp_path, crlf_input):
+def test_only_ten_generated_eol_changes_keep_real_before_and_after_evidence(tmp_path, crlf_input):
+    assert build.GENERATED_SOURCE_EOL_PATHS == frozenset(
+        {
+            "Include/internal/pycore_ast.h",
+            "Include/internal/pycore_ast_state.h",
+            "Python/Python-ast.c",
+            *OBSERVED_REGEN_OUTPUTS,
+        }
+    )
     root, original, output = compiled_material(tmp_path, crlf_input=crlf_input)
     changed = {}
-    for name in build.GENERATED_AST_PATHS:
+    for name in build.GENERATED_SOURCE_EOL_PATHS:
         path = root / name
         raw = path.read_bytes()
         changed[name] = raw.replace(b"\r\n", b"\n") if crlf_input else raw.replace(b"\n", b"\r\n")
@@ -122,8 +192,8 @@ def test_only_three_generated_eol_changes_keep_real_before_and_after_evidence(tm
     report = build.verify_compiled_source("git", root, dict(os.environ), original, output)
     assert report["passed"] is True
     assert report["inspected_count"] == original["count"]
-    assert report["allowed_eol_count"] == 3
-    assert report["unchanged_count"] == original["count"] - 3
+    assert report["allowed_eol_count"] == 10
+    assert report["unchanged_count"] == original["count"] - 10
     assert report["input_files_sha256"] != report["compiled_files_sha256"]
     assert report["input_inventory_files_sha256"] == original["files_sha256"]
     assert report["input_inventory"] == {
@@ -134,7 +204,7 @@ def test_only_three_generated_eol_changes_keep_real_before_and_after_evidence(tm
     assert json.loads((output / "compiled-source-report.json").read_bytes()) == report
     for name, after in changed.items():
         difference = report["differences"][name]
-        assert difference["classification"] == "generated_ast_crlf_lf_only"
+        assert difference["classification"] == "generated_source_crlf_lf_only"
         assert_compiled_evidence(output, difference, original["files"][name], after)
         assert difference["input_reconstruction"]["sha256"] == original["files"][name]["sha256"]
         assert (root / name).read_bytes() == after
@@ -169,9 +239,9 @@ def test_generated_path_cannot_hide_other_changes_and_later_differences_survive(
     )
 
 
-def test_regeneration_inputs_do_not_gain_the_outputs_eol_exception(tmp_path):
+def test_generators_inputs_and_unlisted_outputs_keep_exact_byte_gate(tmp_path):
     root, original, output = compiled_material(tmp_path)
-    names = ["PCbuild/regen.targets", "Parser/asdl.py", "Parser/asdl_c.py"]
+    names = [*REGEN_INPUTS, "Include/internal/pycore_token.h"]
     for name in names:
         path = root / name
         path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
