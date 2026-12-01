@@ -325,6 +325,74 @@ class AuthoredMaintenanceService(AuthoredService):
         return self.status()
 
 
+class AuthoredLegacyImportService(AuthoredService):
+    """Only a UI contract: no directory discovery, copying, migration or native result."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.b = release("b" * 64, "0.16.0")
+        for target in (self.a, self.b):
+            target.update(
+                integrity_state="valid",
+                can_import_legacy_data=True,
+                import_legacy_reason=None,
+            )
+        self.value.update(
+            active_release=copy.deepcopy(self.a),
+            releases=[copy.deepcopy(self.a), copy.deepcopy(self.b)],
+        )
+
+    def plan_import_legacy(self, identity: str, source_path: Path) -> dict[str, Any]:
+        self.calls.append(("legacy_input", identity, source_path))
+        target = next(row for row in self.value["releases"] if row["release_id"] == identity)
+        plan = self._plan("import_legacy_data", target)
+        plan.update(
+            new_installation_attempt=False,
+            legacy_import={
+                "schema_version": 1,
+                "source_path": str(source_path),
+                "source_format": "recognized_preview_workspace",
+                "producer_version": None,
+                "source_sha256": "d" * 64,
+                "file_count": 7,
+                "total_bytes": 17_592,
+                "acceptance_schema": 1,
+                "record_counts": {"tasks": 3, "completed_tasks": 2, "ledgers": 1},
+                "external_paths_followed": False,
+                "normal_stop_snapshot": False,
+                "source_modified": False,
+                "tasks_automatically_started": False,
+            },
+        )
+        self.plans[plan["token"]] = copy.deepcopy(plan)
+        return plan
+
+    def import_legacy(self, token: str, revision: int) -> dict[str, Any]:
+        self._commit("import_legacy_data", token, revision)
+        self.value["active_release"] = copy.deepcopy(self.plans[token]["target_release"])
+        self.value["active_workspace"] = {
+            "workspace_id": "8" * 32,
+            "data_path": "X:/自制 界面样例/旧数据导入副本",
+        }
+        self.value["runtime"] = {"state": "stopped", "url": None, "busy_jobs": []}
+        return self.status()
+
+
+@pytest.fixture
+def legacy_import():
+    service = AuthoredLegacyImportService()
+    controller = ManagerController(service, open_browser=lambda _url: None)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    yield controller, service
+    if service.block:
+        service.block.set()
+    finish(controller)
+    if not controller.tasks.closed:
+        controller.tasks.close()
+
+
 @pytest.fixture
 def maintenance():
     service = AuthoredMaintenanceService()
@@ -1096,3 +1164,252 @@ def test_failed_generation_removal_does_not_qualify_a_normal_restore(maintenance
     assert "故障代际仅在原位置保留" in body
     assert "不为其生成正常快照，不能保证可找回" in body
     assert "保留数据不代表已经具备自动找回条件" in body
+
+
+def test_legacy_directory_picker_reviews_unknown_source_before_explicit_import(legacy_import):
+    controller, service = legacy_import
+    source = Path("旧 工作台/已保存数据").absolute()
+    picker_calls = []
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.controller, window.root = controller, object()
+
+    def choose(**kwargs):
+        picker_calls.append(kwargs)
+        return str(source)
+
+    window.filedialog = SimpleNamespace(askdirectory=choose)
+    original = copy.deepcopy(controller.status["active_workspace"])
+    window.choose_legacy_import()
+    finish(controller)
+    assert not controller.error
+    assert picker_calls == [
+        {"parent": window.root, "title": "选择旧工作台数据目录", "mustexist": True}
+    ]
+    assert ("legacy_input", service.b["release_id"], source) in service.calls
+    plan = controller.plan
+    assert plan["action"] == "import_legacy_data"
+    assert controller.status["active_workspace"] == original
+    assert not any(call[0] == "commit" for call in service.calls)
+    description = plan_description(plan, controller.status)
+    for detail in (
+        str(source),
+        "来源程序版本尚未证明",
+        "不是原版正常快照",
+        "不跟随外部素材路径",
+        "旧任务不会自动继续",
+        "原目录不会被修改",
+        "不合并覆盖现有代际",
+        "目录变化会使方案作废",
+        "刷新或重开管理器不会自动导入",
+        "历史任务 3 项，其中完成 2 项",
+    ):
+        assert detail in description
+    assert plan["legacy_import"]["source_sha256"] not in description
+    assert confirmation_label(plan) == "确认导入旧数据并切换到 0.16.0"
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert controller.plan is None
+    assert controller.status["active_release"]["release_id"] == service.b["release_id"]
+    assert controller.status["active_workspace"]["workspace_id"] != original["workspace_id"]
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert "旧工作台数据已导入新的工作副本" in controller.notice
+    assert "请另行启动工作台" in controller.notice
+    assert [call[1] for call in service.calls if call[0] == "commit"] == ["import_legacy_data"]
+    controller.refresh()
+    finish(controller)
+    assert not controller.confirm()
+    assert [call[1] for call in service.calls if call[0] == "commit"] == ["import_legacy_data"]
+
+
+def test_legacy_import_freezes_target_and_path_during_background_review(legacy_import):
+    controller, service = legacy_import
+    service.block = threading.Event()
+    service.entered.clear()
+    source = Path("旧数据 空格/原始目录")
+    assert controller.prepare_import_legacy(source)
+    assert service.entered.wait(1)
+    controller.select_release(service.a["release_id"])
+    assert controller.selected_release_id == service.b["release_id"]
+    assert not controller.prepare_import_legacy(Path("another-directory"))
+    assert not controller.refresh()
+    assert not controller.confirm()
+    service.block.set()
+    finish(controller)
+    assert not controller.error
+    assert controller.plan["target_release"]["release_id"] == service.b["release_id"]
+    assert controller.plan["legacy_import"]["source_path"] == str(source.absolute())
+    assert [call for call in service.calls if call[0] == "legacy_input"] == [
+        ("legacy_input", service.b["release_id"], source.absolute())
+    ]
+    assert not any(call[0] == "commit" for call in service.calls)
+
+
+@pytest.mark.parametrize("changed_selection", [False, True])
+def test_legacy_picker_cancel_or_changed_target_cannot_reuse_previous_review(
+    legacy_import, changed_selection
+):
+    controller, service = legacy_import
+    assert controller.prepare_import_legacy(Path("first-directory"))
+    finish(controller)
+    before = list(service.calls)
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.controller, window.root = controller, object()
+
+    def choose(**_kwargs):
+        if changed_selection:
+            controller.select_release(service.a["release_id"])
+            return str(Path("second-directory").absolute())
+        return ""
+
+    window.filedialog = SimpleNamespace(askdirectory=choose)
+    window.choose_legacy_import()
+    assert controller.plan is None
+    assert not controller.confirm()
+    assert service.calls == before
+
+
+@pytest.mark.parametrize("changed_field", ["source", "target"])
+def test_legacy_review_rejects_service_response_for_a_different_choice(
+    legacy_import, monkeypatch, changed_field
+):
+    controller, service = legacy_import
+    prepare = service.plan_import_legacy
+
+    def changed(identity, path):
+        plan = prepare(identity, path)
+        if changed_field == "source":
+            plan["legacy_import"]["source_path"] = str(Path("another-directory").absolute())
+        else:
+            plan["target_release"] = copy.deepcopy(service.a)
+        return plan
+
+    monkeypatch.setattr(service, "plan_import_legacy", changed)
+    assert controller.prepare_import_legacy(Path("reviewed-directory"))
+    finish(controller)
+    assert controller.plan is None
+    assert "与所选旧目录或目标版本不符" in controller.error
+    assert not controller.confirm()
+    assert not any(call[0] == "commit" for call in service.calls)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"schema_version": True},
+        {"producer_version": "0.13.0"},
+        {"acceptance_schema": True},
+        {"file_count": True},
+        {"source_sha256": "d" * 63},
+        {"normal_stop_snapshot": True},
+        {"external_paths_followed": 0},
+        {"source_modified": True},
+        {"tasks_automatically_started": True},
+        {"record_counts": {"tasks": 2, "completed_tasks": 3, "ledgers": 1}},
+        {"record_counts": {"tasks": 2, "completed_tasks": 1, "ledgers": False}},
+    ],
+)
+def test_legacy_review_rejects_unproved_provenance_and_untyped_safety_claims(
+    legacy_import, changed
+):
+    controller, _service = legacy_import
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    broken = copy.deepcopy(controller.plan)
+    broken["legacy_import"].update(changed)
+    with pytest.raises(ValueError, match="旧工作台"):
+        checked_plan(broken, controller.status)
+
+
+def test_legacy_review_does_not_treat_a_missing_unknown_version_as_a_checked_field(legacy_import):
+    controller, _service = legacy_import
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    broken = copy.deepcopy(controller.plan)
+    broken["legacy_import"].pop("producer_version")
+    with pytest.raises(ValueError, match="来源、范围或保留说明不完整"):
+        checked_plan(broken, controller.status)
+
+
+def test_legacy_import_rechecks_capability_and_cannot_borrow_snapshot_recovery(legacy_import):
+    controller, service = legacy_import
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    broken = copy.deepcopy(controller.plan)
+    broken["restore_snapshot_id"] = "2" * 32
+    with pytest.raises(ValueError, match="导入目标或复制方式"):
+        checked_plan(broken, controller.status)
+    row = next(
+        item for item in service.value["releases"] if item["release_id"] == service.b["release_id"]
+    )
+    row.update(can_import_legacy_data=False, import_legacy_reason="当前仍有运行中的任务。")
+    controller.refresh()
+    finish(controller)
+    assert controller.plan is None
+    assert "当前仍有运行中的任务" in maintenance_description(controller.selected_release())
+    before = list(service.calls)
+    assert not controller.prepare_import_legacy(Path("saved-directory"))
+    assert service.calls == before
+    wrong = copy.deepcopy(controller.status)
+    wrong["releases"][1]["can_import_legacy_data"] = 1
+    with pytest.raises(ValueError, match="导入条件不完整"):
+        checked_status(wrong)
+
+
+def test_legacy_source_change_at_confirmation_discards_review_without_replay(legacy_import):
+    controller, service = legacy_import
+    original = copy.deepcopy(controller.status["active_workspace"])
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    service.failure = ManagerConflict("旧目录在确认前变化；原目录保留。")
+    assert controller.confirm()
+    finish(controller)
+    assert controller.error
+    assert controller.plan is None
+    assert controller.status["active_workspace"] == original
+    assert "没有自动重试" in controller.notice
+    assert not controller.confirm()
+    controller.refresh()
+    finish(controller)
+    reopened = ManagerController(service)
+    try:
+        reopened.refresh()
+        finish(reopened)
+        assert reopened.plan is None
+        assert not reopened.confirm()
+        assert [call[1] for call in service.calls if call[0] == "commit"] == ["import_legacy_data"]
+    finally:
+        reopened.tasks.close()
+
+
+@pytest.mark.parametrize("incomplete", ["old_generation", "wrong_target", "running"])
+def test_legacy_import_success_message_requires_actual_new_stopped_target(
+    legacy_import, monkeypatch, incomplete
+):
+    controller, service = legacy_import
+    original = copy.deepcopy(controller.status["active_workspace"])
+    commit = service.import_legacy
+
+    def unfinished(token, revision):
+        status = commit(token, revision)
+        if incomplete == "old_generation":
+            status["active_workspace"] = original
+        elif incomplete == "wrong_target":
+            status["active_release"] = copy.deepcopy(service.a)
+        else:
+            status["runtime"] = {
+                "state": "running",
+                "url": "http://127.0.0.1:49201/",
+                "version": service.b["package"]["version"],
+                "busy_jobs": [],
+            }
+        return status
+
+    monkeypatch.setattr(service, "import_legacy", unfinished)
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    assert controller.confirm()
+    finish(controller)
+    assert "尚未核实新的停止代际" in controller.error
+    assert "已导入新的工作副本" not in controller.notice
+    assert not controller.confirm()

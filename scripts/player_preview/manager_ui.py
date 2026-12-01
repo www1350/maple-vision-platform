@@ -29,16 +29,26 @@ class ManagerService(Protocol):
     def plan_stop(self) -> dict[str, Any]: ...
     def plan_remove_program(self, release_id: str) -> dict[str, Any]: ...
     def plan_reinstall(self, release_id: str, zip_path: Path) -> dict[str, Any]: ...
+    def plan_import_legacy(self, release_id: str, source_path: Path) -> dict[str, Any]: ...
     def install_and_switch(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def switch_release(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def start(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def stop(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def remove_program(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def reinstall(self, token: str, expected_revision: int) -> dict[str, Any]: ...
+    def import_legacy(self, token: str, expected_revision: int) -> dict[str, Any]: ...
     def close(self) -> None: ...
 
 
-_ACTIONS = {"install_and_switch", "switch_release", "start", "stop", "remove_program", "reinstall"}
+_ACTIONS = {
+    "install_and_switch",
+    "switch_release",
+    "start",
+    "stop",
+    "remove_program",
+    "reinstall",
+    "import_legacy_data",
+}
 _BUSY = {
     "refresh": "正在读取实际版本、数据与运行状态…",
     "open": "正在重新核对当前工作台的运行状态与归属…",
@@ -49,12 +59,14 @@ _BUSY = {
     "stop": "正在核对本次工作台与正常停止条件…",
     "remove_review": "正在核对所选版本的可信程序清单、运行状态和保留数据…",
     "reinstall_review": "正在核对完整原包与同一代码的正常快照，尚未安装…",
+    "legacy_import_review": "正在只读核对旧工作台目录与记录，尚未导入或切换…",
     "install_and_switch": "正在安装独立环境并切换；下载依赖可能需要一些时间…",
     "switch_release": "正在从已验证快照创建新的工作副本，保留现有数据…",
     "commit_start": "正在启动并核对本管理器拥有的工作台…",
     "commit_stop": "正在正常停止工作台，等待进程与数据写入结束…",
     "remove_program": "正在按已确认范围移除程序；安装材料、数据与阶段记录继续保留…",
     "reinstall": "正在新目录安装并恢复同一代码的已验证快照；不会自动启动旧任务…",
+    "import_legacy_data": "正在重新核对旧目录并复制到新工作副本；原目录保留，旧任务不续跑…",
     "close": "正在关闭管理器…",
 }
 
@@ -83,12 +95,13 @@ def program_state_label(release: dict[str, Any]) -> str:
 
 def maintenance_description(release: dict[str, Any] | None) -> str:
     if release is None:
-        return "选择具体版本，可查看程序移除和数据找回条件。"
+        return "选择具体版本，可查看程序移除、数据找回与旧数据导入条件。"
     ownership = release.get("program_ownership") or {}
     lines = ["所选 " + version_name(release) + "：" + program_state_label(release)]
     for capability, reason, positive in (
         ("can_remove_program", "remove_program_reason", "可准备卸载方案"),
         ("can_reinstall", "reinstall_reason", "可选择完整原包，核对数据找回方案"),
+        ("can_import_legacy_data", "import_legacy_reason", "可选择旧工作台目录，审查数据导入方案"),
     ):
         if release.get(capability) is True:
             lines.append(positive)
@@ -172,9 +185,81 @@ def checked_status(value: object) -> dict[str, Any]:
         not isinstance(active, dict) or active.get("release_id") not in identities
     ):
         raise ValueError("当前版本不在已登记版本中，需重新核对。")
+    if any(
+        ("can_import_legacy_data" in item or "import_legacy_reason" in item)
+        and (
+            type(item.get("can_import_legacy_data")) is not bool
+            or "import_legacy_reason" not in item
+            or (
+                item["import_legacy_reason"] is not None
+                and not isinstance(item["import_legacy_reason"], str)
+            )
+        )
+        for item in value["releases"]
+    ):
+        raise ValueError("旧工作台数据导入条件不完整，未开放确认。")
     if value["runtime"]["state"] == "running":
         workbench_url(value)
     return copy.deepcopy(value)
+
+
+def _checked_legacy_import(value: object) -> None:
+    fields = {
+        "schema_version",
+        "source_path",
+        "source_format",
+        "producer_version",
+        "source_sha256",
+        "file_count",
+        "total_bytes",
+        "acceptance_schema",
+        "record_counts",
+        "external_paths_followed",
+        "normal_stop_snapshot",
+        "source_modified",
+        "tasks_automatically_started",
+    }
+    if (
+        not isinstance(value, dict)
+        or set(value) != fields
+        or type(value.get("schema_version")) is not int
+        or value["schema_version"] != 1
+        or not isinstance(value.get("source_path"), str)
+        or not value["source_path"].strip()
+        or value.get("source_format") != "recognized_preview_workspace"
+        or value.get("producer_version") is not None
+        or not isinstance(value.get("source_sha256"), str)
+        or re.fullmatch(r"[0-9a-f]{64}", value["source_sha256"]) is None
+        or any(
+            type(value.get(field)) is not int or value[field] < 0
+            for field in ("file_count", "total_bytes")
+        )
+        or (
+            value.get("acceptance_schema") is not None
+            and (
+                type(value["acceptance_schema"]) is not int
+                or value["acceptance_schema"] not in {1, 2}
+            )
+        )
+        or any(
+            value.get(field) is not False
+            for field in (
+                "external_paths_followed",
+                "normal_stop_snapshot",
+                "source_modified",
+                "tasks_automatically_started",
+            )
+        )
+    ):
+        raise ValueError("旧工作台来源、范围或保留说明不完整，未开放确认。")
+    counts = value["record_counts"]
+    if (
+        not isinstance(counts, dict)
+        or set(counts) != {"tasks", "completed_tasks", "ledgers"}
+        or any(type(count) is not int or count < 0 for count in counts.values())
+        or counts["completed_tasks"] > counts["tasks"]
+    ):
+        raise ValueError("旧工作台记录数量尚未核实，未开放确认。")
 
 
 def checked_plan(value: object, status: dict[str, Any]) -> dict[str, Any]:
@@ -212,6 +297,28 @@ def checked_plan(value: object, status: dict[str, Any]) -> dict[str, Any]:
         or not value.get("restore_snapshot_id")
     ):
         raise ValueError("故障代际保留或快照恢复说明不完整，请重新核对。")
+    if value["action"] == "import_legacy_data":
+        _checked_legacy_import(value.get("legacy_import"))
+        target = next(
+            (
+                item
+                for item in status["releases"]
+                if item["release_id"] == value["target_release"].get("release_id")
+            ),
+            None,
+        )
+        if (
+            target is None
+            or target.get("installed") is not True
+            or target.get("integrity_state") != "valid"
+            or target.get("can_import_legacy_data") is not True
+            or value["target_release"].get("installed") is not True
+            or value["target_release"].get("integrity_state") != "valid"
+            or value.get("new_installation_attempt") is not False
+            or value.get("restore_snapshot_id") is not None
+            or recovery != "none"
+        ):
+            raise ValueError("旧数据导入目标或复制方式已变化，未开放确认。")
     if value["action"] in {"remove_program", "reinstall"}:
         retained_data, materials = value.get("retained_data"), value.get("retained_materials")
         if (
@@ -280,13 +387,14 @@ def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
         "stop": "正常停止当前工作台",
         "remove_program": "卸载所选版本已安装的程序，保留安装材料和数据",
         "reinstall": "重新安装并找回数据",
+        "import_legacy_data": "导入旧工作台数据",
     }[action]
     lines = [
         heading
         + "："
         + (
             target
-            if action in {"start", "stop", "remove_program", "reinstall"}
+            if action in {"start", "stop", "remove_program", "reinstall", "import_legacy_data"}
             else source + " → " + target
         )
     ]
@@ -331,6 +439,35 @@ def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
             lines.append(
                 "此安装目录保留了先前失败，不能原地重试；请明确选择“重新安装同一版本到新目录”。"
             )
+    elif action == "import_legacy_data":
+        legacy = plan["legacy_import"]
+        counts = legacy["record_counts"]
+        lines.extend(
+            (
+                "目标安装：" + short_identity(plan["target_release"].get("release_id")),
+                "旧数据目录：" + legacy["source_path"],
+                "已识别旧工作台数据格式；来源程序版本尚未证明。",
+                f"已核对 {legacy['file_count']:,} 个文件，共 {legacy['total_bytes']:,} 字节。",
+                f"历史任务 {counts['tasks']:,} 项，其中完成 {counts['completed_tasks']:,} 项；"
+                f"验收记录组 {counts['ledgers']:,} 个。",
+                "验收记录格式："
+                + (
+                    str(legacy["acceptance_schema"])
+                    if legacy["acceptance_schema"] is not None
+                    else "未发现验收数据库"
+                )
+                + "；数据格式不证明来源程序版本。",
+                "将所选旧目录复制到新的数据代际，再切换到目标版本；不合并覆盖现有代际。",
+                "旧目录与现有管理器数据保留，原目录不会被修改。",
+                "请先正常关闭旧工作台。本次导入不是原版正常快照，不证明原版正常退出。",
+                "不跟随外部素材路径复制录像或其他文件；路径仅作为原有记录保留。",
+                "旧任务不会自动继续；完成后保持停止，请另行启动工作台。",
+                "确认时重新核对来源；目录变化会使方案作废，需重新选择目录并审查。",
+                "刷新或重开管理器不会自动导入。",
+            )
+        )
+        if plan.get("source_workspace_id"):
+            lines.append("现有数据代际继续保留：" + short_identity(plan["source_workspace_id"]))
     elif action in {"remove_program", "reinstall"}:
         lines.append("所选安装：" + short_identity(plan["target_release"].get("release_id")))
         if action == "remove_program":
@@ -439,6 +576,7 @@ def confirmation_label(plan: dict[str, Any] | None, *, closing: bool = False) ->
         "stop": "确认正常停止并关闭" if closing else "确认正常停止",
         "remove_program": "确认卸载 " + version + " 程序，保留数据",
         "reinstall": "确认重新安装 " + version + " 并找回数据",
+        "import_legacy_data": "确认导入旧数据并切换到 " + version,
     }[plan["action"]]
 
 
@@ -658,6 +796,27 @@ class ManagerController:
             "reinstall_review", lambda: self.service.plan_reinstall(identity, frozen_path)
         )
 
+    def prepare_import_legacy(self, path: Path) -> bool:
+        if not self.can_maintain("can_import_legacy_data"):
+            return False
+        identity, frozen_path = self.selected_release_id, Path(path).absolute()
+        self.closing_after_stop = False
+
+        def prepare() -> dict[str, Any]:
+            plan = self.service.plan_import_legacy(identity, frozen_path)
+            if (
+                not isinstance(plan, dict)
+                or plan.get("action") != "import_legacy_data"
+                or not isinstance(plan.get("target_release"), dict)
+                or plan["target_release"].get("release_id") != identity
+                or not isinstance(plan.get("legacy_import"), dict)
+                or plan["legacy_import"].get("source_path") != str(frozen_path)
+            ):
+                raise ValueError("导入方案与所选旧目录或目标版本不符，未开放确认。")
+            return plan
+
+        return self._prepare("legacy_import_review", prepare)
+
     def cancel_plan(self) -> None:
         if self.busy:
             return
@@ -680,7 +839,9 @@ class ManagerController:
         action, token, revision = plan["action"], plan["token"], plan["expected_revision"]
         close_after = self.closing_after_stop and action == "stop"
         kind = "commit_" + action if action in {"start", "stop"} else action
-        method = getattr(self.service, action)
+        method = getattr(
+            self.service, "import_legacy" if action == "import_legacy_data" else action
+        )
 
         def commit() -> dict[str, Any]:
             value = method(token, revision)
@@ -691,6 +852,8 @@ class ManagerController:
                 "close_after": close_after,
                 "action": action,
                 "target_release_id": plan["target_release"].get("release_id"),
+                "source_workspace_id": plan.get("source_workspace_id"),
+                "retained_workspace_ids": plan["retained_workspace_ids"],
             }
 
         return self._submit(kind, commit)
@@ -765,6 +928,7 @@ class ManagerController:
                     "stop",
                     "remove_review",
                     "reinstall_review",
+                    "legacy_import_review",
                 }:
                     plan, status = result.value
                     self._set_status(status)
@@ -792,6 +956,23 @@ class ManagerController:
                             "state"
                         ) != "removed":
                             raise ValueError("程序移除尚未完整结束，请查看实际状态；未自动继续。")
+                    if action == "import_legacy_data":
+                        active = self.status.get("active_release") or {}
+                        workspace = self.status.get("active_workspace") or {}
+                        identity = workspace.get("workspace_id")
+                        if (
+                            active.get("release_id") != result.value["target_release_id"]
+                            or active.get("installed") is not True
+                            or active.get("integrity_state") != "valid"
+                            or not isinstance(identity, str)
+                            or not identity
+                            or identity == result.value["source_workspace_id"]
+                            or identity in result.value["retained_workspace_ids"]
+                            or self.status["runtime"]["state"] != "stopped"
+                        ):
+                            raise ValueError(
+                                "旧数据导入尚未核实新的停止代际，请查看实际状态；未自动重试。"
+                            )
                     self.notice = {
                         "install_and_switch": "安装与切换已完成。数据代际如下；请另行启动工作台。",
                         "switch_release": (
@@ -804,6 +985,10 @@ class ManagerController:
                         ),
                         "reinstall": (
                             "已在新目录安装并找回同代码正常快照中的数据。请另行启动，旧任务未恢复。"
+                        ),
+                        "import_legacy_data": (
+                            "旧工作台数据已导入新的工作副本。原目录与现有管理器数据保留；"
+                            "请另行启动工作台，旧任务未恢复。"
                         ),
                     }[action]
                     if action == "start":
@@ -981,6 +1166,10 @@ class VersionManagerWindow:
             actions, text="重新安装同一版本到新目录", command=self.controller.retry_installation
         )
         self.retry_button.grid(row=0, column=1, padx=(10, 0))
+        self.import_legacy_button = ttk.Button(
+            actions, text="导入旧工作台数据", command=self.choose_legacy_import
+        )
+        self.import_legacy_button.grid(row=0, column=2, sticky="w", padx=(10, 0))
         self.remove_button = ttk.Button(
             actions, text="卸载此版本程序，保留数据", command=self.controller.prepare_remove_program
         )
@@ -1081,6 +1270,19 @@ class VersionManagerWindow:
         )
         if path and identity == self.controller.selected_release_id:
             self.controller.prepare_reinstall(Path(path))
+
+    def choose_legacy_import(self) -> None:
+        if not self.controller.can_maintain("can_import_legacy_data"):
+            return
+        identity = self.controller.selected_release_id
+        self.controller.cancel_plan()
+        path = self.filedialog.askdirectory(
+            parent=self.root,
+            title="选择旧工作台数据目录",
+            mustexist=True,
+        )
+        if path and identity == self.controller.selected_release_id:
+            self.controller.prepare_import_legacy(Path(path))
 
     def _version_selected(self, _event: Any = None) -> None:
         if not self._rendering:
@@ -1231,6 +1433,7 @@ class VersionManagerWindow:
             (self.retry_button, controller.can_retry_installation() and stopped),
             (self.remove_button, controller.can_maintain("can_remove_program")),
             (self.reinstall_button, controller.can_maintain("can_reinstall")),
+            (self.import_legacy_button, controller.can_maintain("can_import_legacy_data")),
             (
                 self.confirm_button,
                 allowed
@@ -1256,7 +1459,8 @@ class VersionManagerWindow:
                 "选择 ZIP 可查看安装方案；选择已保存版本可查看回退或返回方案。\n"
                 "开始前请结束工作台中的任务，再使用“正常停止”。\n"
                 "安装失败时原失败目录保留，可明确选择重新安装到新目录。\n"
-                "移除只针对已核验的所选版本程序；查看方案中的保留位置与数据找回条件。"
+                "移除只针对已核验的所选版本程序；查看方案中的保留位置与数据找回条件。\n"
+                "导入旧数据时先正常关闭旧工作台，再选中健康的已安装版本，选择旧数据目录审查。"
             )
         )
         if self.plan_text.get("1.0", "end-1c") != body:
@@ -1297,7 +1501,7 @@ class VersionManagerWindow:
                 lines.append("相同代码的原安装：" + str(release["same_code_as"]))
             lines.append(maintenance_description(release))
             ownership = release.get("program_ownership") or {}
-            for key in ("remove_program_reason", "reinstall_reason"):
+            for key in ("remove_program_reason", "reinstall_reason", "import_legacy_reason"):
                 if release.get(key):
                     lines.append("维护条件详情：" + str(release[key]))
             if ownership.get("program_root"):

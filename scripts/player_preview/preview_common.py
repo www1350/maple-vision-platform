@@ -27,6 +27,16 @@ VERSION_MAINTENANCE_CONTRACT = {
     "ownership": "installation_time_file_inventory",
     "reinstall": "new_environment_from_original_package",
 }
+LEGACY_PREVIEW_IMPORT_CONTRACT = {
+    "schema_version": 1,
+    "entrypoint": "Manage-Versions.cmd",
+    "operation": "explicit_legacy_preview_data_copy",
+    "source_lease": "existing_owner_database_shared_lock",
+    "target": "new_workspace_generation",
+    "source_normal_snapshot": False,
+    "tasks_automatically_started": False,
+}
+_LEGACY_IMPORT_HELPERS = {"manager_legacy.py"}
 _MAINTENANCE_HELPERS = {"manager_programs.py"}
 _MANAGER_HELPERS = {
     "Manage-Versions.cmd",
@@ -173,11 +183,13 @@ def verify_bundle(root: Path) -> dict:
         raise ValueError("Preview is missing an installer, launcher or acceptance input")
     manager_names = {name.casefold() for name in _MANAGER_HELPERS}
     maintenance_names = {name.casefold() for name in _MAINTENANCE_HELPERS}
+    legacy_names = {name.casefold() for name in _LEGACY_IMPORT_HELPERS}
     if (
-        package["version"] in {"0.14.0", "0.15.0"}
+        package["version"] in {"0.14.0", "0.15.0", "0.16.0"}
         or "version_manager" in manifest
         or "version_maintenance" in manifest
-        or names & (manager_names | maintenance_names)
+        or "legacy_preview_import" in manifest
+        or names & (manager_names | maintenance_names | legacy_names)
     ):
         manager = manifest.get("version_manager")
         if (
@@ -188,9 +200,10 @@ def verify_bundle(root: Path) -> dict:
         ):
             raise ValueError("Unsupported or incomplete version manager contract and helpers")
     if (
-        package["version"] == "0.15.0"
+        package["version"] in {"0.15.0", "0.16.0"}
         or "version_maintenance" in manifest
-        or names & maintenance_names
+        or "legacy_preview_import" in manifest
+        or names & (maintenance_names | legacy_names)
     ):
         maintenance = manifest.get("version_maintenance")
         if (
@@ -200,6 +213,21 @@ def verify_bundle(root: Path) -> dict:
             or not maintenance_names <= names
         ):
             raise ValueError("Unsupported or incomplete version maintenance contract and helper")
+    if (
+        package["version"] == "0.16.0"
+        or "legacy_preview_import" in manifest
+        or names & legacy_names
+    ):
+        legacy = manifest.get("legacy_preview_import")
+        if (
+            not isinstance(legacy, dict)
+            or type(legacy.get("schema_version")) is not int
+            or legacy != LEGACY_PREVIEW_IMPORT_CONTRACT
+            or legacy.get("source_normal_snapshot") is not False
+            or legacy.get("tasks_automatically_started") is not False
+            or not legacy_names <= names
+        ):
+            raise ValueError("Unsupported or incomplete legacy preview import contract and helper")
     source = manifest.get("source_checkout")
     if (
         not isinstance(source, dict)

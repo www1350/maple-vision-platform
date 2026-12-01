@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from manager_legacy import capture_legacy_source, inspect_legacy_source
 from manager_programs import plan_program_removal, program_status, remove_programs
 from manager_runtime import (
     ManagerBusy,
@@ -477,6 +478,8 @@ class VersionManager:
         active: dict[str, Any],
         events: list[dict[str, Any]],
         runtime: dict[str, Any],
+        *,
+        active_valid: bool,
     ) -> dict[str, Any]:
         can_remove = (
             release["program_ownership"]["can_remove"] is True
@@ -507,12 +510,25 @@ class VersionManager:
                     reinstall_reason = None
             except (OSError, ValueError):
                 reinstall_reason = "该代码版本的保留快照无法核验。"
+        import_reason = None
+        if not release["installed"] or release["integrity_state"] != "valid":
+            import_reason = "请先安装并核验所选版本，再导入旧工作台数据。"
+        elif runtime["state"] not in {"running", "stopped"} or not active_valid:
+            import_reason = "当前实例或活动版本状态未核验；请先完成正常停止或故障恢复。"
+        elif runtime.get("busy_jobs") or runtime.get("inflight_requests"):
+            import_reason = "工作台仍有进行中的请求或任务。"
+        elif active["workspace_id"] is not None and runtime["state"] == "stopped":
+            proof = self._proved_recovery_exit(active, events)
+            if proof is None or proof["normal_exit_claimed"] is not True:
+                import_reason = "当前数据代际尚无可核验的正常退出记录。"
         return {
             **release,
             "can_remove_program": can_remove,
             "remove_program_reason": remove_reason,
             "can_reinstall": can_reinstall,
             "reinstall_reason": reinstall_reason,
+            "can_import_legacy_data": import_reason is None,
+            "import_legacy_reason": import_reason,
         }
 
     def _retained_detail(
@@ -572,11 +588,18 @@ class VersionManager:
             preserved = self._preserved_failed(events)
             failed_versions = {item["release_id"] for item in preserved}
             runtime = self._runtime_state(events, active)
+            registered = [self._release(row["release_id"]) for row in self.storage.list_releases()]
+            active_valid = active["release_id"] is None or any(
+                row["release_id"] == active["release_id"]
+                and row["installed"]
+                and row["integrity_state"] == "valid"
+                for row in registered
+            )
             releases = [
                 self._maintenance_capabilities(
-                    self._release(row["release_id"]), active, events, runtime
+                    row, active, events, runtime, active_valid=active_valid
                 )
-                for row in self.storage.list_releases()
+                for row in registered
             ]
             release_by_id = {item["release_id"]: item for item in releases}
             return {
@@ -819,6 +842,37 @@ class VersionManager:
                 new_installation_attempt=True,
                 preserve_failed_generation=preserve_failed,
                 maintenance=maintenance,
+            )
+
+    def _legacy_import_target(self, release_id: str) -> dict[str, Any]:
+        selected = next(
+            (row for row in self.status()["releases"] if row["release_id"] == release_id), None
+        )
+        if selected is None:
+            raise ManagerConflict("所选版本没有登记；请先安装目标版本。")
+        if selected["can_import_legacy_data"] is not True:
+            raise ManagerConflict(selected["import_legacy_reason"] or "暂不能导入旧工作台数据。")
+        return selected
+
+    def plan_import_legacy(self, release_id: str, source_path: Path) -> dict[str, Any]:
+        """Review an external producer's stopped data without registering a workspace."""
+        with self.lock:
+            _identity(release_id)
+            self._preflight_plan_capacity()
+            target = self._legacy_import_target(release_id)
+            details = self._maintenance_details(release_id)
+            summary = inspect_legacy_source(Path(source_path).absolute(), manager_root=self.root)
+            return self._prepare(
+                "import_legacy_data",
+                target,
+                maintenance={
+                    **details,
+                    "legacy_import": summary,
+                    "summary": (
+                        "将已核验的旧工作台数据复制到新的受管工作副本；"
+                        "旧目录和现有代际保留，不合并覆盖，也不自动续跑旧任务。"
+                    ),
+                },
             )
 
     def plan_import(
@@ -1077,6 +1131,8 @@ class VersionManager:
             phase = "installation"
             try:
                 target = self.storage.release(plan["target_release"]["release_id"])
+                if action == "import_legacy_data":
+                    self._legacy_import_target(target["release_id"])
                 if action == "reinstall":
                     original = self._registered_release(plan["reinstall_of_release_id"])
                     snapshot = self._normal_snapshot_for_code(original, self._events())
@@ -1112,6 +1168,49 @@ class VersionManager:
                     release_id=target["release_id"],
                     identity=identity,
                 )
+                imported_workspace = None
+                if action == "import_legacy_data":
+                    phase = "legacy_source_capture"
+                    review = plan["legacy_import"]
+                    if (
+                        review["acceptance_schema"] == 2
+                        and capabilities["acceptance_copy_migration_to_v2"] is False
+                    ):
+                        raise ManagerConflict("所选旧版本不能打开来源中的新记录格式。")
+                    # The cooperative source lease spans capture and workspace
+                    # publication. Its final source check must finish before any
+                    # active-generation snapshot, migration, startup or CAS.
+                    with capture_legacy_source(
+                        Path(review["source_path"]),
+                        self._directory(token, "legacy-source"),
+                        manager_root=self.root,
+                        expected_sha256=review["source_sha256"],
+                    ) as captured:
+                        if canonical(captured.summary) != canonical(review):
+                            raise ManagerConflict("旧数据来源或审查摘要已改变；请重新选择核对。")
+                        self._phase(
+                            token,
+                            "legacy_source_captured",
+                            source_sha256=review["source_sha256"],
+                            producer_version=None,
+                            normal_stop_snapshot=False,
+                        )
+                        imported_workspace = self.storage.create_workspace_from_capture(
+                            captured.data, captured.manifest
+                        )
+                        self._phase(
+                            token,
+                            "legacy_copy_created",
+                            workspace_id=imported_workspace["workspace_id"],
+                            source_sha256=review["source_sha256"],
+                            normal_stop_snapshot=False,
+                        )
+                    self._phase(
+                        token,
+                        "legacy_source_verified_unchanged",
+                        source_sha256=review["source_sha256"],
+                        source_modified=False,
+                    )
                 phase = "normal_stop_and_snapshot"
                 preserve_failed = (
                     plan.get("recovery_mode") == "restore_saved_version_preserve_failed_generation"
@@ -1162,10 +1261,13 @@ class VersionManager:
                     snapshot = None
                 else:
                     snapshot = self._snapshot_active(token, active)
-                restore = plan["restore_snapshot_id"] or (
-                    snapshot["snapshot_id"] if snapshot else None
+                restore = (
+                    None
+                    if imported_workspace is not None
+                    else plan["restore_snapshot_id"]
+                    or (snapshot["snapshot_id"] if snapshot else None)
                 )
-                workspace = (
+                workspace = imported_workspace or (
                     self.storage.restore_snapshot(restore)
                     if restore
                     else self.storage.create_workspace()
@@ -1236,6 +1338,9 @@ class VersionManager:
 
     def reinstall(self, token: str, expected_revision: int) -> dict[str, Any]:
         return self._switch(token, expected_revision, "reinstall")
+
+    def import_legacy(self, token: str, expected_revision: int) -> dict[str, Any]:
+        return self._switch(token, expected_revision, "import_legacy_data")
 
     def remove_program(self, token: str, expected_revision: int) -> dict[str, Any]:
         with self.lock:

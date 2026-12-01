@@ -875,6 +875,34 @@ class ManagerStorage:
             raise ValueError("Parent workspace identity differs from the copied source")
         return self._new_tree("workspaces", source, parent_workspace_id=parent_workspace_id)
 
+    def create_workspace_from_capture(
+        self, source: Path, manifest: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Create checked external bytes without inventing a normal snapshot.
+
+        The caller finishes source-lease revalidation before migration or
+        activation. Ordinary workspace/snapshot copying is unchanged.
+        """
+        source = _path(source)
+        if source == self.root or self.root.is_relative_to(source):
+            raise ValueError("Workspace capture cannot contain manager storage")
+        frozen = _json(_canonical(manifest))
+        if set(frozen) != {"files", "directories", "sqlite"}:
+            raise ValueError("Unknown workspace capture manifest")
+        _verify_tree(source, frozen)
+        databases = {row["path"]: row for row in frozen["sqlite"]}
+        names = {row["path"] for row in frozen["files"]} & _DATABASE_PATHS
+        if len(databases) != len(frozen["sqlite"]) or set(databases) != names:
+            raise ValueError("Workspace capture database manifest differs from its files")
+        for name in sorted(names):
+            with closing(
+                sqlite3.connect((source / name).as_uri() + "?mode=ro", uri=True, timeout=1)
+            ) as connection:
+                connection.execute("BEGIN")
+                if _canonical(_logical(connection, name)) != _canonical(databases[name]):
+                    raise ManagerStorageConflict("Workspace capture database rows changed")
+        return self._new_tree("workspaces", source, frozen=frozen)
+
     def workspace(self, workspace_id: str) -> dict[str, Any]:
         with self._db() as db:
             receipt = self._entry(db, "workspaces", workspace_id)
