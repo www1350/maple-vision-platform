@@ -671,7 +671,7 @@ function renderAcceptanceDetail(data) {
     const item = acceptanceNode("article", "", "acceptance-history-entry");
     item.append(acceptanceNode("strong", (run.attempt_id || run.job_id || "未知任务").slice(0, 12)),
       acceptanceNode("p", (run.result?.status || run.state) + " · " + (run.producer?.scope || "来源未登记")),
-      acceptanceNode("p", run.state === "registered" ? "manifest 已固定；仅被动读取已存字节" : "证据登记尚未完成：" + (run.error || run.state), "field-help"));
+      acceptanceNode("p", run.evidence_availability === "invalid" ? "登记收据仍保留，但当前副本不可用：" + (run.evidence_error || "字节变化") : (run.state === "registered" ? "manifest 已固定；仅被动读取已存字节" : "证据登记尚未完成：" + (run.error || run.state)), "field-help"));
     savedRunList.append(item);
   }
   const steps = el("acceptance-steps"); steps.replaceChildren();
@@ -708,6 +708,7 @@ function updateAcceptanceControls() {
   const noteNeeded = ["不符合", "无法判断"].includes(choice);
   el("acceptance-submit").disabled = !canRecord || !el("acceptance-confirm").checked || (choice === "符合" && !evidenceCount) || (noteNeeded && !el("acceptance-note").value.trim());
   el("acceptance-export").disabled = blocked || !acceptanceDetail || Boolean(acceptanceDetail.ledger.evidence_issues.length);
+  el("owned-route-evidence-import").disabled = acceptanceBusy || !el("owned-route-evidence-path").value.trim();
   const reasons = submission?.reasons || [];
   text("acceptance-submission-status", acceptanceNeedsRefresh ? "请先重新读取最新记录。" : !submission?.can_record_user ?
     reasons.join(" ") || "当前版本与环境尚未完整绑定，暂不可填写用户结果。" :
@@ -772,6 +773,23 @@ async function createAcceptanceLedger() {
   } catch (error) { if (request === acceptanceRequestRevision) acceptanceError(error, "acceptance-status"); }
   finally { if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); } }
 }
+async function importOwnedRouteEvidence() {
+  const routePath = el("owned-route-evidence-path").value.trim();
+  if (!routePath || acceptanceBusy) return;
+  const request = ++acceptanceRequestRevision; acceptanceBusy = true; updateAcceptanceControls();
+  text("owned-route-evidence-status", "正在被动核对并固定原始字节…");
+  try {
+    const registration = await api("owned-route-evidence/import", {route_path:routePath});
+    if (request !== acceptanceRequestRevision || activeView !== "acceptance") return;
+    text("owned-route-evidence-status", "已登记 " + registration.attempt_id.slice(0, 12) + "；未执行路线、重放或输入。");
+    acceptanceBusy = false;
+    await loadAcceptance(acceptanceLedgerId);
+  } catch (error) {
+    if (request === acceptanceRequestRevision) acceptanceError(error, "owned-route-evidence-status");
+  } finally {
+    if (request === acceptanceRequestRevision) { acceptanceBusy = false; updateAcceptanceControls(); }
+  }
+}
 async function submitAcceptanceResult() {
   updateAcceptanceControls();
   if (el("acceptance-submit").disabled || !acceptanceDetail) return;
@@ -814,6 +832,8 @@ bind("acceptance-choice", "change", acceptanceDraftEdited);
 bind("acceptance-note", "input", acceptanceDraftEdited);
 bind("acceptance-confirm", "change", updateAcceptanceControls);
 bind("acceptance-export", "click", exportAcceptanceRecord);
+bind("owned-route-evidence-path", "input", updateAcceptanceControls);
+bind("owned-route-evidence-import", "click", importOwnedRouteEvidence);
 bind("acceptance-prev-page", "click", () => { acceptanceOffset = Math.max(0, acceptanceOffset - 20); return loadAcceptance(""); });
 bind("acceptance-next-page", "click", () => { acceptanceOffset += 20; return loadAcceptance(""); });
 
@@ -935,7 +955,7 @@ async function loadFeedback() {
     const [detail, inventory] = await Promise.all([api("acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId)), api(feedbackBase())]);
     if (!feedbackCurrent(request)) return;
     feedbackLedgerRevision = detail.ledger.revision; feedbackInventory = inventory; feedbackLoaded = true;
-    const savedRuns = (inventory.saved_run_evidence?.runs || []).filter(run => run.state === "registered");
+    const savedRuns = (inventory.saved_run_evidence?.runs || []).filter(run => run.state === "registered" && run.evidence_availability !== "invalid");
     const savedRunSelect = el("feedback-saved-run-select"); savedRunSelect.replaceChildren();
     for (const run of savedRuns) savedRunSelect.append(new Option((run.attempt_id || run.job_id).slice(0, 12) + " · " + (run.result?.status || "unknown"), run.attempt_id || run.job_id));
     text("feedback-saved-run-count", savedRuns.length); show("feedback-saved-runs", savedRuns.length > 0);
@@ -955,8 +975,8 @@ async function createSavedRunProjection() {
   const offset = Number(el("feedback-trace-offset").value), limit = Number(el("feedback-trace-limit").value);
   const rawFrames = el("feedback-frame-sequences").value.trim();
   const frames = rawFrames ? rawFrames.split(",").map(value => Number(value.trim())) : [];
-  if (!attempt || !Number.isInteger(offset) || offset < 0 || offset > 2500 || !Number.isInteger(limit) || limit < 1 || limit > 64 || frames.length > 16 || !frames.every(value => Number.isInteger(value) && value >= 0 && value <= 999999) || new Set(frames).size !== frames.length) {
-    text("feedback-run-projection-status", "请填写 0–2500 的起始行、1–64 行，以及最多 16 个不重复的非负截图序号。"); return;
+  if (!attempt || !Number.isInteger(offset) || offset < 0 || offset > 999999 || !Number.isInteger(limit) || limit < 1 || limit > 64 || frames.length > 16 || !frames.every(value => Number.isInteger(value) && value >= 0 && value <= 999999) || new Set(frames).size !== frames.length) {
+    text("feedback-run-projection-status", "请填写 0–999999 的起始行、1–64 行，以及最多 16 个不重复的非负截图序号。"); return;
   }
   const request = feedbackRequestRevision, ledger = feedbackLedgerId; feedbackBusy = true; updateFeedbackControls();
   text("feedback-run-projection-status", "正在固定所选已保存字节…");

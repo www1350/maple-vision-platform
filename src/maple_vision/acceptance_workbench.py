@@ -167,6 +167,7 @@ class AcceptanceWorkbench:
                 directory / "receipt.json", MAX_PLAN_BYTES, "saved run projection receipt"
             )
             receipt = strict_json(raw.decode("utf-8"))
+            schema_version = receipt.get("schema_version") if isinstance(receipt, dict) else None
             identity_keys = {
                 "ledger_id",
                 "ledger_revision",
@@ -178,6 +179,8 @@ class AcceptanceWorkbench:
                 "screenshots",
                 "files",
             }
+            if schema_version == 2:
+                identity_keys.add("producer")
             if (
                 not isinstance(receipt, dict)
                 or set(receipt)
@@ -188,7 +191,7 @@ class AcceptanceWorkbench:
                     *identity_keys,
                     "ready_for_user_acceptance",
                 }
-                or receipt.get("schema_version") != 1
+                or schema_version not in {1, 2}
                 or receipt.get("kind") != "acceptance_saved_run_projection"
                 or receipt.get("projection_id") != directory.name
                 or receipt.get("ledger_id") != snapshot["ledger_id"]
@@ -518,7 +521,11 @@ class AcceptanceWorkbench:
                 raise FeedbackConflict("任务投影来源与请求不一致。")
             metadata = {**projection, "trace": {**projection["trace"], "rows": []}}
             trace_header = {
-                "kind": "saved_workbench_trace_projection_header",
+                "kind": (
+                    "owned_live_route_trace_projection_header"
+                    if projection["producer"].get("kind") == "owned_live_route_execution"
+                    else "saved_workbench_trace_projection_header"
+                ),
                 "attempt_id": attempt_id,
                 "registration_sha256": projection["registration_sha256"],
                 "producer": projection["producer"],
@@ -560,9 +567,14 @@ class AcceptanceWorkbench:
                     for name, raw in sorted(assets.items())
                 ],
             }
+            projection_schema = (
+                2 if projection["producer"].get("kind") == "owned_live_route_execution" else 1
+            )
+            if projection_schema == 2:
+                identity_input["producer"] = projection["producer"]
             projection_id = _sha(canonical_json(identity_input).encode("utf-8"))
             receipt = {
-                "schema_version": 1,
+                "schema_version": projection_schema,
                 "kind": "acceptance_saved_run_projection",
                 "projection_id": projection_id,
                 **identity_input,

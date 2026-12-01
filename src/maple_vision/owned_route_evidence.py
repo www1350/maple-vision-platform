@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -19,6 +20,9 @@ MAX_MANIFEST_BYTES = 4 << 20
 MAX_FILE_BYTES = 64 << 20
 MAX_TOTAL_BYTES = 512 << 20
 MAX_FILES = 4096
+MAX_TRACE_BYTES = 64 << 20
+MAX_PROJECTION_ROWS = 64
+MAX_PROJECTION_FRAMES = 16
 
 _ATTEMPT_ID = re.compile(r"[0-9a-f]{32}")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -54,6 +58,17 @@ _ZERO_OPERATIONS = {
     "model_calls": 0,
     "game_inputs": 0,
 }
+
+
+class OwnedRouteEvidenceConflict(ValueError):
+    """Saved route bytes no longer match their immutable registration."""
+
+
+@dataclass(frozen=True)
+class CapturedOwnedRouteEvidence:
+    receipt: dict[str, Any]
+    receipt_json: str
+    files: dict[str, bytes]
 
 
 def _sha(raw: bytes) -> str:
@@ -314,3 +329,206 @@ def verify_owned_live_route_evidence(root: Path) -> dict[str, Any]:
         "total_bytes": total,
         "attempt_denominator_contribution": 1,
     }
+
+
+def capture_owned_route(root: Path) -> CapturedOwnedRouteEvidence:
+    """Capture exact sealed route bytes without replay, inference, or input."""
+
+    root = Path(root).absolute()
+    verified = verify_owned_live_route_evidence(root)
+    manifest_raw = read_regular(
+        root / "evidence-manifest.json", MAX_MANIFEST_BYTES, "owned route manifest"
+    )
+    manifest = _strict_object(manifest_raw, "manifest")
+    inventory: list[dict[str, Any]] = []
+    captured: dict[str, bytes] = {"evidence-manifest.json": manifest_raw}
+    frame_sequences: list[int] = []
+    total = len(manifest_raw)
+    for row in manifest["files"]:
+        relative = _relative(row["path"])
+        limit = MAX_TRACE_BYTES if relative == "trace.jsonl" else MAX_FILE_BYTES
+        raw = _file(root.resolve(), relative, limit)
+        if (_sha(raw), len(raw)) != (row["sha256"], row["bytes"]):
+            raise OwnedRouteEvidenceConflict("owned route file changed during registration")
+        captured[relative] = raw
+        inventory.append(dict(row))
+        total += len(raw)
+        if total > MAX_TOTAL_BYTES + MAX_MANIFEST_BYTES:
+            raise ValueError("owned route registration exceeds its total byte limit")
+        if _FRAME.fullmatch(relative) is not None:
+            frame_sequences.append(int(PurePosixPath(relative).stem))
+
+    trace_raw = captured["trace.jsonl"]
+    trace_lines = trace_raw.splitlines()
+    if any(not line for line in trace_lines):
+        raise ValueError("owned route trace contains blank rows")
+    for line in trace_lines:
+        _strict_object(line, "trace row")
+    summary = _strict_object(captured["summary.json"], "summary")
+    if verify_owned_live_route_evidence(root) != verified:
+        raise OwnedRouteEvidenceConflict("owned route changed during registration")
+    if (
+        read_regular(root / "evidence-manifest.json", MAX_MANIFEST_BYTES, "owned route manifest")
+        != manifest_raw
+    ):
+        raise OwnedRouteEvidenceConflict("owned route manifest changed during registration")
+
+    receipt: dict[str, Any] = {
+        "schema_version": 1,
+        "kind": "owned_live_route_evidence_registration",
+        "attempt_id": verified["attempt_id"],
+        "producer": verified["producer"],
+        "source_manifest": {
+            "schema_version": 1,
+            "sha256": verified["manifest_file_sha256"],
+            "integrity_sha256": verified["manifest_sha256"],
+            "bytes": len(manifest_raw),
+        },
+        "files": inventory,
+        "total_registered_bytes": total,
+        "trace": {
+            "rows": len(trace_lines),
+            "saved_bytes": len(trace_raw),
+            "projection_limit": MAX_PROJECTION_ROWS,
+        },
+        "screenshots": {
+            "saved_interval": None,
+            "available_sequences": sorted(frame_sequences),
+            "capture_policy": "exact_owned_route_inventory",
+            "missing_frame_policy": "unavailable_without_substitution_or_replay",
+            "final_png_available": True,
+        },
+        "result": {
+            "status": verified["status"],
+            "reason": summary.get("reason") if isinstance(summary.get("reason"), str) else None,
+        },
+        "execution_context": None,
+        "historical_context_policy": "unknown_not_backfilled",
+        "attempt_denominator_contribution": 1,
+        "operations_performed": _ZERO_OPERATIONS,
+    }
+    registration_raw = canonical_json(receipt)
+    receipt["registration_sha256"] = _sha(registration_raw.encode("utf-8"))
+    return CapturedOwnedRouteEvidence(receipt, canonical_json(receipt), captured)
+
+
+def validate_owned_route_registration(root: Path, receipt: dict[str, Any]) -> None:
+    """Revalidate an imported route against its immutable registration."""
+
+    captured = capture_owned_route(root)
+    if captured.receipt != receipt:
+        raise OwnedRouteEvidenceConflict("owned route registration differs from current bytes")
+
+
+def project_owned_route(
+    root: Path,
+    receipt: dict[str, Any],
+    *,
+    trace_offset: int = 0,
+    trace_limit: int = 16,
+    frame_sequences: list[int] | tuple[int, ...] = (),
+) -> dict[str, Any]:
+    """Return a bounded view of exact imported owned-route bytes only."""
+
+    if type(trace_offset) is not int or trace_offset < 0:
+        raise ValueError("trace offset must be a nonnegative integer")
+    if type(trace_limit) is not int or not 1 <= trace_limit <= MAX_PROJECTION_ROWS:
+        raise ValueError("trace projection limit is out of range")
+    if (
+        not isinstance(frame_sequences, (list, tuple))
+        or len(frame_sequences) > MAX_PROJECTION_FRAMES
+    ):
+        raise ValueError("too many requested screenshot sequences")
+    if any(type(value) is not int or not 0 <= value <= 999999 for value in frame_sequences):
+        raise ValueError("invalid requested screenshot sequence")
+    if len(set(frame_sequences)) != len(frame_sequences):
+        raise ValueError("duplicate requested screenshot sequence")
+    root = Path(root).absolute()
+    validate_owned_route_registration(root, receipt)
+    trace = _file(root.resolve(), "trace.jsonl", MAX_TRACE_BYTES).splitlines()
+    selected = trace[trace_offset : trace_offset + trace_limit]
+    available = set(receipt["screenshots"]["available_sequences"])
+    frames = []
+    for sequence in frame_sequences:
+        relative = f"frames/{sequence:06d}.png"
+        if sequence not in available:
+            frames.append({"sequence": sequence, "available": False, "reason": "not_saved"})
+            continue
+        entry = next(row for row in receipt["files"] if row["path"] == relative)
+        raw = _file(root.resolve(), relative)
+        if (_sha(raw), len(raw)) != (entry["sha256"], entry["bytes"]):
+            raise OwnedRouteEvidenceConflict("owned route screenshot differs from registration")
+        frames.append(
+            {
+                "sequence": sequence,
+                "available": True,
+                "sha256": entry["sha256"],
+                "bytes": entry["bytes"],
+            }
+        )
+    total = len(trace)
+    return {
+        "schema_version": 1,
+        "kind": "owned_live_route_projection",
+        "attempt_id": receipt["attempt_id"],
+        "registration_sha256": receipt["registration_sha256"],
+        "producer": receipt["producer"],
+        "source_manifest": receipt["source_manifest"],
+        "result": receipt["result"],
+        "trace": {
+            "requested": {"offset": trace_offset, "limit": trace_limit},
+            "available_range": {"start": 0, "end_exclusive": total},
+            "returned_range": {
+                "start": trace_offset,
+                "end_exclusive": trace_offset + len(selected),
+            },
+            "omitted_before": min(trace_offset, total),
+            "omitted_after": max(0, total - trace_offset - len(selected)),
+            "rows": [strict_json(line.decode("utf-8")) for line in selected],
+        },
+        "screenshots": frames,
+        "scope": "read_only_saved_bytes_no_replay_or_reinference",
+    }
+
+
+def collect_owned_route_projection_assets(
+    root: Path,
+    receipt: dict[str, Any],
+    *,
+    trace_offset: int = 0,
+    trace_limit: int = 16,
+    frame_sequences: list[int] | tuple[int, ...] = (),
+) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """Collect only registered route bytes selected for a D08 projection."""
+
+    projection = project_owned_route(
+        root,
+        receipt,
+        trace_offset=trace_offset,
+        trace_limit=trace_limit,
+        frame_sequences=frame_sequences,
+    )
+    root = Path(root).absolute().resolve()
+    manifest_raw = read_regular(
+        root / "evidence-manifest.json", MAX_MANIFEST_BYTES, "owned route manifest"
+    )
+    summary_raw = _file(root, "summary.json")
+    summary_entry = next(row for row in receipt["files"] if row["path"] == "summary.json")
+    if (_sha(manifest_raw), len(manifest_raw)) != (
+        receipt["source_manifest"]["sha256"],
+        receipt["source_manifest"]["bytes"],
+    ) or (_sha(summary_raw), len(summary_raw)) != (
+        summary_entry["sha256"],
+        summary_entry["bytes"],
+    ):
+        raise OwnedRouteEvidenceConflict("owned route source documents changed")
+    assets = {"source-manifest.json": manifest_raw, "summary.json": summary_raw}
+    for frame in projection["screenshots"]:
+        if not frame["available"]:
+            continue
+        sequence = frame["sequence"]
+        raw = _file(root, f"frames/{sequence:06d}.png")
+        if (_sha(raw), len(raw)) != (frame["sha256"], frame["bytes"]):
+            raise OwnedRouteEvidenceConflict("owned route screenshot differs from registration")
+        assets[f"frame-{sequence:06d}.png"] = raw
+    return projection, assets
