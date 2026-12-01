@@ -204,6 +204,8 @@ def _package_files(checkout: Path) -> dict[str, bytes]:
             or path.parent == PurePosixPath("src/maple_vision/resources/workbench")
             or path.parent == PurePosixPath("src/maple_vision/resources/acceptance")
             and path.suffix == ".json"
+            or path.parent == PurePosixPath("src/maple_vision/resources/feedback-practice")
+            and path.suffix == ".json"
             or path.parent.parent == PurePosixPath("src/maple_vision/resources/practice")
             and path.suffix == ".json"
         )
@@ -214,6 +216,7 @@ def _package_files(checkout: Path) -> dict[str, bytes]:
         "maple_vision/cli.py",
         "maple_vision/owned_window.py",
         "maple_vision/resources/acceptance/user-acceptance-v1.json",
+        "maple_vision/resources/feedback-practice/target-wait-v1.json",
         "maple_vision/resources/practice/classes/throwing_star.json",
         "maple_vision/resources/practice/maps/dead-forest-drill.json",
         "maple_vision/resources/practice/missions/dead-forest-layered-hunt.json",
@@ -506,6 +509,32 @@ def build_player_bundle(wheel: Path, verification: Path, output: Path, checkout:
         for key, value in expected_acceptance.items()
     ):
         raise ValueError("Installed acceptance and feedback checks must match the packaged plan")
+    practice = workbench.get("packaged_feedback_practice")
+    expected_practice = {
+        "scope": "packaged_public_feedback_practice_installed_http_not_user_acceptance",
+        "passed": True,
+        "source_manifest_sha256": _sha(
+            _tracked_read(
+                checkout,
+                "src/maple_vision/resources/feedback-practice/target-wait-v1.json",
+                256 * 1024,
+            )
+        ),
+        "packaged_example_without_recordings_or_tasks": True,
+        "actual_nickname_and_chat_masks": True,
+        "png_metadata_removed": True,
+        "preview_and_zip_bytes_equal": True,
+        "source_event_mapping_preserved": True,
+        "observed_environment_separate_from_scenario": True,
+        "acceptance_catalog_and_attempt_denominator_unchanged": True,
+        "persisted_across_server_process_restart": True,
+        "ready_for_user_acceptance": False,
+    }
+    if not isinstance(practice, dict) or any(
+        key not in practice or _canonical(practice[key]) != _canonical(value)
+        for key, value in expected_practice.items()
+    ):
+        raise ValueError("Installed feedback practice checks must match the packaged resource")
     requirements = {name: _tracked_read(checkout, name, 64 * 1024) for name in _REQUIREMENTS}
     requirement_hashes = {name: _sha(raw) for name, raw in requirements.items()}
     if report.get("player_requirements_sha256") != requirement_hashes:

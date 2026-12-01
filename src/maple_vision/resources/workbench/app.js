@@ -35,6 +35,8 @@ let acceptanceCatalog = null, acceptanceDetail = null, acceptanceLedgerId = "", 
 let acceptanceRequestRevision = 0, acceptanceBusy = false, acceptanceNeedsRefresh = false;
 let acceptanceOffset = 0, acceptanceLoaded = false;
 let feedbackLedgerId = "", feedbackLedgerRevision = null, feedbackInventory = null;
+let feedbackMode = "ledger", feedbackPracticeId = "", feedbackPracticeSession = null;
+let feedbackPracticeCatalog = null, feedbackPracticeCatalogRevision = 0, feedbackPracticeCatalogBusy = false;
 let feedbackRequestRevision = 0, feedbackSourceRevision = 0, feedbackPreviewRevision = 0;
 let feedbackBusy = false, feedbackNeedsRefresh = false, feedbackLoaded = false, feedbackSourceLoading = false;
 let feedbackSelectedSource = "", feedbackSourceDetail = null, feedbackImage = null, feedbackMaskPointer = null;
@@ -146,9 +148,13 @@ bind("route-source", "change", clearRoute);
 bind("route-target", "change", clearRoute);
 bind("route-form", "submit", queryRoute);
 function chooseView(view) {
+  const practiceRoute = feedbackPracticeRoute(view);
+  if (practiceRoute) view = "feedback";
   if (!["runs","recordings","trial","acceptance","feedback","simulator","routes","keys","content"].includes(view)) view = "runs";
   if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
-  if (activeView === "feedback" && view !== "feedback") leaveFeedbackView();
+  const nextPracticeId = practiceRoute || "", nextFeedbackMode = practiceRoute ? "practice" : "ledger";
+  if (activeView === "feedback" && (view !== "feedback" || feedbackMode !== nextFeedbackMode || feedbackPracticeId !== nextPracticeId)) leaveFeedbackView();
+  if (view === "feedback") { feedbackMode = nextFeedbackMode; feedbackPracticeId = nextPracticeId; }
   activeView = view; stopPlay(); stopRecordingPlay(); stopSavedResultPlay();
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
@@ -957,9 +963,164 @@ function renderFeedbackPreviewRecording(preview = null) {
   text("feedback-preview-recording-omitted", omitted.length ? "当前已导入会话内未导出范围：" + omitted.map(range => "[" + range.start + ", " + range.end_exclusive + ")").join("、") + "。范围从 0 编号，结束帧不含；这些帧的 PNG 不在反馈包中，不代表原视频全长覆盖。" : "当前已导入会话全部帧均已明确选入本次输出，不代表原视频全长覆盖。");
   show("feedback-preview-recording", true);
 }
-function feedbackBase() { return "acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId) + "/feedback"; }
-function feedbackCurrent(request, ledger = feedbackLedgerId) {
-  return request === feedbackRequestRevision && activeView === "feedback" && ledger === feedbackLedgerId;
+function feedbackPracticeRoute(view) { return /^feedback\/practice\/([0-9a-f]{32})$/.exec(view)?.[1] || null; }
+function feedbackScopeKey() { return feedbackMode + ":" + (feedbackMode === "practice" ? feedbackPracticeId : feedbackLedgerId); }
+function feedbackBase() {
+  return feedbackMode === "practice" ? "feedback-practice/sessions/" + encodeURIComponent(feedbackPracticeId) : "acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId) + "/feedback";
+}
+function feedbackCurrent(request, scope = feedbackScopeKey()) {
+  return request === feedbackRequestRevision && activeView === "feedback" && scope === feedbackScopeKey();
+}
+function feedbackPracticeAsset(sourceId) { return feedbackPracticeSession?.example?.assets.find(asset => asset.source_id === sourceId); }
+function feedbackPracticeEvents(ids, example = feedbackPracticeSession?.example) {
+  return (ids || []).map(id => example?.events.find(event => event.event_id === id)?.label || id).join("、");
+}
+function renderFeedbackPracticeMode() {
+  const practice = feedbackMode === "practice";
+  show("feedback-practice-leave", practice); show("feedback-practice-include-all", practice);
+  show("feedback-choose-ledger", !practice);
+  text("feedback-source-mode-description", practice ? "独立演练仅使用随包自制素材，不读取你的游戏或录像，不创建验收账本、任务尝试或成绩。重新读取会清空未保存的选择和遮挡。" : "这里只处理已有证据，不会采集画面、运行模型或重新执行任务。当前不要求你提交反馈。");
+}
+function closeFeedbackPracticeCatalog() {
+  feedbackPracticeCatalogRevision++; feedbackPracticeCatalogBusy = false;
+  show("feedback-practice-catalog", false); updateFeedbackControls();
+}
+function renderFeedbackPracticeExample() {
+  const example = feedbackPracticeCatalog?.examples.find(item => item.example_id === el("feedback-practice-select").value);
+  text("feedback-practice-title", example?.title || "暂无可用演练样例"); text("feedback-practice-description", example?.description || "");
+  const assets = el("feedback-practice-assets"), events = el("feedback-practice-events"); assets.replaceChildren(); events.replaceChildren();
+  for (const asset of example?.assets || []) assets.append(acceptanceNode("li", asset.label + " · " + (feedbackKindNames[asset.kind] || asset.kind)));
+  for (const event of example?.events || []) {
+    const frame = example.assets.find(asset => asset.asset_id === event.frame_asset_id);
+    events.append(acceptanceNode("li", event.label + (frame ? " → " + frame.label : "")));
+  }
+  updateFeedbackControls();
+}
+async function showFeedbackPracticeCatalog() {
+  if (feedbackBusy) return;
+  const request = ++feedbackPracticeCatalogRevision, viewRequest = feedbackRequestRevision;
+  feedbackPracticeCatalogBusy = true;
+  text("feedback-practice-status", "正在核对随包自制样例的固定范围…"); el("feedback-practice-status").classList.remove("error");
+  updateFeedbackControls();
+  const current = () => activeView === "feedback" && request === feedbackPracticeCatalogRevision && viewRequest === feedbackRequestRevision;
+  try {
+    const catalog = await api("feedback-practice"); if (!current()) return;
+    if (!Array.isArray(catalog.examples) || catalog.examples.some(example => example.scope !== "self_authored_feedback_practice" || !Array.isArray(example.assets) || !Array.isArray(example.events))) throw new Error("样例范围不完整，请重新读取。");
+    feedbackPracticeCatalog = catalog;
+    const select = el("feedback-practice-select"); select.replaceChildren();
+    for (const example of catalog.examples) select.append(new Option(example.title, example.example_id));
+    select.value = catalog.examples[0]?.example_id || "";
+    show("feedback-practice-catalog", true); renderFeedbackPracticeExample();
+    text("feedback-practice-status", catalog.examples.length ? "请先查看固定素材和演示事件。只有明确开始后，才会准备独立演练草稿。" : "当前安装包没有可用演练样例。");
+  } catch (error) {
+    if (current()) { text("feedback-practice-status", "样例未载入：" + error.message); el("feedback-practice-status").classList.add("error"); }
+  } finally { if (request === feedbackPracticeCatalogRevision) { feedbackPracticeCatalogBusy = false; updateFeedbackControls(); } }
+}
+function validateFeedbackPracticeInventory(data, practiceId) {
+  if (data.practice_id !== practiceId || !/^[0-9a-f]{32}$/.test(practiceId) || data.scope !== "self_authored_feedback_practice" || Object.hasOwn(data, "ledger_id") || !Array.isArray(data.sources) || !Array.isArray(data.example?.assets) || !Array.isArray(data.example?.events) || !Array.isArray(data.default_selections)) throw new Error("演练会话与素材目录不一致，请重新读取。");
+  const sources = new Map(data.sources.map(source => [source.source_id, source]));
+  if (sources.size !== data.sources.length || new Set(data.example.assets.map(asset => asset.source_id)).size !== sources.size || data.example.assets.length !== sources.size || data.example.assets.some(asset => sources.get(asset.source_id)?.kind !== asset.kind)) throw new Error("演练来源与实际素材不一致，请重新读取。");
+}
+function applyFeedbackPracticeDefaults() {
+  const data = feedbackPracticeSession;
+  validateFeedbackPracticeInventory(data, feedbackPracticeId);
+  const seen = new Set(), prepared = data.default_selections.map(selection => {
+    const source = feedbackSource(selection.source_id);
+    if (!source || seen.has(selection.source_id) || selection.expected_sha256 !== source.sha256) throw new Error("演练的默认范围与当前素材不一致，请重新读取。");
+    seen.add(selection.source_id);
+    if (source.kind === "json" && (!Array.isArray(selection.json_fields) || !selection.json_fields.length || selection.json_fields.some(field => !Number.isInteger(field.line) || field.line < 1 || typeof field.pointer !== "string"))) throw new Error("演练文字项不完整，请重新读取。");
+    return {source, fields:(selection.json_fields || []).map(field => ({line:field.line, pointer:field.pointer}))};
+  });
+  for (const item of prepared) {
+    const draft = feedbackDraft(item.source.source_id); draft.included = true;
+    if (item.source.kind === "json") draft.json_fields = item.fields;
+  }
+  invalidateFeedbackPreview(); renderFeedbackSources();
+  if (feedbackSourceDetail) renderFeedbackEditor();
+  updateFeedbackControls();
+}
+function useAllFeedbackPracticeContent() {
+  if (feedbackMode !== "practice" || feedbackBusy || feedbackNeedsRefresh || !feedbackPracticeSession) return;
+  try {
+    applyFeedbackPracticeDefaults();
+    text("feedback-status", "已明确加入全部允许的样例内容，保留现有遮挡。请检查图片与文字，重新生成预览后再确认。");
+  } catch (error) { feedbackError(error); }
+}
+function clearFeedbackWorkspace() {
+  feedbackLedgerRevision = null; feedbackInventory = null; feedbackDrafts = new Map(); feedbackSelectedSource = "";
+  feedbackSourceDetail = null; feedbackImage = null; feedbackMaskPointer = null; feedbackNeedsRefresh = false;
+  feedbackPracticeSession = null; feedbackLoaded = false; feedbackSourceLoading = false;
+  invalidateFeedbackPreview(); closeFeedbackPracticeCatalog();
+  show("feedback-workspace", false); show("feedback-empty", true); show("feedback-editor", false);
+  show("feedback-saved-runs", false); el("feedback-saved-run-select").replaceChildren(); el("feedback-saved-run-select").value = "";
+  show("feedback-recordings", false); el("feedback-recording-select").replaceChildren(); el("feedback-recording-select").value = "";
+  show("feedback-source-recording", false); show("feedback-source-practice", false);
+  renderFeedbackRecordingSession(); renderFeedbackRecordingHistory(); renderFeedbackSelectedRun(); renderFeedbackProjectionHistory(); renderFeedbackPracticeMode();
+  for (const id of ["feedback-status", "feedback-recording-status", "feedback-run-projection-status"]) el(id).classList.remove("error");
+}
+async function loadFeedbackPractice(provided = null, selectDefaults = false) {
+  const practiceId = feedbackPracticeId, request = ++feedbackRequestRevision;
+  feedbackSourceRevision++; feedbackLedgerId = ""; feedbackBusy = true; clearFeedbackWorkspace();
+  const scope = feedbackScopeKey();
+  text("feedback-record-label", "独立反馈演练"); text("feedback-status", "正在核对自制样例和本地演练会话…");
+  text("feedback-empty", "仅加载本次演练的固定素材，不读取本地记录、游戏或录像。"); updateFeedbackControls();
+  try {
+    const data = provided || await api(feedbackBase()); if (!feedbackCurrent(request, scope)) return;
+    validateFeedbackPracticeInventory(data, practiceId);
+    feedbackPracticeSession = data; feedbackInventory = data; feedbackLoaded = true;
+    text("feedback-record-label", "反馈演练 · " + data.example.title);
+    text("feedback-practice-status", "自制演练：" + data.example.title + "。本页只处理该样例；不会计入任务或验收结果。");
+    if (selectDefaults) applyFeedbackPracticeDefaults(); else renderFeedbackSources();
+    const hasSources = data.sources.length > 0; show("feedback-workspace", hasSources); show("feedback-empty", !hasSources);
+    text("feedback-status", selectDefaults ? "已按你的明确选择准备公开样例内容。请遮挡不希望保存的区域，逐份检查实际预览后再导出。" : "已恢复同一演练的固定素材。未保存的选择和遮挡已清空；可明确选用全部允许内容，或逐份选择。");
+    renderFeedbackPracticeMode();
+    if (hasSources) await selectFeedbackSource(data.sources[0].source_id, request);
+  } catch (error) { if (feedbackCurrent(request, scope)) feedbackError(error); }
+  finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; updateFeedbackControls(); } }
+}
+async function startFeedbackPractice() {
+  updateFeedbackControls(); if (el("feedback-practice-start").disabled) return;
+  const exampleId = el("feedback-practice-select").value, request = ++feedbackRequestRevision, scope = feedbackScopeKey();
+  feedbackSourceRevision++; feedbackBusy = true; clearFeedbackWorkspace();
+  text("feedback-status", "正在准备独立演练会话，仅使用刚才确认的公开样例…");
+  text("feedback-practice-status", "正在准备演练素材…"); updateFeedbackControls();
+  try {
+    const data = await api("feedback-practice/sessions", {example_id:exampleId, confirmed:true});
+    if (!feedbackCurrent(request, scope)) return;
+    validateFeedbackPracticeInventory(data, data.practice_id);
+    feedbackMode = "practice"; feedbackPracticeId = data.practice_id;
+    location.hash = "feedback/practice/" + feedbackPracticeId;
+    await loadFeedbackPractice(data, true);
+  } catch (error) { if (feedbackCurrent(request, scope)) feedbackError(error); }
+  finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; updateFeedbackControls(); } }
+}
+function renderFeedbackPreviewPractice(preview = null) {
+  const list = el("feedback-preview-practice-assets"); list.replaceChildren(); show("feedback-preview-practice", false);
+  text("feedback-preview-practice-scope", ""); text("feedback-preview-practice-omitted", "");
+  if (!preview) return;
+  const context = preview.manifest?.context, practice = context?.practice, example = feedbackPracticeSession?.example;
+  if (feedbackMode !== "practice") {
+    if (context?.context_scope === "feedback_practice_only") throw new Error("演练预览不能用于本地记录素材。");
+    return;
+  }
+  if (context?.context_scope !== "feedback_practice_only" || context.practice_id !== feedbackPracticeId || !practice || !example || practice.example_id !== example.example_id || practice.source_manifest_sha256 !== example.source_manifest_sha256 || practice.capture_sha256 !== example.capture_sha256) throw new Error("预览与当前演练来源不一致，不能确认导出。");
+  const files = new Map((preview.manifest.files || []).map(file => [file.source_id, file]));
+  if (!Array.isArray(practice.selected_assets) || !Array.isArray(practice.omitted_asset_ids) || !Array.isArray(practice.events) || files.size !== preview.manifest.files.length || new Set(practice.selected_assets.map(asset => asset.source_id)).size !== files.size || practice.selected_assets.length !== files.size || practice.selected_assets.some(asset => files.get(asset.source_id)?.media_type !== (asset.kind === "png" ? "image/png" : "application/json") || !example.assets.some(original => original.asset_id === asset.asset_id && original.source_id === asset.source_id))) throw new Error("演练范围与实际输出文件不一致，不能确认导出。");
+  const rows = acceptanceNode("ul", "", "feedback-practice-output-list");
+  for (const asset of practice.selected_assets) {
+    const file = files.get(asset.source_id), original = example.assets.find(item => item.asset_id === asset.asset_id);
+    const row = acceptanceNode("li"); row.dataset.practiceAssetId = asset.asset_id; row.dataset.sourceId = asset.source_id;
+    row.append(acceptanceNode("strong", original.label + " → " + file.archive_path));
+    row.append(acceptanceNode("span", asset.kind === "png" ? "实际输出图片；仅保留处理后的可见像素。" : "仅所选字段" + (Number.isInteger(file.transform?.selected_field_count) ? "（" + file.transform.selected_field_count + " 项）" : "") + "，不代表全文。"));
+    if (asset.event_ids.length) row.append(acceptanceNode("span", " 来源关联：" + feedbackPracticeEvents(asset.event_ids, example) + "。这些关联只说明素材来源，不代表相关文字或画面全部已导出。"));
+    rows.append(row);
+  }
+  list.append(rows);
+  const environment = context.observed_environment || {};
+  text("feedback-preview-practice-scope", "自制反馈演练 · " + example.title + "。演示事件不是真实操作，不计任务或用户验收结果。创建本次演练时实际观察的环境：" + [environment.operating_system, environment.architecture, environment.python_version ? "Python " + environment.python_version : "", environment.package_version ? "软件 " + environment.package_version : "软件版本未提供"].filter(Boolean).join(" · ") + "。");
+  const omitted = practice.omitted_asset_ids.map(id => example.assets.find(asset => asset.asset_id === id)?.label || id);
+  text("feedback-preview-practice-omitted", omitted.length ? "本次未加入的样例素材：" + omitted.join("、") + "。这些素材没有输出文件。" : "全部 " + example.assets.length + " 份样例素材均有输出；文字仍仅包含所选字段，不代表全文。");
+  show("feedback-preview-practice", true);
 }
 function feedbackDraft(id = feedbackSelectedSource) {
   if (!feedbackDrafts.has(id)) feedbackDrafts.set(id, {included:false, rectangles:[], line_numbers:[], json_fields:[], redact_literals:[]});
@@ -975,13 +1136,13 @@ function invalidateFeedbackPreview(message = "选择已更新，请重新生成�
   feedbackPreviewRevision++; feedbackPreview = null; feedbackViewedFiles = new Set(); feedbackActiveFile = "";
   feedbackPreviewFileLoading = false; el("feedback-confirm").checked = false;
   clearFeedbackPreviewImage(); show("feedback-preview-section", false);
-  renderFeedbackPreviewRecording();
+  renderFeedbackPreviewRecording(); renderFeedbackPreviewPractice();
   text("feedback-export-status", ""); text("feedback-preview-status", message);
 }
 function leaveFeedbackView() {
   feedbackRequestRevision++; feedbackSourceRevision++; feedbackLoaded = false;
   feedbackBusy = false; feedbackSourceLoading = false; feedbackMaskPointer = null;
-  invalidateFeedbackPreview(); updateFeedbackControls();
+  invalidateFeedbackPreview(); closeFeedbackPracticeCatalog(); updateFeedbackControls();
 }
 function feedbackError(error, target = "feedback-status") {
   el(target).classList.add("error");
@@ -1026,6 +1187,8 @@ function renderFeedbackSources() {
     button.append(acceptanceNode("strong", source.local_label), acceptanceNode("small", (feedbackKindNames[source.kind] || source.kind) + " · " + source.bytes + " 字节"));
     const recordingFrame = feedbackRecordingFrame(source.source_id);
     if (recordingFrame) button.append(acceptanceNode("small", feedbackFrameLabel(recordingFrame.frame, recordingFrame.projection.timing)));
+    const practiceAsset = feedbackPracticeAsset(source.source_id);
+    if (practiceAsset) button.append(acceptanceNode("small", "自制演练 · " + practiceAsset.label));
     button.addEventListener("click", () => { if (!feedbackBusy && !feedbackNeedsRefresh) selectFeedbackSource(source.source_id).catch(fail); });
     row.append(include, button); container.append(row);
   }
@@ -1038,10 +1201,16 @@ function feedbackDraftEdited() {
 }
 function updateFeedbackControls() {
   const blocked = feedbackBusy || feedbackNeedsRefresh, sources = feedbackInventory?.sources || [];
-  el("feedback-refresh").disabled = feedbackBusy || !feedbackLedgerId;
-  el("feedback-create-run-projection").disabled = blocked || !feedbackLedgerId || !el("feedback-saved-run-select").value;
-  for (const id of ["feedback-saved-run-select", "feedback-trace-offset", "feedback-trace-limit", "feedback-frame-sequences"]) el(id).disabled = blocked || !feedbackLedgerId || !el("feedback-saved-run-select").value;
-  for (const id of ["feedback-recording-select", "feedback-recording-start", "feedback-recording-count", "feedback-recording-create"]) el(id).disabled = blocked || !feedbackLedgerId || !el("feedback-recording-select").value;
+  const practice = feedbackMode === "practice", example = feedbackPracticeCatalog?.examples.find(item => item.example_id === el("feedback-practice-select").value);
+  el("feedback-refresh").disabled = feedbackBusy || !(practice ? feedbackPracticeId : feedbackLedgerId);
+  el("feedback-practice-show").disabled = feedbackBusy || feedbackPracticeCatalogBusy;
+  el("feedback-practice-select").disabled = feedbackBusy || feedbackPracticeCatalogBusy || !feedbackPracticeCatalog?.examples.length;
+  el("feedback-practice-start").disabled = feedbackBusy || feedbackPracticeCatalogBusy || !example || el("feedback-practice-catalog").classList.contains("hidden");
+  el("feedback-practice-cancel").disabled = feedbackBusy;
+  el("feedback-practice-include-all").disabled = blocked || !practice || !feedbackPracticeSession?.default_selections.length;
+  el("feedback-create-run-projection").disabled = blocked || practice || !feedbackLedgerId || !el("feedback-saved-run-select").value;
+  for (const id of ["feedback-saved-run-select", "feedback-trace-offset", "feedback-trace-limit", "feedback-frame-sequences"]) el(id).disabled = blocked || practice || !feedbackLedgerId || !el("feedback-saved-run-select").value;
+  for (const id of ["feedback-recording-select", "feedback-recording-start", "feedback-recording-count", "feedback-recording-create"]) el(id).disabled = blocked || practice || !feedbackLedgerId || !el("feedback-recording-select").value;
   el("feedback-choose-ledger").disabled = feedbackBusy;
   el("feedback-sources").querySelectorAll("button, input").forEach(node => { node.disabled = blocked; });
   const editingDisabled = blocked || feedbackSourceLoading || !feedbackSourceDetail;
@@ -1068,20 +1237,13 @@ function updateFeedbackControls() {
   text("feedback-review-progress", feedbackViewedFiles.size + " / " + files.length + " 已打开");
 }
 async function loadFeedback() {
+  if (feedbackMode === "practice") return loadFeedbackPractice();
   const previousAttempt = feedbackLedgerId === acceptanceLedgerId ? el("feedback-saved-run-select").value : "";
   const previousRecording = feedbackLedgerId === acceptanceLedgerId ? el("feedback-recording-select").value : "";
   const request = ++feedbackRequestRevision; feedbackSourceRevision++; feedbackLedgerId = acceptanceLedgerId;
-  feedbackLedgerRevision = null; feedbackInventory = null; feedbackDrafts = new Map(); feedbackSelectedSource = "";
-  feedbackSourceDetail = null; feedbackImage = null; feedbackMaskPointer = null; feedbackNeedsRefresh = false;
-  feedbackBusy = Boolean(feedbackLedgerId); feedbackLoaded = false; feedbackSourceLoading = false;
-  invalidateFeedbackPreview(); show("feedback-workspace", false); show("feedback-empty", true); show("feedback-editor", false);
-  show("feedback-saved-runs", false); el("feedback-saved-run-select").replaceChildren();
-  show("feedback-recordings", false); el("feedback-recording-select").replaceChildren(); el("feedback-recording-select").value = "";
-  renderFeedbackRecordingSession(); renderFeedbackRecordingHistory(); show("feedback-source-recording", false);
-  renderFeedbackSelectedRun(); renderFeedbackProjectionHistory();
-  el("feedback-status").classList.remove("error");
+  feedbackBusy = Boolean(feedbackLedgerId); clearFeedbackWorkspace();
   text("feedback-record-label", feedbackLedgerId ? "本地记录 " + feedbackLedgerId.slice(0, 8) : "尚未选择记录");
-  text("feedback-status", feedbackLedgerId ? "正在核对所选记录和已有素材…" : "先在“本次验收”中选择或创建一份本地记录。当前不要求提交反馈。");
+  text("feedback-status", feedbackLedgerId ? "正在核对所选记录和已有素材…" : "可使用上方的独立反馈演练样例；处理已有记录时，再到“本次验收”选择本地记录。当前不要求提交反馈。");
   text("feedback-empty", "选定记录后，可查看本机已经登记、允许用于反馈的素材。"); updateFeedbackControls();
   if (!feedbackLedgerId) { feedbackLoaded = true; return; }
   try {
@@ -1111,7 +1273,7 @@ async function loadFeedback() {
   finally { if (feedbackCurrent(request)) { feedbackBusy = false; updateFeedbackControls(); } }
 }
 async function createSavedRunProjection() {
-  if (feedbackBusy || feedbackNeedsRefresh || !feedbackLedgerId) return;
+  if (feedbackMode !== "ledger" || feedbackBusy || feedbackNeedsRefresh || !feedbackLedgerId) return;
   const attempt = el("feedback-saved-run-select").value;
   const offsetText = el("feedback-trace-offset").value.trim(), limitText = el("feedback-trace-limit").value.trim();
   const offset = Number(offsetText), limit = Number(limitText);
@@ -1120,44 +1282,44 @@ async function createSavedRunProjection() {
   if (!attempt || !/^\d+$/.test(offsetText) || !/^\d+$/.test(limitText) || !Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 64 || frames.length > 16 || !parts.every(value => /^\d+$/.test(value)) || !frames.every(value => Number.isInteger(value) && value >= 0 && value <= 999999) || new Set(frames).size !== frames.length) {
     text("feedback-run-projection-status", "请填写非负整数起始行、1–64 行，以及最多 16 个不重复且在 0–999999 范围内的截图序号。数值不能超过精确整数范围；逗号之间或末尾不能留空项。"); return;
   }
-  const request = feedbackRequestRevision, ledger = feedbackLedgerId;
+  const request = feedbackRequestRevision, scope = feedbackScopeKey();
   invalidateFeedbackPreview("正在关联已保存任务证据。完成后请重新选择、预览和确认。");
   feedbackBusy = true; updateFeedbackControls();
   text("feedback-run-projection-status", "正在关联尝试 " + attempt.slice(0, 12) + "：轨迹第 " + offset + " 行起最多 " + limit + " 行；" + (frames.length ? "请求截图 " + frames.join("、") : "未请求截图") + "。仅核对已保存字节…");
   try {
     const receipt = await api(feedbackBase() + "/saved-run-projections", {attempt_id:attempt, expected_revision:feedbackLedgerRevision, trace_offset:offset, trace_limit:limit, frame_sequences:frames});
-    if (!feedbackCurrent(request, ledger)) return;
+    if (!feedbackCurrent(request, scope)) return;
     text("feedback-run-projection-status", "已关联固定投影 " + receipt.projection_id.slice(0, 12) + "；正在刷新可选素材。");
     feedbackBusy = false; await loadFeedback();
-  } catch (error) { if (feedbackCurrent(request, ledger)) feedbackError(error, "feedback-run-projection-status"); }
-  finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; updateFeedbackControls(); } }
+  } catch (error) { if (feedbackCurrent(request, scope)) feedbackError(error, "feedback-run-projection-status"); }
+  finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; updateFeedbackControls(); } }
 }
 async function createRecordingProjection() {
-  if (feedbackBusy || feedbackNeedsRefresh || !feedbackLedgerId) return;
+  if (feedbackMode !== "ledger" || feedbackBusy || feedbackNeedsRefresh || !feedbackLedgerId) return;
   const sessionId = el("feedback-recording-select").value, session = feedbackRecordingSessions().find(item => item.session_id === sessionId);
   const startText = el("feedback-recording-start").value.trim(), countText = el("feedback-recording-count").value.trim();
   const start = Number(startText), count = Number(countText);
   if (!session || !/^\d+$/.test(startText) || !/^\d+$/.test(countText) || !Number.isSafeInteger(start) || start < 0 || !Number.isInteger(count) || count < 1 || count > 16 || start + count > session.frame_count) {
     text("feedback-recording-status", "请选择本会话内连续 1–16 帧。起点从 0 编号，末帧不能超出已保存范围。"); return;
   }
-  const request = feedbackRequestRevision, ledger = feedbackLedgerId;
+  const request = feedbackRequestRevision, scope = feedbackScopeKey();
   invalidateFeedbackPreview("正在关联已有录像帧。完成后请重新选择、预览和确认。");
   feedbackBusy = true; updateFeedbackControls();
   text("feedback-recording-status", "正在关联 " + session.label + " 的会话内第 " + start + "–" + (start + count) + " 帧（结束帧不含），只固定已有 PNG 和时间记录…");
   try {
     await api(feedbackBase() + "/recording-projections", {session_id:sessionId, expected_revision:feedbackLedgerRevision, start_sequence:start, frame_count:count});
-    if (!feedbackCurrent(request, ledger)) return;
+    if (!feedbackCurrent(request, scope)) return;
     feedbackBusy = false; await loadFeedback();
-  } catch (error) { if (feedbackCurrent(request, ledger)) feedbackError(error, "feedback-recording-status"); }
-  finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; updateFeedbackControls(); } }
+  } catch (error) { if (feedbackCurrent(request, scope)) feedbackError(error, "feedback-recording-status"); }
+  finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; updateFeedbackControls(); } }
 }
 async function selectFeedbackSource(id, request = feedbackRequestRevision) {
   const source = feedbackSource(id); if (!source) return;
-  const selection = ++feedbackSourceRevision, ledger = feedbackLedgerId;
+  const selection = ++feedbackSourceRevision, scope = feedbackScopeKey();
   feedbackSelectedSource = id; feedbackSourceDetail = null; feedbackImage = null; feedbackMaskPointer = null; feedbackSourceLoading = true;
   show("feedback-editor", false); text("feedback-source-status", "正在读取本地素材…");
   el("feedback-source-status").classList.remove("error"); renderFeedbackSources(); updateFeedbackControls();
-  const current = () => feedbackCurrent(request, ledger) && selection === feedbackSourceRevision && id === feedbackSelectedSource;
+  const current = () => feedbackCurrent(request, scope) && selection === feedbackSourceRevision && id === feedbackSelectedSource;
   try {
     const suffix = "?expected_sha256=" + encodeURIComponent(source.sha256), sourcePath = feedbackBase() + "/sources/" + encodeURIComponent(id);
     const data = await api(sourcePath + suffix); if (!current()) return;
@@ -1181,6 +1343,9 @@ function renderFeedbackEditor() {
   const recordingFrame = feedbackRecordingFrame(source.source_id);
   show("feedback-source-recording", Boolean(recordingFrame));
   text("feedback-source-recording", recordingFrame ? feedbackFrameLabel(recordingFrame.frame, recordingFrame.projection.timing) + "\n" + feedbackTimingLabel(recordingFrame.projection.timing) : "");
+  const practiceAsset = feedbackPracticeAsset(source.source_id);
+  show("feedback-source-practice", Boolean(practiceAsset));
+  text("feedback-source-practice", practiceAsset ? "自制演练素材 · " + practiceAsset.label + "。来源关联：" + (feedbackPracticeEvents(practiceAsset.event_ids) || "诊断说明") + "。演示事件不是真实操作；文字只会导出勾选的字段。" : "");
   if (source.kind === "png") { drawFeedbackImage(); renderFeedbackMasks(); return; }
   el("feedback-literals").value = draft.redact_literals.join("\n");
   const list = el("feedback-field-list"); list.replaceChildren();
@@ -1259,22 +1424,22 @@ function feedbackSelections() {
 }
 async function generateFeedbackPreview() {
   updateFeedbackControls(); if (el("feedback-generate").disabled) return;
-  invalidateFeedbackPreview(); const request = feedbackRequestRevision, revision = feedbackPreviewRevision, ledger = feedbackLedgerId;
+  invalidateFeedbackPreview(); const request = feedbackRequestRevision, revision = feedbackPreviewRevision, scope = feedbackScopeKey();
   const selections = feedbackSelections(); feedbackBusy = true; updateFeedbackControls();
   text("feedback-status", "正在根据已选内容生成本地脱敏文件…"); el("feedback-status").classList.remove("error");
   try {
-    const result = await api(feedbackBase() + "/previews", {expected_revision:feedbackLedgerRevision, selections});
-    if (!feedbackCurrent(request, ledger) || revision !== feedbackPreviewRevision) return;
+    const result = await api(feedbackBase() + "/previews", feedbackMode === "practice" ? {selections} : {expected_revision:feedbackLedgerRevision, selections});
+    if (!feedbackCurrent(request, scope) || revision !== feedbackPreviewRevision) return;
     if (!Array.isArray(result.files) || !result.files.length || !result.manifest) throw new Error("预览缺少实际文件或打包清单，不能导出。");
-    renderFeedbackPreviewRecording(result);
+    renderFeedbackPreviewRecording(result); renderFeedbackPreviewPractice(result);
     feedbackPreview = result; feedbackViewedFiles = new Set(); feedbackActiveFile = "";
     show("feedback-preview-section", true); text("feedback-preview-manifest", pretty(result.manifest));
     text("feedback-preview-status", "反馈包将包含 " + result.files.length + " 份处理后的文件和一份打包清单。请逐份打开检查，核对内容后再确认本地导出。");
     el("feedback-preview-status").classList.remove("error");
     text("feedback-status", "本地预览已生成。下面显示的是实际输出文件；尚未导出或发送。");
     renderFeedbackPreviewFiles(); await viewFeedbackPreviewFile(result.files[0].file_id);
-  } catch (error) { if (feedbackCurrent(request, ledger) && revision === feedbackPreviewRevision) feedbackError(error); }
-  finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; updateFeedbackControls(); } }
+  } catch (error) { if (feedbackCurrent(request, scope) && revision === feedbackPreviewRevision) feedbackError(error); }
+  finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; updateFeedbackControls(); } }
 }
 function renderFeedbackPreviewFiles() {
   const container = el("feedback-preview-files"); container.replaceChildren();
@@ -1287,11 +1452,11 @@ function renderFeedbackPreviewFiles() {
 }
 async function viewFeedbackPreviewFile(id) {
   const preview = feedbackPreview, file = preview?.files.find(item => item.file_id === id); if (!file) return;
-  const request = feedbackRequestRevision, revision = ++feedbackPreviewRevision, ledger = feedbackLedgerId;
+  const request = feedbackRequestRevision, revision = ++feedbackPreviewRevision, scope = feedbackScopeKey();
   feedbackActiveFile = id; feedbackPreviewFileLoading = true; el("feedback-confirm").checked = false;
   clearFeedbackPreviewImage(); show("feedback-preview-viewport", false); show("feedback-preview-image", false); show("feedback-preview-text", false);
   renderFeedbackPreviewFiles(); updateFeedbackControls(); text("feedback-preview-file-status", "正在读取实际输出文件…"); el("feedback-preview-file-status").classList.remove("error");
-  const current = () => feedbackCurrent(request, ledger) && revision === feedbackPreviewRevision && feedbackPreview === preview && id === feedbackActiveFile;
+  const current = () => feedbackCurrent(request, scope) && revision === feedbackPreviewRevision && feedbackPreview === preview && id === feedbackActiveFile;
   try {
     const response = await feedbackBytes(feedbackBase() + "/previews/" + encodeURIComponent(preview.preview_id) + "/files/" + encodeURIComponent(id));
     if (!current()) return;
@@ -1313,22 +1478,34 @@ function safeFeedbackDownload(path, ledgerId) {
   if (typeof path !== "string" || !path.startsWith(prefix) || !/^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length))) throw new Error("导出地址不属于当前记录的本地反馈服务。");
   return path;
 }
+function safeFeedbackPracticeDownload(path, practiceId) {
+  const prefix = "/api/feedback-practice/sessions/" + encodeURIComponent(practiceId) + "/exports/";
+  if (typeof path !== "string" || !path.startsWith(prefix) || !/^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length))) throw new Error("导出地址不属于当前独立演练会话。");
+  return path;
+}
 async function exportFeedback() {
   updateFeedbackControls(); if (el("feedback-export").disabled || !feedbackPreview) return;
-  const request = feedbackRequestRevision, revision = feedbackPreviewRevision, ledger = feedbackLedgerId, preview = feedbackPreview;
+  const request = feedbackRequestRevision, revision = feedbackPreviewRevision, scope = feedbackScopeKey(), preview = feedbackPreview;
+  const mode = feedbackMode, identity = mode === "practice" ? feedbackPracticeId : feedbackLedgerId;
   feedbackBusy = true; updateFeedbackControls(); text("feedback-export-status", "正在生成本地反馈包…"); el("feedback-export-status").classList.remove("error");
   try {
     const result = await api(feedbackBase() + "/exports", {preview_id:preview.preview_id, expected_preview_sha256:preview.preview_sha256, confirmed:true});
-    if (!feedbackCurrent(request, ledger) || revision !== feedbackPreviewRevision || preview !== feedbackPreview) return;
+    if (!feedbackCurrent(request, scope) || revision !== feedbackPreviewRevision || preview !== feedbackPreview) return;
     const link = acceptanceNode("a", "下载已确认的反馈包", "acceptance-export-link");
-    link.href = safeFeedbackDownload(result.download_url, ledger); link.download = result.filename || "maple-feedback.zip";
+    link.href = mode === "practice" ? safeFeedbackPracticeDownload(result.download_url, identity) : safeFeedbackDownload(result.download_url, identity); link.download = result.filename || "maple-feedback.zip";
     text("feedback-export-status", "反馈包已在本机生成，包含刚才检查的实际文件和打包清单。没有上传或发送。");
     el("feedback-export-status").append(document.createElement("br"), link); link.click();
-  } catch (error) { if (feedbackCurrent(request, ledger) && revision === feedbackPreviewRevision) feedbackError(error, "feedback-export-status"); }
-  finally { if (feedbackCurrent(request, ledger)) { feedbackBusy = false; el("feedback-confirm").checked = false; updateFeedbackControls(); } }
+  } catch (error) { if (feedbackCurrent(request, scope) && revision === feedbackPreviewRevision) feedbackError(error, "feedback-export-status"); }
+  finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; el("feedback-confirm").checked = false; updateFeedbackControls(); } }
 }
 bind("feedback-choose-ledger", "click", () => { location.hash = "acceptance"; });
 bind("feedback-refresh", "click", loadFeedback);
+bind("feedback-practice-show", "click", showFeedbackPracticeCatalog);
+bind("feedback-practice-select", "change", renderFeedbackPracticeExample);
+bind("feedback-practice-start", "click", startFeedbackPractice);
+bind("feedback-practice-cancel", "click", closeFeedbackPracticeCatalog);
+bind("feedback-practice-include-all", "click", useAllFeedbackPracticeContent);
+bind("feedback-practice-leave", "click", () => { location.hash = "feedback"; });
 bind("feedback-create-run-projection", "click", createSavedRunProjection);
 bind("feedback-saved-run-select", "change", renderFeedbackSelectedRun);
 bind("feedback-recording-select", "change", () => { renderFeedbackRecordingSession(true); updateFeedbackControls(); });

@@ -150,7 +150,14 @@ def inputs(tmp_path, monkeypatch):
     checkout.mkdir()
     (checkout / ".gitignore").write_text("artifacts/\ndist/\n")
     (checkout / ".gitattributes").write_text(
-        "src/maple_vision/resources/acceptance/*.json text eol=lf\n", encoding="utf-8"
+        "src/maple_vision/resources/acceptance/*.json text eol=lf\n"
+        + "\n".join(
+            line
+            for line in (ROOT / ".gitattributes").read_text().splitlines()
+            if line.startswith("src/maple_vision/resources/feedback-practice/")
+        )
+        + "\n",
+        encoding="utf-8",
     )
     (checkout / "pyproject.toml").write_text(f'''[project]
 name = "maple-vision-platform"
@@ -167,6 +174,11 @@ maple-vision-practice = "maple_vision.owned_window:main"
     plan = package / "resources/acceptance/user-acceptance-v1.json"
     plan.parent.mkdir(parents=True)
     plan.write_bytes((ROOT / "engineering/user-acceptance-v1.json").read_bytes())
+    feedback_practice = package / "resources/feedback-practice/target-wait-v1.json"
+    feedback_practice.parent.mkdir(parents=True)
+    feedback_practice.write_bytes(
+        (ROOT / "src/maple_vision/resources/feedback-practice/target-wait-v1.json").read_bytes()
+    )
     for name in (
         "classes/throwing_star.json",
         "maps/dead-forest-drill.json",
@@ -250,6 +262,20 @@ maple-vision-practice = "maple_vision.owned_window:main"
                     "preview_matches_zip": True,
                     "ready_for_user_acceptance": False,
                 },
+                "packaged_feedback_practice": {
+                    "scope": "packaged_public_feedback_practice_installed_http_not_user_acceptance",
+                    "passed": True,
+                    "source_manifest_sha256": sha(feedback_practice.read_bytes()),
+                    "packaged_example_without_recordings_or_tasks": True,
+                    "actual_nickname_and_chat_masks": True,
+                    "png_metadata_removed": True,
+                    "preview_and_zip_bytes_equal": True,
+                    "source_event_mapping_preserved": True,
+                    "observed_environment_separate_from_scenario": True,
+                    "acceptance_catalog_and_attempt_denominator_unchanged": True,
+                    "persisted_across_server_process_restart": True,
+                    "ready_for_user_acceptance": False,
+                },
             },
             "installed_native_first_use": {
                 "status": "passed",
@@ -292,6 +318,31 @@ def test_installed_acceptance_evidence_is_required(inputs, change):
         checks["acceptance_and_feedback"]["ready_for_user_acceptance"] = True
     write_json(inputs["verification"], inputs["report"])
     with pytest.raises(ValueError, match="acceptance and feedback"):
+        build(inputs)
+    assert not inputs["output"].exists()
+
+
+@pytest.mark.parametrize(
+    "change", ["missing", "failed", "wrong_resource", "no_restart", "false_ready", "int_true"]
+)
+def test_installed_feedback_practice_evidence_is_required(inputs, change):
+    checks = inputs["report"]["checks"]["installed_player_workbench"]
+    if change == "missing":
+        checks.pop("packaged_feedback_practice")
+    else:
+        practice = checks["packaged_feedback_practice"]
+        if change == "failed":
+            practice["passed"] = False
+        elif change == "wrong_resource":
+            practice["source_manifest_sha256"] = "f" * 64
+        elif change == "no_restart":
+            practice["persisted_across_server_process_restart"] = False
+        elif change == "false_ready":
+            practice["ready_for_user_acceptance"] = True
+        else:
+            practice["actual_nickname_and_chat_masks"] = 1
+    write_json(inputs["verification"], inputs["report"])
+    with pytest.raises(ValueError, match="feedback practice"):
         build(inputs)
     assert not inputs["output"].exists()
 
@@ -339,6 +390,9 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
             "dependency_install_requires_network": True,
         }
         assert manifest["requirements"]["versions"]["typing-extensions"] == "4.16.0"
+        resource = "maple_vision/resources/feedback-practice/target-wait-v1.json"
+        with zipfile.ZipFile(io.BytesIO(archive.read(manifest["package"]["wheel"]))) as wheel:
+            assert wheel.read(resource) == (ROOT / "src" / resource).read_bytes()
         assert (
             manifest["verification"]["native_media_validation"]
             == "encoded_hashes_bound_to_prior_decoded_verification"
@@ -716,6 +770,11 @@ def test_windows_crlf_checkout_uses_git_clean_filters_and_actual_wheel_bytes(inp
     assert (
         checkout / "src/maple_vision/resources/acceptance/user-acceptance-v1.json"
     ).read_bytes() == (ROOT / "engineering/user-acceptance-v1.json").read_bytes()
+    assert (
+        checkout / "src/maple_vision/resources/feedback-practice/target-wait-v1.json"
+    ).read_bytes() == (
+        ROOT / "src/maple_vision/resources/feedback-practice/target-wait-v1.json"
+    ).read_bytes()
     assert git(checkout, "status", "--porcelain") == ""
     create_wheel(checkout, inputs["wheel"])
     inputs["report"]["wheel_sha256"] = sha(inputs["wheel"].read_bytes())

@@ -1,8 +1,8 @@
 """Verify the ordinary player entry from a clean, installed Python environment.
 
-Only the standard library is needed by this driver. Package imports, HTTP service
-and native Tk checks all use the interpreter into which the exact wheel was
-installed. It does not supply a checkout examples directory or train a model.
+Driver orchestration uses the standard library; package and player dependencies,
+HTTP service and native Tk checks use the interpreter into which the exact wheel
+was installed. No checkout examples directory or model training is supplied.
 """
 
 import argparse
@@ -33,6 +33,47 @@ def request_json(origin, path, body=None):
     )
     with urlopen(request, timeout=5) as reply:
         return json.loads(reply.read())
+
+
+def stop_owned_workbench(process):
+    """Stop only the child process tree started by this verification driver."""
+    if process.poll() is None:
+        if os.name == "nt":
+            # The installed Windows console launcher can own a Python child.
+            # Stop that whole owned tree before reusing its workspace/listener.
+            result = subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                timeout=15,
+            )
+            require(
+                result.returncode == 0 or process.poll() is not None,
+                "installed workbench child tree did not stop: " + result.stderr,
+            )
+        else:
+            process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=10)
+
+
+def wait_workbench_listener(process, origin, log_path):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        require(process.poll() is None, "installed workbench exited before opening its listener")
+        # Bind evidence must come from this child, not another process winning
+        # the short free-port selection race. Each child has a separate log.
+        if f"Uvicorn running on {origin}" in log_path.read_text(encoding="utf-8", errors="replace"):
+            require(process.poll() is None, "installed workbench exited after binding")
+            return
+        time.sleep(0.05)
+    raise RuntimeError("installed workbench did not open its listener")
 
 
 def wait_job(origin, identity, process):
@@ -384,6 +425,175 @@ def verify_installed_recording_feedback(origin, fixture):
     }
 
 
+def verify_installed_feedback_practice(origin):
+    """Exercise the packaged public example without creating an acceptance ledger."""
+    from importlib.metadata import version
+
+    from PIL import Image
+
+    before_acceptance = request_json(origin, "/api/acceptance")
+    before_attempts = request_json(origin, "/api/saved-run-evidence")["attempt_denominator"]
+    require(request_json(origin, "/api/recordings") == [], "practice needs an unconfigured entry")
+    catalog = request_json(origin, "/api/feedback-practice")
+    require(catalog["ready_for_user_acceptance"] is False, "practice catalog claims ready")
+    example = next(row for row in catalog["examples"] if row["example_id"] == "target-wait-v1")
+    require(
+        example["scope"] == "self_authored_feedback_practice"
+        and example["asset_count"] == 4
+        and example["is_execution_attempt"] is False
+        and example["real_client_result"] is False,
+        "installed example lost its public authored scope",
+    )
+    session = request_json(
+        origin,
+        "/api/feedback-practice/sessions",
+        {"example_id": example["example_id"], "confirmed": True},
+    )
+    require("ledger_id" not in session, "practice session pretends to be an acceptance ledger")
+    base = "/api/feedback-practice/sessions/" + session["practice_id"]
+    require(request_json(origin, base) == session, "saved practice session changed on read")
+    observed = session["observed_environment"]
+    require(
+        observed["operating_system"] == platform.system()
+        and observed["python_version"] == platform.python_version()
+        and observed["package_name"] == "maple-vision-platform"
+        and observed["package_version"] == version("maple-vision-platform"),
+        "practice environment does not describe the actual installed runtime",
+    )
+    assets = {asset["asset_id"]: asset for asset in session["example"]["assets"]}
+    require(
+        set(assets) == {"start-frame", "wait-frame", "events", "diagnostic"},
+        "installed practice asset inventory is incomplete",
+    )
+    selections = session["default_selections"]
+    require(len(selections) == 4, "confirmed practice did not prepare the public example range")
+    require(
+        {row["source_id"] for row in selections}
+        == {asset["source_id"] for asset in assets.values()},
+        "practice defaults select material outside the declared public example",
+    )
+    for identity in ("start-frame", "wait-frame"):
+        asset = assets[identity]
+        selection = next(row for row in selections if row["source_id"] == asset["source_id"])
+        require(not selection["rectangles"], "practice silently applied privacy choices")
+        selection["rectangles"] = [
+            {"x": 80, "y": 132, "width": 137, "height": 20},
+            {"x": 14, "y": 234, "width": 453, "height": 33},
+        ]
+    preview = request_json(origin, base + "/previews", {"selections": selections})
+    require(len(preview["files"]) == 4, "practice preview silently omitted a selected file")
+    context = preview["context"]
+    require(
+        context["context_scope"] == "feedback_practice_only"
+        and context["practice_id"] == session["practice_id"]
+        and context["observed_environment"] == observed
+        and context["ready_for_user_acceptance"] is False,
+        "practice output mixed its authored scenario with acceptance or environment facts",
+    )
+    details = context["practice"]
+    require(
+        details["scope"] == "self_authored_feedback_practice"
+        and details["is_execution_attempt"] is False
+        and details["real_client_result"] is False
+        and details["claims_action_success"] is False
+        and details["attempt_denominator_contribution"] == 0
+        and details["event_links_are_source_associations_only"] is True
+        and details["omitted_asset_ids"] == [],
+        "practice manifest manufactures execution or omits source coverage",
+    )
+    selected_assets = {row["asset_id"]: row for row in details["selected_assets"]}
+    require(set(selected_assets) == set(assets), "practice output lost an asset relationship")
+    inspected = {}
+    for file in preview["files"]:
+        with urlopen(
+            origin + base + "/previews/" + preview["preview_id"] + "/files/" + file["file_id"],
+            timeout=5,
+        ) as reply:
+            raw = reply.read()
+        require(hashlib.sha256(raw).hexdigest() == file["sha256"], "practice preview bytes changed")
+        inspected[file["archive_path"]] = raw
+        asset_id = next(
+            key for key, asset in assets.items() if asset["source_id"] == file["source_id"]
+        )
+        association = selected_assets[asset_id]
+        require(
+            association["source_id"] == file["source_id"]
+            and association["event_ids"] == assets[asset_id]["event_ids"],
+            "processed file no longer maps to its original authored event",
+        )
+        if assets[asset_id]["kind"] == "png":
+            require(association["coverage"] == "visible_pixels_only", "PNG coverage was upgraded")
+            with Image.open(io.BytesIO(raw)) as masked:
+                require(masked.size == (480, 280), "practice output substituted a different frame")
+                require(not masked.info, "practice retained PNG text metadata")
+                require(
+                    set(masked.crop((80, 132, 217, 152)).getdata()) == {(0, 0, 0)}
+                    and set(masked.crop((14, 234, 467, 267)).getdata()) == {(0, 0, 0)}
+                    and masked.getpixel((0, 0)) == (24, 62, 59),
+                    "practice nickname/chat masking differs from the actual public pixels",
+                )
+        else:
+            require(
+                association["coverage"] == "selected_fields_only",
+                "selected diagnostic fields were described as the entire original document",
+            )
+            json.loads(raw)
+    bundle = request_json(
+        origin,
+        base + "/exports",
+        {
+            "preview_id": preview["preview_id"],
+            "expected_preview_sha256": preview["preview_sha256"],
+            "confirmed": True,
+        },
+    )
+    require(
+        bundle["download_url"].startswith(base + "/exports/"),
+        "practice download left its controlled session",
+    )
+    with urlopen(origin + bundle["download_url"], timeout=5) as reply:
+        zipped = reply.read()
+    with zipfile.ZipFile(io.BytesIO(zipped)) as archive:
+        require(
+            set(archive.namelist()) == {"manifest.json", *inspected},
+            "practice ZIP added original or unreviewed material",
+        )
+        require(
+            all(archive.read(name) == raw for name, raw in inspected.items()),
+            "practice ZIP differs from the inspected output",
+        )
+        manifest = archive.read("manifest.json")
+        require(
+            hashlib.sha256(manifest).hexdigest() == preview["preview_sha256"]
+            and json.loads(manifest)["context"] == context,
+            "practice ZIP manifest changed after review",
+        )
+    require(
+        request_json(origin, "/api/acceptance") == before_acceptance, "practice changed ledgers"
+    )
+    require(
+        request_json(origin, "/api/saved-run-evidence")["attempt_denominator"] == before_attempts,
+        "practice changed the task attempt denominator",
+    )
+    return {
+        "passed": True,
+        "scope": "packaged_public_feedback_practice_installed_http_not_user_acceptance",
+        "practice_id": session["practice_id"],
+        "source_manifest_sha256": example["source_manifest_sha256"],
+        "source_ids": sorted(asset["source_id"] for asset in assets.values()),
+        "download_url": bundle["download_url"],
+        "feedback_sha256": hashlib.sha256(zipped).hexdigest(),
+        "packaged_example_without_recordings_or_tasks": True,
+        "actual_nickname_and_chat_masks": True,
+        "png_metadata_removed": True,
+        "preview_and_zip_bytes_equal": True,
+        "source_event_mapping_preserved": True,
+        "observed_environment_separate_from_scenario": True,
+        "acceptance_catalog_and_attempt_denominator_unchanged": True,
+        "ready_for_user_acceptance": False,
+    }
+
+
 def verify_workbench(executable, workspace, output, environment):
     recording_fixture = seed_installed_feedback_recording(workspace)
     with socket.socket() as candidate:
@@ -398,30 +608,14 @@ def verify_workbench(executable, workspace, output, environment):
         str(workspace),
         "--port",
         str(port),
-        "--recordings",
-        str(recording_fixture["recordings"]),
     ]
     with log_path.open("wb") as log:
         process = subprocess.Popen(
             command, cwd=Path.cwd(), env=environment, stdout=log, stderr=subprocess.STDOUT
         )
+        restarted_log = None
         try:
-            deadline = time.monotonic() + 25
-            while time.monotonic() < deadline:
-                require(
-                    process.poll() is None, "installed workbench exited before opening its listener"
-                )
-                # A successful bind is logged by the pinned Uvicorn server. Wait
-                # for it before sending writes, rather than trusting a different
-                # service which might win the short free-port selection race.
-                if f"Uvicorn running on {origin}" in log_path.read_text(
-                    encoding="utf-8", errors="replace"
-                ):
-                    break
-                time.sleep(0.05)
-            else:
-                raise RuntimeError("installed workbench did not open its listener")
-            require(process.poll() is None, "installed workbench exited after binding")
+            wait_workbench_listener(process, origin, log_path)
             content = request_json(origin, "/api/content")
             require(
                 content["scope"] == "synthetic_fixture", "player content lost its synthetic scope"
@@ -447,6 +641,42 @@ def verify_workbench(executable, workspace, output, environment):
                     require(b'id="acceptance-form"' in raw, "acceptance UI is missing")
                     require(b'id="feedback-preview-section"' in raw, "local feedback UI is missing")
                 assets[path] = hashlib.sha256(raw).hexdigest()
+            practice_feedback = verify_installed_feedback_practice(origin)
+            before_restart_acceptance = request_json(origin, "/api/acceptance")
+            stop_owned_workbench(process)
+            command.extend(["--recordings", str(recording_fixture["recordings"])])
+            restarted_path = output / "workbench-reopened-server.log"
+            restarted_log = restarted_path.open("wb")
+            process = subprocess.Popen(
+                command,
+                cwd=Path.cwd(),
+                env=environment,
+                stdout=restarted_log,
+                stderr=subprocess.STDOUT,
+            )
+            wait_workbench_listener(process, origin, restarted_path)
+            restored = request_json(
+                origin, "/api/feedback-practice/sessions/" + practice_feedback["practice_id"]
+            )
+            require(
+                restored["practice_id"] == practice_feedback["practice_id"]
+                and restored["example"]["source_manifest_sha256"]
+                == practice_feedback["source_manifest_sha256"]
+                and sorted(row["source_id"] for row in restored["sources"])
+                == practice_feedback["source_ids"],
+                "installed practice session or source identities changed after process restart",
+            )
+            with urlopen(origin + practice_feedback["download_url"], timeout=5) as reply:
+                restored_zip = reply.read()
+            require(
+                hashlib.sha256(restored_zip).hexdigest() == practice_feedback["feedback_sha256"],
+                "installed practice download did not survive a real process restart",
+            )
+            require(
+                request_json(origin, "/api/acceptance") == before_restart_acceptance,
+                "restoring practice material changed the acceptance catalog",
+            )
+            practice_feedback["persisted_across_server_process_restart"] = True
             acceptance = verify_installed_acceptance(origin, workspace)
             recording_feedback = verify_installed_recording_feedback(origin, recording_fixture)
             saved_results = request_json(origin, "/api/recording-results")
@@ -549,16 +779,16 @@ def verify_workbench(executable, workspace, output, environment):
                 "saved_recording_result_viewer_available": True,
                 "acceptance_and_feedback": acceptance,
                 "saved_recording_feedback": recording_feedback,
+                "packaged_feedback_practice": practice_feedback,
                 "transport": "real_loopback_http",
                 "browser_clicks_tested": False,
             }
         finally:
-            process.terminate()
             try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=10)
+                stop_owned_workbench(process)
+            finally:
+                if restarted_log is not None:
+                    restarted_log.close()
 
 
 def main():

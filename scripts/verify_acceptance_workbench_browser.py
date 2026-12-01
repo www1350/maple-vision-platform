@@ -391,6 +391,346 @@ def open_details_for(page: Page, selector: str) -> None:
     expect(control).to_be_visible()
 
 
+def generate_practice_preview(page: Page) -> dict[str, Any]:
+    with page.expect_response(
+        lambda response: (
+            "/api/feedback-practice/sessions/" in response.url
+            and response.url.endswith("/previews")
+            and response.request.method == "POST"
+        )
+    ) as generated:
+        page.click("#feedback-generate")
+    require(generated.value.status == 201, generated.value.text())
+    require(
+        set(generated.value.request.post_data_json) == {"selections"},
+        "independent practice preview sent acceptance revision or binding fields",
+    )
+    return generated.value.json()
+
+
+def inspect_practice_preview(page: Page, base: str, preview: dict[str, Any]) -> dict[str, bytes]:
+    expect(page.locator(".feedback-preview-file")).to_have_count(len(preview["files"]))
+    expect(page.locator("#feedback-confirm")).to_be_disabled()
+    inspected = {}
+    for file in preview["files"]:
+        page.locator('.feedback-preview-file[data-file-id="' + file["file_id"] + '"]').click()
+        expect(page.locator("#feedback-preview-file-status")).to_contain_text(
+            file["archive_path"] + " · " + str(file["bytes"]) + " 字节 · 与将要打包的文件一致"
+        )
+        response = page.request.get(
+            base + "/previews/" + preview["preview_id"] + "/files/" + file["file_id"]
+        )
+        require(response.status == 200, "practice preview file could not be read")
+        inspected[file["archive_path"]] = response.body()
+        if file["media_type"] == "image/png":
+            expect(page.locator("#feedback-preview-image")).to_be_visible()
+            page.locator("#feedback-preview-image").evaluate("image => image.decode()")
+    open_details_for(page, "#feedback-preview-manifest")
+    require(
+        json.loads(page.locator("#feedback-preview-manifest").inner_text()) == preview["manifest"],
+        "visible practice manifest differs from the actual export manifest",
+    )
+    expect(page.locator("#feedback-confirm")).to_be_enabled()
+    expect(page.locator("#feedback-export")).to_be_disabled()
+    return inspected
+
+
+def verify_feedback_practice(
+    page: Page, url: str, root: Path, screenshots: Path | None
+) -> dict[str, Any]:
+    """Use the normal app's packaged example before creating any acceptance ledger."""
+    before = page.request.get(url + "/api/acceptance").json()
+    before_attempts = page.request.get(url + "/api/saved-run-evidence").json()
+    require(before["pagination"]["total"] == 0, "practice did not begin with an empty workspace")
+    require(before_attempts["attempt_denominator"] == 0, "practice started after a task execution")
+    unexpected_writes: list[str] = []
+    creations: list[str] = []
+
+    def record_write(request: Request) -> None:
+        if request.method != "POST":
+            return
+        if request.url == url + "/api/feedback-practice/sessions":
+            creations.append(request.url)
+        elif not request.url.startswith(url + "/api/feedback-practice/"):
+            unexpected_writes.append(request.url)
+
+    page.on("request", record_write)
+    try:
+        page.goto(url + "/#feedback")
+        expect(page.locator("#feedback-practice-show")).to_be_visible()
+        expect(page.locator("#feedback-practice-show")).to_be_enabled()
+        expect(page.locator("#feedback-workspace")).to_be_hidden()
+        page.click("#feedback-practice-show")
+        expect(page.locator("#feedback-practice-catalog")).to_be_visible()
+        expect(page.locator("#feedback-practice-assets > li")).to_have_count(4)
+        expect(page.locator("#feedback-practice-events > li")).to_have_count(2)
+        expect(page.locator("#feedback-practice-panel")).to_contain_text("不会读取你的游戏或录像")
+        expect(page.locator("#feedback-practice-start")).to_be_enabled()
+        require(not creations, "reading the example range implicitly created a practice session")
+        screenshot(page, screenshots, "feedback-practice-public-range-before-consent")
+        with page.expect_response(
+            lambda response: (
+                response.url == url + "/api/feedback-practice/sessions"
+                and response.request.method == "POST"
+            )
+        ) as started:
+            page.click("#feedback-practice-start")
+        require(started.value.status == 201, started.value.text())
+        require(
+            started.value.request.post_data_json
+            == {"example_id": "target-wait-v1", "confirmed": True},
+            "practice start sent an unconfirmed selection, path or real-context field",
+        )
+        inventory = started.value.json()
+        practice_id = inventory["practice_id"]
+        base = url + "/api/feedback-practice/sessions/" + practice_id
+        expect(page).to_have_url(url + "/#feedback/practice/" + practice_id)
+        expect(page.locator(".feedback-source-row")).to_have_count(4)
+        expect(page.locator(".feedback-source-row input:checked")).to_have_count(4)
+        expect(page.locator("#feedback-refresh")).to_be_enabled()
+        expect(page.locator("#feedback-choose-ledger")).to_be_hidden()
+        expect(page.locator("#feedback-saved-runs")).to_be_hidden()
+        expect(page.locator("#feedback-recordings")).to_be_hidden()
+        require(
+            "ledger_id" not in inventory, "practice session masquerades as an acceptance ledger"
+        )
+        assets = {asset["asset_id"]: asset for asset in inventory["example"]["assets"]}
+        sources = {source["source_id"]: source for source in inventory["sources"]}
+        masks = [
+            {"x": 80, "y": 132, "width": 137, "height": 20},
+            {"x": 14, "y": 234, "width": 453, "height": 33},
+        ]
+        for asset_id in ("start-frame", "wait-frame"):
+            asset = assets[asset_id]
+            source = sources[asset["source_id"]]
+            row = page.locator('.feedback-source-row[data-source-id="' + source["source_id"] + '"]')
+            row.locator("button").click()
+            expect(page.locator("#feedback-source-label")).to_have_text(source["local_label"])
+            expect(page.locator("#feedback-include")).to_be_enabled()
+            expect(page.locator("#feedback-include")).to_be_checked()
+            expect(page.locator("#feedback-source-practice")).to_contain_text("自制演练素材")
+            for rectangle in masks:
+                for name, value in rectangle.items():
+                    page.fill("#feedback-mask-" + name, str(value))
+                page.click("#feedback-mask-add")
+            expect(page.locator("#feedback-mask-count")).to_contain_text("2 处遮挡")
+
+        diagnostic = sources[assets["diagnostic"]["source_id"]]
+        page.locator(
+            '.feedback-source-row[data-source-id="' + diagnostic["source_id"] + '"] button'
+        ).click()
+        expect(page.locator("#feedback-source-label")).to_have_text(diagnostic["local_label"])
+        expect(page.locator("#feedback-include")).to_be_enabled()
+        fields = page.locator("#feedback-field-list .feedback-field-row input:not(:disabled)")
+        for index in range(fields.count()):
+            fields.nth(index).uncheck()
+        detail = page.request.get(
+            base
+            + "/sources/"
+            + diagnostic["source_id"]
+            + "?expected_sha256="
+            + diagnostic["sha256"]
+        ).json()
+        message = next(field for field in detail["fields"] if field["pointer"] == "/message")
+        selected_field = page.locator("#feedback-field-list .feedback-field-row").filter(
+            has_text="第 " + str(message["line"]) + " 行 · " + message["label"]
+        )
+        expect(selected_field).to_have_count(1)
+        selected_field.locator("input").check()
+        page.locator(
+            '.feedback-source-row[data-source-id="' + assets["events"]["source_id"] + '"] input'
+        ).uncheck()
+        preview = generate_practice_preview(page)
+        manifest = preview["manifest"]
+        context = manifest["context"]
+        require(context["context_scope"] == "feedback_practice_only", "practice context is missing")
+        require(
+            context["practice_id"] == practice_id, "preview belongs to another practice session"
+        )
+        require("ledger_id" not in context, "practice output contains a fabricated ledger binding")
+        practice = context["practice"]
+        require(practice["is_execution_attempt"] is False, "practice is mislabeled as an attempt")
+        require(practice["real_client_result"] is False, "practice claims a real client outcome")
+        require(practice["attempt_denominator_contribution"] == 0, "practice changes task counts")
+        require(practice["omitted_asset_ids"] == ["events"], "excluded event file is not explicit")
+        require(
+            {asset["asset_id"] for asset in practice["selected_assets"]}
+            == {"start-frame", "wait-frame", "diagnostic"},
+            "practice preview did not retain the actual selected asset range",
+        )
+        require(
+            {asset["source_id"] for asset in practice["selected_assets"]}
+            == {file["source_id"] for file in manifest["files"]},
+            "practice source associations differ from actual output files",
+        )
+        diagnostic_file = next(
+            file for file in manifest["files"] if file["source_id"] == diagnostic["source_id"]
+        )
+        require(diagnostic_file["transform"]["selected_field_count"] == 1, "text subset changed")
+        expect(page.locator("#feedback-preview-practice")).to_be_visible()
+        expect(page.locator("#feedback-preview-practice-assets > ul > li")).to_have_count(3)
+        expect(page.locator("#feedback-preview-practice-assets")).to_contain_text(
+            "仅所选字段（1 项），不代表全文"
+        )
+        expect(page.locator("#feedback-preview-practice-omitted")).to_contain_text(
+            assets["events"]["label"]
+        )
+        expect(page.locator("#feedback-preview-practice-scope")).to_contain_text(
+            "创建本次演练时实际观察的环境"
+        )
+        inspected = inspect_practice_preview(page, base, preview)
+        screenshot(page, screenshots, "feedback-practice-redacted-range-and-partial-text")
+        page.check("#feedback-confirm")
+        with page.expect_download() as downloaded:
+            with page.expect_response(
+                lambda response: (
+                    response.url == base + "/exports" and response.request.method == "POST"
+                )
+            ) as exported:
+                page.click("#feedback-export")
+        require(exported.value.status == 201, exported.value.text())
+        export_receipt = exported.value.json()
+        require(
+            export_receipt["download_url"]
+            == "/api/feedback-practice/sessions/"
+            + practice_id
+            + "/exports/"
+            + export_receipt["export_id"],
+            "practice export response did not provide its own session-bound download address",
+        )
+        require(
+            downloaded.value.url == url + export_receipt["download_url"],
+            "the browser did not use the service's actual practice download address",
+        )
+        destination = root / "browser-feedback-practice.zip"
+        downloaded.value.save_as(destination)
+        with zipfile.ZipFile(destination) as archive:
+            require(
+                set(archive.namelist()) == {"manifest.json", *inspected}, "unreviewed file exported"
+            )
+            require(
+                archive.read("manifest.json") == (canonical_json(manifest) + "\n").encode("utf-8"),
+                "practice ZIP manifest differs from the inspected manifest",
+            )
+            for name, raw in inspected.items():
+                require(archive.read(name) == raw, "practice ZIP differs from inspected file bytes")
+            for file in manifest["files"]:
+                if file["media_type"] != "image/png":
+                    continue
+                with Image.open(io.BytesIO(archive.read(file["archive_path"]))) as redacted:
+                    require(not redacted.info, "practice PNG metadata was retained")
+                    require(
+                        redacted.getpixel((0, 0)) == (24, 62, 59),
+                        "unmasked practice pixels changed",
+                    )
+                    for mask in masks:
+                        x, y, width, height = (mask[key] for key in ("x", "y", "width", "height"))
+                        require(
+                            set(redacted.crop((x, y, x + width, y + height)).getdata())
+                            == {(0, 0, 0)},
+                            "practice nickname or chat mask is not part of actual output pixels",
+                        )
+        page.click("#feedback-refresh")
+        expect(page.locator("#feedback-refresh")).to_be_enabled()
+        expect(page.locator(".feedback-source-row input:checked")).to_have_count(0)
+        page.reload()
+        expect(page).to_have_url(url + "/#feedback/practice/" + practice_id)
+        expect(page.locator("#feedback-refresh")).to_be_enabled()
+        expect(page.locator(".feedback-source-row")).to_have_count(4)
+        expect(page.locator(".feedback-source-row input:checked")).to_have_count(0)
+        expect(page.locator("#feedback-preview-section")).to_be_hidden()
+        expect(page.locator("#feedback-confirm")).not_to_be_checked()
+        require(len(creations) == 1, "refresh or reload created another practice session")
+        page.click("#feedback-practice-include-all")
+        expect(page.locator(".feedback-source-row input:checked")).to_have_count(4)
+        renewed = generate_practice_preview(page)
+        inspect_practice_preview(page, base, renewed)
+        page.check("#feedback-confirm")
+
+        # Hold a real export while the UI returns to its separate local-record mode.
+        held: list[Route] = []
+        late_downloads: list[str] = []
+
+        def hold_export(route: Route) -> None:
+            held.append(route)
+
+        def record_download(download: Any) -> None:
+            late_downloads.append(download.suggested_filename)
+
+        pattern = "**/api/feedback-practice/sessions/" + practice_id + "/exports"
+        page.route(pattern, hold_export, times=1)
+        page.on("download", record_download)
+        try:
+            with page.expect_request(lambda request: request.url == base + "/exports"):
+                page.click("#feedback-export")
+            expect(page.locator("#feedback-export")).to_be_disabled()
+            require(len(held) == 1, "practice export was not held for the mode-switch check")
+            page.click("#feedback-practice-leave")
+            expect(page).to_have_url(url + "/#feedback")
+            expect(page.locator("#feedback-workspace")).to_be_hidden()
+            expect(page.locator("#feedback-choose-ledger")).to_be_visible()
+            with page.expect_response(lambda response: response.url == base + "/exports") as stale:
+                held[0].continue_()
+            require(stale.value.status == 201, stale.value.text())
+            stale.value.finished()
+            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => resolve()))")
+            require(not late_downloads, "a previous practice mode triggered a late download")
+            expect(page.locator("#feedback-confirm")).not_to_be_checked()
+        finally:
+            page.unroute(pattern, hold_export)
+            page.remove_listener("download", record_download)
+
+        # Only this temporary session copy changes; the packaged sample remains intact.
+        page.goto(url + "/#feedback/practice/" + practice_id)
+        expect(page.locator("#feedback-refresh")).to_be_enabled()
+        page.click("#feedback-practice-include-all")
+        changed_preview = generate_practice_preview(page)
+        inspect_practice_preview(page, base, changed_preview)
+        page.check("#feedback-confirm")
+        copied = (
+            root / "feedback-practice" / "sessions" / practice_id / "sources" / "diagnostic.json"
+        )
+        require(copied.is_file(), "practice test cannot identify its temporary copied source")
+        copied.write_bytes(copied.read_bytes() + b"\n")
+        with page.expect_response(lambda response: response.url == base + "/exports") as conflict:
+            page.click("#feedback-export")
+        require(conflict.value.status == 409, "changed practice source was exported")
+        expect(page.locator("#feedback-status")).to_contain_text("重新读取")
+        expect(page.locator("#feedback-preview-section")).to_be_hidden()
+        expect(page.locator("#feedback-confirm")).not_to_be_checked()
+        expect(page.locator("#feedback-export")).to_be_disabled()
+        page.click("#feedback-practice-leave")
+        expect(page.locator("#feedback-workspace")).to_be_hidden()
+        require(
+            not unexpected_writes,
+            "practice wrote outside its own service: " + repr(unexpected_writes),
+        )
+        require(len(creations) == 1, "practice silently created an extra session")
+        after = page.request.get(url + "/api/acceptance").json()
+        require(after["pagination"]["total"] == 0, "practice created an acceptance ledger")
+        require(after["ready_for_user_acceptance"] is False, "practice qualified a release")
+        require(
+            page.request.get(url + "/api/saved-run-evidence").json()["attempt_denominator"] == 0,
+            "practice created an execution attempt",
+        )
+        return {
+            "scope": "packaged_self_authored_feedback_practice_not_user_acceptance",
+            "normal_empty_workspace_entry": True,
+            "range_shown_before_explicit_start": True,
+            "no_ledger_gate_or_execution_created": True,
+            "actual_nickname_and_chat_pixels_redacted": True,
+            "partial_text_and_omitted_assets_visible": True,
+            "manifest_and_file_bytes_match_zip": True,
+            "refresh_and_reload_restore_same_session_without_consent": True,
+            "cross_mode_late_export_does_not_download": True,
+            "changed_source_export_409_clears_confirmation": True,
+            "feedback_sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+            "ready_for_user_acceptance": False,
+        }
+    finally:
+        page.remove_listener("request", record_write)
+
+
 def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, Any]:
     page.goto(url + "/#acceptance")
     expect(page.locator("#acceptance-create")).to_be_enabled()
@@ -1399,6 +1739,9 @@ def main() -> None:
                     )
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     with running_server(root / "default", False, args.python) as url:
+                        completed["feedback_practice"] = verify_feedback_practice(
+                            page, url, root / "default", args.screenshots
+                        )
                         completed["default"] = verify_default(page, url, args.screenshots)
                     with running_server(root / "authored", True, args.python) as url:
                         completed["authored"] = verify_authored(

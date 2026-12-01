@@ -8,7 +8,11 @@
 
 当前代码还包括本机工作台、独立地图/平台寻路、持续伤害与控制技能、HTTPS 知识计划、录像人工标注评测、原视频逐帧时序以及可配置地图任务。使用入口见 [工作台](WORKBENCH_NAVIGATION.md)、[职业包](CLASS_PACKAGES.md)、[录像](RECORDINGS.md)与[任务程序](MISSION_PROGRAMS.md)。各增量的远端检查和合并状态以对应 PR 为准，下文版本数字保留历史范围。
 
-**当前研发入口（2026-12-01）**　持续实现、自测、修复、回归和合并下一项，不把中间工程验证交给用户。[验收工作台与本地反馈](ACCEPTANCE_WORKBENCH.md)已接通[已保存 structured offline run](SAVED_RUN_EVIDENCE.md)和[封存的原生 owned route](OWNED_ROUTE_EVIDENCE.md)：真实 attempt、任务终态与登记状态分别保留，有界 trace 与精确已存 PNG 不调用回放或模型。新增[规范化录像原帧反馈](SAVED_RECORDING_FEEDBACK.md)，固定连续 1–16 帧并保留原时间，以脱敏 PNG 序列和清单导出；录像不成为任务尝试，来源与时间精度不升级。上述任务生产者仍是 project-owned synthetic；长视频／跨窗口处理、真实任务素材、发布资格及 v8 余项继续开发，`ready_for_user_acceptance=false`。
+**当前研发入口（2026-12-01）**　持续实现、自测、修复、回归和合并下一项，不把中间工程验证交给用户。UA12 [随包反馈演练](FEEDBACK_PRACTICE.md)已实现独立工程子集：固定公开自制 PNG、事件和诊断说明通过 practice session 完成实际遮挡、文字选择、逐份预览与本地 ZIP 导出，无需真实失败、账本、任务或用户录像。它不创建开发门禁、用户成绩或执行 attempt；演示事件与实际观察到的软件环境分别保存。普通入口展示范围后由点击开始表达确认，无初始确认复选框；样例仅在显式开始时预填选择，刷新清空选择和旧确认。真实账本素材保持默认不选中，导出仍须逐份审阅并明确确认。
+
+本轮全量回归、安装包、真实浏览器和准确 head CI 的最终门禁仍待确认，不能由已有增量的成绩替代。D07 自动关联实际上下文／步骤证据与用户备注可选的合同、UA13 真实跨版本 A→B→A 更新／回滚等仍未完成；真实用户用例保持 `not_run`、`ready_for_user_acceptance=false`。统一计划和原始 v8 的 22 章范围不变，完整门禁通过后才统一交付验收。
+
+**已有证据接入（2026-12-01）**　[验收工作台与本地反馈](ACCEPTANCE_WORKBENCH.md)已接通[已保存 structured offline run](SAVED_RUN_EVIDENCE.md)和[封存的原生 owned route](OWNED_ROUTE_EVIDENCE.md)：真实 attempt、任务终态与登记状态分别保留，有界 trace 与精确已存 PNG 不调用回放或模型。新增[规范化录像原帧反馈](SAVED_RECORDING_FEEDBACK.md)，固定连续 1–16 帧并保留原时间，以脱敏 PNG 序列和清单导出；录像不成为任务尝试，来源与时间精度不升级。上述任务生产者仍是 project-owned synthetic；长视频／跨窗口处理、真实任务素材、发布资格及 v8 余项继续开发，`ready_for_user_acceptance=false`。
 
 **此前研发入口（2026-11-30）**　继续完成真实感知和统一交付的剩余部分。本轮实现[保留行结构的本地文字证据](ACTOR_TEXT_EVIDENCE.md)，通过固定源帧、原始观测、运行文件和逐行坐标保存未验证文字，不推断本人身份。另实现[D07 验收记录后端](ACCEPTANCE_LEDGER.md)，冻结完整计划与上下文，持久保留开发／用户的分开记录、原失败及复验历史；账本不签发发布资格，该轮最终界面和失败素材尚未接通，后续有界实现见上文。[唯一文字诊断](../reports/recording-reviews/2026-11-30-actor-text-evidence/README.md)已结束：8 帧、10 个模型文字框，5 个通过解析、5 个几何拒绝；新实例重算一致。46 行人工参考均无可靠完整转写，姓名准确率未验证。实际实验和准确 head 的 CI 各自留证，当前继续保持 `ready_for_user_acceptance=false`。
 

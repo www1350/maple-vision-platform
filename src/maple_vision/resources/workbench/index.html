@@ -204,8 +204,23 @@
         </section>
         <section id="view-feedback" class="view hidden">
           <div class="page-title"><div><p class="eyebrow">选择 · 脱敏 · 本地保存</p><h1>本地反馈</h1><p class="subtitle">从已保存的证据中明确选择内容，逐份查看处理结果，再导出反馈包。</p></div><span class="scope-pill">仅保存在本机</span></div>
+          <section id="feedback-practice-panel" class="panel feedback-practice-panel" aria-labelledby="feedback-practice-heading">
+            <div class="panel-heading"><h2 id="feedback-practice-heading">随包反馈演练</h2><span class="count">自制公开样例</span></div>
+            <div class="acceptance-panel-body">
+              <p class="field-help">没有已有失败，也可使用随软件提供的自制素材熟悉反馈流程。演练不会读取你的游戏或录像，不创建任务尝试、验收账本或成绩。当前不要求你进行测试。</p>
+              <div class="button-row"><button id="feedback-practice-show" class="button subtle" type="button">使用反馈演练样例</button><button id="feedback-practice-include-all" class="button subtle hidden" type="button" disabled>选用全部允许的样例内容</button><button id="feedback-practice-leave" class="button subtle hidden" type="button">使用本地记录素材</button></div>
+              <p id="feedback-practice-status" class="field-help" role="status" aria-live="polite">先查看样例范围，再决定是否开始独立演练。</p>
+              <div id="feedback-practice-catalog" class="feedback-practice-catalog hidden">
+                <label for="feedback-practice-select">演练场景</label><select id="feedback-practice-select" disabled></select>
+                <h3 id="feedback-practice-title"></h3><p id="feedback-practice-description" class="field-help"></p>
+                <div class="feedback-practice-range"><section><h4>样例素材范围</h4><ul id="feedback-practice-assets" class="acceptance-list"></ul></section><section><h4>演示事件与关联画面</h4><ul id="feedback-practice-events" class="acceptance-list"></ul></section></div>
+                <p class="notice">开始后会将上述公开素材及允许选择的文字项加入演练草稿，可再取消或遮挡。演示事件不是你的真实操作，也不计入任务成功、失败或用户验收结果。</p>
+                <div class="button-row"><button id="feedback-practice-start" class="button primary" type="button" disabled>使用此样例开始演练</button><button id="feedback-practice-cancel" class="button subtle" type="button">收起样例范围</button></div>
+              </div>
+            </div>
+          </section>
           <p id="feedback-status" class="notice" role="status" aria-live="polite">先在“本次验收”中选择一份本地记录。</p>
-          <div class="feedback-toolbar panel"><div><h2 id="feedback-record-label">尚未选择记录</h2><p class="field-help">这里只处理已有证据，不会采集画面、运行模型或重新执行任务。当前不要求你提交反馈。</p></div><div class="feedback-toolbar-actions"><button id="feedback-choose-ledger" class="button subtle" type="button">选择本地记录</button><button id="feedback-refresh" class="button subtle" type="button" disabled>重新读取并清空选择</button></div></div>
+          <div class="feedback-toolbar panel"><div><h2 id="feedback-record-label">尚未选择记录</h2><p id="feedback-source-mode-description" class="field-help">这里只处理已有证据，不会采集画面、运行模型或重新执行任务。当前不要求你提交反馈。</p></div><div class="feedback-toolbar-actions"><button id="feedback-choose-ledger" class="button subtle" type="button">选择本地记录</button><button id="feedback-refresh" class="button subtle" type="button" disabled>重新读取并清空选择</button></div></div>
           <section id="feedback-saved-runs" class="panel hidden" aria-labelledby="feedback-saved-runs-heading">
             <div class="panel-heading"><h2 id="feedback-saved-runs-heading">关联已保存任务证据</h2><span id="feedback-saved-run-count" class="count">0</span></div>
             <div class="acceptance-panel-body">
@@ -244,6 +259,7 @@
                 <div id="feedback-editor" class="hidden">
                   <h3 id="feedback-source-label" class="feedback-source-label"></h3>
                   <p id="feedback-source-recording" class="notice hidden"></p>
+                  <p id="feedback-source-practice" class="notice hidden"></p>
                   <label class="acceptance-check"><input id="feedback-include" type="checkbox"><span>将这份素材加入反馈草稿</span></label>
                   <div id="feedback-image-editor" class="hidden">
                     <p class="field-help">在原图上拖动框选要遮挡的区域，也可输入像素坐标。下方黑框是编辑示意，生成后的实际文件在第 3 步检查。</p>
@@ -258,12 +274,13 @@
             <div class="feedback-generate panel"><div><h2>生成待检查的反馈文件</h2><p id="feedback-selection-summary" class="field-help">尚未选择素材。</p><p id="feedback-recording-selection-note" class="field-help hidden" role="status"></p><p class="field-help">仅生成本地预览；修改素材、选项或遮挡后，需要重新生成并确认。</p></div><button id="feedback-generate" class="button primary" type="button" disabled>生成脱敏预览</button></div>
             <section id="feedback-preview-section" class="panel feedback-preview-section hidden" aria-labelledby="feedback-preview-heading"><div class="panel-heading"><span class="section-number">03</span><h2 id="feedback-preview-heading">检查将要导出的实际内容</h2><span id="feedback-review-progress" class="count">0 / 0 已打开</span></div><div class="acceptance-panel-body">
               <p id="feedback-preview-status" class="notice" role="status" aria-live="polite"></p>
+              <section id="feedback-preview-practice" class="feedback-practice-preview hidden" aria-labelledby="feedback-preview-practice-heading"><h3 id="feedback-preview-practice-heading">本次演练实际输出范围</h3><p id="feedback-preview-practice-scope" class="field-help"></p><div id="feedback-preview-practice-assets"></div><p id="feedback-preview-practice-omitted" class="field-help"></p><p class="field-help">演示事件与下方实际输出分别对应。文字文件只包含本次选定的字段或行，加入一份文件不代表它的全部文字已经导出。请逐份检查处理后的内容。</p></section>
               <section id="feedback-preview-recording" class="feedback-recording-preview hidden" aria-labelledby="feedback-preview-recording-heading"><h3 id="feedback-preview-recording-heading">本次将导出的录像帧与原时间</h3><p id="feedback-preview-recording-scope" class="field-help"></p><div id="feedback-preview-recording-frames"></div><p id="feedback-preview-recording-omitted" class="field-help"></p><p class="field-help">时间对应下方实际输出 PNG，并保存在同一打包清单中。这里只逐帧查看，不将动画播放速度当作原视频时序。</p></section>
               <div id="feedback-preview-files" class="feedback-preview-files" aria-label="待导出的文件"></div>
               <p id="feedback-preview-file-status" class="field-help" role="status" aria-live="polite"></p>
               <div id="feedback-preview-viewport" class="feedback-preview-viewport hidden"><img id="feedback-preview-image" alt="将被打包的实际脱敏图片" class="hidden"><pre id="feedback-preview-text" class="feedback-preview-text hidden" tabindex="0"></pre></div>
               <details class="acceptance-technical"><summary>查看一同打包的清单与处理说明</summary><pre id="feedback-preview-manifest" class="json-view" tabindex="0"></pre></details>
-              <div class="feedback-export-controls"><label class="acceptance-check"><input id="feedback-confirm" type="checkbox" disabled><span>我已逐份核对上述实际输出和打包清单，确认其中只包含我希望保存的内容。</span></label><button id="feedback-export" class="button primary" type="button" disabled>确认并导出本地反馈包</button><p class="field-help">反馈包只保存在本机。此操作不会上传、发送反馈或填写验收结果。</p></div>
+              <div class="feedback-export-controls"><label class="acceptance-check"><input id="feedback-confirm" type="checkbox" disabled><span>我已逐份核对上述实际输出和打包清单，确认其中只包含我希望保存的内容。</span></label><button id="feedback-export" class="button primary" type="button" disabled>确认并导出本地反馈包</button><p class="field-help">反馈包只保存在本机。此操作不会上传、发送反馈或填写验收结果。浏览器将按自己的下载设置保存；可在下载列表找到文件或使用浏览器的“另存为”。</p></div>
               <p id="feedback-export-status" class="field-help" role="status" aria-live="polite"></p>
             </div></section>
           </div>
