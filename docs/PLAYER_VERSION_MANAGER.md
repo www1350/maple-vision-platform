@@ -157,6 +157,20 @@ SQLite 只读连接仍可能创建或维护源目录的 WAL／SHM 协调文件�
 
 ## 7. 开发方验证和交付门禁
 
+### Tk 关闭、重开与后台线程
+
+准确源码 `7bd742f710f98a2e948d3b1525905f34c9c322e9` 的 [Windows 运行 46622480731](https://github.com/www1350/maple-vision-platform/actions/runs/46622480731)在实际 native 验证中失败。11:44 UTC 首次关闭后出现残留 `_beat` 与进度条 `after` 回调；11:57 UTC 又出现五次 `Variable.__del__` 的主线程错误，最终 `Tcl_AsyncDelete: async handler deleted by the wrong thread` 终止进程。该次失败不是 job timeout，没有生成最终 native 报告／索引，已到达的界面或操作阶段不能代替完整通过。
+
+源码复核发现产品窗口与 `controller.on_change` 的绑定方法成环，native driver 的浏览器 lambda 又反向持有 driver。已关闭窗口中的五个 Tk 变量及解释器因此可能留给后续任意线程的循环回收；worker 闭包及其原始异常 traceback 也可能通过 controller 保留界面。原 Windows 工件没有 GC 堆栈，不能断言其中具体的 GC 调用者。另一个隔离的 Linux 实际 Tcl 机制反例，在真实 controller 正常关闭路径和作者部件桩下复现了同一错误：旧实现把变量析构留到 worker；修复后变量在 owner 线程释放，后续 worker 回收无错误。该机制反例没有创建 Tk 窗口，不是 Windows 或 A/B 成绩。
+
+产品现在把所有变量明确绑定到传入的 root；后台操作只持有 service／具体方法和输入，不持有 controller／窗口。关闭必须先完成原业务条件、取得完成结果并等待 worker 退出，再在创建界面的线程停止进度、取消产品轮询、断开界面回调并释放 Tk 对象。繁忙或业务关闭失败仍保持界面和失败状态，不借释放资源跳过正常停止。
+
+native driver 独立管理自己的 heartbeat，根窗口销毁时只取消属于该 root 的回调；它不要求产品知道测试计时器。正常关闭后，driver 在 owner 线程释放窗口／root 引用，再创建新窗口。失败清理先有界等待已发出的操作收尾；仍繁忙或业务关闭失败时保留错误，不强行销毁界面或结束未证明归属的进程。
+
+CI 增加单独的早期隔离子进程检查：实际 Windows Tk 创建、后台繁忙、关闭拒绝、关闭失败、正常关闭、重开及新 worker 主动回收；保留子进程 stdout／stderr、实际收据和 JUnit。测试中的业务 service 明确为作者样例，不能替代后面的完整实际 A/B 安装和数据验证。任何非 owner 析构、遗留回调或未处理 stderr 都不能被隐藏。GC 没有被禁用，原错误和原失败证据继续保留。
+
+该次 Windows 前置检查用时约 78 分 06 秒，native 在 37 分 45 秒后因 Tcl 错误失败，原两小时预算只剩约 4 分 09 秒，且最终停止／报告／收证尚未结束。Windows job 采用有限 180 分钟预算，保留全部检查和收证；Linux 仍为 20 分钟。这只是执行预算，不代表修复或后续维护／导入一定通过。
+
 本轮需分别保留以下证据，不能把较窄检查替代较宽结论：
 
 1. 构造数据单元测试：文件和数据库一致性、坏包、链接／reparse point、容量、同代码重装、nonce／并发、故障窗口和固定副本完整性。

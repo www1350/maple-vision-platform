@@ -356,36 +356,89 @@ class NativeManager:
         import tkinter as tk
 
         self.modules, self.manager_root = modules, root
+        self.ui_thread = threading.get_ident()
         self.root = tk.Tk()
         self.service = modules["version_manager"].VersionManager(root)
         self.open_requests: list[str] = []
         self.window = modules["manager_ui"].VersionManagerWindow(
-            self.root, self.service, open_browser=lambda value: self.open_requests.append(value)
+            self.root, self.service, open_browser=self.open_requests.append
         )
+        self._controller = self.window.controller
         self.output, self.forbidden = output, forbidden
         self.dialog_evidence: list[dict[str, Any]] = []
         self.identities: list[dict[str, Any]] = []
         self.last_confirmed_plan: dict[str, Any] | None = None
         self.beats = 0
         self._last_progress = time.monotonic()
-        self.root.after(25, self._beat)
+        self._beat_after: str | None = self.root.after(25, self._beat)
+        self.root.bind("<Destroy>", self._root_destroyed, add="+")
         self.wait()
 
     @property
     def controller(self):
-        return self.window.controller
+        return self._controller
+
+    def _cancel_beat(self) -> None:
+        if self._beat_after is not None:
+            self.root.after_cancel(self._beat_after)
+            self._beat_after = None
+
+    def _root_destroyed(self, event: Any) -> None:
+        # Root bindings also receive descendant destruction events. Only this
+        # actual root owns our heartbeat; product code does not know this timer.
+        if event.widget is self.root:
+            self._cancel_beat()
 
     def _beat(self) -> None:
+        self._beat_after = None
         self.beats += 1
         if not self.controller.closed:
-            self.root.after(25, self._beat)
+            self._beat_after = self.root.after(25, self._beat)
+
+    def release_closed_ui(self) -> None:
+        if threading.get_ident() != self.ui_thread:
+            raise RuntimeError("native UI disposal must run on its creating thread")
+        require(
+            self.controller.closed and not self.controller.busy and self.controller.tasks.closed,
+            "native UI cannot be released before completed business/worker close",
+        )
+        self._cancel_beat()
+        if self.window is not None:
+            self.window.dispose()
+            self.window = None
+        self.root = None
 
     def pump(self) -> None:
         if self.controller.closed:
             return
         self.root.update_idletasks()
         self.root.update()
+        if self.controller.closed:
+            self.release_closed_ui()
         time.sleep(0.02)
+
+    def cleanup_after_failure(self, *, timeout: float = 60) -> None:
+        """Finish only already-requested work, then close our owned service.
+
+        A timeout or failed service stop/close remains an error. Never destroy a
+        window while its worker may still be running, or force a business close
+        merely to make Tk teardown convenient.
+        """
+        if threading.get_ident() != self.ui_thread:
+            raise RuntimeError("native failure cleanup must run on its creating thread")
+        deadline = time.monotonic() + timeout
+        while self.controller.busy and time.monotonic() < deadline:
+            self.pump()
+        require(not self.controller.busy, "native cleanup still has an unfinished operation")
+        if not self.controller.closed:
+            state = self.service.status()
+            if state["runtime"].get("can_stop"):
+                plan = self.service.plan_stop()
+                self.service.stop(plan["token"], plan["expected_revision"])
+            self.service.close()
+            self.controller.tasks.close()
+            self.controller.closed = True
+        self.release_closed_ui()
 
     def wait(self, *, error: bool = False, timeout: float = 900) -> dict[str, Any]:
         started, initial_beats = time.monotonic(), self.beats
@@ -2308,16 +2361,9 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             failure_record = capture_failure(native, error)
             raise
         finally:
-            if native is not None and not native.controller.closed:
+            if native is not None:
                 try:
-                    if not native.controller.busy:
-                        state = native.service.status()
-                        if state["runtime"].get("can_stop"):
-                            plan = native.service.plan_stop()
-                            native.service.stop(plan["token"], plan["expected_revision"])
-                        native.service.close()
-                        native.controller.tasks.close()
-                    native.root.destroy()
+                    native.cleanup_after_failure()
                 except Exception as error:
                     if failure_record is not None:
                         failure_record["artifact_errors"].append(

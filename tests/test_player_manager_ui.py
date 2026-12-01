@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import copy
+import gc
 import importlib
 import sqlite3
 import sys
 import threading
 import time
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -323,6 +325,47 @@ class AuthoredMaintenanceService(AuthoredService):
             "data_path": "X:/自制 界面样例/恢复副本",
         }
         return self.status()
+
+
+@pytest.mark.parametrize("operation", ["remove_program", "reinstall"])
+def test_retained_maintenance_plan_exception_does_not_retain_controller(operation):
+    service = AuthoredMaintenanceService()
+    controller = ManagerController(service)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    original_error = RuntimeError("authored maintenance planning failure remains inspectable")
+    inputs = []
+
+    def fail(*args):
+        inputs.append(args)
+        raise original_error
+
+    if operation == "remove_program":
+        service.plan_remove_program = fail
+        assert controller.prepare_remove_program()
+        expected_inputs = (service.b["release_id"],)
+    else:
+        service.plan_reinstall = fail
+        path = Path("authored-maintenance-only.zip")
+        assert controller.prepare_reinstall(path)
+        expected_inputs = (service.b["release_id"], path)
+    completion = None
+    deadline = time.monotonic() + 3
+    while completion is None and time.monotonic() < deadline:
+        completion = controller.tasks.poll()
+        if completion is None:
+            time.sleep(0.002)
+    assert completion is not None and completion.error is original_error
+    assert completion.error.__traceback__ is not None and inputs == [expected_inputs]
+    controller.tasks.close()
+    reference = weakref.ref(controller)
+    controller = None
+    gc.collect()
+    # Keep the original planning error and its frames inspectable, without
+    # retaining the controller and its on_change callback through the worker.
+    assert reference() is None
+    assert str(completion.error) == "authored maintenance planning failure remains inspectable"
 
 
 @pytest.fixture
