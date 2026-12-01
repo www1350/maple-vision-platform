@@ -1,0 +1,277 @@
+"""Authored evidence/encoding regressions with real SQLite, no installation or native GUI."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import sqlite3
+import sys
+import tempfile
+import time
+from contextlib import closing, contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+
+from scripts import verify_player_version_manager_native as driver
+
+
+@contextmanager
+def authored_manager(parent):
+    """Retain committed WAL rows while an unrelated uncommitted row remains open."""
+    with tempfile.TemporaryDirectory(dir=parent, prefix="authored-source-") as temporary:
+        root = Path(temporary) / "manager"
+        root.mkdir()
+        connections = []
+        expected = {}
+        try:
+            registry = sqlite3.connect(root / "manager.sqlite")
+            journal = sqlite3.connect(root / "manager-runtime.sqlite")
+            connections.extend((registry, journal))
+            for database in connections:
+                database.execute("PRAGMA journal_mode=WAL")
+                database.execute("PRAGMA wal_autocheckpoint=0")
+            registry.execute(
+                "CREATE TABLE entries(kind TEXT NOT NULL,id TEXT NOT NULL,"
+                "raw TEXT NOT NULL,sha256 TEXT NOT NULL,PRIMARY KEY(kind,id))"
+            )
+            registry.execute(
+                "CREATE TABLE active(id INTEGER PRIMARY KEY,raw TEXT NOT NULL,sha256 TEXT NOT NULL)"
+            )
+            journal.execute(
+                "CREATE TABLE events(revision INTEGER PRIMARY KEY,"
+                "raw BLOB NOT NULL,sha256 TEXT NOT NULL)"
+            )
+            for kind, identity in (
+                ("releases", "a" * 32),
+                ("releases", "b" * 32),
+                ("workspaces", "c" * 32),
+                ("snapshots", "d" * 32),
+            ):
+                receipt = (
+                    '{ "scope": "authored-retention-fixture", "kind": "'
+                    + kind
+                    + '", "id": "'
+                    + identity
+                    + '" }\n'
+                ).encode()
+                registry.execute(
+                    "INSERT INTO entries VALUES (?,?,?,?)",
+                    (kind, identity, receipt.decode(), hashlib.sha256(receipt).hexdigest()),
+                )
+                expected[f"{kind}/{identity}/receipt.json"] = receipt
+                if kind == "releases":
+                    expected[f"releases/{identity}/bundle/manifest.json"] = (
+                        b'{ "scope": "authored-manifest-only" }\n'
+                    )
+            raw_events = []
+            for number in range(1, 42):
+                raw = (
+                    '{ "scope": "authored-retention-fixture", "revision": '
+                    + str(number)
+                    + ', "kind": "'
+                    + ("original_installation_failed" if number == 1 else "later_step")
+                    + '" }\n'
+                ).encode()
+                raw_events.append(raw)
+                journal.execute(
+                    "INSERT INTO events VALUES (?,?,?)",
+                    (number, raw, hashlib.sha256(raw).hexdigest()),
+                )
+            registry.commit()
+            journal.commit()
+            assert Path(str(root / "manager-runtime.sqlite") + "-wal").stat().st_size > 0
+            journal.execute(
+                "INSERT INTO events VALUES (1000,?,?)",
+                (b"uncommitted must not be copied", "not-committed"),
+            )
+            failure_path = f"releases/{'a' * 32}/bundle/manager-install-failure.json"
+            log_path = f"runtime/operations/{'e' * 32}/install/install.log"
+            expected.update(
+                {
+                    failure_path: (
+                        b'{ "scope": "authored", "error_code": "CalledProcessError", '
+                        b'"original": true }\n'
+                    ),
+                    f"releases/{'b' * 32}/bundle/installation.json": (
+                        b'{ "scope": "authored", "installed": true }\n'
+                    ),
+                    log_path: b"authored original pip failure bytes\n",
+                    f"runtime/operations/{'e' * 32}/install/phase.json": (
+                        b'{ "scope": "authored-phase" }\n'
+                    ),
+                    f"runtime/instances/{'f' * 32}/launch.json": (
+                        b'{ "scope": "authored-launch" }\n'
+                    ),
+                    f"runtime/instances/{'f' * 32}/exit.json": b'{ "scope": "authored-exit" }\n',
+                    f"runtime/instances/{'f' * 32}/child.log": b"authored child log\n",
+                }
+            )
+            for name, raw in expected.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(raw)
+            for name in (
+                f"releases/{'a' * 32}/bundle/.venv/do-not-copy.json",
+                f"workspaces/{'c' * 32}/data/do-not-copy.json",
+                f"snapshots/{'d' * 32}/data/do-not-copy.log",
+            ):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"excluded authored payload\n")
+            yield root, expected, raw_events, (failure_path, log_path)
+        finally:
+            for database in connections:
+                database.rollback()
+                database.close()
+
+
+def assert_saved(output, receipt, expected, raw_events):
+    index_raw = (output / receipt["index_path"]).read_bytes()
+    assert hashlib.sha256(index_raw).hexdigest() == receipt["index_sha256"]
+    assert len(index_raw) == receipt["index_bytes"]
+    index = json.loads(index_raw)
+    files = {row["source_path"]: row for row in index["files"]}
+    assert set(files) == {*expected, "manager.sqlite", "manager-runtime.sqlite"}
+    for name, row in files.items():
+        raw = (output / row["artifact_path"]).read_bytes()
+        assert len(raw) == row["bytes"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
+        assert ".venv" not in name and "/data/" not in name
+        if name in expected:
+            assert raw == expected[name] and row["method"] == "original_bytes"
+        else:
+            assert row["method"] == "sqlite_consistent_backup"
+    with closing(
+        sqlite3.connect(output / files["manager-runtime.sqlite"]["artifact_path"])
+    ) as journal:
+        assert journal.execute("SELECT raw FROM events ORDER BY revision").fetchall() == [
+            (raw,) for raw in raw_events
+        ]
+    with closing(sqlite3.connect(output / files["manager.sqlite"]["artifact_path"])) as registry:
+        assert registry.execute("SELECT count(*) FROM entries").fetchone() == (4,)
+
+
+def test_success_retains_committed_wal_and_index_after_temporary_source_deletion(tmp_path):
+    output = tmp_path / "outside-evidence"
+    output.mkdir()
+    with authored_manager(tmp_path) as (root, expected, raw_events, required):
+        receipt = driver.preserve_manager_evidence(
+            root, output, required_paths=required, capture_state="authored_success_fixture"
+        )
+        assert receipt["complete"] and not receipt["artifact_errors"]
+    assert not root.exists()
+    assert_saved(output, receipt, expected, raw_events)
+
+
+def test_failure_retains_original_error_and_full_journal_after_source_deletion(tmp_path):
+    output = tmp_path / "outside-evidence"
+    output.mkdir()
+    with authored_manager(tmp_path) as (root, expected, raw_events, required):
+        try:
+            raise RuntimeError("明确自制的原始操作错误，不能被证据保存覆盖")
+        except RuntimeError as error:
+            report = driver.preserve_failure(None, root, output, error, required_paths=required)
+        assert report["error"] == "RuntimeError: 明确自制的原始操作错误，不能被证据保存覆盖"
+        assert report["manager_evidence"]["complete"]
+    assert not root.exists()
+    assert_saved(output, report["manager_evidence"], expected, raw_events)
+    assert (
+        json.loads((output / "native-version-manager-failure.json").read_bytes())["error"]
+        == report["error"]
+    )
+
+
+def test_missing_required_failure_receipt_prevents_complete_evidence(tmp_path):
+    output = tmp_path / "outside-evidence"
+    output.mkdir()
+    with authored_manager(tmp_path) as (root, _expected, _raw_events, required):
+        (root / required[0]).unlink()
+        receipt = driver.preserve_manager_evidence(
+            root, output, required_paths=required, capture_state="authored_missing_artifact_fixture"
+        )
+        assert receipt["complete"] is False
+        assert {"source_path": required[0], "required": True, "reason": "not_found"} in receipt[
+            "missing_paths"
+        ]
+
+
+def test_copy_error_is_reported_without_replacing_original_failure(tmp_path, monkeypatch):
+    output = tmp_path / "outside-evidence"
+    output.mkdir()
+    with authored_manager(tmp_path) as (root, _expected, _raw_events, required):
+        original_open = Path.open
+
+        def unavailable(path, *args, **kwargs):
+            if path == root / required[1]:
+                raise PermissionError("authored copy failure")
+            return original_open(path, *args, **kwargs)
+
+        with monkeypatch.context() as context:
+            context.setattr(Path, "open", unavailable)
+            try:
+                raise ValueError("authored original operation failure")
+            except ValueError as error:
+                report = driver.preserve_failure(None, root, output, error, required_paths=required)
+        assert report["error"] == "ValueError: authored original operation failure"
+        assert report["manager_evidence"]["complete"] is False
+        assert any(
+            row.get("error_type") == "PermissionError" and row.get("source_path") == required[1]
+            for row in report["artifact_errors"]
+        )
+
+
+def test_cp1252_entry_streams_preserve_wait_progress_as_utf8(monkeypatch):
+    """Run main→wait's real print with authored idle state, without constructing Tk."""
+    controller = SimpleNamespace(
+        busy=True,
+        notice="正在安装独立环境并切换；中文进度必须完整保留。",
+        error="",
+        error_detail="",
+        status_current=True,
+        status={"authored_encoding_probe": True},
+    )
+    native = driver.NativeManager.__new__(driver.NativeManager)
+    native.window = SimpleNamespace(controller=controller)
+    native.beats = 0
+    native._last_progress = time.monotonic() - 21
+
+    def pump():
+        native.beats += 1
+        controller.busy = False
+
+    native.pump = pump
+
+    def verify(_args):
+        native.wait()
+        return {"passed": True, "versions": [], "scope": "authored_encoding_probe"}
+
+    stdout_bytes, stderr_bytes = io.BytesIO(), io.BytesIO()
+    with (
+        io.TextIOWrapper(stdout_bytes, encoding="cp1252", errors="strict") as stdout,
+        io.TextIOWrapper(stderr_bytes, encoding="cp1252", errors="strict") as stderr,
+    ):
+        with monkeypatch.context() as context:
+            context.setattr(driver, "verify", verify)
+            context.setattr(sys, "stdout", stdout)
+            context.setattr(sys, "stderr", stderr)
+            context.setattr(
+                sys,
+                "argv",
+                [
+                    "probe",
+                    "--previous-bundle",
+                    "authored-A.zip",
+                    "--candidate-dir",
+                    "authored-B",
+                    "--output",
+                    "authored-output",
+                    "--forbid-checkout",
+                    "authored-checkout",
+                ],
+            )
+            code = driver.main()
+            stdout.flush()
+            stderr.flush()
+            assert code == 0
+            assert stdout.encoding == stderr.encoding == "utf-8"
+            assert controller.notice in stdout_bytes.getvalue().decode("utf-8")

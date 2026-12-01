@@ -187,7 +187,7 @@ class VersionManager:
             db.commit()
         return record
 
-    def _release(self, release_id: str) -> dict[str, Any]:
+    def _registered_release(self, release_id: str) -> dict[str, Any]:
         value = next(
             (item for item in self.storage.list_releases() if item["release_id"] == release_id),
             None,
@@ -196,6 +196,10 @@ class VersionManager:
             # Preserve the storage service's established unknown-ID behaviour.
             self.storage.release(release_id)
             raise AssertionError("unreachable")
+        return value
+
+    def _release(self, release_id: str) -> dict[str, Any]:
+        value = self._registered_release(release_id)
         try:
             verified = self.storage.release(release_id)
             bundle = self.storage.release_path(release_id)
@@ -208,12 +212,15 @@ class VersionManager:
                 "installed": False,
                 "installation_state": "invalid",
                 "integrity_state": "invalid",
+                "identity_scope": "registered_bundle_identity",
+                "error_code": "release_integrity_failed",
             }
         return {
             **verified,
             "installed": state == "installed",
             "installation_state": state,
             "integrity_state": "valid",
+            "identity_scope": "registered_bundle_identity",
         }
 
     def _workspace(self, workspace_id: str) -> dict[str, Any]:
@@ -230,7 +237,8 @@ class VersionManager:
     ) -> dict[str, Any] | None:
         for event in reversed(events):
             if (
-                event["kind"] in {"runtime_stopped", "runtime_start_failed"}
+                event["kind"]
+                in {"runtime_stopped", "runtime_start_failed", "runtime_exit_observed"}
                 and event["data"]["instance_id"] == launch["instance_id"]
             ):
                 return dict(event["data"]["receipt"])
@@ -312,6 +320,84 @@ class VersionManager:
             if event["kind"] == "failed_generation_preserved"
         ]
 
+    def _import_restore_snapshot(
+        self, target: dict[str, Any], active: dict[str, Any], events: list[dict[str, Any]]
+    ) -> str | None:
+        """Choose only data belonging to a previously used target code version."""
+        if (
+            active["release_id"] is not None
+            and self._registered_release(active["release_id"])["code_id"] == target["code_id"]
+        ):
+            # The ordinary path will normally stop and snapshot this current
+            # same-code generation before making its new working copy.
+            return None
+        for retained in reversed(self._retained(events)):
+            if self._registered_release(retained["release_id"])["code_id"] == target["code_id"]:
+                self.storage.snapshot(retained["snapshot_id"])
+                return str(retained["snapshot_id"])
+        used_release_ids = set()
+        for event in events:
+            data = event["data"]
+            if event["kind"] == "failed_generation_preserved":
+                used_release_ids.add(data["release_id"])
+            elif event["kind"] == "operation_phase" and data["phase"] == "active_pointer_committed":
+                used_release_ids.add(data["details"]["storage_state"]["release_id"])
+        if any(
+            self._registered_release(identity)["code_id"] == target["code_id"]
+            for identity in used_release_ids
+        ):
+            raise ManagerConflict(
+                "该版本已有使用历史，但没有已验证的正常快照。原数据代际仅保留，"
+                "当前不能恢复或修复激活；不会用当前旧版本数据代替。"
+            )
+        # A first installation that never became active has no target-version
+        # user generation to recover. Its explicit retry may still copy A and
+        # run the new version's actual migration as on the initial attempt.
+        return None
+
+    def _proved_recovery_exit(
+        self, active: dict[str, Any], events: list[dict[str, Any]]
+    ) -> dict[str, Any] | None:
+        state = self._runtime_state(events, active)
+        if state["state"] in {"running", "unowned_pending"}:
+            return None
+        if self.runtime.child is not None:
+            code = self.runtime.child.process.poll()
+            if code is None:
+                return None
+            return {
+                "basis": "own_process_handle_exit",
+                "exit_code": code,
+                "instance_id": state.get("instance_id"),
+                "normal_exit_claimed": False,
+            }
+        related = [
+            item
+            for item in self._launches(events)
+            if item["workspace_id"] == active["workspace_id"]
+        ]
+        for launch in reversed(related):
+            ended = self._exit_for(launch, events)
+            if ended is None:
+                return None
+            if ended.get("graceful") is True:
+                return {
+                    "basis": "saved_normal_exit",
+                    "instance_id": launch["instance_id"],
+                    "normal_exit_claimed": True,
+                }
+            if ended.get("owned_process_exited") is True or ended.get("state") == "exited":
+                return {
+                    "basis": "saved_owned_exit",
+                    "instance_id": launch["instance_id"],
+                    "normal_exit_claimed": False,
+                }
+            # A failure before Popen cannot erase a previous proved normal exit.
+            # An incomplete launch with no verified outcome cannot be skipped.
+            if ended.get("state") != "not_launched":
+                return None
+        return None
+
     def status(self) -> dict[str, Any]:
         with self.lock:
             events = self._events()
@@ -342,6 +428,10 @@ class VersionManager:
                         )
                         entry["error_code"] = data.get("error_code")
             values = list(operations.values())
+            preserved = self._preserved_failed(events)
+            failed_versions = {item["release_id"] for item in preserved}
+            releases = [self._release(row["release_id"]) for row in self.storage.list_releases()]
+            release_by_id = {item["release_id"]: item for item in releases}
             return {
                 "schema_version": 1,
                 "revision": len(events),
@@ -352,11 +442,16 @@ class VersionManager:
                 "active_workspace": self._workspace(active["workspace_id"])
                 if active["workspace_id"]
                 else None,
-                "releases": [
-                    self._release(row["release_id"]) for row in self.storage.list_releases()
+                "releases": releases,
+                "retained_versions": [
+                    {
+                        **item,
+                        "return_ready": item["release_id"] not in failed_versions
+                        and release_by_id[item["release_id"]]["integrity_state"] == "valid",
+                    }
+                    for item in self._retained(events)
                 ],
-                "retained_versions": self._retained(events),
-                "preserved_failed_generations": self._preserved_failed(events),
+                "preserved_failed_generations": preserved,
                 "runtime": self._runtime_state(events, active),
                 "operations": values[-20:],
                 "last_operation": values[-1] if values else None,
@@ -390,6 +485,15 @@ class VersionManager:
             or restore_snapshot_id is None
         ):
             raise ManagerConflict("failed-generation recovery lacks a retained target snapshot")
+        recovery_exit_proof = None
+        if preserve_failed_generation:
+            recovery_exit_proof = self._proved_recovery_exit(active, self._events())
+            if recovery_exit_proof is None:
+                raise ManagerConflict(
+                    "故障恢复需要自有进程已退出；运行中、退出未知或未拥有的实例不能恢复。"
+                )
+            assert restore_snapshot_id is not None
+            self.storage.snapshot(restore_snapshot_id)
         plan = {
             "token": uuid4().hex,
             "expected_revision": status["revision"] + 1,
@@ -408,6 +512,7 @@ class VersionManager:
                 else "none"
             ),
             "source_generation_verified_for_copy": not preserve_failed_generation,
+            "recovery_exit_proof": recovery_exit_proof,
             "return_to_failed_version_ready": False if preserve_failed_generation else None,
             "preserved_failed_workspace_id": (
                 active["workspace_id"] if preserve_failed_generation else None
@@ -420,6 +525,11 @@ class VersionManager:
             "scope": _SCOPE,
             "ready_for_user_acceptance": False,
         }
+        if preserve_failed_generation:
+            plan["summary"] = (
+                "故障恢复：自有进程退出已核验。仅从目标版本已验证快照创建新副本；"
+                "故障版本原目录仅保留，不复制、不迁移、不生成正常快照，也不宣称可直接返回。"
+            )
         self._append(
             "plan_prepared",
             {
@@ -441,22 +551,37 @@ class VersionManager:
             if type(new_installation_attempt) is not bool:
                 raise ValueError("new installation attempt must be an explicit boolean")
             path = Path(zip_path).absolute()
-            release = self.storage.import_release(
-                path, file_hash(path), new_installation_attempt=new_installation_attempt
+            digest = file_hash(path)
+            known = next(
+                (row for row in self.storage.list_releases() if row["bundle_sha256"] == digest),
+                None,
             )
+            if known is not None:
+                # Refuse an unavailable recovery before allocating another
+                # registered installation directory or running its installer.
+                self._import_restore_snapshot(known, self.storage.state(), self._events())
+            try:
+                release = self.storage.import_release(
+                    path, digest, new_installation_attempt=new_installation_attempt
+                )
+            except (ValueError, OSError):
+                # A known broken copy is displayable for an explicit fresh
+                # installation choice. Ordinary confirmation still strictly
+                # validates the release; this path executes no broken code.
+                matches = [
+                    row for row in self.storage.list_releases() if row["bundle_sha256"] == digest
+                ]
+                if (
+                    new_installation_attempt
+                    or not matches
+                    or file_hash(path) != digest
+                    or self._release(matches[0]["release_id"])["integrity_state"] != "invalid"
+                ):
+                    raise
+                release = matches[0]
             target = self._release(release["release_id"])
             active = self.storage.state()
-            restore = None
-            # An explicitly reinstalled old code version uses that version's
-            # retained snapshot, never the newer version's incompatible data.
-            if (
-                active["release_id"]
-                and self.storage.release(active["release_id"])["code_id"] != target["code_id"]
-            ):
-                for retained in reversed(self._retained(self._events())):
-                    if self.storage.release(retained["release_id"])["code_id"] == target["code_id"]:
-                        restore = retained["snapshot_id"]
-                        break
+            restore = self._import_restore_snapshot(target, active, self._events())
             return self._prepare(
                 "install_and_switch",
                 target,
@@ -502,7 +627,12 @@ class VersionManager:
             active = self.storage.state()
             if active["release_id"] is None:
                 raise ManagerConflict("no installed version is active")
-            return self._prepare("start", self._release(active["release_id"]))
+            target = self._release(active["release_id"])
+            if not target["installed"]:
+                raise ManagerConflict(
+                    "当前版本文件无效；请选择健康旧版本故障恢复或明确的新目录安装。"
+                )
+            return self._prepare("start", target)
 
     def plan_stop(self) -> dict[str, Any]:
         with self.lock:
@@ -669,6 +799,12 @@ class VersionManager:
             phase = "installation"
             try:
                 target = self.storage.release(plan["target_release"]["release_id"])
+                if (
+                    action == "install_and_switch"
+                    and self._import_restore_snapshot(target, active, self._events())
+                    != plan["restore_snapshot_id"]
+                ):
+                    raise ManagerConflict("reviewed target-version data snapshot changed")
                 bundle = self.storage.release_path(target["release_id"])
                 installed = self.runtime.install(bundle, target, self._directory(token, "install"))
                 identity = installed.get("identity", installed.get("installed_identity"))
@@ -692,6 +828,28 @@ class VersionManager:
                     plan.get("recovery_mode") == "restore_saved_version_preserve_failed_generation"
                 )
                 if preserve_failed:
+                    proof = self._proved_recovery_exit(active, self._events())
+                    if proof is None or canonical(proof) != canonical(
+                        plan.get("recovery_exit_proof")
+                    ):
+                        raise ManagerConflict("owned exit proof changed since recovery review")
+                    self.storage.snapshot(plan["restore_snapshot_id"])
+                    if proof["basis"] == "own_process_handle_exit":
+                        self._append(
+                            "runtime_exit_observed",
+                            {
+                                "instance_id": proof["instance_id"],
+                                "receipt": {
+                                    "state": "failed",
+                                    "owned_process_exited": True,
+                                    "was_started": True,
+                                    "graceful": False,
+                                    "exit_code": proof["exit_code"],
+                                    "basis": "own_process_handle_exit",
+                                },
+                            },
+                        )
+                    self.runtime.release_exited_handle()
                     source = plan.get("source_release") or {}
                     preserved = {
                         "operation_id": token,
@@ -702,12 +860,15 @@ class VersionManager:
                         "snapshot_created": False,
                         "return_ready": False,
                         "source_generation_verified_for_copy": False,
+                        "reason": "failed_runtime_or_invalid_release",
+                        "ready_for_user_acceptance": False,
                     }
                     self._append("failed_generation_preserved", preserved)
                     self._phase(
                         token,
                         "failed_generation_preserved_without_copy",
                         workspace_id=active["workspace_id"],
+                        exit_proof=proof,
                     )
                     snapshot = None
                 else:

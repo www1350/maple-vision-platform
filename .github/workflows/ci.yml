@@ -18,8 +18,11 @@ jobs:
     # Run 46469986732 reached the 30-minute Windows job limit with the full
     # suite still advancing (3670 passed / 63 skipped, no assertion failures).
     # Keep its order and every check; allow the suite plus installed wheel,
-    # native first-use and player packaging to finish. Linux keeps its bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 20 }}
+    # native first-use and player packaging to finish. UA13 now adds real A/B
+    # environments, failed-install recovery and native rollback after the full
+    # suite (recent Windows runs already take about 34 minutes). Keep every
+    # check and a finite 60-minute Windows bound; Linux keeps its bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 20 }}
     strategy:
       fail-fast: false
       matrix:

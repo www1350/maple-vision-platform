@@ -11,6 +11,7 @@ import sqlite3
 import sys
 from contextlib import closing
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_player_manager_storage import bundle
@@ -491,3 +492,184 @@ def test_invalid_b_is_listed_without_locking_out_healthy_a_recovery(manager, tmp
     assert (
         confirm(manager, "switch_release", plan)["active_release"]["package"]["version"] == "0.13.0"
     )
+
+
+@pytest.mark.parametrize("condition", ["live_invalid", "failed_alive", "unknown"])
+def test_fault_recovery_never_accepts_live_or_unknown_ownership(
+    manager, tmp_path, monkeypatch, condition
+):
+    a = install(manager, authored_release(tmp_path, "a", "0.13.0"))
+    b = install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    location = manager.storage.release_path(b["active_release"]["release_id"])
+    (location / "README.txt").unlink()
+    identity = "f" * 32
+    directory = manager.root / "runtime/instances" / identity
+    directory.mkdir()
+    if condition == "unknown":
+        (directory / "unknown-launch").write_bytes(b"authored unknown instance")
+    else:
+        manager.runtime.ready = {
+            "instance_id": identity,
+            "identity": {"version": "0.14.0"},
+            "url": "http://127.0.0.1:4567/",
+        }
+        manager.runtime.child = SimpleNamespace(process=SimpleNamespace(poll=lambda: None))
+        manager.runtime.open = True
+    manager._append(
+        "runtime_launch_requested",
+        {
+            "instance_id": identity,
+            "release_id": b["active_release"]["release_id"],
+            "version": "0.14.0",
+            "workspace_id": b["active_workspace"]["workspace_id"],
+        },
+    )
+    try:
+        with monkeypatch.context() as patch:
+            if condition == "failed_alive":
+                patch.setattr(
+                    manager.runtime,
+                    "status",
+                    lambda: {
+                        "state": "failed",
+                        "instance_id": identity,
+                        "version": "0.14.0",
+                        "url": None,
+                        "busy_jobs": [],
+                        "admission_open": False,
+                    },
+                )
+            before = manager.storage.state()
+            with pytest.raises(runtime_module.ManagerConflict):
+                manager.plan_switch(a["active_release"]["release_id"])
+            assert manager.storage.state() == before
+    finally:
+        # Explicitly release only the authored non-process test object.
+        manager.runtime.child = manager.runtime.ready = None
+
+
+def test_failed_b_dead_own_handle_is_recorded_and_released_before_recovery(
+    manager, tmp_path, monkeypatch
+):
+    a = install(manager, authored_release(tmp_path, "a", "0.13.0"))
+    install(manager, authored_release(tmp_path, "b", "0.14.0"))
+    confirm(manager, "start")
+    identity = manager.runtime.ready["instance_id"]
+    finished = []
+    dead = SimpleNamespace(
+        process=SimpleNamespace(poll=lambda: 1), finish=lambda: finished.append(True)
+    )
+    manager.runtime.child = dead
+    original_status = manager.runtime.status
+
+    def status():
+        if manager.runtime.child is dead:
+            return {
+                "state": "failed",
+                "instance_id": identity,
+                "version": "0.14.0",
+                "url": None,
+                "busy_jobs": [],
+            }
+        return original_status()
+
+    monkeypatch.setattr(manager.runtime, "status", status)
+    monkeypatch.setattr(
+        manager.runtime,
+        "release_exited_handle",
+        lambda: runtime_module.RuntimeController.release_exited_handle(manager.runtime),
+    )
+    result = confirm(
+        manager, "switch_release", manager.plan_switch(a["active_release"]["release_id"])
+    )
+    assert finished == [True]
+    assert result["active_release"]["package"]["version"] == "0.13.0"
+    assert result["runtime"]["state"] == "stopped"
+    observed = [item for item in manager._events() if item["kind"] == "runtime_exit_observed"]
+    assert observed[-1]["data"]["receipt"]["graceful"] is False
+    assert observed[-1]["data"]["receipt"]["owned_process_exited"] is True
+
+
+def test_repair_uses_existing_normal_b_snapshot_without_reading_damaged_b_bundle(manager, tmp_path):
+    a_path = authored_release(tmp_path, "a", "0.13.0")
+    b_path = authored_release(tmp_path, "b", "0.14.0")
+    a = install(manager, a_path)
+    b = install(manager, b_path)
+    b_id = b["active_release"]["release_id"]
+    (Path(b["active_workspace"]["data_path"]) / "saved-b.txt").write_bytes(b"B saved record")
+    confirm(manager, "switch_release", manager.plan_switch(a["active_release"]["release_id"]))
+    b_normal = next(
+        row["snapshot_id"]
+        for row in manager.status()["retained_versions"]
+        if row["release_id"] == b_id
+    )
+    active_b = confirm(manager, "switch_release", manager.plan_switch(b_id))
+    damaged_bundle = manager.storage.release_path(b_id)
+    (damaged_bundle / "README.txt").unlink()
+    confirm(manager, "switch_release", manager.plan_switch(a["active_release"]["release_id"]))
+    review = manager.plan_import(b_path)
+    assert review["target_release"]["integrity_state"] == "invalid"
+    assert review["target_release"]["identity_scope"] == "registered_bundle_identity"
+    assert review["restore_snapshot_id"] == b_normal
+    repair = manager.plan_import(b_path, new_installation_attempt=True)
+    assert repair["restore_snapshot_id"] == b_normal
+    assert repair["target_release"]["release_id"] != b_id
+    assert repair["target_release"]["code_id"] == b["active_release"]["code_id"]
+    repaired = confirm(manager, "install_and_switch", repair)
+    assert (
+        Path(repaired["active_workspace"]["data_path"]) / "saved-b.txt"
+    ).read_bytes() == b"B saved record"
+    assert Path(active_b["active_workspace"]["data_path"]).is_dir()
+    assert not (damaged_bundle / "README.txt").exists()
+
+
+@pytest.mark.parametrize("new_attempt", [False, True])
+def test_used_failed_b_without_normal_snapshot_cannot_fall_back_to_current_a(
+    manager, tmp_path, new_attempt
+):
+    a = install(manager, authored_release(tmp_path, "a", "0.13.0"))
+    b_zip = authored_release(tmp_path, "b", "0.14.0")
+    b = install(manager, b_zip)
+    b_data = Path(b["active_workspace"]["data_path"])
+    (b_data / "only-b.txt").write_bytes(b"authored unsnapshotted B history")
+    manager.runtime.fail_start = True
+    with pytest.raises(runtime_module.ManagerFailure):
+        confirm(manager, "start")
+    manager.runtime.fail_start = False
+    restored = confirm(
+        manager, "switch_release", manager.plan_switch(a["active_release"]["release_id"])
+    )
+    a_data = Path(restored["active_workspace"]["data_path"])
+    (a_data / "only-current-a.txt").write_bytes(b"current A history")
+    before = manager.storage.state()
+    releases = manager.storage.list_releases()
+    calls = list(manager.runtime.calls)
+    with pytest.raises(runtime_module.ManagerConflict, match="正常快照"):
+        manager.plan_import(b_zip, new_installation_attempt=new_attempt)
+    assert manager.storage.state() == before
+    assert manager.storage.list_releases() == releases
+    assert manager.runtime.calls == calls
+    assert (b_data / "only-b.txt").read_bytes() == b"authored unsnapshotted B history"
+    assert (a_data / "only-current-a.txt").read_bytes() == b"current A history"
+
+
+@pytest.mark.parametrize("failed_phase", ["install", "start"])
+def test_first_b_not_activated_retry_can_still_migrate_normal_a(manager, tmp_path, failed_phase):
+    a = install(manager, authored_release(tmp_path, "a", "0.13.0"))
+    (Path(a["active_workspace"]["data_path"]) / "saved-a.txt").write_bytes(b"authored A data")
+    b_zip = authored_release(tmp_path, "b", "0.14.0")
+    setattr(manager.runtime, "fail_" + failed_phase, True)
+    failed = manager.plan_import(b_zip)
+    with pytest.raises(runtime_module.ManagerFailure):
+        confirm(manager, "install_and_switch", failed)
+    assert manager.storage.state()["release_id"] == a["active_release"]["release_id"]
+    setattr(manager.runtime, "fail_" + failed_phase, False)
+    retry = manager.plan_import(b_zip, new_installation_attempt=True)
+    assert retry["restore_snapshot_id"] is None
+    assert retry["target_release"]["code_id"] == failed["target_release"]["code_id"]
+    assert retry["target_release"]["release_id"] != failed["target_release"]["release_id"]
+    completed = confirm(manager, "install_and_switch", retry)
+    assert completed["active_release"]["package"]["version"] == "0.14.0"
+    assert (
+        Path(completed["active_workspace"]["data_path"]) / "saved-a.txt"
+    ).read_bytes() == b"authored A data"

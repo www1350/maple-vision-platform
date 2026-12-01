@@ -15,6 +15,7 @@ import importlib
 import io
 import json
 import os
+import re
 import socket
 import sqlite3
 import stat
@@ -30,6 +31,7 @@ from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 PREVIOUS_VERSION = "0.13.0"
 CANDIDATE_VERSION = "0.14.0"
@@ -43,6 +45,17 @@ HELPERS = (
     "manager_ui",
     "manage",
 )
+EVIDENCE_FILE_BYTES = 64 * 1024 * 1024
+EVIDENCE_TOTAL_BYTES = 256 * 1024 * 1024
+EVIDENCE_MAX_FILES = 4096
+
+
+def configure_output_streams() -> None:
+    """Only this driver controls its own captured stdout/stderr encoding."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="strict", line_buffering=True)
 
 
 def require(condition: object, message: str) -> None:
@@ -1111,14 +1124,254 @@ def workspace_identity(path: Path) -> dict[str, Any]:
     return {**body, "sha256": sha(canonical(body))}
 
 
-def preserve_failure(
-    native: NativeManager | None, manager_root: Path, output: Path, error: BaseException
-) -> None:
+def preserve_manager_evidence(
+    manager_root: Path,
+    output: Path,
+    *,
+    required_paths: tuple[str, ...] = (),
+    capture_state: str,
+) -> dict[str, Any]:
+    """Retain complete manager journals and selected phase files outside its temp tree.
+
+    Database bytes are SQLite backups of committed snapshots, not raw copies of
+    potentially live WAL databases. Workspace payloads and venvs are excluded.
+    """
+    capture = output / "manager-evidence" / uuid4().hex
+    capture.mkdir(parents=True)
+    required = {"manager.sqlite", "manager-runtime.sqlite", *required_paths}
+    candidates: dict[str, str] = {
+        "manager.sqlite": "sqlite_consistent_backup",
+        "manager-runtime.sqlite": "sqlite_consistent_backup",
+    }
+    files: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+    missing: list[dict[str, Any]] = []
+    total = 0
+
+    def artifact_error(path: str, operation: str, error: BaseException) -> None:
+        errors.append(
+            {
+                "source_path": path,
+                "operation": operation,
+                "error_type": type(error).__name__,
+                "error": str(error),
+            }
+        )
+
+    def checked(path: Path, *, directory: bool = False) -> os.stat_result:
+        relative = path.relative_to(manager_root)
+        current = manager_root
+        for part in (None, *relative.parts):
+            if part is not None:
+                current /= part
+            info = current.lstat()
+            if (
+                current.is_symlink()
+                or current.is_junction()
+                or getattr(info, "st_file_attributes", 0)
+                & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+            ):
+                raise ValueError("manager evidence path contains a link or reparse point")
+            if current != path or directory:
+                if not stat.S_ISDIR(info.st_mode):
+                    raise ValueError("manager evidence ancestor is not a directory")
+        if not directory and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
+            raise ValueError("manager evidence is not a single regular file")
+        return info
+
+    def add(name: str, *, mandatory: bool = False) -> None:
+        relative = PurePosixPath(name)
+        if (
+            relative.is_absolute()
+            or str(relative) != name
+            or "\\" in name
+            or ":" in name
+            or any(part in {".", ".."} for part in relative.parts)
+        ):
+            raise ValueError("evidence inventory contains an unsafe relative path")
+        if mandatory:
+            required.add(name)
+        candidates.setdefault(name, "original_bytes")
+        if len(candidates) > EVIDENCE_MAX_FILES:
+            raise ValueError("manager evidence file count exceeds its fixed budget")
+
+    def backup(source: Path, target: Path) -> None:
+        checked(source)
+        for suffix in ("-wal", "-shm", "-journal"):
+            sidecar = Path(str(source) + suffix)
+            if sidecar.exists() or sidecar.is_symlink():
+                checked(sidecar)
+        deadline = time.monotonic() + 10
+        with closing(
+            sqlite3.connect(source.absolute().as_uri() + "?mode=ro", uri=True, timeout=2)
+        ) as original:
+            original.execute("BEGIN")
+            page_size = original.execute("PRAGMA page_size").fetchone()[0]
+
+            def progress(_status: int, _remaining: int, pages: int) -> None:
+                if pages * page_size > EVIDENCE_FILE_BYTES:
+                    raise ValueError("manager evidence database exceeds its byte budget")
+                if time.monotonic() > deadline:
+                    raise TimeoutError("manager evidence backup exceeded its deadline")
+
+            with closing(sqlite3.connect(target)) as copied:
+                original.backup(copied, pages=128, progress=progress, sleep=0.02)
+                require(
+                    copied.execute("PRAGMA integrity_check").fetchone() == ("ok",),
+                    "manager evidence database backup failed integrity_check",
+                )
+                copied.execute("PRAGMA journal_mode=DELETE")
+                copied.commit()
+
+    def retain(name: str, method: str) -> None:
+        nonlocal total
+        source = manager_root.joinpath(*PurePosixPath(name).parts)
+        target = capture.joinpath(*PurePosixPath(name).parts)
+        try:
+            before = checked(source)
+            if before.st_size > EVIDENCE_FILE_BYTES:
+                raise ValueError("manager evidence file exceeds its byte budget")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if method == "sqlite_consistent_backup":
+                backup(source, target)
+                raw = target.read_bytes()
+            else:
+                with source.open("rb") as stream:
+                    raw = stream.read(EVIDENCE_FILE_BYTES + 1)
+                after = checked(source)
+                require(
+                    (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+                    == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
+                    and len(raw) == before.st_size,
+                    "manager evidence file changed during capture",
+                )
+                with target.open("xb") as stream:
+                    stream.write(raw)
+            if total + len(raw) > EVIDENCE_TOTAL_BYTES:
+                raise ValueError("manager evidence exceeds its total byte budget")
+            total += len(raw)
+            files.append(
+                {
+                    "source_path": name,
+                    "artifact_path": target.relative_to(output).as_posix(),
+                    "bytes": len(raw),
+                    "sha256": sha(raw),
+                    "method": method,
+                }
+            )
+        except FileNotFoundError:
+            missing.append(
+                {"source_path": name, "required": name in required, "reason": "not_found"}
+            )
+        except Exception as error:
+            artifact_error(name, method, error)
+            # Do not leave a partial backup looking like a verified artifact.
+            try:
+                target.unlink(missing_ok=True)
+                for suffix in ("-wal", "-shm", "-journal"):
+                    Path(str(target) + suffix).unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                artifact_error(name, "remove_partial_copy", cleanup_error)
+
+    for name in ("manager.sqlite", "manager-runtime.sqlite"):
+        retain(name, candidates[name])
+
+    # Registry-backed receipts are required even if their source directory was
+    # accidentally removed. Discovering only present files would miss that loss.
+    saved_registry = capture / "manager.sqlite"
+    if saved_registry.is_file():
+        try:
+            with closing(
+                sqlite3.connect(saved_registry.as_uri() + "?mode=ro", uri=True)
+            ) as database:
+                rows = database.execute(
+                    "SELECT kind,id FROM entries ORDER BY kind,id LIMIT ?",
+                    (EVIDENCE_MAX_FILES + 1,),
+                ).fetchall()
+            require(len(rows) <= EVIDENCE_MAX_FILES, "manager registry exceeds evidence budget")
+            for kind, identity in rows:
+                require(
+                    kind in {"releases", "workspaces", "snapshots"}
+                    and isinstance(identity, str)
+                    and re.fullmatch(r"[0-9a-f]{32}", identity),
+                    "manager registry contains an unsupported evidence identity",
+                )
+                add(f"{kind}/{identity}/receipt.json", mandatory=True)
+                if kind == "releases":
+                    add(f"releases/{identity}/bundle/manifest.json", mandatory=True)
+                    add(f"releases/{identity}/bundle/installation.json")
+                    add(f"releases/{identity}/bundle/manager-install-failure.json")
+        except Exception as error:
+            artifact_error("manager.sqlite", "read_receipt_inventory", error)
+
+    for directory in (manager_root / "runtime/operations", manager_root / "runtime/instances"):
+        pending = [directory]
+        visited = 0
+        while pending:
+            current = pending.pop()
+            name = current.relative_to(manager_root).as_posix()
+            try:
+                checked(current, directory=True)
+                for child in sorted(current.iterdir()):
+                    visited += 1
+                    require(
+                        visited <= EVIDENCE_MAX_FILES,
+                        "runtime evidence inventory exceeds its budget",
+                    )
+                    checked(child, directory=child.is_dir())
+                    if child.is_dir():
+                        pending.append(child)
+                    elif child.suffix in {".json", ".log"}:
+                        add(child.relative_to(manager_root).as_posix())
+            except FileNotFoundError:
+                missing.append(
+                    {"source_path": name, "required": False, "reason": "not_created_or_removed"}
+                )
+            except Exception as error:
+                artifact_error(name, "inventory_runtime_records", error)
+    for name in required_paths:
+        try:
+            add(name, mandatory=True)
+        except Exception as error:
+            artifact_error(name, "validate_required_path", error)
+    for name, method in sorted(candidates.items()):
+        if method != "sqlite_consistent_backup":
+            retain(name, method)
+
+    index = {
+        "schema_version": 1,
+        "scope": "actual_manager_records_outside_temporary_installations",
+        "capture_state": capture_state,
+        "database_consistency": "per_database_committed_snapshot_no_cross_database_atomicity",
+        "excluded": ["virtual_environments", "workspace_and_snapshot_payloads", "input_archives"],
+        "files": sorted(files, key=lambda row: row["source_path"]),
+        "missing_paths": sorted(missing, key=lambda row: row["source_path"]),
+        "artifact_errors": errors,
+        "complete": not errors and not any(row["required"] for row in missing),
+        "ready_for_user_acceptance": False,
+    }
+    raw = canonical(index) + b"\n"
+    index_path = capture / "index.json"
+    index_path.write_bytes(raw)
+    return {
+        "index_path": index_path.relative_to(output).as_posix(),
+        "index_sha256": sha(raw),
+        "index_bytes": len(raw),
+        "file_count": len(files),
+        "bytes": total,
+        "complete": index["complete"],
+        "missing_paths": index["missing_paths"],
+        "artifact_errors": errors,
+        "capture_state": capture_state,
+    }
+
+
+def capture_failure(native: NativeManager | None, error: BaseException) -> dict[str, Any]:
     record = {
         "passed": False,
         "scope": "native_windows_version_manager",
         "error": type(error).__name__ + ": " + str(error),
-        "traceback": traceback.format_exc(),
+        "traceback": "".join(traceback.format_exception(error)),
         "ready_for_user_acceptance": False,
         "artifact_errors": [],
     }
@@ -1126,28 +1379,69 @@ def preserve_failure(
         record["last_ui_status"] = native.controller.status
         record["ui_error"] = native.controller.error_detail
         record["native_dialogs"] = native.dialog_evidence
-        try:
-            native.screenshot("failure-manager-window")
-        except Exception as artifact_error:
-            record["artifact_errors"].append(str(artifact_error))
-    log_root = output / "retained-failure-records"
+        if not native.controller.closed:
+            try:
+                native.screenshot("failure-manager-window")
+            except Exception as artifact_error:
+                record["artifact_errors"].append(
+                    {"operation": "failure_screenshot", "error": str(artifact_error)}
+                )
+        else:
+            record["failure_screenshot_status"] = "window_already_closed"
+    return record
+
+
+def preserve_failure(
+    native: NativeManager | None,
+    manager_root: Path,
+    output: Path,
+    error: BaseException,
+    *,
+    record: dict[str, Any] | None = None,
+    required_paths: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    record = capture_failure(native, error) if record is None else record
     try:
-        for path in manager_root.rglob("*"):
-            relative = path.relative_to(manager_root)
-            if (
-                ".venv" in relative.parts
-                or not path.is_file()
-                or path.suffix not in {".log", ".json"}
-            ):
-                continue
-            if path.stat().st_size > 8 * 1024 * 1024:
-                continue
-            target = log_root / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(path.read_bytes())
-    except OSError as artifact_error:
-        record["artifact_errors"].append(str(artifact_error))
-    (output / "native-version-manager-failure.json").write_bytes(canonical(record) + b"\n")
+        retained = preserve_manager_evidence(
+            manager_root,
+            output,
+            required_paths=required_paths,
+            capture_state="after_failure_cleanup_attempt",
+        )
+        record["manager_evidence"] = retained
+        record["artifact_errors"].extend(retained["artifact_errors"])
+        record["artifact_errors"].extend(
+            {"operation": "required_evidence_missing", **item}
+            for item in retained["missing_paths"]
+            if item["required"]
+        )
+    except BaseException as artifact_error:
+        record["artifact_errors"].append(
+            {
+                "operation": "preserve_manager_evidence",
+                "error_type": type(artifact_error).__name__,
+                "error": str(artifact_error),
+            }
+        )
+    try:
+        (output / "native-version-manager-failure.json").write_bytes(canonical(record) + b"\n")
+    except BaseException as artifact_error:
+        record["artifact_errors"].append(
+            {
+                "operation": "write_failure_report",
+                "error_type": type(artifact_error).__name__,
+                "error": str(artifact_error),
+            }
+        )
+        try:
+            print(
+                "Failure evidence could not be written: " + repr(record["artifact_errors"]),
+                file=sys.stderr,
+                flush=True,
+            )
+        except Exception:
+            pass
+    return record
 
 
 def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
@@ -1180,6 +1474,9 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
         modules = extract_bootstrap(b_payload, area / "independent-manager", forbidden)
         manager_root = area / "managed-versions"
         native = None
+        failure_error: BaseException | None = None
+        failure_record: dict[str, Any] | None = None
+        required_evidence: tuple[str, ...] = ()
         try:
             native = NativeManager(modules, manager_root, output, forbidden)
             native.choose(previous, PREVIOUS_VERSION)
@@ -1230,6 +1527,10 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
 
             failed_plan = native.choose(candidate, CANDIDATE_VERSION)
             failed_release = failed_plan["target_release"]["release_id"]
+            required_evidence = (
+                f"releases/{failed_release}/bundle/manager-install-failure.json",
+                f"runtime/operations/{failed_plan['token']}/install/install.log",
+            )
             previous_no_index = os.environ.get("PIP_NO_INDEX")
             os.environ["PIP_NO_INDEX"] = "1"
             try:
@@ -1424,10 +1725,27 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                 "real_client_execution": False,
                 "ready_for_user_acceptance": False,
             }
-            (output / "native-version-manager.json").write_bytes(canonical(report) + b"\n")
+            retained = preserve_manager_evidence(
+                manager_root,
+                output,
+                required_paths=required_evidence,
+                capture_state="completed_run_after_normal_manager_close",
+            )
+            require(
+                retained["complete"],
+                "successful native run has incomplete retained evidence: "
+                + repr(
+                    {
+                        "missing_paths": retained["missing_paths"],
+                        "artifact_errors": retained["artifact_errors"],
+                    }
+                ),
+            )
+            report["manager_evidence"] = retained
             return report
         except BaseException as error:
-            preserve_failure(native, manager_root, output, error)
+            failure_error = error
+            failure_record = capture_failure(native, error)
             raise
         finally:
             if native is not None and not native.controller.closed:
@@ -1441,7 +1759,30 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                         native.controller.tasks.close()
                     native.root.destroy()
                 except Exception as error:
-                    (output / "cleanup-error.txt").write_text(str(error), encoding="utf-8")
+                    if failure_record is not None:
+                        failure_record["artifact_errors"].append(
+                            {
+                                "operation": "native_cleanup",
+                                "error_type": type(error).__name__,
+                                "error": str(error),
+                            }
+                        )
+                    try:
+                        (output / "cleanup-error.txt").write_text(str(error), encoding="utf-8")
+                    except OSError as artifact_error:
+                        if failure_record is not None:
+                            failure_record["artifact_errors"].append(
+                                {"operation": "write_cleanup_error", "error": str(artifact_error)}
+                            )
+            if failure_error is not None:
+                preserve_failure(
+                    None,
+                    manager_root,
+                    output,
+                    failure_error,
+                    record=failure_record,
+                    required_paths=required_evidence,
+                )
 
 
 def verify(args: argparse.Namespace) -> dict[str, Any]:
@@ -1449,14 +1790,38 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
     require(not output.exists(), "native evidence output must be fresh")
     output.mkdir(parents=True)
     try:
-        return _verify(args, output)
+        report = _verify(args, output)
+        (output / "native-version-manager.json").write_bytes(canonical(report) + b"\n")
+        return report
     except BaseException as error:
-        if not (output / "native-version-manager-failure.json").is_file():
+        failure_path = output / "native-version-manager-failure.json"
+        if not failure_path.is_file():
             preserve_failure(None, output / "runtime-not-created", output, error)
+        else:
+            # Temporary-directory cleanup can itself fail on Windows. Keep the
+            # original operation error and add the secondary cleanup failure.
+            try:
+                record = json.loads(failure_path.read_bytes())
+                if record["error"] != type(error).__name__ + ": " + str(error):
+                    record["artifact_errors"].append(
+                        {
+                            "operation": "outer_cleanup_or_report",
+                            "error_type": type(error).__name__,
+                            "error": str(error),
+                        }
+                    )
+                    failure_path.write_bytes(canonical(record) + b"\n")
+            except Exception as artifact_error:
+                print(
+                    "Could not append evidence cleanup error: " + str(artifact_error),
+                    file=sys.stderr,
+                    flush=True,
+                )
         raise
 
 
 def main() -> int:
+    configure_output_streams()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous-bundle", type=Path, required=True)
     parser.add_argument("--candidate-dir", type=Path, required=True)
