@@ -1,0 +1,40 @@
+name: Private Windows Python runtime candidate
+on:
+  push:
+    branches:
+      - 'feature/private-python-runtime-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-runtime-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  runtime:
+    name: Build and relocate private CPython/Tk / Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+      - name: Build frozen materials and verify relocated private runtime
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'maple-private-runtime-work'
+          $evidence = Join-Path $env:RUNNER_TEMP 'maple-private-runtime-evidence'
+          python -I -B scripts/build_private_python_runtime.py --work $work --output $evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain engineering candidate and actual failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-python-runtime-windows-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/maple-private-runtime-evidence/
+            !${{ runner.temp }}/maple-private-runtime-evidence/probe/temporary/
+          if-no-files-found: error
+          retention-days: 30
