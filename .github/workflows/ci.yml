@@ -69,6 +69,12 @@ jobs:
         run: python -m ruff check .
       - name: Types
         run: python -m mypy
+      - name: Verify exact Windows virtual-environment process ownership
+        if: runner.os == 'Windows'
+        run: >-
+          python -m pytest -q
+          tests/test_player_windows_startup.py::test_actual_windows_venv_service_is_the_exact_owned_process
+          --junitxml=artifacts/pytest-windows-owned-interpreter.xml
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
