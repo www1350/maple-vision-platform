@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .acceptance_ledger import AcceptanceConflict
+from .acceptance_observations import AcceptanceObservations
 from .acceptance_workbench import AcceptanceWorkbench
 from .feedback_bundle import MAX_SELECTION_BYTES, FeedbackConflict
 from .feedback_practice import FeedbackPracticeConflict
@@ -79,6 +80,34 @@ class AcceptanceUserResultInput(AcceptanceRevisionInput):
     evidence_ids: Annotated[list[RecordingIdentifier], Field(max_length=16)] = []
 
 
+class AcceptanceUserObservationInput(AcceptanceRevisionInput):
+    schema_version: Annotated[int, Field(ge=2, le=2)]
+    case_id: Annotated[str, Field(pattern=r"^UA(?:0[1-9]|1[0-5])$")]
+    choice: Literal["符合", "不符合", "无法判断", "未执行"]
+    user_confirmed: bool
+    note: Annotated[str, Field(max_length=2048)] = ""
+    case_session_id: Identifier | None = None
+    expected_case_revision: Annotated[int, Field(ge=0, le=10_000)] | None = None
+
+    @model_validator(mode="after")
+    def check_case_reference(self) -> Self:
+        if (self.case_session_id is None) != (self.expected_case_revision is None):
+            raise ValueError("步骤会话与读取到的版本必须同时提供。")
+        if self.choice == "未执行" and self.case_session_id is not None:
+            raise ValueError("未执行的观察不能附带执行证据；原步骤历史会继续保留。")
+        return self
+
+
+class AcceptanceCaseCreateInput(AcceptanceRevisionInput):
+    case_id: Annotated[str, Field(pattern=r"^UA(?:0[1-9]|1[0-5])$")]
+    request_id: Identifier
+
+
+class AcceptanceCaseOperationInput(StrictModel):
+    request_id: Identifier
+    expected_case_revision: Annotated[int, Field(ge=0, le=10_000)]
+
+
 class FeedbackRectangleInput(StrictModel):
     x: Annotated[int, Field(ge=0, le=8192)]
     y: Annotated[int, Field(ge=0, le=8192)]
@@ -119,6 +148,21 @@ class FeedbackPracticeCreateInput(StrictModel):
 
 class FeedbackPracticePreviewInput(StrictModel):
     selections: Annotated[list[FeedbackSelectionInput], Field(min_length=1, max_length=32)]
+
+
+class AcceptanceCasePracticeInput(AcceptanceCaseOperationInput):
+    example_id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
+    confirmed: bool
+
+
+class AcceptanceCasePreviewInput(AcceptanceCaseOperationInput):
+    selections: Annotated[list[FeedbackSelectionInput], Field(min_length=1, max_length=32)]
+
+
+class AcceptanceCaseExportInput(AcceptanceCaseOperationInput):
+    preview_id: Identifier
+    expected_preview_sha256: RecordingIdentifier
+    confirmed: bool
 
 
 class RecordingProjectionInput(AcceptanceRevisionInput):
@@ -551,6 +595,9 @@ def create_app(
                 saved_run_provider=manager.saved_run_catalog,
                 saved_run_projection_assets_provider=manager.saved_run_projection_assets,
             )
+            app.state.acceptance_observations = AcceptanceObservations(
+                app.state.acceptance, app.state.feedback_practice
+            )
 
             def capture_configured_recording(
                 *, session_id: str, start_sequence: int, frame_count: int
@@ -621,6 +668,10 @@ def create_app(
         service: FeedbackPracticeWorkbench = api.state.feedback_practice
         return service
 
+    def acceptance_observations() -> AcceptanceObservations:
+        service: AcceptanceObservations = api.state.acceptance_observations
+        return service
+
     def recording(identity: str) -> dict[str, Any]:
         entry: dict[str, Any] | None = api.state.recordings.get(identity)
         if entry is None:
@@ -653,10 +704,13 @@ def create_app(
                 path = request.url.path
                 if path == "/api/input-profile":
                     limit = MAX_INPUT_BINDINGS_BYTES
-                elif re.fullmatch("/api/acceptance/ledgers/[0-9a-f]{32}/user-results", path):
+                elif re.fullmatch(
+                    r"/api/acceptance/ledgers/[0-9a-f]{32}/user-(?:results|observations)", path
+                ):
                     limit = 16 * 1024
                 elif re.fullmatch(
                     r"/api/(?:acceptance/ledgers/[0-9a-f]{32}/feedback|"
+                    r"acceptance/ledgers/[0-9a-f]{32}/case-sessions/[0-9a-f]{32}|"
                     r"feedback-practice/sessions/[0-9a-f]{32})/previews",
                     path,
                 ):
@@ -777,6 +831,153 @@ def create_app(
         identity: Identifier, config: AcceptanceUserResultInput
     ) -> dict[str, Any]:
         return acceptance().record_user(identity, **config.model_dump())
+
+    @api.post("/api/acceptance/ledgers/{identity}/user-observations")
+    def save_acceptance_user_observation(
+        identity: Identifier, config: AcceptanceUserObservationInput
+    ) -> dict[str, Any]:
+        return acceptance_observations().record_user(identity, **config.model_dump())
+
+    @api.post("/api/acceptance/ledgers/{identity}/case-sessions", status_code=201)
+    def create_acceptance_case(
+        identity: Identifier, config: AcceptanceCaseCreateInput
+    ) -> dict[str, Any]:
+        return acceptance_observations().create_case(identity, **config.model_dump())
+
+    @api.get("/api/acceptance/ledgers/{identity}/case-sessions")
+    def acceptance_case_catalog(
+        identity: Identifier,
+        case_id: Annotated[str | None, Query(pattern=r"^UA(?:0[1-9]|1[0-5])$")] = None,
+    ) -> dict[str, Any]:
+        return acceptance_observations().list_cases(identity, case_id=case_id)
+
+    @api.get("/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}")
+    def saved_acceptance_case(identity: Identifier, case_session_id: Identifier) -> dict[str, Any]:
+        return acceptance_observations().get_case(identity, case_session_id)
+
+    @api.get("/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/feedback-practice")
+    def acceptance_case_practice(
+        identity: Identifier, case_session_id: Identifier
+    ) -> dict[str, Any]:
+        return acceptance_observations().practice_detail(identity, case_session_id)
+
+    @api.post(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/feedback-practice",
+        status_code=201,
+    )
+    def start_acceptance_case_practice(
+        identity: Identifier, case_session_id: Identifier, config: AcceptanceCasePracticeInput
+    ) -> dict[str, Any]:
+        return acceptance_observations().perform(
+            identity,
+            case_session_id,
+            action="start",
+            request_id=config.request_id,
+            expected_case_revision=config.expected_case_revision,
+            payload={"example_id": config.example_id, "confirmed": config.confirmed},
+        )
+
+    @api.get(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/sources/{source_id}"
+    )
+    def acceptance_case_source(
+        identity: Identifier,
+        case_session_id: Identifier,
+        source_id: RecordingIdentifier,
+        expected_sha256: RecordingIdentifier,
+    ) -> dict[str, Any]:
+        return acceptance_observations().source_detail(
+            identity, case_session_id, source_id, expected_sha256
+        )
+
+    @api.get(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/sources/{source_id}/content"
+    )
+    def acceptance_case_source_content(
+        identity: Identifier,
+        case_session_id: Identifier,
+        source_id: RecordingIdentifier,
+        expected_sha256: RecordingIdentifier,
+    ) -> Response:
+        raw, media_type = acceptance_observations().read_source(
+            identity, case_session_id, source_id, expected_sha256
+        )
+        return Response(raw, media_type=media_type)
+
+    @api.post(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/previews",
+        status_code=201,
+    )
+    def create_acceptance_case_preview(
+        identity: Identifier, case_session_id: Identifier, config: AcceptanceCasePreviewInput
+    ) -> dict[str, Any]:
+        return acceptance_observations().perform(
+            identity,
+            case_session_id,
+            action="preview",
+            request_id=config.request_id,
+            expected_case_revision=config.expected_case_revision,
+            payload={"selections": [selection.model_dump() for selection in config.selections]},
+        )
+
+    @api.get(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/previews/{preview_id}"
+    )
+    def saved_acceptance_case_preview(
+        identity: Identifier, case_session_id: Identifier, preview_id: Identifier
+    ) -> dict[str, Any]:
+        return acceptance_observations().get_preview(identity, case_session_id, preview_id)
+
+    @api.get(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/previews/{preview_id}/files/{file_id}"
+    )
+    def acceptance_case_preview_content(
+        identity: Identifier,
+        case_session_id: Identifier,
+        preview_id: Identifier,
+        file_id: Annotated[str, Field(pattern=r"^file-[0-9]{4}$")],
+    ) -> Response:
+        raw, media_type = acceptance_observations().read_preview_asset(
+            identity, case_session_id, preview_id, file_id
+        )
+        return Response(raw, media_type=media_type)
+
+    @api.post(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/exports",
+        status_code=201,
+    )
+    def export_acceptance_case_preview(
+        identity: Identifier, case_session_id: Identifier, config: AcceptanceCaseExportInput
+    ) -> dict[str, Any]:
+        return acceptance_observations().perform(
+            identity,
+            case_session_id,
+            action="export",
+            request_id=config.request_id,
+            expected_case_revision=config.expected_case_revision,
+            payload={
+                "preview_id": config.preview_id,
+                "expected_preview_sha256": config.expected_preview_sha256,
+                "confirmed": config.confirmed,
+            },
+        )
+
+    @api.get(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/exports/{export_id}"
+    )
+    def download_acceptance_case_export(
+        identity: Identifier, case_session_id: Identifier, export_id: Identifier
+    ) -> Response:
+        raw, media_type = acceptance_observations().download(identity, case_session_id, export_id)
+        return Response(
+            raw,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": 'attachment; filename="maple-vision-case-feedback-'
+                + export_id
+                + '.zip"'
+            },
+        )
 
     @api.get("/api/acceptance/ledgers/{identity}/evidence/{evidence_id}")
     def saved_acceptance_evidence(

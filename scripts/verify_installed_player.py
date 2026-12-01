@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 import zipfile
 from pathlib import Path
 from urllib.error import HTTPError
@@ -594,6 +595,226 @@ def verify_installed_feedback_practice(origin):
     }
 
 
+def verify_installed_case_observations(origin):
+    """Write authored local observations in the driver's temporary workspace."""
+    from PIL import Image
+
+    attempts = request_json(origin, "/api/saved-run-evidence")["attempt_denominator"]
+    detail = request_json(origin, "/api/acceptance/ledgers", {})
+    ledger = detail["ledger"]
+    require(
+        detail["submission"]["can_record_observation"] is True
+        and detail["submission"]["can_record_user"] is False
+        and ledger["binding"]["release_configuration"]["release_id"] is None,
+        "installed observations require a fabricated final release or relax legacy admission",
+    )
+    ledger_base = "/api/acceptance/ledgers/" + ledger["ledger_id"]
+    current = request_json(
+        origin,
+        ledger_base + "/case-sessions",
+        {"case_id": "UA12", "expected_revision": 0, "request_id": uuid.uuid4().hex},
+    )
+    base = ledger_base + "/case-sessions/" + current["case_session_id"]
+
+    def operation(path, payload):
+        nonlocal current
+        response = request_json(
+            origin,
+            base + path,
+            {
+                **payload,
+                "request_id": uuid.uuid4().hex,
+                "expected_case_revision": current["revision"],
+            },
+        )
+        require(
+            response["case_session"]["case_session_id"] == current["case_session_id"]
+            and response["case_session"]["revision"] > current["revision"],
+            "installed case operation lost its pre-existing association",
+        )
+        current = response["case_session"]
+        return response["result"]
+
+    practice = operation("/feedback-practice", {"example_id": "target-wait-v1", "confirmed": True})
+    require(
+        current["practice_id"] == practice["practice_id"]
+        and current["is_execution_attempt"] is False,
+        "installed case fabricated a task attempt",
+    )
+    selections = practice["default_selections"]
+    assets = {row["source_id"]: row for row in practice["example"]["assets"]}
+    require(
+        len(practice["example"]["assets"]) == len(assets) == len(selections) == 4
+        and {row["asset_id"] for row in assets.values()}
+        == {"start-frame", "wait-frame", "events", "diagnostic"}
+        and {row["source_id"] for row in selections} == set(assets)
+        and all(row["expected_sha256"] == assets[row["source_id"]]["sha256"] for row in selections),
+        "case defaults lost or substituted a declared public source",
+    )
+    private_literal = "AUTHORED-CASE-REDACTION-MUST-NOT-APPEAR-IN-RECORD"
+    for selection in selections:
+        asset = assets[selection["source_id"]]
+        if asset["kind"] == "png":
+            selection["rectangles"] = [
+                {"x": 80, "y": 132, "width": 137, "height": 20},
+                {"x": 14, "y": 234, "width": 453, "height": 33},
+            ]
+        elif asset["asset_id"] == "diagnostic":
+            selection["redact_literals"] = [private_literal]
+    preview = operation("/previews", {"selections": selections})
+    expected_sources = [row["source_id"] for row in selections]
+    require(
+        [row["source_id"] for row in preview["files"]] == expected_sources
+        and preview["files"] == preview["manifest"]["files"]
+        and all(
+            row["source_sha256"] == assets[row["source_id"]]["sha256"]
+            and row["source_bytes"] == assets[row["source_id"]]["bytes"]
+            and row["kind"] == assets[row["source_id"]]["kind"]
+            and row["media_type"] == assets[row["source_id"]]["media_type"]
+            for row in preview["files"]
+        ),
+        "case preview omitted or substituted an explicitly selected source",
+    )
+    expected_associations = [
+        {
+            "asset_id": assets[identity]["asset_id"],
+            "source_id": identity,
+            "kind": assets[identity]["kind"],
+            "event_ids": assets[identity]["event_ids"],
+            "frame_sequence": assets[identity]["frame_sequence"],
+            "coverage": "visible_pixels_only"
+            if assets[identity]["kind"] == "png"
+            else "selected_fields_only",
+        }
+        for identity in expected_sources
+    ]
+    require(
+        preview["context"]["context_scope"] == "feedback_practice_only"
+        and "ledger_id" not in preview["context"]
+        and preview["context"]["practice_id"] == practice["practice_id"]
+        and preview["context"] == preview["manifest"]["context"]
+        and preview["context"]["practice"]["selected_assets"] == expected_associations
+        and preview["context"]["practice"]["omitted_asset_ids"] == [],
+        "case adapter rewrote the independent practice output contract",
+    )
+    contents = {}
+    for entry in preview["files"]:
+        path = base + "/previews/" + preview["preview_id"] + "/files/" + entry["file_id"]
+        with urlopen(origin + path, timeout=5) as reply:
+            raw = reply.read()
+        require(
+            hashlib.sha256(raw).hexdigest() == entry["sha256"] and len(raw) == entry["bytes"],
+            "case preview file differs from its exact output receipt",
+        )
+        if entry["media_type"] == "image/png":
+            with Image.open(io.BytesIO(raw)) as image:
+                require(
+                    image.size == (480, 280)
+                    and set(image.crop((80, 132, 217, 152)).getdata()) == {(0, 0, 0)}
+                    and set(image.crop((14, 234, 467, 267)).getdata()) == {(0, 0, 0)}
+                    and image.getpixel((0, 0)) == (24, 62, 59)
+                    and not image.info,
+                    "case feedback did not mask actual pixels and remove metadata",
+                )
+        contents[entry["archive_path"]] = raw
+    exported = operation(
+        "/exports",
+        {
+            "preview_id": preview["preview_id"],
+            "expected_preview_sha256": preview["preview_sha256"],
+            "confirmed": True,
+        },
+    )
+    require(
+        exported["download_url"] == base + "/exports/" + exported["export_id"],
+        "case export download escaped its ledger and step session",
+    )
+    with urlopen(origin + exported["download_url"], timeout=5) as reply:
+        zipped = reply.read()
+    require(hashlib.sha256(zipped).hexdigest() == exported["sha256"], "case ZIP SHA differs")
+    with zipfile.ZipFile(io.BytesIO(zipped)) as archive:
+        require(
+            set(archive.namelist()) == {"manifest.json", *contents}
+            and json.loads(archive.read("manifest.json")) == preview["manifest"],
+            "case ZIP manifest or file set differs from the preview",
+        )
+        require(
+            all(archive.read(name) == raw for name, raw in contents.items()),
+            "case ZIP bytes differ from preview bytes",
+        )
+    current = request_json(origin, base)
+    require(
+        request_json(origin, ledger_base)["ledger"]["history"] == [],
+        "case workflow itself wrote user results",
+    )
+    require(private_literal not in json.dumps(current), "case view leaked a redaction literal")
+    statuses = ("reported_match", "reported_mismatch", "reported_unknown", "not_run")
+    for revision, (choice, status) in enumerate(
+        zip(("符合", "不符合", "无法判断", "未执行"), statuses)
+    ):
+        result = request_json(
+            origin,
+            ledger_base + "/user-observations",
+            {
+                "schema_version": 2,
+                "case_id": "UA12",
+                "choice": choice,
+                "user_confirmed": True,
+                "expected_revision": revision,
+                "note": "",
+                "case_session_id": None if choice == "未执行" else current["case_session_id"],
+                "expected_case_revision": None if choice == "未执行" else current["revision"],
+            },
+        )["ledger"]
+        row = next(item for item in result["user_cases"] if item["id"] == "UA12")
+        require(
+            row["choice"] == choice
+            and row["status"] == status
+            and row["effective_status"] != "passed"
+            and result["history"][-1]["note"] == "",
+            "installed observation did not preserve an optional note and reported-only status",
+        )
+        require(
+            result["developer"] == ledger["developer"]
+            and result["ready_for_user_acceptance"] is False,
+            "installed observation changed developer qualification or readiness",
+        )
+    record = request_json(origin, ledger_base + "/exports", {"expected_revision": 4})
+    with urlopen(origin + record["download_url"], timeout=5) as reply:
+        record_bytes = reply.read()
+    require(
+        hashlib.sha256(record_bytes).hexdigest() == record["sha256"]
+        and json.loads(record_bytes)["ledger"]["history"] == result["history"]
+        and private_literal.encode() not in record_bytes,
+        "mixed record export changed observations or exposed private processing parameters",
+    )
+    require(
+        request_json(origin, "/api/saved-run-evidence")["attempt_denominator"] == attempts,
+        "case evidence or observations incremented task attempts",
+    )
+    return {
+        "passed": True,
+        "scope": "authored_installed_observations_and_case_http_not_actual_user_acceptance",
+        "ledger_id": ledger["ledger_id"],
+        "case_session_id": current["case_session_id"],
+        "case_revision": current["revision"],
+        "ledger_revision": result["revision"],
+        "history_sha256": hashlib.sha256(
+            json.dumps(result["history"], sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "download_url": exported["download_url"],
+        "feedback_sha256": exported["sha256"],
+        "four_empty_note_choices_preserved": True,
+        "no_fabricated_release_identity": True,
+        "workflow_did_not_write_user_results": True,
+        "actual_source_and_output_bytes_bound": True,
+        "private_processing_parameters_not_exported": True,
+        "developer_results_and_task_denominator_unchanged": True,
+        "http_response_does_not_claim_browser_disk_save": True,
+        "ready_for_user_acceptance": False,
+    }
+
+
 def verify_workbench(executable, workspace, output, environment):
     recording_fixture = seed_installed_feedback_recording(workspace)
     with socket.socket() as candidate:
@@ -642,6 +863,7 @@ def verify_workbench(executable, workspace, output, environment):
                     require(b'id="feedback-preview-section"' in raw, "local feedback UI is missing")
                 assets[path] = hashlib.sha256(raw).hexdigest()
             practice_feedback = verify_installed_feedback_practice(origin)
+            case_observations = verify_installed_case_observations(origin)
             before_restart_acceptance = request_json(origin, "/api/acceptance")
             stop_owned_workbench(process)
             command.extend(["--recordings", str(recording_fixture["recordings"])])
@@ -677,6 +899,37 @@ def verify_workbench(executable, workspace, output, environment):
                 "restoring practice material changed the acceptance catalog",
             )
             practice_feedback["persisted_across_server_process_restart"] = True
+            case_base = (
+                "/api/acceptance/ledgers/"
+                + case_observations["ledger_id"]
+                + "/case-sessions/"
+                + case_observations["case_session_id"]
+            )
+            restored_case = request_json(origin, case_base)
+            restored_ledger = request_json(
+                origin, "/api/acceptance/ledgers/" + case_observations["ledger_id"]
+            )["ledger"]
+            require(
+                restored_case["case_session_id"] == case_observations["case_session_id"]
+                and restored_case["revision"] == case_observations["case_revision"]
+                and restored_ledger["revision"] == case_observations["ledger_revision"]
+                and hashlib.sha256(
+                    json.dumps(
+                        restored_ledger["history"], sort_keys=True, separators=(",", ":")
+                    ).encode()
+                ).hexdigest()
+                == case_observations["history_sha256"],
+                "installed case or immutable observation history changed after process restart",
+            )
+            with urlopen(origin + case_observations["download_url"], timeout=5) as reply:
+                restored_case_zip = reply.read()
+            require(
+                hashlib.sha256(restored_case_zip).hexdigest()
+                == case_observations["feedback_sha256"]
+                and request_json(origin, case_base)["revision"] == restored_case["revision"],
+                "repeated case download changed fixed bytes or appended duplicate operation",
+            )
+            case_observations["persisted_across_server_process_restart"] = True
             acceptance = verify_installed_acceptance(origin, workspace)
             recording_feedback = verify_installed_recording_feedback(origin, recording_fixture)
             saved_results = request_json(origin, "/api/recording-results")
@@ -780,6 +1033,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "acceptance_and_feedback": acceptance,
                 "saved_recording_feedback": recording_feedback,
                 "packaged_feedback_practice": practice_feedback,
+                "user_observations_and_case_evidence": case_observations,
                 "transport": "real_loopback_http",
                 "browser_clicks_tested": False,
             }

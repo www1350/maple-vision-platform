@@ -535,6 +535,25 @@ def build_player_bundle(wheel: Path, verification: Path, output: Path, checkout:
         for key, value in expected_practice.items()
     ):
         raise ValueError("Installed feedback practice checks must match the packaged resource")
+    observations = workbench.get("user_observations_and_case_evidence")
+    expected_observations = {
+        "scope": "authored_installed_observations_and_case_http_not_actual_user_acceptance",
+        "passed": True,
+        "four_empty_note_choices_preserved": True,
+        "no_fabricated_release_identity": True,
+        "workflow_did_not_write_user_results": True,
+        "actual_source_and_output_bytes_bound": True,
+        "private_processing_parameters_not_exported": True,
+        "developer_results_and_task_denominator_unchanged": True,
+        "http_response_does_not_claim_browser_disk_save": True,
+        "persisted_across_server_process_restart": True,
+        "ready_for_user_acceptance": False,
+    }
+    if not isinstance(observations, dict) or any(
+        key not in observations or _canonical(observations[key]) != _canonical(value)
+        for key, value in expected_observations.items()
+    ):
+        raise ValueError("Installed user observation and case checks must pass before packaging")
     requirements = {name: _tracked_read(checkout, name, 64 * 1024) for name in _REQUIREMENTS}
     requirement_hashes = {name: _sha(raw) for name, raw in requirements.items()}
     if report.get("player_requirements_sha256") != requirement_hashes:
