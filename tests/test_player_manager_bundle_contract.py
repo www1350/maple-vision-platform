@@ -165,3 +165,54 @@ def test_maintenance_contract_cannot_be_omitted_or_rewritten(legacy_bundle, muta
     write_manifest(legacy_bundle, manifest)
     with pytest.raises(ValueError, match="maintenance"):
         common().verify_bundle(legacy_bundle)
+
+
+def authored_private_bundle(root):
+    manifest = authored_maintenance_bundle(root)
+    manifest["private_offline_installation"] = dict(common().PRIVATE_INSTALLATION_CONTRACT)
+    for name in sorted(common()._PRIVATE_INSTALLATION_HELPERS):
+        raw = b"# Authored private helper placeholder, never imported.\n"
+        (root / name).write_bytes(raw)
+        manifest["files"].append(
+            {"path": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+        )
+    write_manifest(root, manifest)
+    return manifest
+
+
+def test_optional_private_mode_has_complete_explicit_contract_and_helpers(legacy_bundle):
+    expected = authored_private_bundle(legacy_bundle)
+    assert common().verify_bundle(legacy_bundle) == expected
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "missing_contract",
+        "missing_dependency_helper",
+        "missing_runtime_helper",
+        "boolean_schema",
+        "boolean_dependency_schema",
+        "network_fallback",
+    ],
+)
+def test_private_mode_contract_cannot_be_partial_or_weakened(legacy_bundle, mutation):
+    manifest = authored_private_bundle(legacy_bundle)
+    if mutation == "missing_contract":
+        del manifest["private_offline_installation"]
+    elif mutation.startswith("missing_"):
+        name = (
+            "manager_dependencies.py"
+            if mutation == "missing_dependency_helper"
+            else "manager_private_installation.py"
+        )
+        manifest["files"] = [item for item in manifest["files"] if item["path"] != name]
+    elif mutation == "boolean_schema":
+        manifest["private_offline_installation"]["schema_version"] = True
+    elif mutation == "boolean_dependency_schema":
+        manifest["private_offline_installation"]["dependency_materials_schema"] = True
+    else:
+        manifest["private_offline_installation"]["automatic_network_fallback"] = True
+    write_manifest(legacy_bundle, manifest)
+    with pytest.raises(ValueError, match="private offline"):
+        common().verify_bundle(legacy_bundle)

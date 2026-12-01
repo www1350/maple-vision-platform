@@ -19,7 +19,7 @@ import time
 import zipfile
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from manager_programs import (
@@ -29,8 +29,12 @@ from manager_programs import (
 )
 from preview_common import clean_environment, file_hash, read_json, regular_file, verify_bundle
 
+if TYPE_CHECKING:
+    from manager_private_installation import PrivateInstallation
+
 MAX_MESSAGE = 128 * 1024
 MAX_INSTALL_SECONDS = 600
+PRIVATE_RUNTIME_MARKER = "private-runtime-binding.json"
 
 
 class ManagerConflict(ValueError):
@@ -505,8 +509,29 @@ class OwnedProcess:
 
 
 class RuntimeController:
-    def __init__(self, root: Path, *, timeout: float = 45) -> None:
+    def __init__(
+        self,
+        root: Path,
+        *,
+        timeout: float = 45,
+        private_installation: PrivateInstallation | None = None,
+    ) -> None:
+        if private_installation is not None:
+            # Old schema-1 bundles have no private-runtime helper and keep the
+            # legacy mode. Import the extra contract only for explicit opt-in.
+            from manager_private_installation import PrivateInstallation
+
+            if not isinstance(private_installation, PrivateInstallation):
+                raise ManagerConflict("private installation mode requires a verified binding")
+            private_installation.preflight_controller_root(Path(root))
         self.root = safe_directory(Path(root), create=True)
+        marker = self.root / PRIVATE_RUNTIME_MARKER
+        if private_installation is None:
+            if marker.exists() or marker.is_symlink():
+                raise ManagerConflict("this controller requires its explicit private runtime mode")
+        else:
+            private_installation.bind_controller_root(self.root)
+        self.private_installation = private_installation
         info = self.root.stat()
         self._root_identity = (info.st_dev, info.st_ino)
         self.timeout = timeout
@@ -514,6 +539,51 @@ class RuntimeController:
         self.ready: dict[str, Any] | None = None
         self.last_exit: dict[str, Any] | None = None
         self.runner = Path(__file__).with_name("managed_server.py").absolute()
+
+    def _private_receipt(self, bundle: Path) -> None:
+        receipt = Path(bundle) / "installation.json"
+        recorded = read_json(receipt).get("private_installation") if receipt.exists() else None
+        if self.private_installation is None:
+            if recorded is not None:
+                raise ManagerConflict(
+                    "private installed environments require explicit private mode"
+                )
+        else:
+            expected = self.private_installation.plan_binding(bundle, verify=False)
+            if canonical(recorded) != canonical(expected):
+                raise ManagerConflict("installed environment belongs to another installation mode")
+
+    def _run_install_command(
+        self,
+        command: list[str],
+        directory: Path,
+        log: Any,
+        *,
+        environment: dict[str, str] | None = None,
+    ) -> None:
+        if self.private_installation is None:
+            selected_environment = clean_environment()
+        else:
+            from manager_dependencies import offline_environment
+
+            selected_environment = (
+                offline_environment() if environment is None else dict(environment)
+            )
+            # Use the already proved actual base directly. A Windows venv
+            # redirector must not hide the process performing pip installation.
+            command = list(command)
+            command[0] = str(_windows_python_launch(Path(command[0]), selected_environment))
+        log.write(("Running trusted manager command: " + repr(command) + "\n").encode("utf-8"))
+        log.flush()
+        subprocess.run(
+            command,
+            cwd=directory,
+            env=selected_environment,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            timeout=MAX_INSTALL_SECONDS,
+            check=True,
+        )
 
     def directory(self, path: Path, *, create: bool = False) -> Path:
         safe_directory(self.root)
@@ -534,6 +604,8 @@ class RuntimeController:
         **configuration: Any,
     ) -> dict[str, Any]:
         self.directory(directory)
+        if self.private_installation is not None:
+            self.private_installation.runtime.revalidate()
         expected = expected_identity(bundle, release)
         child = OwnedProcess(
             checked_environment(bundle, required=True),
@@ -548,6 +620,8 @@ class RuntimeController:
             if child.process.wait(timeout=self.timeout) != 0:
                 raise ManagerFailure("installed release operation failed")
             child.finish()
+            if self.private_installation is not None:
+                self.private_installation.runtime.revalidate()
             return response
         except BaseException:
             child.abort_failed_start()
@@ -566,7 +640,14 @@ class RuntimeController:
             )
         if sys.version_info[:2] != (3, 12) or struct.calcsize("P") != 8:
             raise ValueError("the managed preview requires 64-bit Python 3.12")
+        private_binding = None
+        private_source = None
+        if self.private_installation is not None:
+            # All material failures occur before claiming or creating a venv.
+            private_binding = self.private_installation.plan_binding(bundle)
+            private_source = self.private_installation.source_for(bundle, verify=False)
         if state == "installed":
+            self._private_receipt(bundle)
             checked_program_ownership(bundle, release)
             return self._once("probe", bundle, release, operation_directory)
         pins = pinned_dependencies(bundle)
@@ -575,61 +656,126 @@ class RuntimeController:
             raise ManagerConflict("installation must belong to its recorded manager operation")
         claim = begin_installation_ownership(bundle, release, operation_id=operation_id)
         log_path = operation_directory / "install.log"
+        private_phase = "installation_log_creation"
         try:
             with log_path.open("xb") as log:
-                commands = [
-                    [
-                        sys.executable,
-                        "-I",
-                        "-X",
-                        "utf8",
-                        "-m",
-                        "venv",
-                        "--copies",
-                        str(bundle / ".venv"),
-                    ],
-                    [
-                        str(environment_python(bundle)),
-                        "-I",
-                        "-X",
-                        "utf8",
-                        "-m",
-                        "pip",
-                        "install",
-                        "--no-input",
-                        "--disable-pip-version-check",
-                        "--only-binary=:all:",
-                        *pins,
-                    ],
-                    [
-                        str(environment_python(bundle)),
-                        "-I",
-                        "-X",
-                        "utf8",
-                        "-m",
-                        "pip",
-                        "install",
-                        "--no-input",
-                        "--disable-pip-version-check",
-                        "--no-index",
-                        "--no-deps",
-                        str(regular_file(bundle, release["package"]["wheel"])),
-                    ],
-                    [str(environment_python(bundle)), "-I", "-X", "utf8", "-m", "pip", "check"],
-                ]
-                for command in commands:
-                    log.write(("Running trusted manager command: " + repr(command) + "\n").encode())
-                    log.flush()
-                    subprocess.run(
-                        command,
-                        cwd=operation_directory,
-                        env=clean_environment(),
-                        stdout=log,
-                        stderr=subprocess.STDOUT,
-                        timeout=MAX_INSTALL_SECONDS,
-                        check=True,
+                if private_source is not None:
+                    assert self.private_installation is not None
+                    mode = self.private_installation
+                    prefix = ["-I", "-B", "-X", "utf8"]
+                    private_phase = "environment_creation"
+                    self._run_install_command(
+                        [
+                            str(mode.runtime.python),
+                            *prefix,
+                            "-m",
+                            "venv",
+                            "--copies",
+                            str(bundle / ".venv"),
+                        ],
+                        operation_directory,
+                        log,
                     )
+                    private_phase = "post_environment_runtime_verification"
+                    mode.runtime.revalidate()
+                    private_phase = "offline_material_preparation"
+                    with private_source.installation(
+                        bundle=bundle,
+                        python=checked_environment(bundle, required=True),
+                        staging=operation_directory / "offline-inputs",
+                    ) as invocation:
+                        private_phase = "dependency_installation"
+                        self._run_install_command(
+                            list(invocation.args),
+                            operation_directory,
+                            log,
+                            environment=dict(invocation.environment),
+                        )
+                        private_phase = "application_installation"
+                        self._run_install_command(
+                            [
+                                str(environment_python(bundle)),
+                                *prefix,
+                                "-m",
+                                "pip",
+                                "--isolated",
+                                "install",
+                                "--no-input",
+                                "--disable-pip-version-check",
+                                "--no-cache-dir",
+                                "--no-index",
+                                "--no-deps",
+                                "--only-binary=:all:",
+                                str(regular_file(bundle, release["package"]["wheel"])),
+                            ],
+                            operation_directory,
+                            log,
+                        )
+                        private_phase = "dependency_consistency_check"
+                        self._run_install_command(
+                            [
+                                str(environment_python(bundle)),
+                                *prefix,
+                                "-m",
+                                "pip",
+                                "--isolated",
+                                "--disable-pip-version-check",
+                                "check",
+                            ],
+                            operation_directory,
+                            log,
+                        )
+                        private_phase = "post_install_input_verification"
+                    # No installed probe, successful receipt or activation may
+                    # precede both the material-context exit and base recheck.
+                    private_phase = "post_install_runtime_verification"
+                    mode.runtime.revalidate()
+                else:
+                    commands = [
+                        [
+                            sys.executable,
+                            "-I",
+                            "-X",
+                            "utf8",
+                            "-m",
+                            "venv",
+                            "--copies",
+                            str(bundle / ".venv"),
+                        ],
+                        [
+                            str(environment_python(bundle)),
+                            "-I",
+                            "-X",
+                            "utf8",
+                            "-m",
+                            "pip",
+                            "install",
+                            "--no-input",
+                            "--disable-pip-version-check",
+                            "--only-binary=:all:",
+                            *pins,
+                        ],
+                        [
+                            str(environment_python(bundle)),
+                            "-I",
+                            "-X",
+                            "utf8",
+                            "-m",
+                            "pip",
+                            "install",
+                            "--no-input",
+                            "--disable-pip-version-check",
+                            "--no-index",
+                            "--no-deps",
+                            str(regular_file(bundle, release["package"]["wheel"])),
+                        ],
+                        [str(environment_python(bundle)), "-I", "-X", "utf8", "-m", "pip", "check"],
+                    ]
+                    for command in commands:
+                        self._run_install_command(command, operation_directory, log)
+            private_phase = "installed_probe"
             probe = self._once("probe", bundle, release, operation_directory)
+            private_phase = "post_probe_bundle_verification"
             if canonical(verify_bundle(bundle)["package"]) != canonical(release["package"]):
                 raise ManagerConflict("release bytes changed during installation")
             receipt = {
@@ -643,26 +789,51 @@ class RuntimeController:
                 "user_data_modified": False,
                 "ready_for_user_acceptance": False,
             }
+            if private_binding is not None:
+                receipt["private_installation"] = private_binding
+            private_phase = "installation_receipt"
             write_new(bundle / "installation.json", receipt)
+            private_phase = "ownership_publication"
             complete_installation_ownership(bundle, release, claim, probe["identity"])
             return receipt
         except BaseException as exc:
             failure = bundle / "manager-install-failure.json"
             if not failure.exists():
+                details: dict[str, Any] = {
+                    "schema_version": 1,
+                    "error_code": type(exc).__name__,
+                    "failed_environment_retained": True,
+                    "ready_for_user_acceptance": False,
+                }
+                if private_binding is not None:
+                    environment = bundle / ".venv"
+                    try:
+                        info = environment.lstat()
+                    except FileNotFoundError:
+                        present: bool | None = False
+                    except OSError:
+                        present = None
+                    else:
+                        present = stat.S_ISDIR(info.st_mode) and not (
+                            getattr(info, "st_file_attributes", 0)
+                            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+                        )
+                    details.update(
+                        {
+                            "private_installation_phase": private_phase,
+                            "failed_environment_retained": present,
+                        }
+                    )
                 write_new(
                     failure,
-                    {
-                        "schema_version": 1,
-                        "error_code": type(exc).__name__,
-                        "failed_environment_retained": True,
-                        "ready_for_user_acceptance": False,
-                    },
+                    details,
                 )
             raise
 
     def migrate(
         self, bundle: Path, release: dict[str, Any], workspace: Path, operation_directory: Path
     ) -> dict[str, Any]:
+        self._private_receipt(bundle)
         checked_program_ownership(bundle, release)
         return self._once("migrate", bundle, release, operation_directory, workspace=str(workspace))
 
@@ -673,6 +844,7 @@ class RuntimeController:
             raise ManagerConflict("this manager still owns a child handle")
         bundle, workspace, instance_directory = map(Path, (bundle, workspace, instance_directory))
         self.directory(instance_directory)
+        self._private_receipt(bundle)
         checked_program_ownership(bundle, release)
         expected = expected_identity(bundle, release)
         instance_id = instance_directory.name

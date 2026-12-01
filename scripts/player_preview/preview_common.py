@@ -36,6 +36,14 @@ LEGACY_PREVIEW_IMPORT_CONTRACT = {
     "source_normal_snapshot": False,
     "tasks_automatically_started": False,
 }
+PRIVATE_INSTALLATION_CONTRACT = {
+    "schema_version": 1,
+    "mode": "explicit_private_runtime_offline",
+    "runtime_candidate": "private-cpython-3.12.16-windows-amd64-v1",
+    "dependency_materials_schema": 1,
+    "automatic_network_fallback": False,
+}
+_PRIVATE_INSTALLATION_HELPERS = {"manager_dependencies.py", "manager_private_installation.py"}
 _LEGACY_IMPORT_HELPERS = {"manager_legacy.py"}
 _MAINTENANCE_HELPERS = {"manager_programs.py"}
 _MANAGER_HELPERS = {
@@ -184,6 +192,7 @@ def verify_bundle(root: Path) -> dict:
     manager_names = {name.casefold() for name in _MANAGER_HELPERS}
     maintenance_names = {name.casefold() for name in _MAINTENANCE_HELPERS}
     legacy_names = {name.casefold() for name in _LEGACY_IMPORT_HELPERS}
+    private_names = {name.casefold() for name in _PRIVATE_INSTALLATION_HELPERS}
     if (
         package["version"] in {"0.14.0", "0.15.0", "0.16.0"}
         or "version_manager" in manifest
@@ -228,6 +237,18 @@ def verify_bundle(root: Path) -> dict:
             or not legacy_names <= names
         ):
             raise ValueError("Unsupported or incomplete legacy preview import contract and helper")
+    if "private_offline_installation" in manifest or names & private_names:
+        private = manifest.get("private_offline_installation")
+        if (
+            not isinstance(private, dict)
+            or type(private.get("schema_version")) is not int
+            or type(private.get("dependency_materials_schema")) is not int
+            or private != PRIVATE_INSTALLATION_CONTRACT
+            or private.get("automatic_network_fallback") is not False
+            or not private_names <= names
+            or not manager_names <= names
+        ):
+            raise ValueError("Unsupported or incomplete private offline installation contract")
     source = manifest.get("source_checkout")
     if (
         not isinstance(source, dict)
