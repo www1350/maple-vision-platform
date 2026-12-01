@@ -670,7 +670,8 @@ function renderAcceptanceDetail(data) {
   for (const run of savedRuns) {
     const item = acceptanceNode("article", "", "acceptance-history-entry");
     item.append(acceptanceNode("strong", (run.attempt_id || run.job_id || "未知任务").slice(0, 12)),
-      acceptanceNode("p", (run.result?.status || run.state) + " · " + (run.producer?.scope || "来源未登记")),
+      acceptanceNode("p", savedRunProducerLabel(run.producer) + " · " + savedRunResultLabel(run.result?.status || run.state)),
+      acceptanceNode("p", savedRunScopeLabel(run.producer), "field-help"),
       acceptanceNode("p", run.evidence_availability === "invalid" ? "登记收据仍保留，但当前副本不可用：" + (run.evidence_error || "字节变化") : (run.state === "registered" ? "manifest 已固定；仅被动读取已存字节" : "证据登记尚未完成：" + (run.error || run.state)), "field-help"));
     savedRunList.append(item);
   }
@@ -709,6 +710,7 @@ function updateAcceptanceControls() {
   el("acceptance-submit").disabled = !canRecord || !el("acceptance-confirm").checked || (choice === "符合" && !evidenceCount) || (noteNeeded && !el("acceptance-note").value.trim());
   el("acceptance-export").disabled = blocked || !acceptanceDetail || Boolean(acceptanceDetail.ledger.evidence_issues.length);
   el("owned-route-evidence-import").disabled = acceptanceBusy || !el("owned-route-evidence-path").value.trim();
+  el("owned-route-evidence-path").disabled = acceptanceBusy;
   const reasons = submission?.reasons || [];
   text("acceptance-submission-status", acceptanceNeedsRefresh ? "请先重新读取最新记录。" : !submission?.can_record_user ?
     reasons.join(" ") || "当前版本与环境尚未完整绑定，暂不可填写用户结果。" :
@@ -838,6 +840,44 @@ bind("acceptance-prev-page", "click", () => { acceptanceOffset = Math.max(0, acc
 bind("acceptance-next-page", "click", () => { acceptanceOffset += 20; return loadAcceptance(""); });
 
 const feedbackKindNames = {png:"图片", text:"文字记录", json:"结构化记录", jsonl:"逐行记录"};
+function savedRunProducerLabel(producer) {
+  return {workbench_offline_run:"离线工作台（合成）", owned_live_route_execution:"项目自有路线（合成）"}[producer?.kind] || "来源未登记";
+}
+function savedRunResultLabel(status) {
+  return {completed:"目标完成", taken_over:"已接管", failed:"目标失败", stopped:"已停止", finished:"已执行", registered:"已登记", error:"登记失败"}[status] || status || "结果未知";
+}
+function savedRunScopeLabel(producer) {
+  return "来源范围：" + (producer?.scope || "未知") + "；" + (producer?.real_client_result === false ? "非真实客户端结果，不代表用户验收。" : "真实客户端归属尚未确认，不代表用户验收。");
+}
+function renderFeedbackSelectedRun() {
+  const id = el("feedback-saved-run-select").value;
+  const run = feedbackInventory?.saved_run_evidence?.runs?.find(item => (item.attempt_id || item.job_id) === id);
+  text("feedback-saved-run-scope", run ? savedRunProducerLabel(run.producer) + " · " + savedRunScopeLabel(run.producer) : "尚未选择已登记的任务尝试。");
+}
+function renderFeedbackProjectionHistory() {
+  const projections = feedbackInventory?.saved_run_projections || [], container = el("feedback-projection-list");
+  container.replaceChildren();
+  show("feedback-projection-history", projections.length > 0);
+  text("feedback-projection-count", projections.length);
+  for (const projection of projections) {
+    const item = acceptanceNode("article", "", "acceptance-history-entry"); item.dataset.projectionId = projection.projection_id;
+    const title = acceptanceNode("header");
+    title.append(acceptanceNode("strong", savedRunProducerLabel(projection.producer) + " · " + projection.attempt_id.slice(0, 12)));
+    item.append(title, acceptanceNode("p", savedRunScopeLabel(projection.producer), "field-help"));
+    const requested = projection.trace?.requested, returned = projection.trace?.returned_range;
+    if (requested && returned) {
+      item.append(acceptanceNode("p", "轨迹从第 " + requested.offset + " 行起请求最多 " + requested.limit + " 行；实际读取第 " + returned.start + "–" + returned.end_exclusive + " 行（从 0 编号，结束行不含）。"));
+    }
+    const screenshots = projection.screenshots || [], list = acceptanceNode("ul", "", "acceptance-list");
+    for (const frame of screenshots) {
+      const row = acceptanceNode("li", "截图 " + frame.sequence + "：" + (frame.available === true ? "已保存，已加入候选素材。" : frame.reason === "not_saved" ? "原任务未保存（not_saved），未加入截图，未使用邻帧替代。" : "不可用（" + (frame.reason || "原因未说明") + "），未加入截图。"));
+      row.dataset.frameSequence = String(frame.sequence); row.dataset.available = String(frame.available === true); list.append(row);
+    }
+    if (screenshots.length) item.append(list); else item.append(acceptanceNode("p", "本次未请求截图。", "field-help"));
+    item.append(acceptanceNode("p", "以上来自固定保存的关联记录；加入候选素材后，仍需逐份选择、预览和确认导出。", "field-help"));
+    container.append(item);
+  }
+}
 function feedbackBase() { return "acceptance/ledgers/" + encodeURIComponent(feedbackLedgerId) + "/feedback"; }
 function feedbackCurrent(request, ledger = feedbackLedgerId) {
   return request === feedbackRequestRevision && activeView === "feedback" && ledger === feedbackLedgerId;
@@ -918,6 +958,7 @@ function updateFeedbackControls() {
   const blocked = feedbackBusy || feedbackNeedsRefresh, sources = feedbackInventory?.sources || [];
   el("feedback-refresh").disabled = feedbackBusy || !feedbackLedgerId;
   el("feedback-create-run-projection").disabled = blocked || !feedbackLedgerId || !el("feedback-saved-run-select").value;
+  for (const id of ["feedback-saved-run-select", "feedback-trace-offset", "feedback-trace-limit", "feedback-frame-sequences"]) el(id).disabled = blocked || !feedbackLedgerId || !el("feedback-saved-run-select").value;
   el("feedback-choose-ledger").disabled = feedbackBusy;
   el("feedback-sources").querySelectorAll("button, input").forEach(node => { node.disabled = blocked; });
   const editingDisabled = blocked || feedbackSourceLoading || !feedbackSourceDetail;
@@ -940,12 +981,14 @@ function updateFeedbackControls() {
   text("feedback-review-progress", feedbackViewedFiles.size + " / " + files.length + " 已打开");
 }
 async function loadFeedback() {
+  const previousAttempt = feedbackLedgerId === acceptanceLedgerId ? el("feedback-saved-run-select").value : "";
   const request = ++feedbackRequestRevision; feedbackSourceRevision++; feedbackLedgerId = acceptanceLedgerId;
   feedbackLedgerRevision = null; feedbackInventory = null; feedbackDrafts = new Map(); feedbackSelectedSource = "";
   feedbackSourceDetail = null; feedbackImage = null; feedbackMaskPointer = null; feedbackNeedsRefresh = false;
   feedbackBusy = Boolean(feedbackLedgerId); feedbackLoaded = false; feedbackSourceLoading = false;
   invalidateFeedbackPreview(); show("feedback-workspace", false); show("feedback-empty", true); show("feedback-editor", false);
   show("feedback-saved-runs", false); el("feedback-saved-run-select").replaceChildren();
+  renderFeedbackSelectedRun(); renderFeedbackProjectionHistory();
   el("feedback-status").classList.remove("error");
   text("feedback-record-label", feedbackLedgerId ? "本地记录 " + feedbackLedgerId.slice(0, 8) : "尚未选择记录");
   text("feedback-status", feedbackLedgerId ? "正在核对所选记录和已有素材…" : "先在“本次验收”中选择或创建一份本地记录。当前不要求提交反馈。");
@@ -957,9 +1000,11 @@ async function loadFeedback() {
     feedbackLedgerRevision = detail.ledger.revision; feedbackInventory = inventory; feedbackLoaded = true;
     const savedRuns = (inventory.saved_run_evidence?.runs || []).filter(run => run.state === "registered" && run.evidence_availability !== "invalid");
     const savedRunSelect = el("feedback-saved-run-select"); savedRunSelect.replaceChildren();
-    for (const run of savedRuns) savedRunSelect.append(new Option((run.attempt_id || run.job_id).slice(0, 12) + " · " + (run.result?.status || "unknown"), run.attempt_id || run.job_id));
+    for (const run of savedRuns) savedRunSelect.append(new Option(savedRunProducerLabel(run.producer) + " · " + (run.attempt_id || run.job_id).slice(0, 12) + " · " + savedRunResultLabel(run.result?.status), run.attempt_id || run.job_id));
+    savedRunSelect.value = savedRuns.some(run => (run.attempt_id || run.job_id) === previousAttempt) ? previousAttempt : (savedRuns[0]?.attempt_id || savedRuns[0]?.job_id || "");
+    renderFeedbackSelectedRun(); renderFeedbackProjectionHistory();
     text("feedback-saved-run-count", savedRuns.length); show("feedback-saved-runs", savedRuns.length > 0);
-    text("feedback-run-projection-status", inventory.saved_run_projection_ids?.length ? "已关联 " + inventory.saved_run_projection_ids.length + " 个固定投影。" : "尚未为这份记录创建任务投影。");
+    text("feedback-run-projection-status", inventory.saved_run_projection_ids?.length ? "已关联 " + inventory.saved_run_projection_ids.length + " 份已保存任务证据。" + (inventory.saved_run_projections?.length ? "实际读取范围和缺失截图说明保留在下方关联记录中。" : "当前服务未返回读取范围与截图明细。") : "尚未为这份记录关联任务证据。");
     renderFeedbackSources();
     const hasSources = inventory.sources.length > 0; show("feedback-workspace", hasSources); show("feedback-empty", !hasSources);
     const excluded = Number.isInteger(inventory.excluded_unsupported_sources) && inventory.excluded_unsupported_sources > 0 ? " 另有 " + inventory.excluded_unsupported_sources + " 份已登记证据的格式不在当前图片、文字和结构化记录范围内，未列入反馈素材。" : "";
@@ -972,14 +1017,17 @@ async function loadFeedback() {
 async function createSavedRunProjection() {
   if (feedbackBusy || feedbackNeedsRefresh || !feedbackLedgerId) return;
   const attempt = el("feedback-saved-run-select").value;
-  const offset = Number(el("feedback-trace-offset").value), limit = Number(el("feedback-trace-limit").value);
+  const offsetText = el("feedback-trace-offset").value.trim(), limitText = el("feedback-trace-limit").value.trim();
+  const offset = Number(offsetText), limit = Number(limitText);
   const rawFrames = el("feedback-frame-sequences").value.trim();
-  const frames = rawFrames ? rawFrames.split(",").map(value => Number(value.trim())) : [];
-  if (!attempt || !Number.isInteger(offset) || offset < 0 || offset > 999999 || !Number.isInteger(limit) || limit < 1 || limit > 64 || frames.length > 16 || !frames.every(value => Number.isInteger(value) && value >= 0 && value <= 999999) || new Set(frames).size !== frames.length) {
-    text("feedback-run-projection-status", "请填写 0–999999 的起始行、1–64 行，以及最多 16 个不重复的非负截图序号。"); return;
+  const parts = rawFrames ? rawFrames.split(",").map(value => value.trim()) : [], frames = parts.map(Number);
+  if (!attempt || !/^\d+$/.test(offsetText) || !/^\d+$/.test(limitText) || !Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 64 || frames.length > 16 || !parts.every(value => /^\d+$/.test(value)) || !frames.every(value => Number.isInteger(value) && value >= 0 && value <= 999999) || new Set(frames).size !== frames.length) {
+    text("feedback-run-projection-status", "请填写非负整数起始行、1–64 行，以及最多 16 个不重复且在 0–999999 范围内的截图序号。数值不能超过精确整数范围；逗号之间或末尾不能留空项。"); return;
   }
-  const request = feedbackRequestRevision, ledger = feedbackLedgerId; feedbackBusy = true; updateFeedbackControls();
-  text("feedback-run-projection-status", "正在固定所选已保存字节…");
+  const request = feedbackRequestRevision, ledger = feedbackLedgerId;
+  invalidateFeedbackPreview("正在关联已保存任务证据。完成后请重新选择、预览和确认。");
+  feedbackBusy = true; updateFeedbackControls();
+  text("feedback-run-projection-status", "正在关联尝试 " + attempt.slice(0, 12) + "：轨迹第 " + offset + " 行起最多 " + limit + " 行；" + (frames.length ? "请求截图 " + frames.join("、") : "未请求截图") + "。仅核对已保存字节…");
   try {
     const receipt = await api(feedbackBase() + "/saved-run-projections", {attempt_id:attempt, expected_revision:feedbackLedgerRevision, trace_offset:offset, trace_limit:limit, frame_sequences:frames});
     if (!feedbackCurrent(request, ledger)) return;
@@ -1163,6 +1211,7 @@ async function exportFeedback() {
 bind("feedback-choose-ledger", "click", () => { location.hash = "acceptance"; });
 bind("feedback-refresh", "click", loadFeedback);
 bind("feedback-create-run-projection", "click", createSavedRunProjection);
+bind("feedback-saved-run-select", "change", renderFeedbackSelectedRun);
 bind("feedback-include", "change", () => { feedbackDraft().included = el("feedback-include").checked; renderFeedbackSources(); feedbackDraftEdited(); });
 bind("feedback-literals", "input", () => { feedbackDraft().redact_literals = [...new Set(el("feedback-literals").value.split(/\r?\n/).filter(value => value.length))]; feedbackDraftEdited(); });
 bind("feedback-mask-form", "submit", () => addFeedbackRectangle(Object.fromEntries(["x", "y", "width", "height"].map(key => [key, Number(el("feedback-mask-" + key).value)]))));

@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid4
 
+from .catalog import canonical_json
 from .class_package import ClassPackage, load_class_package
 from .failure_bundle import export_failure_bundle, verify_failure_bundle
 from .input_bindings import (
@@ -355,7 +356,7 @@ class Workbench:
                 captured = capture_saved_run(
                     self.root / identity / "run", identity, row["config"].get("_submission_context")
                 )
-                if captured.receipt != receipt:
+                if canonical_json(captured.receipt) != canonical_json(receipt):
                     raise SavedRunEvidenceConflict("registered run bytes or receipt changed")
                 return self.evidence_registration(identity)
             attempts = 1 if existing is None else existing["attempts"] + 1
@@ -448,7 +449,7 @@ class Workbench:
                 if existing is not None and existing["state"] == "registered":
                     receipt = json.loads(existing["receipt"])
                     validate_owned_route_registration(self._owned_route_root(attempt_id), receipt)
-                    if captured.receipt != receipt:
+                    if canonical_json(captured.receipt) != canonical_json(receipt):
                         raise OwnedRouteEvidenceConflict(
                             "owned route attempt identity is already bound to different bytes"
                         )
@@ -541,6 +542,10 @@ class Workbench:
 
     def saved_run_catalog(self) -> dict[str, Any]:
         with self.db() as db:
+            # sqlite3 does not start a read transaction for these SELECTs by
+            # itself. Keep totals and displayed rows on one snapshot, including
+            # while another connection commits a registration in WAL mode.
+            db.execute("BEGIN")
             counts = db.execute(
                 """SELECT COUNT(*) AS attempts,
                           COALESCE(SUM(CASE WHEN reg.state='registered' THEN 1 ELSE 0 END),0)

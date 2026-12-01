@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -126,7 +127,7 @@ def write_attempt_identity(root: Path, attempt_id: str) -> None:
         "schema_version": 1,
         "kind": "owned_live_route_attempt",
         "attempt_id": attempt_id,
-        "producer": PRODUCER,
+        "producer": deepcopy(PRODUCER),
         "attempt_denominator_contribution": 1,
     }
     (root / "attempt.json").write_text(canonical_json(value) + "\n", encoding="utf-8")
@@ -178,13 +179,13 @@ def seal_owned_live_route(root: Path, attempt_id: str, status: str) -> dict[str,
         "schema_version": 1,
         "kind": "owned_live_route_evidence_manifest",
         "attempt_id": attempt_id,
-        "producer": PRODUCER,
+        "producer": deepcopy(PRODUCER),
         "status": status,
         "files": inventory,
         "file_count": len(inventory),
         "total_bytes": total,
-        "derived_namespace": _DERIVED_NAMESPACE,
-        "operations_performed_by_sealing": _ZERO_OPERATIONS,
+        "derived_namespace": deepcopy(_DERIVED_NAMESPACE),
+        "operations_performed_by_sealing": deepcopy(_ZERO_OPERATIONS),
     }
     payload["integrity"] = {
         "algorithm": "sha256",
@@ -313,7 +314,7 @@ def verify_owned_live_route_evidence(root: Path) -> dict[str, Any]:
         or review.get("scope") != "project_owned_live_synthetic_route"
         or review.get("attempt_id") != attempt_id
         or not _strict_equal(review.get("producer"), PRODUCER)
-        or review.get("execution") != summary
+        or not _strict_equal(review.get("execution"), summary)
         or review.get("status") != manifest["status"]
         or review.get("evidence_manifest") != "evidence-manifest.json"
     ):
@@ -321,7 +322,7 @@ def verify_owned_live_route_evidence(root: Path) -> dict[str, Any]:
     return {
         "verified": True,
         "attempt_id": attempt_id,
-        "producer": PRODUCER,
+        "producer": deepcopy(PRODUCER),
         "status": manifest["status"],
         "manifest_sha256": integrity["manifest_sha256"],
         "manifest_file_sha256": _sha(manifest_raw),
@@ -365,7 +366,7 @@ def capture_owned_route(root: Path) -> CapturedOwnedRouteEvidence:
     for line in trace_lines:
         _strict_object(line, "trace row")
     summary = _strict_object(captured["summary.json"], "summary")
-    if verify_owned_live_route_evidence(root) != verified:
+    if not _strict_equal(verify_owned_live_route_evidence(root), verified):
         raise OwnedRouteEvidenceConflict("owned route changed during registration")
     if (
         read_regular(root / "evidence-manifest.json", MAX_MANIFEST_BYTES, "owned route manifest")
@@ -377,7 +378,7 @@ def capture_owned_route(root: Path) -> CapturedOwnedRouteEvidence:
         "schema_version": 1,
         "kind": "owned_live_route_evidence_registration",
         "attempt_id": verified["attempt_id"],
-        "producer": verified["producer"],
+        "producer": deepcopy(verified["producer"]),
         "source_manifest": {
             "schema_version": 1,
             "sha256": verified["manifest_file_sha256"],
@@ -405,7 +406,7 @@ def capture_owned_route(root: Path) -> CapturedOwnedRouteEvidence:
         "execution_context": None,
         "historical_context_policy": "unknown_not_backfilled",
         "attempt_denominator_contribution": 1,
-        "operations_performed": _ZERO_OPERATIONS,
+        "operations_performed": deepcopy(_ZERO_OPERATIONS),
     }
     registration_raw = canonical_json(receipt)
     receipt["registration_sha256"] = _sha(registration_raw.encode("utf-8"))
@@ -416,7 +417,7 @@ def validate_owned_route_registration(root: Path, receipt: dict[str, Any]) -> No
     """Revalidate an imported route against its immutable registration."""
 
     captured = capture_owned_route(root)
-    if captured.receipt != receipt:
+    if not _strict_equal(captured.receipt, receipt):
         raise OwnedRouteEvidenceConflict("owned route registration differs from current bytes")
 
 
@@ -445,7 +446,13 @@ def project_owned_route(
         raise ValueError("duplicate requested screenshot sequence")
     root = Path(root).absolute()
     validate_owned_route_registration(root, receipt)
-    trace = _file(root.resolve(), "trace.jsonl", MAX_TRACE_BYTES).splitlines()
+    # Registration validation precedes this read, so bind these exact bytes
+    # again before interpreting them as the registered trace.
+    trace_raw = _file(root.resolve(), "trace.jsonl", MAX_TRACE_BYTES)
+    trace_entry = next(row for row in receipt["files"] if row["path"] == "trace.jsonl")
+    if (_sha(trace_raw), len(trace_raw)) != (trace_entry["sha256"], trace_entry["bytes"]):
+        raise OwnedRouteEvidenceConflict("owned route trace differs from registration")
+    trace = trace_raw.splitlines()
     selected = trace[trace_offset : trace_offset + trace_limit]
     available = set(receipt["screenshots"]["available_sequences"])
     frames = []
@@ -472,9 +479,9 @@ def project_owned_route(
         "kind": "owned_live_route_projection",
         "attempt_id": receipt["attempt_id"],
         "registration_sha256": receipt["registration_sha256"],
-        "producer": receipt["producer"],
-        "source_manifest": receipt["source_manifest"],
-        "result": receipt["result"],
+        "producer": deepcopy(receipt["producer"]),
+        "source_manifest": deepcopy(receipt["source_manifest"]),
+        "result": deepcopy(receipt["result"]),
         "trace": {
             "requested": {"offset": trace_offset, "limit": trace_limit},
             "available_range": {"start": 0, "end_exclusive": total},

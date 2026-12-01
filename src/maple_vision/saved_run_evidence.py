@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -36,6 +37,13 @@ class SavedRunEvidenceConflict(ValueError):
 
 def _sha(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def _strict_equal(actual: object, expected: object) -> bool:
+    try:
+        return canonical_json(actual) == canonical_json(expected)
+    except ValueError:
+        return False
 
 
 def _identifier(value: object) -> str:
@@ -138,7 +146,7 @@ def capture_saved_run(
         raise ValueError("saved run frame inventory is not unique and ordered")
     if any(sequence % 8 for sequence in frame_sequences):
         raise ValueError("saved Workbench screenshots do not match the fixed interval of 8")
-    context = submission_context if isinstance(submission_context, dict) else None
+    context = deepcopy(submission_context) if isinstance(submission_context, dict) else None
     receipt: dict[str, Any] = {
         "schema_version": 1,
         "kind": "saved_workbench_run_evidence_registration",
@@ -199,7 +207,7 @@ def validate_registration(run_root: Path, receipt: dict[str, Any]) -> None:
     captured = capture_saved_run(
         run_root, attempt_id, context if isinstance(context, dict) else None
     )
-    if captured.receipt != receipt:
+    if not _strict_equal(captured.receipt, receipt):
         raise SavedRunEvidenceConflict("saved run registration differs from current bytes")
 
 
@@ -228,7 +236,13 @@ def project_saved_run(
         raise ValueError("duplicate requested screenshot sequence")
     root = Path(run_root).absolute()
     validate_registration(root, receipt)
-    trace = _run_file(root, "trace.jsonl", MAX_TRACE_BYTES).splitlines()
+    # Validation precedes this read, so verify these exact bytes before
+    # interpreting them as the trace named by the registered receipt.
+    trace_raw = _run_file(root, "trace.jsonl", MAX_TRACE_BYTES)
+    trace_entry = next(row for row in receipt["files"] if row["path"] == "trace.jsonl")
+    if (_sha(trace_raw), len(trace_raw)) != (trace_entry["sha256"], trace_entry["bytes"]):
+        raise SavedRunEvidenceConflict("saved run trace differs from its registration")
+    trace = trace_raw.splitlines()
     selected = trace[trace_offset : trace_offset + trace_limit]
     available = set(receipt["screenshots"]["available_sequences"])
     frames = []
@@ -255,9 +269,9 @@ def project_saved_run(
         "kind": "saved_workbench_run_projection",
         "attempt_id": receipt["attempt_id"],
         "registration_sha256": receipt["registration_sha256"],
-        "producer": receipt["producer"],
-        "source_manifest": receipt["source_manifest"],
-        "result": receipt["result"],
+        "producer": deepcopy(receipt["producer"]),
+        "source_manifest": deepcopy(receipt["source_manifest"]),
+        "result": deepcopy(receipt["result"]),
         "trace": {
             "requested": {"offset": trace_offset, "limit": trace_limit},
             "available_range": {"start": 0, "end_exclusive": total},

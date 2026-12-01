@@ -237,12 +237,139 @@ async function downloadsStayWithinTheirLocalRecord() {
   assert.throws(() => h.run('safeFeedbackDownload("/api/acceptance/ledgers/other/feedback/exports/a", "authored-a")'));
 }
 
+function savedRuns() {
+  return [
+    {attempt_id:"a".repeat(32),state:"registered",evidence_availability:"available",result:{status:"completed"},
+      producer:{kind:"workbench_offline_run",scope:"project_owned_synthetic_fixture",real_client_result:false}},
+    {attempt_id:"b".repeat(32),state:"registered",evidence_availability:"available",result:{status:"taken_over"},
+      producer:{kind:"owned_live_route_execution",scope:"project_owned_live_synthetic_route",real_client_result:false}}
+  ];
+}
+function savedProjection() {
+  return {projection_id:"d".repeat(64),attempt_id:savedRuns()[1].attempt_id,producer:savedRuns()[1].producer,
+    trace:{requested:{offset:0,limit:2},returned_range:{start:0,end_exclusive:2}},
+    screenshots:[{sequence:1,available:true},{sequence:999999,available:false,reason:"not_saved"}],ready_for_user_acceptance:false};
+}
+function savedInventory(projections = []) {
+  return {sources:[],ledger_revision:7,saved_run_evidence:{runs:savedRuns()},saved_run_projections:projections,
+    saved_run_projection_ids:projections.map(row => row.projection_id)};
+}
+function installProjectionForm(h, frames = "1") {
+  installFeedback(h); h.assign("acceptanceLedgerId", "authored-a");
+  h.el("feedback-saved-run-select").value = savedRuns()[1].attempt_id;
+  h.el("feedback-trace-offset").value = "0"; h.el("feedback-trace-limit").value = "2";
+  h.el("feedback-frame-sequences").value = frames;
+}
+async function frameTokensNeverSelectUnrequestedZero() {
+  for (const input of ["1,", ",1", "1, ,2", "1,1", "1e2", "0x10", "-1", "1000000"]) {
+    const h = harness(); installProjectionForm(h, input); await h.run("createSavedRunProjection()");
+    assert.equal(h.requests.length, 0, `Invalid frame input was sent: ${input}`);
+    assert.match(h.el("feedback-run-projection-status").textContent, /截图序号/);
+  }
+  const h = harness(); installProjectionForm(h, " 0, 1 "); const pending = h.run("createSavedRunProjection()");
+  assert.deepEqual([...h.requests[0].body.frame_sequences], [0,1]);
+  h.requests[0].reject(Object.assign(new Error("authored bounded response"), {status:400})); await pending;
+}
+async function longOwnedTraceRemainsBoundedWithoutOfflineOffsetCap() {
+  const h = harness(); installProjectionForm(h, ""); h.el("feedback-trace-offset").value = "1000000";
+  const pending = h.run("createSavedRunProjection()");
+  assert.equal(h.requests[0].body.trace_offset, 1000000); assert.equal(h.requests[0].body.trace_limit, 2);
+  assert.deepEqual([...h.requests[0].body.frame_sequences], []);
+  h.requests[0].reject(Object.assign(new Error("authored bounded response"), {status:400})); await pending;
+  for (const [offset,limit] of [["", "2"], ["9007199254740992", "2"], ["0", "65"]]) {
+    h.el("feedback-trace-offset").value = offset; h.el("feedback-trace-limit").value = limit;
+    await h.run("createSavedRunProjection()"); assert.equal(h.requests.length, 1);
+  }
+}
+async function twoProducerSelectionShowsActualScope() {
+  const h = harness(); h.run('activeView = "feedback"; acceptanceLedgerId = "authored-a";');
+  const pending = h.run("loadFeedback()"); h.requests[0].resolve(detail()); h.requests[1].resolve(savedInventory()); await pending;
+  const options = h.el("feedback-saved-run-select").children;
+  assert.match(options[0].textContent, /离线工作台（合成）/); assert.match(options[1].textContent, /项目自有路线（合成）/);
+  assert.match(h.el("feedback-saved-run-scope").textContent, /project_owned_synthetic_fixture/);
+  h.el("feedback-saved-run-select").value = savedRuns()[1].attempt_id;
+  h.handlers.get("feedback-saved-run-select:change")();
+  assert.match(h.el("feedback-saved-run-scope").textContent, /project_owned_live_synthetic_route/);
+  assert.match(h.el("feedback-saved-run-scope").textContent, /非真实客户端结果/);
+  assert.equal(h.requests.length, 2, "Changing a producer only changes the displayed selection");
+}
+async function savedMissingScreenshotsRemainVisibleAfterRefresh() {
+  const h = harness(); h.run('activeView = "feedback"; acceptanceLedgerId = "authored-a";');
+  for (let read = 0; read < 2; read++) {
+    const start = h.requests.length, pending = h.run("loadFeedback()");
+    h.requests[start].resolve(detail()); h.requests[start + 1].resolve(savedInventory([savedProjection()])); await pending;
+    assert.equal(h.el("feedback-projection-history").classList.contains("hidden"), false);
+    const content = h.el("feedback-projection-list").textContent;
+    assert.match(content, /截图 1：已保存/); assert.match(content, /截图 999999：原任务未保存（not_saved）/);
+    assert.match(content, /未使用邻帧替代/); assert.match(content, /实际读取第 0–2 行/);
+    assert.match(content, /project_owned_live_synthetic_route/);
+    assert.equal(h.el("feedback-confirm").checked, false); assert.equal(h.el("feedback-export").disabled, true);
+  }
+  h.assign("acceptanceLedgerId", ""); await h.run("loadFeedback()");
+  assert.equal(h.el("feedback-projection-history").classList.contains("hidden"), true);
+  assert.equal(h.el("feedback-projection-list").textContent, "");
+}
+async function pendingProjectionFreezesParametersAndClearsConsent() {
+  const h = harness(); installProjectionForm(h); h.assign("feedbackPreview", preview());
+  h.run('feedbackViewedFiles = new Set(["file-a", "file-b"]);'); h.el("feedback-confirm").checked = true;
+  const pending = h.run("createSavedRunProjection()");
+  for (const id of ["feedback-saved-run-select","feedback-trace-offset","feedback-trace-limit","feedback-frame-sequences"]) assert.equal(h.el(id).disabled, true);
+  assert.equal(h.run("feedbackPreview"), null); assert.equal(h.el("feedback-confirm").checked, false);
+  assert.equal(h.el("feedback-export").disabled, true); assert.match(h.el("feedback-run-projection-status").textContent, /请求截图 1/);
+  await h.run("createSavedRunProjection()"); assert.equal(h.requests.length, 1);
+  h.requests[0].resolve(savedProjection()); await h.settle();
+  h.requests[1].resolve(detail()); h.requests[2].resolve(savedInventory([savedProjection()])); await pending;
+  assert.match(h.el("feedback-projection-list").textContent, /not_saved/);
+  assert.equal(h.el("feedback-confirm").checked, false); assert.equal(h.el("feedback-export").disabled, true);
+}
+async function projectionConflictClearsConsentWithoutRetry() {
+  const h = harness(); installProjectionForm(h); h.assign("feedbackPreview", preview()); h.el("feedback-confirm").checked = true;
+  const pending = h.run("createSavedRunProjection()");
+  h.requests[0].reject(Object.assign(new Error("saved source changed"), {status:409})); await pending;
+  assert.equal(h.run("feedbackNeedsRefresh"), true); assert.equal(h.run("feedbackPreview"), null);
+  assert.equal(h.el("feedback-confirm").checked, false); assert.equal(h.el("feedback-export").disabled, true);
+  await h.run("createSavedRunProjection()"); assert.equal(h.requests.length, 1);
+  assert.match(h.el("feedback-status").textContent, /重新读取/);
+}
+async function lateProjectionCannotReplaceAnotherLedger() {
+  const h = harness(); installProjectionForm(h); const pending = h.run("createSavedRunProjection()");
+  h.run('leaveFeedbackView(); activeView = "acceptance"; acceptanceLedgerId = "authored-b";');
+  h.run('activeView = "feedback"; feedbackLedgerId = "authored-b";'); h.el("feedback-run-projection-status").textContent = "new ledger";
+  h.requests[0].resolve(savedProjection()); await pending;
+  assert.equal(h.run("feedbackLedgerId"), "authored-b"); assert.equal(h.el("feedback-run-projection-status").textContent, "new ledger");
+  assert.equal(h.requests.length, 1); assert.deepEqual(h.downloads, []);
+}
+async function ownedImportFreezesPathAndIgnoresLateNavigation() {
+  const h = harness(); installDetail(h, detail("authored-a", false)); h.el("owned-route-evidence-path").value = "/authored/owned-route";
+  const pending = h.run("importOwnedRouteEvidence()");
+  assert.equal(h.el("owned-route-evidence-path").disabled, true); assert.equal(h.requests[0].path, "owned-route-evidence/import");
+  assert.equal(h.requests[0].body.route_path, "/authored/owned-route");
+  h.run('leaveAcceptanceView(); activeView = "feedback";'); h.assign("acceptanceLedgerId", "authored-b"); h.run('activeView = "acceptance";');
+  h.el("owned-route-evidence-status").textContent = "new ledger";
+  h.requests[0].resolve({attempt_id:savedRuns()[1].attempt_id}); await pending;
+  assert.equal(h.run("acceptanceLedgerId"), "authored-b"); assert.equal(h.el("owned-route-evidence-status").textContent, "new ledger");
+  assert.equal(h.requests.length, 1); assert.deepEqual(h.downloads, []);
+}
+async function invalidProducerCannotBeProjectedButRemainsDocumented() {
+  const h = harness(), inventory = savedInventory(); inventory.saved_run_evidence.runs[1].evidence_availability = "invalid";
+  h.run('activeView = "feedback"; acceptanceLedgerId = "authored-a";'); const pending = h.run("loadFeedback()");
+  h.requests[0].resolve(detail()); h.requests[1].resolve(inventory); await pending;
+  assert.deepEqual(h.el("feedback-saved-run-select").children.map(option => option.value), [savedRuns()[0].attempt_id]);
+  const value = detail("authored-a", false); value.saved_run_evidence = inventory.saved_run_evidence; installDetail(h, value);
+  assert.match(h.el("acceptance-saved-run-list").textContent, /当前副本不可用/);
+  assert.equal(h.run("acceptanceDetail.ledger.ready_for_user_acceptance"), false); assert.equal(h.el("acceptance-submit").disabled, true);
+}
+
 const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
   revisionConflictNeedsExplicitReread, navigationCannotCompleteOldRecordDownload,
   previewNeedsEveryFileAndNewConfirmationAfterEdits, stalePreviewFileCannotCountAsReviewed, editedDraftRejectsPendingPreview,
   sourceConflictInvalidatesPreviewAndExport, navigationCannotCompleteOldFeedbackDownload, masksUseNaturalPixelCoordinates,
-  downloadsStayWithinTheirLocalRecord];
+  downloadsStayWithinTheirLocalRecord, frameTokensNeverSelectUnrequestedZero,
+  longOwnedTraceRemainsBoundedWithoutOfflineOffsetCap, twoProducerSelectionShowsActualScope,
+  savedMissingScreenshotsRemainVisibleAfterRefresh, pendingProjectionFreezesParametersAndClearsConsent,
+  projectionConflictClearsConsentWithoutRetry, lateProjectionCannotReplaceAnotherLedger,
+  ownedImportFreezesPathAndIgnoresLateNavigation, invalidProducerCannotBeProjectedButRemainsDocumented];
 const results = [];
 for (const test of tests) { await test(); results.push({test:test.name,passed:true}); }
 console.log(JSON.stringify({source:appPath,scope:"authored_ui_state_only",ready_for_user_acceptance:false,tests:results}, null, 2));

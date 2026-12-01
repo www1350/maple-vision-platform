@@ -14,16 +14,18 @@ import tempfile
 import time
 import traceback
 import zipfile
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
 
 from PIL import Image, ImageDraw, PngImagePlugin
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Request, Route, expect, sync_playwright
 
 from maple_vision.acceptance_workbench import AcceptanceWorkbench
+from maple_vision.owned_session import OwnedSession
+from maple_vision.workbench import Workbench
 
 
 def require(condition: object, message: str) -> None:
@@ -78,18 +80,80 @@ def seed_fixture(service: AcceptanceWorkbench) -> dict[str, Any]:
     return {"ledger_id": draft["ledger_id"], "initial_revision": 1}
 
 
+def seed_saved_producer_fixtures(manager: Workbench, root: Path) -> dict[str, Any]:
+    """Create two bounded project-owned fixtures; the browser imports the sealed route later."""
+    offline_id = manager.submit(
+        "run",
+        {
+            "job": "assassin",
+            "map_id": "builtin",
+            "model": "pixel",
+            "seed": 7,
+            "fault": "none",
+            "max_steps": 30,
+            "mission": "standard",
+            "input_profile": None,
+            "input_confirmation": None,
+        },
+    )
+    for _ in range(300):
+        registration = manager.evidence_registration(offline_id)
+        if registration["state"] in {"registered", "error"}:
+            break
+        time.sleep(0.05)
+    else:
+        raise AssertionError("authored offline fixture registration timed out")
+    require(registration["state"] == "registered", "authored offline fixture did not register")
+    offline_frame = registration["receipt"]["screenshots"]["available_sequences"][0]
+
+    # OwnedSession is the project's headless synthetic renderer, never a client window.
+    session = OwnedSession()
+    session.confirm("J")
+    route_root = root / "authored-owned-route"
+    execution = session.start_live_layered_route(route_root)
+    for _ in range(2):
+        require(execution.step() is not None, "authored route ended before saving two frames")
+    execution.cancel("manual_takeover")
+    require((route_root / "frames/000001.png").is_file(), "owned fixture frame 1 was not saved")
+    return {
+        "producer_fixture_scope": "project_owned_synthetic_engineering_not_real_client",
+        "offline_attempt_id": offline_id,
+        "offline_frame_sequence": offline_frame,
+        "owned_attempt_id": execution.attempt_id,
+        "owned_route_path": str(route_root.resolve()),
+        "owned_frame_sequence": 1,
+        "missing_frame_sequence": 999999,
+    }
+
+
 def serve(root: Path, port: int, authored: bool) -> None:
     import uvicorn
+    from fastapi import FastAPI
 
     from maple_vision.workbench_api import create_app
 
-    service = AcceptanceWorkbench(
-        root / "acceptance", binding_provider=authored_binding if authored else None
-    )
+    application = create_app(root)
     if authored:
-        fixture = seed_fixture(service)
-        (root / "fixture.json").write_text(json.dumps(fixture), encoding="utf-8")
-    uvicorn.run(create_app(root, acceptance_service=service), host="127.0.0.1", port=port)
+        original_lifespan = application.router.lifespan_context
+
+        @asynccontextmanager
+        async def fixture_lifespan(app: FastAPI) -> AsyncIterator[None]:
+            async with original_lifespan(app):
+                manager = app.state.manager
+                service = AcceptanceWorkbench(
+                    root / "acceptance",
+                    binding_provider=authored_binding,
+                    saved_run_provider=manager.saved_run_catalog,
+                    saved_run_projection_assets_provider=manager.saved_run_projection_assets,
+                )
+                app.state.acceptance = service
+                fixture = seed_fixture(service)
+                fixture.update(seed_saved_producer_fixtures(manager, root))
+                (root / "fixture.json").write_text(json.dumps(fixture), encoding="utf-8")
+                yield
+
+        application.router.lifespan_context = fixture_lifespan
+    uvicorn.run(application, host="127.0.0.1", port=port)
 
 
 @contextmanager
@@ -113,7 +177,7 @@ def running_server(root: Path, authored: bool, python: str) -> Iterator[str]:
         with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as process:
             try:
                 url = f"http://127.0.0.1:{port}"
-                for _ in range(150):
+                for _ in range(300):
                     if process.poll() is not None:
                         raise RuntimeError(
                             "fixture server exited: "
@@ -206,6 +270,15 @@ def preserve_failure(
         print("Could not preserve acceptance browser failure: " + str(exc), file=sys.stderr)
 
 
+def open_details_for(page: Page, selector: str) -> None:
+    control = page.locator(selector)
+    details = page.locator("details").filter(has=control)
+    expect(details).to_have_count(1)
+    if details.get_attribute("open") is None:
+        details.locator("summary").click()
+    expect(control).to_be_visible()
+
+
 def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, Any]:
     page.goto(url + "/#acceptance")
     expect(page.locator("#acceptance-create")).to_be_enabled()
@@ -213,9 +286,7 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-developer-plan .acceptance-plan-item")).to_have_count(30)
     expect(page.locator("#acceptance-readiness")).to_have_text("统一验收尚未开放")
     expect(page.locator("#owned-route-evidence-import")).to_be_disabled()
-    page.locator("details").filter(has=page.locator("#owned-route-evidence-path")).locator(
-        "summary"
-    ).click()
+    open_details_for(page, "#owned-route-evidence-path")
     page.fill("#owned-route-evidence-path", "/not/imported/by-this-browser-check")
     expect(page.locator("#owned-route-evidence-import")).to_be_enabled()
     page.fill("#owned-route-evidence-path", "")
@@ -226,8 +297,7 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-submit")).to_be_disabled()
     expect(page.locator("#acceptance-history-count")).to_have_text("0")
     detail_json = page.locator("#acceptance-detail-json")
-    page.locator("details").filter(has=detail_json).locator("summary").click()
-    expect(detail_json).to_be_visible()
+    open_details_for(page, "#acceptance-detail-json")
     detail = json.loads(detail_json.inner_text())
     require(detail["ready_for_user_acceptance"] is False, "ordinary draft falsely ready")
     require(
@@ -473,6 +543,284 @@ def verify_authored(page: Page, url: str, root: Path, screenshots: Path | None) 
     }
 
 
+def project_saved_attempt(
+    page: Page,
+    *,
+    attempt_id: str,
+    scope: str,
+    frame: int,
+    missing: int,
+    expected_count: int,
+) -> dict[str, Any]:
+    page.select_option("#feedback-saved-run-select", value=attempt_id)
+    expect(page.locator("#feedback-saved-run-scope")).to_contain_text(scope)
+    expect(page.locator("#feedback-saved-run-scope")).to_contain_text("非真实客户端结果")
+    page.fill("#feedback-trace-offset", "0")
+    page.fill("#feedback-trace-limit", "2")
+    page.fill("#feedback-frame-sequences", f"{frame},{missing}")
+    held: list[Route] = []
+
+    def hold_projection(route: Route) -> None:
+        held.append(route)
+
+    pattern = "**/feedback/saved-run-projections"
+    page.route(pattern, hold_projection, times=1)
+    try:
+        with page.expect_request(
+            lambda request: (
+                request.url.endswith("/feedback/saved-run-projections") and request.method == "POST"
+            )
+        ) as submitted:
+            page.click("#feedback-create-run-projection")
+        require(
+            submitted.value.post_data_json["frame_sequences"] == [frame, missing],
+            "projection changed the explicitly selected screenshots",
+        )
+        for selector in (
+            "#feedback-saved-run-select",
+            "#feedback-trace-offset",
+            "#feedback-trace-limit",
+            "#feedback-frame-sequences",
+            "#feedback-create-run-projection",
+        ):
+            expect(page.locator(selector)).to_be_disabled()
+        expect(page.locator("#feedback-export")).to_be_disabled()
+        expect(page.locator("#feedback-confirm")).not_to_be_checked()
+        require(len(held) == 1, "projection request was not held for the pending-state check")
+        with page.expect_response(
+            lambda response: (
+                response.url.endswith("/feedback/saved-run-projections")
+                and response.request.method == "POST"
+            )
+        ) as response:
+            held[0].continue_()
+        require(response.value.status == 201, "projection failed: " + response.value.text())
+        receipt = response.value.json()
+    finally:
+        page.unroute(pattern, hold_projection)
+    require(receipt["attempt_id"] == attempt_id, "projection belongs to a different attempt")
+    require(receipt["ready_for_user_acceptance"] is False, "projection claims user readiness")
+    require(
+        receipt["screenshots"][0]["sequence"] == frame
+        and receipt["screenshots"][0]["available"] is True,
+        "the exact saved screenshot was not projected",
+    )
+    require(
+        receipt["screenshots"][1]
+        == {"sequence": missing, "available": False, "reason": "not_saved"},
+        "missing screenshot was hidden or substituted",
+    )
+    expect(page.locator("#feedback-projection-count")).to_have_text(str(expected_count))
+    entry = page.locator('[data-projection-id="' + receipt["projection_id"] + '"]')
+    expect(entry).to_be_visible()
+    expect(entry).to_contain_text(scope)
+    expect(entry.locator('[data-frame-sequence="' + str(frame) + '"]')).to_contain_text("已保存")
+    expect(entry.locator('[data-frame-sequence="' + str(missing) + '"]')).to_contain_text(
+        "原任务未保存（not_saved）"
+    )
+    expect(entry).to_contain_text("未使用邻帧替代")
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    require(
+        page.locator(".feedback-source-row input:checked").count() == 0,
+        "adding a projection silently opted sources into feedback",
+    )
+    return receipt
+
+
+def verify_saved_producers(
+    page: Page, url: str, root: Path, screenshots: Path | None
+) -> dict[str, Any]:
+    """Exercise UI import and feedback using two actual, explicitly synthetic producers."""
+    fixture = json.loads((root / "fixture.json").read_bytes())
+    identity = fixture["ledger_id"]
+    base = url + "/api/acceptance/ledgers/" + identity
+    before = page.request.get(base).json()["ledger"]
+    page.goto(url + "/#acceptance")
+    expect(page.locator("#acceptance-history-count")).to_have_text(str(before["revision"]))
+    expect(page.locator("#acceptance-readiness")).to_have_text("统一验收尚未开放")
+    open_details_for(page, "#owned-route-evidence-path")
+    page.fill("#owned-route-evidence-path", fixture["owned_route_path"])
+    with page.expect_response(
+        lambda response: (
+            response.url.endswith("/owned-route-evidence/import")
+            and response.request.method == "POST"
+        )
+    ) as imported_response:
+        page.click("#owned-route-evidence-import")
+    require(imported_response.value.status == 201, imported_response.value.text())
+    imported = imported_response.value.json()
+    require(imported["attempt_id"] == fixture["owned_attempt_id"], "UI imported another attempt")
+    require(imported["receipt"]["producer"]["real_client_result"] is False, "wrong source scope")
+    require(
+        all(value == 0 for value in imported["receipt"]["operations_performed"].values()),
+        "passive import claims an execution operation",
+    )
+    expect(page.locator("#owned-route-evidence-status")).to_contain_text("已登记")
+    expect(page.locator("#acceptance-refresh")).to_be_enabled()
+    open_details_for(page, "#acceptance-saved-run-list")
+    expect(page.locator("#acceptance-saved-run-list")).to_contain_text("离线工作台（合成）")
+    expect(page.locator("#acceptance-saved-run-list")).to_contain_text("项目自有路线（合成）")
+    page.click('[data-view="feedback"]')
+    expect(page.locator("#feedback-saved-run-select option")).to_have_count(2)
+    expect(page.locator("#feedback-saved-run-select")).to_contain_text("离线工作台（合成）")
+    expect(page.locator("#feedback-saved-run-select")).to_contain_text("项目自有路线（合成）")
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+
+    sent: list[str] = []
+
+    def record_projection_request(request: Request) -> None:
+        if request.url.endswith("/feedback/saved-run-projections") and request.method == "POST":
+            sent.append(request.post_data or "")
+
+    page.on("request", record_projection_request)
+    try:
+        page.fill("#feedback-frame-sequences", "1,")
+        page.click("#feedback-create-run-projection")
+        expect(page.locator("#feedback-run-projection-status")).to_contain_text("不能留空项")
+        require(not sent, "a blank screenshot item was silently submitted as frame zero")
+    finally:
+        page.remove_listener("request", record_projection_request)
+
+    offline = project_saved_attempt(
+        page,
+        attempt_id=fixture["offline_attempt_id"],
+        scope="project_owned_synthetic_fixture",
+        frame=fixture["offline_frame_sequence"],
+        missing=fixture["missing_frame_sequence"],
+        expected_count=1,
+    )
+    require(offline["schema_version"] == 1, "legacy offline projection schema changed")
+    owned = project_saved_attempt(
+        page,
+        attempt_id=fixture["owned_attempt_id"],
+        scope="project_owned_live_synthetic_route",
+        frame=fixture["owned_frame_sequence"],
+        missing=fixture["missing_frame_sequence"],
+        expected_count=2,
+    )
+    require(owned["schema_version"] == 2, "owned producer identity was not captured")
+    require(fixture["owned_frame_sequence"] % 8 != 0, "owned fixture reused offline sampling")
+    page.click("#feedback-refresh")
+    expect(page.locator("#feedback-projection-count")).to_have_text("2")
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    owned_entry = page.locator('[data-projection-id="' + owned["projection_id"] + '"]')
+    expect(owned_entry).to_contain_text("原任务未保存（not_saved）")
+    screenshot(page, screenshots, "feedback-two-producers-and-missing-screenshot")
+
+    # Full page reload drops unsaved drafts; reopening the ledger restores saved summaries.
+    page.reload()
+    page.click("#feedback-choose-ledger")
+    expect(page.locator("#acceptance-history-count")).to_have_text(str(before["revision"]))
+    page.click('[data-view="feedback"]')
+    expect(page.locator("#feedback-projection-count")).to_have_text("2")
+    expect(page.locator("#feedback-refresh")).to_be_enabled()
+    expect(owned_entry).to_contain_text("截图 999999：原任务未保存（not_saved）")
+
+    inventory = page.request.get(base + "/feedback").json()
+    prefix = f"saved-run-projections/{identity}/{owned['projection_id']}/"
+    projected_sources = {
+        item["source_path"].removeprefix(prefix): item
+        for item in inventory["sources"]
+        if item["source_path"].startswith(prefix)
+    }
+    frame_name = f"frame-{fixture['owned_frame_sequence']:06d}.png"
+    require(frame_name in projected_sources, "exact owned screenshot is not available")
+    require("frame-999999.png" not in projected_sources, "a missing screenshot was fabricated")
+    for filename in (frame_name, "projection.json"):
+        source = projected_sources[filename]
+        row = page.locator('.feedback-source-row[data-source-id="' + source["source_id"] + '"]')
+        row.locator("button").click()
+        expect(page.locator("#feedback-source-label")).to_have_text(source["local_label"])
+        expect(page.locator("#feedback-include")).to_be_enabled()
+        page.check("#feedback-include")
+        if filename.endswith(".png"):
+            for name, value in (("x", 0), ("y", 0), ("width", 8), ("height", 8)):
+                page.fill("#feedback-mask-" + name, str(value))
+            page.click("#feedback-mask-add")
+            expect(page.locator("#feedback-mask-count")).to_contain_text("1 处遮挡")
+        else:
+            reason = page.locator("#feedback-field-list .feedback-field-row").filter(
+                has_text="not_saved"
+            )
+            expect(reason).to_have_count(1)
+            reason.locator("input").check()
+    with page.expect_response(
+        lambda response: (
+            response.url.endswith("/feedback/previews") and response.request.method == "POST"
+        )
+    ) as generated:
+        page.click("#feedback-generate")
+    require(
+        generated.value.status == 201, "owned projection preview failed: " + generated.value.text()
+    )
+    preview = generated.value.json()
+    require(
+        preview["context"]["saved_run_projection_ids"] == [owned["projection_id"]],
+        "preview context did not bind the selected owned projection",
+    )
+    require(preview["ready_for_user_acceptance"] is False, "preview claims user readiness")
+    expect(page.locator(".feedback-preview-file")).to_have_count(2)
+    expect(page.locator("#feedback-confirm")).to_be_disabled()
+    inspected = {}
+    for file in preview["files"]:
+        page.locator('.feedback-preview-file[data-file-id="' + file["file_id"] + '"]').click()
+        expect(page.locator("#feedback-preview-file-status")).to_contain_text(
+            file["archive_path"] + " · " + str(file["bytes"]) + " 字节 · 与将要打包的文件一致"
+        )
+        response = page.request.get(
+            base + "/feedback/previews/" + preview["preview_id"] + "/files/" + file["file_id"]
+        )
+        require(response.status == 200, "owned projection preview bytes unavailable")
+        inspected[file["archive_path"]] = response.body()
+        if file["media_type"] != "image/png":
+            expect(page.locator("#feedback-preview-text")).to_contain_text("not_saved")
+    expect(page.locator("#feedback-confirm")).to_be_enabled()
+    expect(page.locator("#feedback-export")).to_be_disabled()
+    page.check("#feedback-confirm")
+    screenshot(page, screenshots, "feedback-owned-projection-reviewed-preview")
+    with page.expect_download() as download:
+        page.click("#feedback-export")
+    destination = root / "browser-owned-projection-feedback.zip"
+    download.value.save_as(destination)
+    with zipfile.ZipFile(destination) as archive:
+        require(len(archive.namelist()) == 3, "owned feedback included unreviewed source files")
+        for name, raw in inspected.items():
+            require(archive.read(name) == raw, "owned ZIP differs from reviewed output")
+        png = next(name for name in inspected if name.endswith(".png"))
+        with Image.open(io.BytesIO(archive.read(png))) as masked:
+            require(
+                set(masked.crop((0, 0, 8, 8)).getdata()) == {(0, 0, 0)}, "owned mask not applied"
+            )
+            source_image = Path(fixture["owned_route_path"]) / "frames/000001.png"
+            with Image.open(source_image) as original:
+                require(
+                    masked.getpixel((10, 10)) == original.convert("RGB").getpixel((10, 10)),
+                    "owned preview substituted another frame",
+                )
+    after = page.request.get(base).json()["ledger"]
+    require(after["revision"] == before["revision"], "saved evidence changed acceptance history")
+    require(after["user_cases"] == before["user_cases"], "saved evidence wrote user outcomes")
+    require(after["ready_for_user_acceptance"] is False, "saved evidence claims user readiness")
+    require(
+        page.request.get(url + "/api/saved-run-evidence").json()["attempt_denominator"] == 2,
+        "viewing, projecting or exporting created an extra task attempt",
+    )
+    return {
+        "scope": fixture["producer_fixture_scope"],
+        "actual_ui_owned_import": True,
+        "two_producer_scopes_visible": True,
+        "blank_frame_token_rejected": True,
+        "parameters_frozen_while_pending": True,
+        "exact_owned_noninterval_frame": True,
+        "missing_frame_explicit_after_refresh_and_reload": True,
+        "reviewed_owned_feedback_bytes_match_zip": True,
+        "acceptance_history_unchanged": True,
+        "projection_ids": [offline["projection_id"], owned["projection_id"]],
+        "feedback_sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+        "ready_for_user_acceptance": False,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -513,6 +861,9 @@ def main() -> None:
                         completed["default"] = verify_default(page, url, args.screenshots)
                     with running_server(root / "authored", True, args.python) as url:
                         completed["authored"] = verify_authored(
+                            page, url, root / "authored", args.screenshots
+                        )
+                        completed["saved_producers"] = verify_saved_producers(
                             page, url, root / "authored", args.screenshots
                         )
                     require(not errors, "browser script errors: " + repr(errors))
