@@ -39,8 +39,10 @@ def fresh(programs, tmp_path, *, alias=False, complete=True):
     module.parent.mkdir(parents=True)
     python.write_bytes(b"authored non-executable interpreter bytes")
     module.write_bytes(b"# self-authored package fixture\n")
-    (env / "aaa.txt").write_bytes(b"first removable authored fixture")
-    (env / "bbb.txt").write_bytes(b"second removable authored fixture")
+    # Fault injection needs these two files before both Windows Scripts/ and
+    # POSIX bin/ in the production case-sensitive path ordering.
+    (env / "000-aaa.txt").write_bytes(b"first removable authored fixture")
+    (env / "001-bbb.txt").write_bytes(b"second removable authored fixture")
     (env / "keep-until-sorted.txt").write_bytes(b"third authored fixture")
     if alias:
         (env / "lib64").symlink_to("lib", target_is_directory=True)
@@ -69,6 +71,9 @@ def fresh(programs, tmp_path, *, alias=False, complete=True):
         if complete
         else None
     )
+    if inventory is not None:
+        ordered = sorted(row["path"] for row in inventory["entries"] if row["kind"] != "directory")
+        assert ordered[:2] == [".venv/000-aaa.txt", ".venv/001-bbb.txt"]
     return service, release, root, claim, identity, inventory
 
 
@@ -146,7 +151,7 @@ def test_complete_requires_original_fresh_claim_and_actual_identity(programs, tm
         (root / "installation.json").write_bytes(canonical(receipt))
     with pytest.raises(ValueError):
         programs.complete_installation_ownership(root, release, claim, identity)
-    assert (root / ".venv" / "aaa.txt").exists()
+    assert (root / ".venv" / "000-aaa.txt").exists()
 
 
 @pytest.mark.parametrize(
@@ -165,7 +170,7 @@ def test_complete_requires_original_fresh_claim_and_actual_identity(programs, tm
 def test_changed_ownership_or_actual_paths_refuse_without_deleting(programs, tmp_path, change):
     _, release, root, _, _, inventory = fresh(programs, tmp_path)
     plan = programs.plan_program_removal(root, release)
-    target = root / ".venv" / "bbb.txt"
+    target = root / ".venv" / "001-bbb.txt"
     sentinel = tmp_path / "external-sentinel.txt"
     sentinel.write_bytes(b"must survive")
     if change == "unknown":
@@ -188,7 +193,7 @@ def test_changed_ownership_or_actual_paths_refuse_without_deleting(programs, tmp
             pytest.skip("Host does not allow authored symlinks")
     elif change == "inventory_rehash":
         inventory["entries"] = [
-            row for row in inventory["entries"] if row["path"] != ".venv/bbb.txt"
+            row for row in inventory["entries"] if row["path"] != ".venv/001-bbb.txt"
         ]
         inventory = programs._sealed(
             {key: value for key, value in inventory.items() if key != "receipt_sha256"}
@@ -204,7 +209,7 @@ def test_changed_ownership_or_actual_paths_refuse_without_deleting(programs, tmp
             pytest.skip("Host does not allow authored symlinks")
     with pytest.raises((ValueError, OSError)):
         programs.remove_programs(root, release, expected_plan=plan, operation_id="b" * 32)
-    assert (root / ".venv" / "aaa.txt").exists()
+    assert (root / ".venv" / "000-aaa.txt").exists()
     assert sentinel.read_bytes() == b"must survive"
     assert programs.program_status(root, release)["can_remove"] is False
 
@@ -219,7 +224,7 @@ def test_partial_failure_is_persisted_and_new_confirmation_only_removes_remainin
 
     def fail_second(bundle, entry, quarantine):
         calls.append(entry["path"])
-        if entry["path"] == ".venv/bbb.txt":
+        if entry["path"] == ".venv/001-bbb.txt":
             raise PermissionError(13, "authored controlled failure")
         return real(bundle, entry, quarantine)
 
@@ -227,7 +232,7 @@ def test_partial_failure_is_persisted_and_new_confirmation_only_removes_remainin
     first = programs.remove_programs(root, release, expected_plan=plan, operation_id="b" * 32)
     assert first["state"] == "partial" and first["removed_files"] == 1
     assert first["error_code"] == "access_denied"
-    assert calls == [".venv/aaa.txt", ".venv/bbb.txt"]
+    assert calls == [".venv/000-aaa.txt", ".venv/001-bbb.txt"]
     assert programs.program_status(root, release)["state"] == "partial"
     assert (
         programs.remove_programs(root, release, expected_plan=plan, operation_id="b" * 32) == first
@@ -258,7 +263,7 @@ def test_failure_on_first_file_is_retained_as_partial_not_fresh_installation(
     result = programs.remove_programs(root, release, expected_plan=plan, operation_id="b" * 32)
     assert result["state"] == "partial" and result["removed_files"] == 0
     assert programs.program_status(root, release)["state"] == "partial"
-    assert (root / ".venv" / "aaa.txt").exists()
+    assert (root / ".venv" / "000-aaa.txt").exists()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX private-quarantine race regression")
@@ -267,7 +272,7 @@ def test_swap_between_validation_and_private_rename_is_preserved_and_reported(
 ):
     _, release, root, _, _, _ = fresh(programs, tmp_path)
     plan = programs.plan_program_removal(root, release)
-    target = root / ".venv" / "aaa.txt"
+    target = root / ".venv" / "000-aaa.txt"
     owned = target.read_bytes()
     saved = tmp_path / "original-owned.txt"
     real = programs._rename_no_replace
@@ -275,7 +280,7 @@ def test_swap_between_validation_and_private_rename_is_preserved_and_reported(
 
     def swap(source_fd, source, target_fd, name):
         nonlocal changed
-        if source == "aaa.txt" and not changed:
+        if source == "000-aaa.txt" and not changed:
             changed = True
             target.rename(saved)
             target.write_bytes(b"unregistered concurrent replacement")
@@ -306,14 +311,14 @@ def test_post_delete_event_failure_remains_unknown_and_never_replays(
     with pytest.raises(OSError):
         programs.remove_programs(root, release, expected_plan=plan, operation_id="b" * 32)
     monkeypatch.setattr(programs._Store, "save", original)
-    assert not (root / ".venv" / "aaa.txt").exists()
+    assert not (root / ".venv" / "000-aaa.txt").exists()
     status = programs.program_status(root, release)
     assert status["state"] == "unknown" and status["removed_files"] == 0
     assert status["can_remove"] is False
     for operation_id in ("b" * 32, "c" * 32):
         with pytest.raises(ValueError):
             programs.remove_programs(root, release, expected_plan=plan, operation_id=operation_id)
-    assert (root / ".venv" / "bbb.txt").exists()
+    assert (root / ".venv" / "001-bbb.txt").exists()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Only trusted POSIX venv has the exact alias exception")
@@ -334,7 +339,7 @@ def test_confirmation_is_typed_canonical_not_python_numeric_equality(programs, t
     changed[field] = float(plan[field])
     with pytest.raises(ValueError):
         programs.remove_programs(root, release, expected_plan=changed, operation_id="b" * 32)
-    assert (root / ".venv" / "aaa.txt").exists()
+    assert (root / ".venv" / "000-aaa.txt").exists()
 
 
 @pytest.mark.parametrize(
@@ -352,7 +357,7 @@ def test_capture_budget_refusal_does_not_grant_permission(programs, tmp_path, mo
     with pytest.raises((ValueError, OSError)):
         programs.complete_installation_ownership(root, release, claim, identity)
     assert not (root / programs.OWNERSHIP).exists()
-    assert (root / ".venv" / "aaa.txt").exists()
+    assert (root / ".venv" / "000-aaa.txt").exists()
 
 
 def test_operation_receipt_tamper_is_not_used_as_deletion_authority(
@@ -362,7 +367,7 @@ def test_operation_receipt_tamper_is_not_used_as_deletion_authority(
     real = programs._remove_entry
 
     def first_only(bundle, entry, quarantine):
-        if entry["path"] != ".venv/aaa.txt":
+        if entry["path"] != ".venv/000-aaa.txt":
             raise PermissionError(13, "authored stop")
         real(bundle, entry, quarantine)
 
@@ -406,7 +411,7 @@ def test_partial_program_cannot_activate_when_interpreter_and_receipt_survive(
     real = programs._remove_entry
 
     def stop_second(bundle, entry, quarantine):
-        if entry["path"] == ".venv/bbb.txt":
+        if entry["path"] == ".venv/001-bbb.txt":
             raise PermissionError(13, "authored failure")
         return real(bundle, entry, quarantine)
 
@@ -427,7 +432,7 @@ def test_partial_program_cannot_activate_when_interpreter_and_receipt_survive(
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Requires actual Win32 handles and sharing semantics")
-@pytest.mark.parametrize("locked_name, removed", [("aaa.txt", 0), ("bbb.txt", 1)])
+@pytest.mark.parametrize("locked_name, removed", [("000-aaa.txt", 0), ("001-bbb.txt", 1)])
 def test_windows_real_file_lock_records_actual_partial_without_followup(
     programs, tmp_path, locked_name, removed
 ):
@@ -464,7 +469,7 @@ def test_unknown_ancestor_link_blocks_delete_and_preserves_external_bytes(progra
     before = (moved / "authored" / "maple_vision" / "__init__.py").read_bytes()
     with pytest.raises((ValueError, OSError)):
         programs.remove_programs(root, release, expected_plan=plan, operation_id="b" * 32)
-    assert (root / ".venv" / "aaa.txt").exists()
+    assert (root / ".venv" / "000-aaa.txt").exists()
     assert (moved / "authored" / "maple_vision" / "__init__.py").read_bytes() == before
 
 
