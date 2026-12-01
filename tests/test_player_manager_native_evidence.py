@@ -342,7 +342,7 @@ def test_cp1252_entry_streams_preserve_wait_progress_as_utf8(monkeypatch):
         status={"authored_encoding_probe": True},
     )
     native = driver.NativeManager.__new__(driver.NativeManager)
-    native.window = SimpleNamespace(controller=controller)
+    native._controller = controller
     native.beats = 0
     native._last_progress = time.monotonic() - 21
 

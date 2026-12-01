@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import copy
+import gc
 import importlib
 import sqlite3
 import sys
 import threading
 import time
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -391,6 +393,82 @@ def legacy_import():
     finish(controller)
     if not controller.tasks.closed:
         controller.tasks.close()
+
+
+@pytest.mark.parametrize("operation", ["remove_program", "reinstall"])
+def test_retained_maintenance_plan_exception_does_not_retain_controller(operation):
+    service = AuthoredMaintenanceService()
+    controller = ManagerController(service)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    original_error = RuntimeError("authored maintenance planning failure remains inspectable")
+    inputs = []
+
+    def fail(*args):
+        inputs.append(args)
+        raise original_error
+
+    if operation == "remove_program":
+        service.plan_remove_program = fail
+        assert controller.prepare_remove_program()
+        expected_inputs = (service.b["release_id"],)
+    else:
+        service.plan_reinstall = fail
+        path = Path("authored-maintenance-only.zip")
+        assert controller.prepare_reinstall(path)
+        expected_inputs = (service.b["release_id"], path)
+    completion = None
+    deadline = time.monotonic() + 3
+    while completion is None and time.monotonic() < deadline:
+        completion = controller.tasks.poll()
+        if completion is None:
+            time.sleep(0.002)
+    assert completion is not None and completion.error is original_error
+    assert completion.error.__traceback__ is not None and inputs == [expected_inputs]
+    controller.tasks.close()
+    reference = weakref.ref(controller)
+    controller = None
+    gc.collect()
+    # Keep the original planning error and its frames inspectable, without
+    # retaining the controller and its on_change callback through the worker.
+    assert reference() is None
+    assert str(completion.error) == "authored maintenance planning failure remains inspectable"
+
+
+def test_retained_legacy_import_plan_exception_does_not_retain_controller():
+    service = AuthoredLegacyImportService()
+    controller = ManagerController(service)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    original_error = RuntimeError("authored legacy planning failure remains inspectable")
+    inputs = []
+
+    def fail(*args):
+        inputs.append(args)
+        raise original_error
+
+    service.plan_import_legacy = fail
+    source = Path("authored-legacy-only-directory")
+    assert controller.prepare_import_legacy(source)
+    completion = None
+    deadline = time.monotonic() + 3
+    while completion is None and time.monotonic() < deadline:
+        completion = controller.tasks.poll()
+        if completion is None:
+            time.sleep(0.002)
+    assert completion is not None and completion.error is original_error
+    assert completion.error.__traceback__ is not None
+    assert inputs == [(service.b["release_id"], source.absolute())]
+    controller.tasks.close()
+    reference = weakref.ref(controller)
+    controller = None
+    gc.collect()
+    # The actual planning traceback keeps the declared source/target and error,
+    # but must not keep the controller that owns the window callback.
+    assert reference() is None
+    assert str(completion.error) == "authored legacy planning failure remains inspectable"
 
 
 @pytest.fixture
