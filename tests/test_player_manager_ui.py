@@ -192,8 +192,8 @@ class AuthoredService:
         self.closed = True
 
 
-def finish(controller: ManagerController) -> None:
-    deadline = time.monotonic() + 3
+def finish(controller: ManagerController, *, timeout: float = 3) -> None:
+    deadline = time.monotonic() + timeout
     while controller.busy and time.monotonic() < deadline:
         controller.poll()
         if controller.busy:
@@ -255,6 +255,18 @@ def test_worker_never_calls_ui_and_serial_pending_work_keeps_main_thread_availab
         row[-1] != threading.get_ident() for row in service.calls if row[0] in {"status", "plan"}
     )
     assert not [row for row in service.calls if row[0] == "import"]
+
+
+def test_finish_retains_a_finite_deadline_for_a_blocked_worker(managed):
+    controller, service, _opened, _thread_ids = managed
+    service.block = threading.Event()
+    assert controller.prepare_start()
+    assert service.entered.wait(1)
+    with pytest.raises(AssertionError, match="worker did not complete"):
+        finish(controller, timeout=0.01)
+    assert controller.busy
+    service.block.set()
+    finish(controller)
 
 
 def test_revision_change_clears_original_confirmation_without_retry(managed):
@@ -639,7 +651,10 @@ def test_real_manager_dto_and_thread_ownership_without_install_or_native_claim(
         assert controller.status_current and controller.status["active_release"] is None
         original = Path(__file__).parent / "fixtures/releases/MapleVision-0.13.0-A.zip"
         controller.prepare_import(original)
-        finish(controller)
+        # This is a real immutable ZIP/manifest inspection.  A loaded Windows
+        # CI runner can take longer than the authored in-memory controller's
+        # three-second bound, while the production UI remains responsive.
+        finish(controller, timeout=15)
         assert not controller.error
         assert controller.plan["target_release"]["package"]["version"] == "0.13.0"
         assert controller.status["active_release"] is None
