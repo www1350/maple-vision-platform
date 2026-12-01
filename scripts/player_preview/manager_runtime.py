@@ -578,10 +578,21 @@ class RuntimeController:
         try:
             with log_path.open("xb") as log:
                 commands = [
-                    [sys.executable, "-I", "-m", "venv", "--copies", str(bundle / ".venv")],
+                    [
+                        sys.executable,
+                        "-I",
+                        "-X",
+                        "utf8",
+                        "-m",
+                        "venv",
+                        "--copies",
+                        str(bundle / ".venv"),
+                    ],
                     [
                         str(environment_python(bundle)),
                         "-I",
+                        "-X",
+                        "utf8",
                         "-m",
                         "pip",
                         "install",
@@ -593,6 +604,8 @@ class RuntimeController:
                     [
                         str(environment_python(bundle)),
                         "-I",
+                        "-X",
+                        "utf8",
                         "-m",
                         "pip",
                         "install",
@@ -602,7 +615,7 @@ class RuntimeController:
                         "--no-deps",
                         str(regular_file(bundle, release["package"]["wheel"])),
                     ],
-                    [str(environment_python(bundle)), "-I", "-m", "pip", "check"],
+                    [str(environment_python(bundle)), "-I", "-X", "utf8", "-m", "pip", "check"],
                 ]
                 for command in commands:
                     log.write(("Running trusted manager command: " + repr(command) + "\n").encode())
