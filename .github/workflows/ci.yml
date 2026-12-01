@@ -95,6 +95,12 @@ jobs:
           python -m pytest -q
           tests/test_player_manager_tk_lifecycle.py
           --junitxml=artifacts/pytest-windows-manager-tk-lifecycle.xml
+      - name: Verify strict UTF-8 private pipes with Windows code-page defaults
+        if: runner.os == 'Windows'
+        run: >-
+          python -m pytest -q
+          tests/test_player_manager_stdio.py
+          --junitxml=artifacts/pytest-windows-manager-stdio.xml
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
