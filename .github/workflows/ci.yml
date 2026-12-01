@@ -20,9 +20,11 @@ jobs:
     # Keep its order and every check; allow the suite plus installed wheel,
     # native first-use and player packaging to finish. UA13 now adds real A/B
     # environments, failed-install recovery and native rollback after the full
-    # suite (recent Windows runs already take about 34 minutes). Keep every
-    # check and a finite 60-minute Windows bound; Linux keeps its bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 20 }}
+    # suite. Run 46592011757 kept advancing without an assertion failure but
+    # reached only 71% after 60 minutes on a slower hosted runner, before any
+    # A/B environment or browser check could run. Keep every check and a
+    # finite two-hour Windows bound; Linux keeps its independent bound.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 120 || 20 }}
     strategy:
       fail-fast: false
       matrix:
