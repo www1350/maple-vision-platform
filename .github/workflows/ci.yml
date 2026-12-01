@@ -105,6 +105,31 @@ jobs:
       - name: Package the verified Windows player preview
         if: runner.os == 'Windows'
         run: python scripts/build_player_bundle.py --output-dir dist/player-preview
+      - name: Verify real Windows version update and rollback
+        if: runner.os == 'Windows'
+        run: >-
+          python scripts/verify_player_version_manager_native.py
+          --previous-bundle tests/fixtures/releases/MapleVision-0.13.0-A.zip
+          --candidate-dir dist/player-preview
+          --output artifacts/player-version-manager
+          --forbid-checkout .
+      - name: Include the unchanged supported previous version
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $previousBundle = 'tests/fixtures/releases/MapleVision-0.13.0-A.zip'
+          $previousDigest = '6b7ffbc59af9410f1207221fa6493f5a8ae3444182ddce2b063cf6bc1c0e4ea4'
+          if ((Get-FileHash -LiteralPath $previousBundle -Algorithm SHA256).Hash.ToLowerInvariant() -ne $previousDigest) {
+            throw 'the original supported version changed after native verification'
+          }
+          $previousDirectory = 'dist/player-preview/previous-version'
+          New-Item -ItemType Directory -Path $previousDirectory -ErrorAction Stop | Out-Null
+          $previousTarget = Join-Path $previousDirectory 'MapleVision-0.13.0-A.zip'
+          Copy-Item -LiteralPath $previousBundle -Destination $previousTarget -ErrorAction Stop
+          if ((Get-FileHash -LiteralPath $previousTarget -Algorithm SHA256).Hash.ToLowerInvariant() -ne $previousDigest) {
+            throw 'the copied previous version differs from the tested original'
+          }
+          Copy-Item -LiteralPath 'scripts/player_preview/Version-Pair-Guide.txt' -Destination 'dist/player-preview/Version-Pair-Guide.txt' -ErrorAction Stop
       - name: Windows player preview download
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4

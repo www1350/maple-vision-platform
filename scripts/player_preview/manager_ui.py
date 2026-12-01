@@ -1,0 +1,1012 @@
+"""Chinese version-manager UI, independent of every installed application environment.
+
+The controller is deliberately usable without Tcl/Tk.  Its tests exercise concurrency
+and consent without calling a simulated widget a native Windows result.
+"""
+
+from __future__ import annotations
+
+import copy
+import queue
+import re
+import threading
+import webbrowser
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+from urllib.parse import urlsplit
+
+
+class ManagerService(Protocol):
+    def status(self) -> dict[str, Any]: ...
+    def plan_import(
+        self, zip_path: Path, *, new_installation_attempt: bool = False
+    ) -> dict[str, Any]: ...
+    def plan_switch(self, release_id: str) -> dict[str, Any]: ...
+    def plan_start(self) -> dict[str, Any]: ...
+    def plan_stop(self) -> dict[str, Any]: ...
+    def install_and_switch(self, token: str, expected_revision: int) -> dict[str, Any]: ...
+    def switch_release(self, token: str, expected_revision: int) -> dict[str, Any]: ...
+    def start(self, token: str, expected_revision: int) -> dict[str, Any]: ...
+    def stop(self, token: str, expected_revision: int) -> dict[str, Any]: ...
+    def close(self) -> None: ...
+
+
+_ACTIONS = {"install_and_switch", "switch_release", "start", "stop"}
+_BUSY = {
+    "refresh": "正在读取实际版本、数据与运行状态…",
+    "open": "正在重新核对当前工作台的运行状态与归属…",
+    "import": "正在核对所选 ZIP 并准备切换方案，尚未安装或启动…",
+    "retry": "正在为相同代码准备全新安装目录，原失败目录会保留…",
+    "switch": "正在核对所选版本与可恢复的数据快照…",
+    "start": "正在准备本次启动方案…",
+    "stop": "正在核对本次工作台与正常停止条件…",
+    "install_and_switch": "正在安装独立环境并切换；下载依赖可能需要一些时间…",
+    "switch_release": "正在从已验证快照创建新的工作副本，保留现有数据…",
+    "commit_start": "正在启动并核对本管理器拥有的工作台…",
+    "commit_stop": "正在正常停止工作台，等待进程与数据写入结束…",
+    "close": "正在关闭管理器…",
+}
+
+
+def version_name(release: dict[str, Any] | None) -> str:
+    return str(release.get("package", {}).get("version", "版本未知")) if release else "尚未安装"
+
+
+def short_identity(value: object) -> str:
+    return str(value)[:12] if value else "无"
+
+
+def workbench_url(status: dict[str, Any]) -> str | None:
+    runtime = status.get("runtime", {})
+    if runtime.get("state") != "running":
+        return None
+    value = runtime.get("url")
+    if not isinstance(value, str):
+        raise ValueError("运行中的工作台没有提供已核对的本机地址。")
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname != "127.0.0.1"
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in {"", "/"}
+        or parsed.query
+        or parsed.fragment
+        or parsed.port is None
+        or not 1 <= parsed.port <= 65535
+        or runtime.get("version") != version_name(status.get("active_release"))
+    ):
+        raise ValueError("工作台的本机地址或实际版本与当前选择不一致，未打开浏览器。")
+    return value
+
+
+def checked_status(value: object) -> dict[str, Any]:
+    if (
+        not isinstance(value, dict)
+        or type(value.get("revision")) is not int
+        or value["revision"] < 0
+        or not isinstance(value.get("releases"), list)
+        or not isinstance(value.get("retained_versions"), list)
+        or not isinstance(value.get("operations"), list)
+        or value.get("ready_for_user_acceptance") is not False
+        or not isinstance(value.get("runtime"), dict)
+        or value["runtime"].get("state") not in {"stopped", "running", "unowned_pending", "failed"}
+        or any(not isinstance(item, dict) for item in value["releases"])
+    ):
+        raise ValueError("版本管理状态不完整；请重新读取，未执行任何新操作。")
+    identities = [item.get("release_id") for item in value["releases"]]
+    if (
+        any(not isinstance(identity, str) or not identity for identity in identities)
+        or len(identities) != len(set(identities))
+        or any(
+            not isinstance(item.get("package"), dict)
+            or not isinstance(item["package"].get("version"), str)
+            for item in value["releases"]
+        )
+    ):
+        raise ValueError("实际版本目录不完整或重复，未开放确认。")
+    active = value.get("active_release")
+    if active is not None and (
+        not isinstance(active, dict) or active.get("release_id") not in identities
+    ):
+        raise ValueError("当前版本不在已登记版本中，需重新核对。")
+    if value["runtime"]["state"] == "running":
+        workbench_url(value)
+    return copy.deepcopy(value)
+
+
+def checked_plan(value: object, status: dict[str, Any]) -> dict[str, Any]:
+    if (
+        not isinstance(value, dict)
+        or value.get("action") not in _ACTIONS
+        or not isinstance(value.get("token"), str)
+        or re.fullmatch(r"[0-9a-f]{32}", value["token"]) is None
+        or type(value.get("expected_revision")) is not int
+        or value["expected_revision"] != status["revision"]
+        or value.get("ready_for_user_acceptance") is not False
+        or value.get("scope") != "managed_project_owned_preview"
+        or not isinstance(value.get("retained_workspace_ids"), list)
+        or not isinstance(value.get("target_release"), dict)
+        or not isinstance(value["target_release"].get("package"), dict)
+        or not isinstance(value["target_release"]["package"].get("version"), str)
+    ):
+        raise ValueError("方案已经变化或不完整，刚才的确认已失效；请重新选择操作。")
+    active = status.get("active_release")
+    source = value.get("source_release")
+    if (source or {}).get("release_id") != (active or {}).get("release_id"):
+        raise ValueError("方案的原版本与当前版本不同，请重新选择操作。")
+    if value.get("source_workspace_id") != (status.get("active_workspace") or {}).get(
+        "workspace_id"
+    ):
+        raise ValueError("方案的数据代际已经变化，请重新选择操作。")
+    recovery = value.get("recovery_mode", "none")
+    if recovery not in {"none", "restore_saved_version_preserve_failed_generation"}:
+        raise ValueError("故障恢复方式未知，未开放确认。")
+    if recovery != "none" and (
+        value["action"] != "switch_release"
+        or value.get("source_generation_verified_for_copy") is not False
+        or value.get("return_to_failed_version_ready") is not False
+        or value.get("preserved_failed_workspace_id") != value.get("source_workspace_id")
+        or not value.get("restore_snapshot_id")
+    ):
+        raise ValueError("故障代际保留或快照恢复说明不完整，请重新核对。")
+    return copy.deepcopy(value)
+
+
+def needs_new_installation(plan: dict[str, Any]) -> bool:
+    target = plan["target_release"]
+    return plan["action"] != "stop" and (
+        target.get("integrity_state") == "invalid"
+        or target.get("installation_state") in {"failed", "invalid"}
+    )
+
+
+def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
+    source, target = version_name(plan.get("source_release")), version_name(plan["target_release"])
+    action = plan["action"]
+    same_code = bool(plan["target_release"].get("same_code_as"))
+    recovery = plan.get("recovery_mode", "none") != "none"
+    heading = {
+        "install_and_switch": "重新安装同一版本到新目录" if same_code else "安装并切换版本",
+        "switch_release": "故障恢复到已保存版本" if recovery else "切换到已保存的版本",
+        "start": "启动当前工作台",
+        "stop": "正常停止当前工作台",
+    }[action]
+    lines = [heading + "：" + (target if action in {"start", "stop"} else source + " → " + target)]
+    if action in {"install_and_switch", "switch_release"}:
+        workspace = status.get("active_workspace") or {}
+        if workspace.get("workspace_id"):
+            lines.append("当前数据代际：" + short_identity(workspace["workspace_id"]))
+            if workspace.get("data_path"):
+                lines.append("当前数据位置：" + str(workspace["data_path"]))
+        if plan.get("restore_snapshot_id"):
+            lines.append(
+                "恢复来源：已保存快照 "
+                + short_identity(plan["restore_snapshot_id"])
+                + "；将创建新的可写工作副本。"
+            )
+        else:
+            lines.append("将为目标版本准备独立的数据工作副本；不会直接让旧版读取新代际。")
+        retained = plan["retained_workspace_ids"]
+        if retained:
+            lines.append(
+                "明确保留的数据代际：" + "、".join(short_identity(item) for item in retained)
+            )
+        if recovery:
+            lines.append(
+                "故障代际 "
+                + short_identity(plan["preserved_failed_workspace_id"])
+                + " 仅在原位置保留，尚未核验；本次不复制、不迁移，也不为其生成正常快照。"
+            )
+            lines.append(
+                "只恢复目标版本的已验证快照；返回故障版本尚未就绪，不能把保留当作可恢复证明。"
+            )
+        else:
+            lines.append("新版本增加的记录继续留在其原代际；返回该版本后可继续查看。")
+        lines.append("切换不会恢复旧任务的自动运行。完成后请另行启动工作台。")
+        if same_code:
+            lines.append("这是相同代码的重新安装，不是版本升级；原失败目录与日志保留。")
+        if plan["target_release"].get("integrity_state") == "invalid":
+            lines.append(
+                "同包旧安装目录的文件核对失败，不能复用；请明确选择“重新安装同一版本到新目录”。"
+            )
+        elif needs_new_installation(plan):
+            lines.append(
+                "此安装目录保留了先前失败，不能原地重试；请明确选择“重新安装同一版本到新目录”。"
+            )
+    elif action == "start":
+        lines.append("只启动当前版本和当前数据代际；握手核对成功后打开本机工作台。")
+        lines.append("已有记录保持可读，旧任务不会自动恢复。")
+    else:
+        lines.append("只停止本管理器拥有且已核对的工作台，等待正常退出；不强制终止其他程序。")
+    if plan.get("summary"):
+        lines.append(str(plan["summary"]))
+    if not needs_new_installation(plan):
+        lines.append("请核对以上具体版本与数据；只有点击下方确认按钮才会执行。")
+    return "\n".join(lines)
+
+
+def confirmation_label(plan: dict[str, Any] | None, *, closing: bool = False) -> str:
+    if plan is None:
+        return "请先选择操作"
+    if needs_new_installation(plan):
+        return (
+            "旧目录无效，请先选择新目录重装"
+            if plan["target_release"].get("integrity_state") == "invalid"
+            else "先前安装失败，请先选择新目录重装"
+        )
+    version = version_name(plan["target_release"])
+    return {
+        "install_and_switch": "确认重新安装同一版本到新目录"
+        if plan["target_release"].get("same_code_as")
+        else "确认安装并切换到 " + version,
+        "switch_release": (
+            "确认故障恢复到 " if plan.get("recovery_mode", "none") != "none" else "确认切换到 "
+        )
+        + version,
+        "start": "确认启动 " + version,
+        "stop": "确认正常停止并关闭" if closing else "确认正常停止",
+    }[plan["action"]]
+
+
+@dataclass
+class Completion:
+    identity: int
+    kind: str
+    value: Any = None
+    error: BaseException | None = None
+    recovered_status: dict[str, Any] | None = None
+
+
+class SerialTasks:
+    """Workers only enqueue results; Tk is touched exclusively by the caller of poll()."""
+
+    def __init__(self) -> None:
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="maple-manager")
+        self._completed: queue.SimpleQueue[Completion] = queue.SimpleQueue()
+        self._next = 0
+        self.pending: int | None = None
+        self.closed = False
+
+    def submit(self, kind: str, operation: Callable[[], Completion]) -> int:
+        if self.closed or self.pending is not None:
+            raise RuntimeError("已有版本管理操作正在进行。")
+        self._next += 1
+        identity = self._next
+        self.pending = identity
+
+        def run() -> None:
+            try:
+                result = operation()
+                result.identity, result.kind = identity, kind
+            except BaseException as error:
+                result = Completion(identity, kind, error=error)
+            self._completed.put(result)
+
+        self._pool.submit(run)
+        return identity
+
+    def poll(self) -> Completion | None:
+        try:
+            result = self._completed.get_nowait()
+        except queue.Empty:
+            return None
+        if result.identity != self.pending:
+            return None
+        self.pending = None
+        return result
+
+    def close(self) -> None:
+        if self.pending is not None:
+            raise RuntimeError("操作尚未结束，不能关闭后台工作队列。")
+        self.closed = True
+        self._pool.shutdown(wait=False)
+
+
+class ManagerController:
+    def __init__(
+        self,
+        service: ManagerService,
+        *,
+        on_change: Callable[[], None] | None = None,
+        open_browser: Callable[[str], Any] = webbrowser.open,
+    ) -> None:
+        self.service = service
+        self.tasks = SerialTasks()
+        self.on_change = on_change or (lambda: None)
+        self.open_browser = open_browser
+        self.ui_thread = threading.get_ident()
+        self.status: dict[str, Any] | None = None
+        self.status_current = False
+        self.plan: dict[str, Any] | None = None
+        self.selected_release_id = ""
+        self.selected_zip: Path | None = None
+        self.selected_zip_release_id = ""
+        self.notice = "正在读取版本管理状态。"
+        self.error = ""
+        self.error_detail = ""
+        self.busy_kind = ""
+        self.closing_after_stop = False
+        self.closed = False
+
+    @property
+    def busy(self) -> bool:
+        return self.tasks.pending is not None
+
+    def _changed(self) -> None:
+        if threading.get_ident() != self.ui_thread:
+            raise RuntimeError("界面状态只能在主线程更新。")
+        self.on_change()
+
+    def _submit(self, kind: str, operation: Callable[[], Any]) -> bool:
+        if self.busy or self.closed:
+            return False
+        self.plan = None
+        self.error = self.error_detail = ""
+        self.busy_kind = kind
+        self.notice = _BUSY[kind]
+
+        def execute() -> Completion:
+            try:
+                return Completion(0, kind, value=operation())
+            except BaseException as error:
+                recovered = None
+                if kind != "refresh":
+                    try:
+                        recovered = self.service.status()
+                    except Exception:
+                        pass
+                return Completion(0, kind, error=error, recovered_status=recovered)
+
+        self.tasks.submit(kind, execute)
+        self._changed()
+        return True
+
+    def refresh(self) -> bool:
+        self.closing_after_stop = False
+        return self._submit("refresh", self.service.status)
+
+    def _prepare(self, kind: str, operation: Callable[[], dict[str, Any]]) -> bool:
+        if not self.status_current:
+            return False
+
+        def prepare() -> tuple[dict[str, Any], dict[str, Any]]:
+            plan = operation()
+            return plan, self.service.status()
+
+        return self._submit(kind, prepare)
+
+    def prepare_import(self, path: Path, *, new_installation_attempt: bool = False) -> bool:
+        if self.busy or not self.status_current:
+            return False
+        self.selected_zip = Path(path)
+        self.selected_zip_release_id = ""
+        self.closing_after_stop = False
+        return self._prepare(
+            "retry" if new_installation_attempt else "import",
+            lambda: self.service.plan_import(
+                Path(path), new_installation_attempt=new_installation_attempt
+            ),
+        )
+
+    def retry_installation(self) -> bool:
+        if self.selected_zip is None or not self.can_retry_installation():
+            return False
+        return self.prepare_import(self.selected_zip, new_installation_attempt=True)
+
+    def can_retry_installation(self) -> bool:
+        return bool(
+            self.status_current
+            and not self.busy
+            and self.selected_zip is not None
+            and any(
+                release["release_id"] == self.selected_zip_release_id
+                and release.get("installation_state") in {"failed", "invalid"}
+                for release in (self.status or {}).get("releases", [])
+            )
+        )
+
+    def select_release(self, identity: str) -> None:
+        if self.busy:
+            return
+        if identity not in {item["release_id"] for item in (self.status or {}).get("releases", [])}:
+            identity = ""
+        if identity != self.selected_release_id:
+            self.plan = None
+            self.closing_after_stop = False
+        self.selected_release_id = identity
+        self._changed()
+
+    def prepare_switch(self) -> bool:
+        if not self.selected_release_id:
+            return False
+        self.closing_after_stop = False
+        identity = self.selected_release_id
+        return self._prepare("switch", lambda: self.service.plan_switch(identity))
+
+    def prepare_start(self) -> bool:
+        self.closing_after_stop = False
+        return self._prepare("start", self.service.plan_start)
+
+    def prepare_stop(self, *, closing: bool = False) -> bool:
+        self.closing_after_stop = closing
+        return self._prepare("stop", self.service.plan_stop)
+
+    def cancel_plan(self) -> None:
+        if self.busy:
+            return
+        self.plan = None
+        self.closing_after_stop = False
+        self.notice = "已取消本次方案。未执行安装、切换或启动。"
+        self._changed()
+
+    def confirm(self) -> bool:
+        if self.busy or self.plan is None or not self.status_current or self.status is None:
+            return False
+        try:
+            plan = checked_plan(self.plan, self.status)
+            if needs_new_installation(plan):
+                raise ValueError("旧安装目录未完成核验，请明确选择重新安装到新目录。")
+        except ValueError as error:
+            self._fail(error)
+            self._changed()
+            return False
+        action, token, revision = plan["action"], plan["token"], plan["expected_revision"]
+        close_after = self.closing_after_stop and action == "stop"
+        kind = "commit_" + action if action in {"start", "stop"} else action
+        method = getattr(self.service, action)
+
+        def commit() -> dict[str, Any]:
+            value = method(token, revision)
+            if close_after:
+                self.service.close()
+            return {"status": value, "close_after": close_after, "action": action}
+
+        return self._submit(kind, commit)
+
+    def _set_status(self, value: object) -> None:
+        status = checked_status(value)
+        if self.status is not None and status["revision"] < self.status["revision"]:
+            raise ValueError("收到过期版本状态，旧确认已失效；请重新读取。")
+        self.status = status
+        self.status_current = True
+        identities = {item["release_id"] for item in status["releases"]}
+        if self.selected_release_id not in identities:
+            self.selected_release_id = ""
+
+    def _fail(self, error: BaseException) -> None:
+        self.plan = None
+        self.closing_after_stop = False
+        self.error_detail = type(error).__name__ + ": " + str(error)
+        name = type(error).__name__
+        if name == "ManagerBusy":
+            self.error = "仍有任务、进程或管理操作未结束。请核对当前状态，再明确选择操作。"
+        elif name == "ManagerConflict":
+            self.error = "版本、数据或运行状态已变化，旧确认已作废。请重新读取并选择操作。"
+        else:
+            message = str(error)
+            self.error = (
+                "本次操作未完成：" + message
+                if len(message) <= 180 and re.search(r"[\u4e00-\u9fff]", message)
+                else "本次操作未完成。请打开“操作记录与详情”查看具体原因和已完成阶段。"
+            )
+        self.notice = "没有自动重试。请以当前实际状态为准；错误详情与原失败记录保留。"
+
+    def poll(self) -> bool:
+        result = self.tasks.poll()
+        if result is None:
+            return False
+        self.busy_kind = ""
+        if result.error is not None:
+            self.status_current = False
+            if result.recovered_status is not None:
+                try:
+                    self._set_status(result.recovered_status)
+                except ValueError:
+                    pass
+            self._fail(result.error)
+        else:
+            try:
+                if result.kind == "refresh":
+                    self._set_status(result.value)
+                    self.notice = "已读取实际状态。选择版本或安装包后，先查看具体操作方案。"
+                elif result.kind == "open":
+                    self._set_status(result.value)
+                    address = workbench_url(self.status)
+                    if address is None:
+                        self.notice = "当前没有已核对且正在运行的工作台，未打开旧地址。"
+                    else:
+                        try:
+                            if self.open_browser(address) is False:
+                                self.notice = (
+                                    "当前工作台已核对。浏览器未打开，可使用显示的本机地址。"
+                                )
+                            else:
+                                self.notice = "当前工作台已重新核对，已请求浏览器打开本机地址。"
+                        except Exception as error:
+                            self.notice = "当前工作台已核对，但浏览器未打开；可使用显示的本机地址。"
+                            self.error_detail = str(error)
+                elif result.kind in {"import", "retry", "switch", "start", "stop"}:
+                    plan, status = result.value
+                    self._set_status(status)
+                    self.plan = checked_plan(plan, self.status)
+                    if result.kind in {"import", "retry"}:
+                        self.selected_zip_release_id = self.plan["target_release"]["release_id"]
+                    self.notice = "方案已准备，请核对版本与数据；尚未执行确认操作。"
+                elif result.kind == "close":
+                    self.closed = True
+                else:
+                    self._set_status(result.value["status"])
+                    self.closed = result.value["close_after"]
+                    action = result.value["action"]
+                    self.closing_after_stop = False
+                    self.notice = {
+                        "install_and_switch": "安装与切换已完成。数据代际如下；请另行启动工作台。",
+                        "switch_release": (
+                            "已切换到选定版本的新工作副本。保留记录如下，旧任务未恢复。"
+                        ),
+                        "start": "工作台已启动并核对归属；已请求浏览器打开本机地址。",
+                        "stop": "工作台已正常停止。可以更新、回退或关闭管理器。",
+                    }[action]
+                    if action == "start":
+                        address = workbench_url(self.status)
+                        if address is None:
+                            raise ValueError("启动尚未得到可用工作台地址，未打开浏览器。")
+                        try:
+                            if self.open_browser(address) is False:
+                                self.notice = (
+                                    "工作台已启动。浏览器未自动打开，可点击“打开当前工作台”。"
+                                )
+                        except Exception as error:
+                            self.notice = "工作台已启动，但浏览器未打开；可使用下方本机地址。"
+                            self.error_detail = str(error)
+            except (ValueError, TypeError, KeyError) as error:
+                self._fail(error)
+        if self.closed:
+            self.tasks.close()
+        self._changed()
+        return True
+
+    def open_current(self) -> bool:
+        if not self.status_current or self.status is None or self.busy:
+            return False
+        if self.status["runtime"]["state"] != "running":
+            return False
+        return self._submit("open", self.service.status)
+
+    def request_close(self) -> bool:
+        if self.busy:
+            self.notice = "操作正在进行，请等待结果。管理器会继续响应，不会强行中断安装或数据复制。"
+            self._changed()
+            return False
+        state = (self.status or {}).get("runtime", {}).get("state")
+        runtime = (self.status or {}).get("runtime", {})
+        if state == "running" or runtime.get("can_stop") is True:
+            return self.prepare_stop(closing=True)
+        if state == "unowned_pending":
+            self.notice = "尚有归属未核实的旧进程。请重新读取并等待其退出；不会强制关闭它。"
+            self._changed()
+            return False
+        return self._submit("close", self.service.close)
+
+
+class VersionManagerWindow:
+    """Real ttk window.  The only injected native-test seams are service and browser opening."""
+
+    def __init__(
+        self,
+        root: Any,
+        service: ManagerService,
+        *,
+        open_browser: Callable[[str], Any] = webbrowser.open,
+    ) -> None:
+        import tkinter as tk
+        from tkinter import filedialog, ttk
+
+        self.root, self.tk, self.ttk, self.filedialog = root, tk, ttk, filedialog
+        self.controller = ManagerController(
+            service, on_change=self.render, open_browser=open_browser
+        )
+        self._rendering = False
+        self._table_rows: tuple[Any, ...] = ()
+        self._build()
+        self.root.protocol("WM_DELETE_WINDOW", self.request_close)
+        self.root.after(80, self._poll)
+        self.controller.refresh()
+
+    def _build(self) -> None:
+        ttk, tk, root = self.ttk, self.tk, self.root
+        root.title("Maple Vision · 备份与版本")
+        width, height = (
+            min(1080, root.winfo_screenwidth() - 60),
+            min(780, root.winfo_screenheight() - 90),
+        )
+        root.geometry(f"{max(840, width)}x{max(600, height)}")
+        root.minsize(840, 600)
+        style = ttk.Style(root)
+        if "vista" in style.theme_names():
+            style.theme_use("vista")
+        style.configure("Title.TLabel", font=("Segoe UI", 19, "bold"))
+        style.configure("Heading.TLabel", font=("Segoe UI", 11, "bold"))
+        style.configure("Status.TLabel", foreground="#25495b")
+        style.configure("Error.TLabel", foreground="#9b2525")
+        style.configure("Treeview", rowheight=28)
+        root.columnconfigure(0, weight=1)
+        root.rowconfigure(0, weight=1)
+        page = ttk.Frame(root, padding=(20, 16))
+        page.grid(sticky="nsew")
+        page.columnconfigure(0, weight=1)
+        page.rowconfigure(3, weight=1)
+        page.rowconfigure(4, weight=1)
+        title = ttk.Frame(page)
+        title.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        title.columnconfigure(0, weight=1)
+        ttk.Label(title, text="备份与版本", style="Title.TLabel").grid(sticky="w")
+        ttk.Label(
+            title, text="每个版本独立安装；保留数据，切换不恢复旧任务。", style="Status.TLabel"
+        ).grid(row=1, sticky="w", pady=(4, 0))
+        ttk.Label(title, text="工程预览 · 统一用户验收尚未开放").grid(row=0, column=1, sticky="e")
+
+        summary = ttk.LabelFrame(page, text="当前实际状态", padding=12)
+        summary.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+        summary.columnconfigure(0, weight=1)
+        self.current_var, self.runtime_var, self.workspace_var = (tk.StringVar() for _ in range(3))
+        ttk.Label(summary, textvariable=self.current_var, style="Heading.TLabel").grid(sticky="w")
+        ttk.Label(summary, textvariable=self.runtime_var).grid(row=1, sticky="w", pady=(4, 0))
+        ttk.Label(summary, textvariable=self.workspace_var, wraplength=970).grid(
+            row=2, sticky="w", pady=(4, 0)
+        )
+
+        controls = ttk.Frame(page)
+        controls.grid(row=2, column=0, sticky="ew", pady=(0, 10))
+        self.choose_button = ttk.Button(controls, text="选择安装包（ZIP）", command=self.choose_zip)
+        self.start_button = ttk.Button(
+            controls, text="启动工作台", command=self.controller.prepare_start
+        )
+        self.stop_button = ttk.Button(
+            controls, text="正常停止", command=self.controller.prepare_stop
+        )
+        self.open_button = ttk.Button(
+            controls, text="打开当前工作台", command=self.controller.open_current
+        )
+        self.refresh_button = ttk.Button(controls, text="重新读取", command=self.controller.refresh)
+        for column, button in enumerate(
+            (
+                self.choose_button,
+                self.start_button,
+                self.stop_button,
+                self.open_button,
+                self.refresh_button,
+            )
+        ):
+            button.grid(row=0, column=column, padx=(0, 8))
+
+        versions = ttk.LabelFrame(page, text="已保存版本与数据", padding=10)
+        versions.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
+        versions.columnconfigure(0, weight=1)
+        versions.rowconfigure(1, weight=1)
+        ttk.Label(
+            versions,
+            text="选择具体版本，再查看切换方案。返回新版本后可查看此前保留的新增记录。",
+            wraplength=960,
+        ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 6))
+        self.version_table = ttk.Treeview(
+            versions,
+            columns=("version", "installation", "role", "data"),
+            show="headings",
+            height=4,
+            selectmode="browse",
+        )
+        for name, title, width in (
+            ("version", "实际版本", 130),
+            ("installation", "安装状态", 145),
+            ("role", "用途", 180),
+            ("data", "保留数据代际 / 快照", 340),
+        ):
+            self.version_table.heading(name, text=title)
+            self.version_table.column(name, width=width, minwidth=100, stretch=name == "data")
+        self.version_table.grid(row=1, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(versions, orient="vertical", command=self.version_table.yview)
+        scroll.grid(row=1, column=1, sticky="ns")
+        self.version_table.configure(yscrollcommand=scroll.set)
+        self.version_table.bind("<<TreeviewSelect>>", self._version_selected)
+        actions = ttk.Frame(versions)
+        actions.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.switch_button = ttk.Button(
+            actions, text="查看所选版本切换方案", command=self.controller.prepare_switch
+        )
+        self.switch_button.grid(row=0, column=0, sticky="w")
+        self.retry_button = ttk.Button(
+            actions, text="重新安装同一版本到新目录", command=self.controller.retry_installation
+        )
+        self.retry_button.grid(row=0, column=1, padx=(10, 0))
+
+        review = ttk.LabelFrame(page, text="本次操作方案 · 请先核对", padding=10)
+        review.grid(row=4, column=0, sticky="nsew", pady=(0, 10))
+        review.columnconfigure(0, weight=1)
+        review.rowconfigure(0, weight=1)
+        self.plan_text = tk.Text(
+            review,
+            height=8,
+            wrap="word",
+            state="disabled",
+            borderwidth=0,
+            highlightthickness=1,
+            highlightbackground="#cbd6de",
+            padx=10,
+            pady=8,
+            font=("Segoe UI", 10),
+        )
+        self.plan_text.grid(row=0, column=0, sticky="nsew")
+        plan_scroll = ttk.Scrollbar(review, orient="vertical", command=self.plan_text.yview)
+        plan_scroll.grid(row=0, column=1, sticky="ns")
+        self.plan_text.configure(yscrollcommand=plan_scroll.set)
+        consent = ttk.Frame(review)
+        consent.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.confirm_button = ttk.Button(
+            consent, text="请先选择操作", command=self.controller.confirm
+        )
+        self.confirm_button.grid(row=0, column=0)
+        self.cancel_button = ttk.Button(
+            consent, text="取消本次方案", command=self.controller.cancel_plan
+        )
+        self.cancel_button.grid(row=0, column=1, padx=10)
+
+        footer = ttk.Frame(page)
+        footer.grid(row=5, column=0, sticky="ew")
+        footer.columnconfigure(0, weight=1)
+        self.progress = ttk.Progressbar(footer, mode="indeterminate")
+        self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self.notice_var, self.error_var = tk.StringVar(), tk.StringVar()
+        ttk.Label(footer, textvariable=self.notice_var, style="Status.TLabel", wraplength=900).grid(
+            row=1, column=0, sticky="w"
+        )
+        ttk.Label(footer, textvariable=self.error_var, style="Error.TLabel", wraplength=900).grid(
+            row=2, column=0, sticky="w", pady=(4, 0)
+        )
+        ttk.Button(footer, text="查看操作记录与详情", command=self.show_details).grid(
+            row=1, column=1, rowspan=2, padx=(10, 0), sticky="e"
+        )
+        self._progress_running = False
+
+    def choose_zip(self) -> None:
+        if self.controller.busy:
+            return
+        path = self.filedialog.askopenfilename(
+            parent=self.root,
+            title="选择 Maple Vision 安装包",
+            filetypes=[("Maple Vision 安装包", "*.zip")],
+        )
+        if path:
+            self.controller.prepare_import(Path(path))
+
+    def _version_selected(self, _event: Any = None) -> None:
+        if not self._rendering:
+            values = self.version_table.selection()
+            self.controller.select_release(values[0] if values else "")
+
+    def render(self) -> None:
+        controller, state = self.controller, self.controller.status or {}
+        if controller.closed:
+            self.root.destroy()
+            return
+        runtime, active, workspace = (
+            state.get("runtime", {}),
+            state.get("active_release"),
+            state.get("active_workspace") or {},
+        )
+        current = version_name(active)
+        if active:
+            current = (
+                ("当前登记版本 " if active.get("integrity_state") == "invalid" else "当前版本 ")
+                + current
+                + " · 代码 "
+                + short_identity(active.get("source_checkout", {}).get("commit"))
+            )
+            if active.get("integrity_state") == "invalid":
+                current += "（当前文件核对失败，不能启动）"
+        self.current_var.set(
+            current + ("（状态需重新读取）" if state and not controller.status_current else "")
+        )
+        names = {
+            "stopped": "已停止",
+            "running": "运行中（已核对归属）",
+            "failed": "上次运行未完成",
+            "unowned_pending": "旧进程归属待核实，等待退出",
+        }
+        busy_jobs = runtime.get("busy_jobs", [])
+        self.runtime_var.set(
+            "工作台："
+            + names.get(runtime.get("state"), "尚未读取")
+            + (" · 仍有 " + str(len(busy_jobs)) + " 项任务未结束" if busy_jobs else "")
+            + (
+                " · " + str(runtime["url"])
+                if runtime.get("state") == "running" and runtime.get("url")
+                else ""
+            )
+        )
+        self.workspace_var.set(
+            "数据代际 "
+            + short_identity(workspace.get("workspace_id"))
+            + (" · " + str(workspace["data_path"]) if workspace.get("data_path") else "")
+            + (
+                "。创建副本记录仅描述创建时状态，不代表当前所有数据内容。"
+                if workspace
+                else "。首次安装后创建独立数据目录。"
+            )
+        )
+        retained = {item["release_id"]: item for item in state.get("retained_versions", [])}
+        failures = {}
+        for item in state.get("preserved_failed_generations", []):
+            failures.setdefault(item["release_id"], []).append(item)
+        rows = []
+        for release in state.get("releases", []):
+            identity = release["release_id"]
+            old = retained.get(identity, {})
+            failed_generations = failures.get(identity, [])
+            is_active = identity == (active or {}).get("release_id")
+            role = "当前使用" if is_active else "可返回并查看保留记录" if old else "已登记安装包"
+            if release.get("same_code_as"):
+                role += " · 相同代码重装"
+            if release.get("integrity_state") == "invalid":
+                role = "已登记身份 · 当前文件无效"
+            data = (
+                "代际 "
+                + short_identity(old.get("workspace_id"))
+                + " / 快照 "
+                + short_identity(old.get("snapshot_id"))
+                if old
+                else "当前代际 " + short_identity(workspace.get("workspace_id"))
+                if is_active
+                else "尚无已保存切换快照"
+            )
+            if failed_generations:
+                data += (
+                    "；故障代际 "
+                    + "、".join(short_identity(item["workspace_id"]) for item in failed_generations)
+                    + "（仅保留，尚不能恢复）"
+                )
+            installation = {
+                "installed": "安装已核验",
+                "failed": "安装失败（目录保留）",
+                "not_installed": "尚未安装",
+                "invalid": "文件核对失败（目录保留）",
+            }.get(release.get("installation_state"), "尚未核对")
+            rows.append((identity, version_name(release), installation, role, data))
+        frozen_rows = tuple(rows)
+        if frozen_rows != self._table_rows:
+            self._rendering = True
+            for child in self.version_table.get_children():
+                self.version_table.delete(child)
+            for row in rows:
+                self.version_table.insert("", "end", iid=row[0], values=row[1:])
+            if controller.selected_release_id in self.version_table.get_children():
+                self.version_table.selection_set(controller.selected_release_id)
+            self._table_rows = frozen_rows
+            self._rendering = False
+        allowed = controller.status_current and not controller.busy
+        can_stop = runtime.get("can_stop", runtime.get("state") == "running") is True
+        stopped = runtime.get("state") in {"stopped", "failed"} and not can_stop
+        running = runtime.get("state") == "running"
+        selected = next(
+            (
+                row
+                for row in state.get("releases", [])
+                if row["release_id"] == controller.selected_release_id
+            ),
+            None,
+        )
+        for button, enabled in (
+            (self.choose_button, allowed and stopped),
+            (self.refresh_button, not controller.busy),
+            (
+                self.start_button,
+                allowed and stopped and bool(active) and active.get("installed") is True,
+            ),
+            (self.stop_button, allowed and can_stop),
+            (self.open_button, allowed and running),
+            (
+                self.switch_button,
+                allowed
+                and stopped
+                and bool(selected)
+                and selected.get("installed") is True
+                and selected.get("integrity_state") != "invalid"
+                and selected.get("release_id") != (active or {}).get("release_id"),
+            ),
+            (self.retry_button, controller.can_retry_installation() and stopped),
+            (
+                self.confirm_button,
+                allowed
+                and controller.plan is not None
+                and not needs_new_installation(controller.plan),
+            ),
+            (self.cancel_button, not controller.busy and controller.plan is not None),
+        ):
+            button.configure(state="normal" if enabled else "disabled")
+        self.switch_button.configure(
+            text="切换到 " + version_name(selected) + "，查看保留记录"
+            if selected
+            else "查看所选版本切换方案"
+        )
+        self.confirm_button.configure(
+            text=confirmation_label(controller.plan, closing=controller.closing_after_stop)
+        )
+        body = (
+            plan_description(controller.plan, state)
+            if controller.plan
+            else (
+                "尚未确认任何操作。\n\n"
+                "选择 ZIP 可查看安装方案；选择已保存版本可查看回退或返回方案。\n"
+                "开始前请结束工作台中的任务，再使用“正常停止”。\n"
+                "安装失败时原失败目录保留，可明确选择重新安装到新目录。"
+            )
+        )
+        if self.plan_text.get("1.0", "end-1c") != body:
+            self.plan_text.configure(state="normal")
+            self.plan_text.delete("1.0", "end")
+            self.plan_text.insert("1.0", body)
+            self.plan_text.configure(state="disabled")
+        self.notice_var.set(controller.notice)
+        self.error_var.set(controller.error)
+        if controller.busy and not self._progress_running:
+            self.progress.start(12)
+            self._progress_running = True
+        elif not controller.busy and self._progress_running:
+            self.progress.stop()
+            self._progress_running = False
+
+    def show_details(self) -> None:
+        state = self.controller.status or {}
+        window = self.tk.Toplevel(self.root)
+        window.title("版本与操作记录")
+        window.geometry("820x540")
+        text = self.tk.Text(window, wrap="word", padx=16, pady=12, font=("Segoe UI", 10))
+        text.pack(fill="both", expand=True)
+        lines = ["这些记录用于核对实际操作，不代表统一用户验收已完成。"]
+        if self.controller.error_detail:
+            lines.extend(("", "最近错误：", self.controller.error_detail))
+        for release in state.get("releases", []):
+            lines.extend(
+                (
+                    "",
+                    "版本 " + version_name(release),
+                    "安装标识：" + release["release_id"],
+                    "源码提交：" + str(release.get("source_checkout", {}).get("commit", "未提供")),
+                    "代码标识：" + str(release.get("code_id", "未提供")),
+                )
+            )
+            if release.get("same_code_as"):
+                lines.append("相同代码的原安装：" + str(release["same_code_as"]))
+        for operation in reversed(state.get("operations", [])):
+            lines.append(
+                "\n"
+                + " · ".join(
+                    str(operation.get(key, ""))
+                    for key in ("operation_id", "action", "state", "phase", "error_code")
+                )
+            )
+        for retained in state.get("preserved_failed_generations", []):
+            lines.extend(
+                (
+                    "",
+                    "故障代际保留 · 尚未开放恢复",
+                    "登记版本：" + str(retained.get("version", "未知")),
+                    "数据代际：" + retained["workspace_id"],
+                    "原数据位置：" + str(retained["data_path"]),
+                    "原目录保留，不是正常快照；没有复制、迁移或清理其中的新记录。",
+                )
+            )
+        text.insert("1.0", "\n".join(lines))
+        text.configure(state="disabled")
+
+    def _poll(self) -> None:
+        self.controller.poll()
+        if not self.controller.closed:
+            self.root.after(80, self._poll)
+
+    def request_close(self) -> None:
+        self.controller.request_close()

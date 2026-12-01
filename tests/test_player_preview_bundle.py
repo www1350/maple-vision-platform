@@ -426,6 +426,22 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
             "dependency_install_requires_network": True,
         }
         assert manifest["requirements"]["versions"]["typing-extensions"] == "4.16.0"
+        assert manifest["version_manager"] == {
+            "schema_version": 1,
+            "entrypoint": "Manage-Versions.cmd",
+            "scope": "managed_project_owned_preview",
+            "manager_runtime": "base_python_3.12_tk",
+            "data_strategy": "separate_workspace_generations",
+        }
+        assert {
+            "Manage-Versions.cmd",
+            "manage.py",
+            "manager_ui.py",
+            "manager_storage.py",
+            "manager_runtime.py",
+            "version_manager.py",
+            "managed_server.py",
+        } <= set(archive.namelist())
         resource = "maple_vision/resources/feedback-practice/target-wait-v1.json"
         with zipfile.ZipFile(io.BytesIO(archive.read(manifest["package"]["wheel"]))) as wheel:
             assert wheel.read(resource) == (ROOT / "src" / resource).read_bytes()

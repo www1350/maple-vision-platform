@@ -12,12 +12,17 @@
 
 准备 **64 位 Python 3.12，包含 Tcl/Tk 和 `py` 启动器**。这是当前预览的运行前提。安装阶段需要联网取得固定版本的 NumPy、Pillow 和工作台依赖；包中不包含 Python 本体、训练框架或训练模型。
 
-1. 双击 `Install-Maple.cmd`。安装器先核对包内文件与清单，检查 Python/Tk，再在当前包目录创建独立环境并安装对应 wheel。
-2. 等待安装完成。安装日志和收据保存在包目录，失败时保留具体错误。
-3. 双击 `Start-Workbench.cmd`。控制台显示本机地址；服务启动后用浏览器打开该地址。关闭工作台服务可在控制台按 Ctrl+C。
-4. 双击 `Start-Practice.cmd` 可打开原生练习窗口，直接练习键位确认、双飞斩、双图逐步执行和接管。
+v0.14.0 的管理入口是 `Manage-Versions.cmd`。它使用基础 Python/Tk，独立于任何应用版本的安装环境。当前流程仍由开发方验证，尚不邀请用户执行。
 
-安装器保留已有环境。重装或更换构建时，解压到新目录后重新安装；用户工作目录单独保存，默认位于 `%LOCALAPPDATA%\MapleVision\preview`。显式工作目录参数、日志位置和命令行用法以包内 README 为准。
+1. 将完整的新包解压后，双击 `Manage-Versions.cmd`，打开【备份与版本】。入口核验完整包与管理器合同，缺文件时明确报错。
+2. 点击【选择安装包（ZIP）】，选择提供的原始 ZIP。界面显示实际版本、数据代际和本次方案；核对后点击明确的安装／切换确认。
+3. 安装结束后点击【启动工作台】并确认。管理器核对本次实际进程、安装环境和工作目录，随后可通过【打开当前工作台】进入浏览器。
+4. 结束任务后点击【正常停止】并确认。存在运行中任务时不能把强制结束伪装为正常停止。升级与恢复仍从同一窗口选择具体版本、查看方案、明确确认；切换完成后另行启动，旧任务不自动恢复。
+5. 安装失败保留原失败目录和日志；需重装时，明确点击【重新安装同一版本到新目录】。这不算一次新版本升级。
+
+管理器维护独立版本与数据目录，并在窗口中显示实际位置。既有 `%LOCALAPPDATA%\MapleVision\preview` 工作区不被自动收养或覆盖；此前浏览器另存的文件和外部录像路径也不因此自动进入备份。具体范围及真实 A→B→A→B 检查见[版本管理说明](PLAYER_VERSION_MANAGER.md)。
+
+既有 `Install-Maple.cmd`、`Start-Workbench.cmd` 和 `Start-Practice.cmd` 继续保留为独立的直接安装／启动入口。直接入口须先在该解压目录安装，使用自己的环境；不能把“管理器已在另一个固定目录安装”当作本目录已有 `.venv`。原生练习窗口仍从已完成直接安装的包打开。原直接工作台默认数据目录仍是 `%LOCALAPPDATA%\MapleVision\preview`，控制台按 Ctrl+C 结束；它与管理器数据代际分开。
 
 ## 2. 第一次练习
 
@@ -37,7 +42,7 @@ J 是这里的演练键。实际角色继续使用该角色自己的确认凭证
 
 ### 查看已有真实录像分析
 
-收到完整私有分析结果包后，将其中 `recording-results` 文件夹放到 `%LOCALAPPDATA%\MapleVision\preview`。打开普通 `Start-Workbench.cmd`，进入「真实录像复核 → 已有分析结果」，点击「重新读取结果」。如果你使用其他工作目录，页面会显示实际放置位置。
+收到完整私有分析结果包后，将其中 `recording-results` 文件夹放到当前工作台显示的实际结果目录中。原直接 `Start-Workbench.cmd` 入口默认父目录为 `%LOCALAPPDATA%\MapleVision\preview`；管理器使用窗口中显示的当前数据代际。进入「真实录像复核 → 已有分析结果」，点击「重新读取结果」。
 
 2026-11-29 分散参考结果包包含 18 个窗口，需要 **v0.10.1 或之后支持 32 条结果的版本**；v0.10.0 的上限是 16，不能载入该完整包。18 个窗口合计 405 个帧视图、19 份保存报告，其中存在重叠源帧。包内中文说明和 summary 保留训练、验证与连续身份的不同分母。
 
@@ -61,6 +66,8 @@ J 是这里的演练键。实际角色继续使用该角色自己的确认凭证
 
 HTTP 验收和原生 Tk 验收分别记录；HTTP 验收不宣称浏览器点击已经测过。现有完整浏览器交互检查仍由独立 CI 步骤执行。Linux 可运行安装与 HTTP 检查，原生 Windows 字段保持 `not_run`；这样的报告不能生成已验收的 Windows 玩家包。
 
+v0.14.0 还要求在冻结完整 B ZIP 后，使用真实旧 A 和该 B，在源码目录之外加载已打包管理器并验证 Windows 控件、独立安装和 A→B→A→B。其结果保存在独立 CI 证据中，验证后不能重新修改被测 ZIP 来塞入自身收据。构造存储／界面测试不替代这一真实运行门禁。当前准确版本的通过情况以对应 PR 为准。
+
 ## 4. 已有 Python 环境的用法
 
 如果使用源码或自行安装 wheel，可安装 `requirements-player.txt` 指定的依赖，再使用普通入口：
@@ -80,8 +87,7 @@ maple-vision-practice
 python -m build --wheel --no-isolation
 python scripts/wheel_smoke.py --output artifacts/wheel-smoke.json
 python scripts/build_player_bundle.py --output-dir dist/player-preview
+python scripts/verify_player_version_manager_native.py --previous-bundle tests/fixtures/releases/MapleVision-0.13.0-A.zip --candidate-dir dist/player-preview --output artifacts/player-version-manager --forbid-checkout .
 ```
 
-构建器核对 wheel 内容、版本、源码提交与 tree、依赖哈希、安装验收报告和原生窗口证据，然后产生 ZIP 与单独的哈希收据。CI 将该目录作为下载 artifact 保留。实际对外发布仍由最终提交的全部检查与发布审查决定。
-
-升级采用新的解压目录，原工作目录和旧包保留。需要回退时使用与旧构建配套的工作目录备份。
+构建器核对 wheel 内容、版本、源码提交与 tree、依赖哈希、安装验收报告、原生窗口证据和完整管理器文件，然后产生 ZIP 与单独的哈希收据。CI 在真实版本往返检查成功后才将原 ZIP 作为玩家下载 artifact 保留；失败日志仍单独保存。实际对外发布仍由最终提交的全部检查与发布审查决定。
