@@ -155,6 +155,10 @@ def checked_archive(archive: zipfile.ZipFile, *, maximum_files: int) -> dict:
         path = PurePosixPath(item.filename)
         require(
             not item.is_dir()
+            # ZipInfo preserves the decoded central-directory name separately
+            # from Windows slash normalization and NUL truncation. Neither is
+            # an acceptable repair of an explicitly approved material path.
+            and item.orig_filename == item.filename
             and not path.is_absolute()
             and str(path) == item.filename
             and "\\" not in item.filename

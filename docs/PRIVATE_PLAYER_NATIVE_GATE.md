@@ -75,6 +75,12 @@ pip 的 [installation report](https://pip.pypa.io/en/stable/reference/installati
 
 第二次实际 Windows 执行 [46698087501](https://github.com/www1350/maple-vision-platform/actions/runs/46698087501) 使用冻结源码 `313e529eccd96d489c5bf2a433085ed846b97fc7`、tree `c48aeef6d79dd7e306671096b5d5bca2346648c3`。修复后的准备阶段成功核验并保留全部 5,518 个 runtime 文件 / 95,211,402 B；随后应用 `preflight` 在 `Frozen runtime manifest does not bind the actual material-lock bytes` 处失败。入口误传的是原工件 2,704 B 的 canonical member，严格校验正确拒绝了它，尚未进入依赖获取和应用安装。官方工件 `15513554788`（1,540,278 B，SHA-256 `ab3861de1491bf42953ff0fd33580569186737155d5d7e0923e712b816248375`）及原失败报告保留。显式 raw source-lock 交接修复须在新冻结源码上另行验证，不能回写旧执行或用本地 authored 反例代替 Windows 成果。
 
+第三次实际 Windows 执行 [46707056857](https://github.com/www1350/maple-vision-platform/actions/runs/46707056857) 使用源码 `d0a0f22cccaf63b4e84bcb4821ee5cf63941973e`、tree `d128b801a5928307896d568cf2af5a1b3aeda50e`。准备器成功从新的实际 checkout 读取并复制原样 3,350 B source-lock，严格 runtime 材料绑定通过；获取依赖前后全部 5,518 个 runtime 文件保持原字节。随后材料闭包校验以 `unsupported core metadata version` 失败：实际下载的 16 个依赖中有六个使用 core metadata 2.5，旧 helper 只支持到 2.4。应用安装仍未开始。官方工件 `15519371968`（50,188,423 B，SHA-256 `4a47ec6f80b9bd0a0de8122efa1492ac4cc71d443eed9b7bf64a36984b128f46`）和全部原材料、失败报告保留。
+
+后继依赖解析增加有界的 2.5 字段与明确的导入名称冲突检查，具体合同见 [PRIVATE_PLAYER_DEPENDENCIES.md](PRIVATE_PLAYER_DEPENDENCIES.md)。它用该次实际原 B、原锁、固定 pip parser 和全部 16 个原始 wheel 完成只读材料闭包复核，原输入前后摘要不变；没有导入或安装待安装 wheel。这个复核仅关闭格式解析反例，真实 Windows 安装仍须由新的冻结源码另行执行。
+
+同一前驱 `313e529` 的完整 Windows CI [46698103988](https://github.com/www1350/maple-vision-platform/actions/runs/46698103988) 保留实际结果：5,289 passed、71 skipped、1 failed。唯一失败是准备器的反斜杠 ZIP 路径反例。固定 CPython [3.12.10](https://github.com/python/cpython/blob/v3.12.10/Lib/zipfile/__init__.py) 与 [3.12.16](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Lib/zipfile/__init__.py) 的 `ZipInfo` 在创建和读取时都会按宿主分隔符转换名称，并截断 NUL；旧 fixture 因而没有在 Windows 写入预期的反斜杠原名，原校验器仅看规范化后的 `filename` 也不足以拒绝这种输入。新 fixture 明确保存两个 ZIP header 中的原名，并先断言真实 `orig_filename`；准备器同时要求原名与 `filename` 完全一致，保留其余路径、类型、配额及批准材料检查。真实 ZIP 读取的两种分隔符视图与 NUL 反例在修复前产生四项实际失败，另保留合法嵌套及中文路径的正例；这是本地边界验证，不等于 Windows 门禁通过。
+
 每个阶段都保留实际失败，成功字段只在全部实际流程与证据收集完成后写入。受管子进程的失败清理放在 `finally` 中，保存失败收据本身出错也必须释放本次持有的 Popen；它不能被记为正常业务退出。
 
 工件包含原始 wheel smoke、精确 B 包、组件复用锁、此次 checkout 的原始 source-lock、其独立原字节复制件、准备收据、完整运行时 manifest、原 canonical material-lock、实际获取的 wheel/锁/report、管理记录、原生依赖 ready/exit 和界面图片。运行时组件完整原 ZIP 由明确的外部工件身份引用，不复制为新源码的运行时构建成果。包含 venv 的 `temporary` 目录不上传；必要的管理事件、程序所有权与卸载收据已由现有保留器复制到正式证据目录。

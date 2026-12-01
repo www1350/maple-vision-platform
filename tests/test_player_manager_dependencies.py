@@ -37,6 +37,7 @@ def wheel_bytes(
     requires=(),
     extras=(),
     requires_python=">=3.12",
+    metadata_version="2.4",
     metadata_extra="",
     wheel_tag=None,
     members=None,
@@ -45,7 +46,7 @@ def wheel_bytes(
     filename = f"{distribution}-{version}-{tag}.whl"
     info = f"{distribution}-{version}.dist-info"
     metadata = (
-        f"Metadata-Version: 2.4\nName: {name}\nVersion: {version}\n"
+        f"Metadata-Version: {metadata_version}\nName: {name}\nVersion: {version}\n"
         + (f"Requires-Python: {requires_python}\n" if requires_python else "")
         + "".join(f"Requires-Dist: {value}\n" for value in requires)
         + "".join(f"Provides-Extra: {value}\n" for value in extras)
@@ -87,6 +88,94 @@ def write_wheel(directory, name, **kwargs):
     filename, raw = wheel_bytes(name, **kwargs)
     (directory / filename).write_bytes(raw)
     return filename
+
+
+@pytest.mark.parametrize(
+    "extra,names,namespaces",
+    [
+        ("", None, None),
+        ("Import-Name:\n", [], None),
+        (
+            "Import-Name: zope.interface\nImport-Name: _internal ; private\n"
+            "Import-Namespace: zope\n",
+            [{"name": "zope.interface", "private": False}, {"name": "_internal", "private": True}],
+            [{"name": "zope", "private": False}],
+        ),
+        (
+            "Import-Name: spam\nImport-Namespace: spam.bacon\n",
+            [{"name": "spam", "private": False}],
+            [{"name": "spam.bacon", "private": False}],
+        ),
+    ],
+)
+def test_metadata25_preserves_explicit_import_claims_without_inference(extra, names, namespaces):
+    filename, raw = wheel_bytes(
+        "authored-unknown-name", metadata_version="2.5", metadata_extra=extra
+    )
+    result = dependencies._wheel_metadata(raw, filename)
+    assert result["core_metadata_version"] == "2.5"
+    assert result["import_names"] == names
+    assert result["import_namespaces"] == namespaces
+    assert result["record_sha256"] and result["metadata_sha256"]
+
+
+@pytest.mark.parametrize("version", ["2.6", "3.0"])
+def test_unsupported_metadata_version_identifies_actual_project_and_format(version):
+    filename, raw = wheel_bytes("specific-project", "4.5.6", metadata_version=version)
+    with pytest.raises(
+        ValueError, match=rf"unsupported core metadata version {version}.*specific-project==4.5.6"
+    ):
+        dependencies._wheel_metadata(raw, filename)
+
+
+@pytest.mark.parametrize("metadata_version", ["2.1", "2.2", "2.3", "2.4"])
+def test_metadata25_support_preserves_older_receipt_shape(metadata_version):
+    filename, raw = wheel_bytes("legacy-project", metadata_version=metadata_version)
+    result = dependencies._wheel_metadata(raw, filename)
+    assert not {"core_metadata_version", "import_names", "import_namespaces"} & result.keys()
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "Import-Name: invalid-name\n",
+        "Import-Name: parent..child\n",
+        "Import-Name: .leading\n",
+        "Import-Name: trailing.\n",
+        "Import-Name: valid; python_version < '3.13'\n",
+        "Import-Name: valid; PRIVATE\n",
+        "Import-Name: valid; private; private\n",
+        "Import-Name: ; private\n",
+        "Import-Namespace:\n",
+        "Import-Name:\nImport-Name: actual\n",
+        "Import-Name:\nImport-Namespace: actual\n",
+        "Import-Name: repeated\nImport-Name: repeated ; private\n",
+        "Import-Namespace: repeated\nImport-Namespace: repeated\n",
+        "Import-Name: ambiguous\nImport-Namespace: ambiguous ; private\n",
+    ],
+)
+def test_metadata25_rejects_invalid_or_ambiguous_import_claims(extra):
+    filename, raw = wheel_bytes("example", metadata_version="2.5", metadata_extra=extra)
+    with pytest.raises(ValueError, match="declared import|empty Import-Name|ambiguous name"):
+        dependencies._wheel_metadata(raw, filename)
+
+
+def test_metadata25_accepts_valid_unicode_identifiers_and_private_whitespace():
+    filename, raw = wheel_bytes(
+        "example",
+        metadata_version="2.5",
+        metadata_extra="Import-Name: pép.example\nImport-Namespace: pép \t ; \tprivate\n",
+    )
+    result = dependencies._wheel_metadata(raw, filename)
+    assert result["import_names"] == [{"name": "pép.example", "private": False}]
+    assert result["import_namespaces"] == [{"name": "pép", "private": True}]
+
+
+@pytest.mark.parametrize("field", ["Import-Name", "Import-Namespace"])
+def test_metadata25_fields_cannot_silently_change_an_older_format(field):
+    filename, raw = wheel_bytes("example", metadata_extra=f"{field}: declared\n")
+    with pytest.raises(ValueError, match="require core metadata version 2.5"):
+        dependencies._wheel_metadata(raw, filename)
 
 
 def write_input_lock(wheels, path):
@@ -173,6 +262,91 @@ def replace_input(fixture, name, **kwargs):
         path.unlink()
     write_wheel(fixture["wheels"], name, **kwargs)
     write_input_lock(fixture["wheels"], fixture["input_lock"])
+
+
+def test_metadata25_shared_namespace_is_valid_in_real_bounded_dependency_analysis(
+    material_fixture,
+):
+    for project in ("numpy", "pillow"):
+        replace_input(
+            material_fixture,
+            project,
+            metadata_version="2.5",
+            metadata_extra=f"Import-Name: shared.{project}\nImport-Namespace: shared\n",
+        )
+    source = build(material_fixture)
+    manifest = json.loads((source.root / "wheelhouse.json").read_bytes())
+    records = {item["metadata"]["name"]: item["metadata"] for item in manifest["wheels"]}
+    assert records["numpy"]["import_namespaces"] == [{"name": "shared", "private": False}]
+    assert records["pillow"]["import_namespaces"] == [{"name": "shared", "private": False}]
+    assert manifest["parser"]["packaging_version"] == "24.2"
+    assert len(manifest["closure"]["packages"]) == 5
+    source.revalidate(bundle=material_fixture["bundle"])
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ("Import-Name", "Import-Name"),
+        ("Import-Name", "Import-Namespace"),
+        ("Import-Namespace", "Import-Name"),
+    ],
+)
+def test_metadata25_rejects_cross_project_exact_exclusive_conflicts(
+    material_fixture, first, second
+):
+    replace_input(
+        material_fixture,
+        "numpy",
+        metadata_version="2.5",
+        metadata_extra=f"{first}: shared ; private\n",
+    )
+    replace_input(
+        material_fixture, "pillow", metadata_version="2.5", metadata_extra=f"{second}: shared\n"
+    )
+    with pytest.raises(ValueError, match="conflicting declared import name.*shared"):
+        build(material_fixture)
+    assert not (material_fixture["output"] / "wheelhouse.json").exists()
+
+
+def test_metadata25_cross_project_check_includes_the_actual_application_wheel(material_fixture):
+    bundle = material_fixture["bundle"]
+    manifest = json.loads((bundle / "manifest.json").read_bytes())
+    wheel = bundle / manifest["package"]["wheel"]
+    original = dependencies._wheel_metadata(wheel.read_bytes(), wheel.name)
+    _, raw = wheel_bytes(
+        original["name"],
+        original["version"],
+        requires=original["requires_dist"],
+        extras=original["provides_extra"],
+        metadata_version="2.5",
+        metadata_extra="Import-Name: shared\n",
+    )
+    wheel.write_bytes(raw)
+    rewrite_bundle_manifest(bundle)
+    replace_input(
+        material_fixture,
+        "numpy",
+        metadata_version="2.5",
+        metadata_extra="Import-Namespace: shared\n",
+    )
+    with pytest.raises(ValueError, match="conflicting declared import name.*shared"):
+        build(material_fixture)
+
+
+def test_metadata25_does_not_infer_an_unknown_legacy_import_name_from_project_name(
+    material_fixture,
+):
+    # The older numpy metadata has no import declarations; its project name is
+    # not evidence of an exclusive import. This does not prove runtime safety.
+    replace_input(
+        material_fixture, "pillow", metadata_version="2.5", metadata_extra="Import-Name: numpy\n"
+    )
+    source = build(material_fixture)
+    manifest = json.loads((source.root / "wheelhouse.json").read_bytes())
+    records = {item["metadata"]["name"]: item["metadata"] for item in manifest["wheels"]}
+    assert "import_names" not in records["numpy"]
+    assert records["pillow"]["import_names"] == [{"name": "numpy", "private": False}]
 
 
 def test_real_isolated_parser_binds_complete_authored_closure_without_importing_wheels(
@@ -321,8 +495,9 @@ def test_same_pip_version_with_other_bytes_is_rejected_before_parser_execution(
         build(material_fixture)
 
 
-def test_actual_wheel_record_covers_and_hashes_every_member():
-    filename, raw = wheel_bytes("example")
+@pytest.mark.parametrize("metadata_version", ["2.4", "2.5"])
+def test_actual_wheel_record_covers_and_hashes_every_member(metadata_version):
+    filename, raw = wheel_bytes("example", metadata_version=metadata_version)
     source = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(raw)) as before, zipfile.ZipFile(source, "w") as after:
         for name in before.namelist():

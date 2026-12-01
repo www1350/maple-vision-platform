@@ -171,19 +171,64 @@ def archive_bytes(names):
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as archive:
         for name in names:
-            info = zipfile.ZipInfo(name)
+            # Keep the literal adversarial name in both ZIP headers. ZipInfo's
+            # constructor normalizes backslashes on Windows and truncates NUL.
+            info = zipfile.ZipInfo()
+            info.filename = info.orig_filename = name
             info.external_attr = (stat.S_IFREG | 0o644) << 16
             archive.writestr(info, b"authored material boundary fixture")
     return stream.getvalue()
 
 
 @pytest.mark.parametrize(
-    "names", [["../outside"], ["/outside"], ["A", "a"], ["directory\\outside"], ["C:outside"]]
+    "names",
+    [
+        ["../outside"],
+        ["/outside"],
+        ["A", "a"],
+        ["directory\\outside"],
+        ["C:outside"],
+        ["safe\x00outside"],
+    ],
 )
 def test_preparer_rejects_unportable_archive_before_extraction(names):
     with zipfile.ZipFile(io.BytesIO(archive_bytes(names))) as archive:
+        assert [item.orig_filename for item in archive.infolist()] == names
         with pytest.raises(ValueError):
             preparer.checked_archive(archive, maximum_files=10)
+
+
+@pytest.mark.parametrize("separator,alternate", [("/", None), ("\\", "/")])
+@pytest.mark.parametrize("name", ["directory\\outside", "safe\x00outside"])
+def test_preparer_rejects_literal_zip_names_before_platform_normalization(
+    monkeypatch, separator, alternate, name
+):
+    # Exercise the real ZIP reader with both separator views. Replace only the
+    # zipfile module's os reference; the shared os module/pathlib stay unchanged.
+    platform = SimpleNamespace(**{**vars(os), "sep": separator, "altsep": alternate})
+    with monkeypatch.context() as context:
+        context.setattr(zipfile, "os", platform)
+        with zipfile.ZipFile(io.BytesIO(archive_bytes([name]))) as archive:
+            item = archive.infolist()[0]
+            assert item.orig_filename == name
+            if "\x00" in name or separator == "\\":
+                assert item.filename != item.orig_filename
+            with pytest.raises(ValueError, match="unsafe or non-file path"):
+                preparer.checked_archive(archive, maximum_files=1)
+
+
+@pytest.mark.parametrize("separator,alternate", [("/", None), ("\\", "/")])
+def test_preparer_keeps_exact_portable_zip_names(monkeypatch, separator, alternate):
+    names = ["Python/python.exe", "Python/中文资料.txt"]
+    platform = SimpleNamespace(**{**vars(os), "sep": separator, "altsep": alternate})
+    with monkeypatch.context() as context:
+        context.setattr(zipfile, "os", platform)
+        with zipfile.ZipFile(io.BytesIO(archive_bytes(names))) as archive:
+            members = preparer.checked_archive(archive, maximum_files=2)
+            assert list(members) == names
+            for name, item in members.items():
+                assert item.orig_filename == item.filename == name
+                assert archive.read(item) == b"authored material boundary fixture"
 
 
 def test_preparer_parent_traversal_does_not_create_a_source_child(tmp_path):

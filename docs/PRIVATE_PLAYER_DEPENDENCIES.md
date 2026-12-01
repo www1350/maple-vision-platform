@@ -19,9 +19,19 @@
 - wheel METADATA 的 Name、Version、dist-info 和文件名必须一致。精确 pin 保留版本表示区分，不把 `1.0` 自动当成已锁的 `1.0.0`。Requires-Python 必须包含完整目标版本。
 - 支持规范化的 Provides-Extra、已声明的依赖 extra、标准 marker 与版本范围。活动依赖必须存在且版本符合全部上游约束；未被根或活动依赖触达的额外 wheel 拒绝。循环依赖只按闭包求值，不执行包。
 - 不猜测 Windows release/build。引用 `platform_release` 或 `platform_version` 的要求目前拒绝；未知 marker、URL requirement、任意字符串相等 `===`、未声明 extra 或不支持的格式也拒绝，等待独立明确的合同扩展。
-- 只支持 wheel 1.0、core metadata 2.1—2.4。不接受 sdist、执行型 `.pth`、分离 RECORD 签名、链接/重解析点、硬链接文件、重复/大小写别名路径、Windows 保留路径、加密 ZIP 或其他压缩算法。
+- 只支持 wheel 1.0、core metadata 2.1—2.5。不接受 sdist、执行型 `.pth`、分离 RECORD 签名、链接/重解析点、硬链接文件、重复/大小写别名路径、Windows 保留路径、加密 ZIP 或其他压缩算法。
 - 每个 wheel 的 RECORD 必须覆盖全部实际文件，逐成员读取并核大小、CRC 和 SHA-256/384/512；不能只核 METADATA。读取 METADATA/WHEEL/RECORD 和包代码字节不代表执行包代码。
 - 输入最多 128 个 wheel、每个 64 MiB、wheel 总压缩字节 256 MiB；整个应用与依赖的已声明展开字节最多 512 MiB。JSON、元数据、成员数量也有独立上限。
+
+### Core metadata 2.5 的声明字段
+
+实际 Windows 候选 [46707056857](https://github.com/www1350/maple-vision-platform/actions/runs/46707056857) 在独立材料闭包检查处拒绝了 `idna==3.20` 的 Metadata 2.5，应用安装尚未开始。原 wheel、失败收据和旧 helper 的真实字节校验反例保留；后继代码不把旧运行改记为成功。
+
+本次依据 [PyPA core metadata](https://packaging.python.org/en/latest/specifications/core-metadata/#import-name-multiple-use) 和 [PEP 794](https://peps.python.org/pep-0794/) 增加 2.5 的 `Import-Name` / `Import-Namespace` 声明校验。名称允许合法标识符组成的 dotted name，以及可选的 `; private`。单份 wheel 中两字段声明同名时拒绝；同一次安装集合（包括应用 wheel）中，声明的独占名称与另一项目独占名称或 namespace 同名也拒绝。不同项目共享 namespace 允许。
+
+这是对明确声明的同名冲突进行检查。名称保持大小写和 Unicode 原值，不由发行项目名、文件路径或 dotted 前缀推断额外名称；同项目的 `Import-Name: spam` 与 `Import-Namespace: spam.bacon` 允许。缺字段保存为 `null`，表示未知；唯一空 `Import-Name` 保存为空列表，表示明确无导入名称。空 namespace、空声明与有名声明混用、重复名称或不支持的修饰符拒绝。这里不执行 wheel 代码，不证明声明的可导入性或所有平台产物的一致性。
+
+已有 2.1—2.4 的清单形态不变；在这些旧格式中提前声明新字段会被明确拒绝。2.5 清单新增 `core_metadata_version`、`import_names`、`import_namespaces`，每个已声明名称保留 `private` 标记。已公布的 2.6 以及其他未支持版本仍拒绝，诊断包含实际 Name、Version 和格式版本。固定 pip/packaging 解析材料、RECORD、批准 SHA、目标 tags、markers 和依赖闭包检查保持原合同。
 
 ## 构建输入与输出
 

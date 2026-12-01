@@ -466,6 +466,74 @@ def _single(headers, name: str, *, required: bool = True) -> str | None:
     return value
 
 
+def _import_claims(headers, field: str) -> list[dict] | None:
+    values = [str(value) for value in headers.get_all(field, [])]
+    if not values:
+        return None  # Missing metadata conveys no knowledge of provided import names.
+    if len(values) > 512:
+        raise ValueError("too many declared import names: " + field)
+    if field == "Import-Name" and values == [""]:
+        return []  # An explicitly empty field declares no import names.
+    result, seen = [], set()
+    for value in values:
+        if len(value) > 8192 or "\n" in value or "\r" in value:
+            raise ValueError("invalid declared import name: " + field)
+        parts = value.split(";")
+        name = parts[0].strip()
+        if (
+            not name
+            or not all(part.isidentifier() for part in name.split("."))
+            or len(parts) > 2
+            or (len(parts) == 2 and parts[1].strip() != "private")
+        ):
+            raise ValueError("invalid declared import name: " + field)
+        if name in seen:
+            raise ValueError("repeated declared import name: " + field + ": " + name)
+        seen.add(name)
+        result.append({"name": name, "private": len(parts) == 2})
+    return result
+
+
+def _import_metadata(headers, metadata_version: str) -> dict:
+    if metadata_version != "2.5":
+        if any(headers.get_all(field, []) for field in ("Import-Name", "Import-Namespace")):
+            raise ValueError("import name fields require core metadata version 2.5")
+        return {}  # Preserve the established 2.1--2.4 receipt shape.
+    names = _import_claims(headers, "Import-Name")
+    namespaces = _import_claims(headers, "Import-Namespace")
+    if names == [] and namespaces:
+        raise ValueError("empty Import-Name conflicts with declared import namespaces")
+    if {item["name"] for item in names or []} & {item["name"] for item in namespaces or []}:
+        raise ValueError("ambiguous name declared in both Import-Name and Import-Namespace")
+    return {
+        "core_metadata_version": metadata_version,
+        "import_names": names,
+        "import_namespaces": namespaces,
+    }
+
+
+def _check_import_claim_conflicts(projects: list[dict]) -> None:
+    """Reject exact declared exclusive-name collisions in this one install set.
+
+    Shared namespaces are permitted. Missing names and dotted parents are not
+    inferred, and metadata assertions are not runtime importability evidence.
+    """
+    exclusive, shared = {}, {}
+    for project in projects:
+        owner = project["filename"]
+        for item in project.get("import_names") or []:
+            name = item["name"]
+            others = exclusive.get(name, set()) | shared.get(name, set())
+            if others - {owner}:
+                raise ValueError("conflicting declared import name between wheels: " + name)
+            exclusive.setdefault(name, set()).add(owner)
+        for item in project.get("import_namespaces") or []:
+            name = item["name"]
+            if exclusive.get(name, set()) - {owner}:
+                raise ValueError("conflicting declared import name between wheels: " + name)
+            shared.setdefault(name, set()).add(owner)
+
+
 def _wheel_metadata(
     raw: bytes, filename: str, *, maximum_expanded: int = MAX_EXPANDED_BYTES
 ) -> dict:
@@ -568,8 +636,13 @@ def _wheel_metadata(
                 saved[name] = b"".join(chunks)
         metadata = _headers(saved[metadata_name], "METADATA")
         wheel = _headers(saved[wheel_name], "WHEEL")
-        if _single(metadata, "Metadata-Version") not in {"2.1", "2.2", "2.3", "2.4"}:
-            raise ValueError("unsupported core metadata version")
+        name, version = _single(metadata, "Name"), _single(metadata, "Version")
+        metadata_version = _single(metadata, "Metadata-Version")
+        if metadata_version not in {"2.1", "2.2", "2.3", "2.4", "2.5"}:
+            raise ValueError(
+                f"unsupported core metadata version {metadata_version} for {name}=={version}"
+            )
+        import_metadata = _import_metadata(metadata, metadata_version)
         if _single(wheel, "Wheel-Version") != "1.0":
             raise ValueError("unsupported wheel format version")
         purelib = _single(wheel, "Root-Is-Purelib")
@@ -592,8 +665,8 @@ def _wheel_metadata(
             raise ValueError("wheel has no compatibility tags")
         return {
             "filename": filename,
-            "name": _single(metadata, "Name"),
-            "version": _single(metadata, "Version"),
+            "name": name,
+            "version": version,
             "dist_info": dist_info,
             "requires_python": _single(metadata, "Requires-Python", required=False),
             "requires_dist": requires_dist,
@@ -605,6 +678,7 @@ def _wheel_metadata(
             "record_sha256": _sha(record_raw),
             "member_count": len(files),
             "expanded_bytes": expanded,
+            **import_metadata,
         }
 
 
@@ -823,6 +897,7 @@ def _analyse(root: Path, *, bundle: Path, target: WindowsCP312Target) -> tuple[d
             {**_record(name, raw), "source_url": item["source_url"], "metadata": metadata}
         )
         wheels.append(metadata)
+    _check_import_claim_conflicts([application, *wheels])
     report = _parser_batch(
         root / "parser" / PIP_FILENAME,
         {"target": target.as_dict(), "pins": pins, "application": application, "wheels": wheels},
