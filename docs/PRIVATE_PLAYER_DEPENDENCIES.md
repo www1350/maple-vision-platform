@@ -48,6 +48,20 @@ python -I -B -X utf8 scripts/build_player_wheelhouse.py
 
 成功报告只表示材料验证成功；其中 `download_performed=false`、`application_installed=false`、`native_runtime_verified=false`、`clean_machine_verified=false`。失败报告保存实际异常和已分配的输出位置，不伪造已完成的安装阶段。
 
+### Windows 文件身份读取
+
+原 [Windows 应用候选 run 46689413951](https://github.com/www1350/maple-vision-platform/actions/runs/46689413951) 在 runtime 准备器读取材料时失败，原报告保留 `input identity changed before reading`，`runtime_executed=false`、`application_installed=false`。尚未进入应用安装，不能把此 run 写成安装、原生依赖或维护通过。依赖模块的读取器也有相同的跨 API 时间字段比较问题。
+
+[CPython issue 157671](https://github.com/python/cpython/issues/157671) 记录了 Windows 路径 `stat` 的 `ctime` 可能仍是创建时间，而同一文件的 `fstat` 返回元数据 ChangeTime。读取器现在将两种检查分开：路径与持有 fd 的交叉核对严格比较 dev、ino、mode、nlink、size、mtime，并核对双方都有的 birthtime；路径前后及持有 fd 前后则各自继续严格比较 ctime 和其余身份字段。没有去掉同 API 的中途变更检查，也没有放宽链接、重解析点、硬链接、大小限制或批准 SHA。
+
+原 helper 上的作者反例使用同一真实文件、稳定的两套 stat 视图，仅让跨 API ctime 含义不同，已实际失败并留证。修复回归还包含真正改写后关闭的文件读取、同 API ctime 中途变化、birthtime 不一致、打开另一真实 fd 以及句柄关闭后替换路径。Linux 本地反例与 Windows 下一次实际候选结果分开记录；通过这些构造检查不提前关闭原生安装门禁。
+
+进一步核对固定 CPython 3.12.16 源码发现独立的 mode 差异：[posixmodule.c](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Modules/posixmodule.c) 的 `update_st_mode_from_path` 会给 `.exe`、`.bat`、`.cmd`、`.com`（忽略这些后缀的大小写）额外加 `0111`；[fileutils.c](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Python/fileutils.c) 的 fd 路径按文件属性构造普通文件的 `0444/0666`，没有该合成步骤。因此仅修复 ctime 的冻结源 `947133d` 仍会拒绝同一普通 `.exe` 文件；此结论先由明确的作者 API 语义反例验证，不记作已运行 Windows。
+
+交叉核对现在仅在实际 Windows、上述四种后缀、普通文件路径 mode 完整包含 `0111` 且 fd 不含执行位时，去除路径侧这一次合成的执行位。文件类型、读写权限及其余身份字段严格相等；其他后缀、非 Windows、部分执行位或反向差异不适用。文件名判断与官方最后一个点后的扩展名行为一致，包括只名为 `.exe` 的文件。同 API 前后仍逐位比较完整 mode/ctime，不能把执行位中途变化隐藏掉。
+
+回归保留原 mode 误拒，覆盖四后缀及大小写、只读文件、真实改写后的 `.exe` 文件读取，以及其他平台/后缀、文件类型或读写权限不符和两种 API 各自 mode 中途变化的拒绝。模拟平台只替换读取模块自己的 `os` 引用，不改变共享 `os.name` 或让 `pathlib` 切换平台。原 Windows run 和第一轮 ctime 修复证据保持原样，后继源码仍需实际 Windows 门禁。
+
 ## 管理器接口
 
 `WindowsCP312Target("3.12.16")` 是明确的分析目标。`build_dependency_source(...)` 返回 `VerifiedDependencySource`。独立消费者调用：

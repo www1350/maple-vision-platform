@@ -310,7 +310,7 @@ def _no_links(path: Path) -> None:
             raise ValueError("material parent is not a directory")
 
 
-def _stamp(info: os.stat_result) -> tuple[int, ...]:
+def _file_identity(info: os.stat_result) -> tuple[int, ...]:
     return (
         info.st_dev,
         info.st_ino,
@@ -318,7 +318,40 @@ def _stamp(info: os.stat_result) -> tuple[int, ...]:
         info.st_nlink,
         info.st_size,
         info.st_mtime_ns,
+    )
+
+
+def _same_file_across_apis(path: Path, left: os.stat_result, right: os.stat_result) -> bool:
+    # Windows path-stat can expose birthtime as ctime while descriptor-stat
+    # exposes metadata ChangeTime. Compare only common identity fields here.
+    path_identity = _file_identity(left)
+    if (
+        os.name == "nt"
+        and path.name.lower().endswith((".exe", ".bat", ".cmd", ".com"))
+        and stat.S_ISREG(left.st_mode)
+        and stat.S_ISREG(right.st_mode)
+        and left.st_mode & 0o111 == 0o111
+        and right.st_mode & 0o111 == 0
+    ):
+        # CPython update_st_mode_from_path adds exactly these executable
+        # bits; fstat's attributes_to_mode does not. Only normalize this
+        # proved path-only addition. _stamp retains the full original mode.
+        path_identity = (*path_identity[:2], left.st_mode & ~0o111, *path_identity[3:])
+    return path_identity == _file_identity(right) and all(
+        not hasattr(left, field)
+        or not hasattr(right, field)
+        or getattr(left, field) == getattr(right, field)
+        for field in ("st_birthtime_ns", "st_birthtime")
+    )
+
+
+def _stamp(info: os.stat_result) -> tuple[int | float | None, ...]:
+    """Strict before/after fingerprint from the same stat API."""
+    return (
+        *_file_identity(info),
         info.st_ctime_ns,
+        getattr(info, "st_birthtime_ns", None),
+        getattr(info, "st_birthtime", None),
     )
 
 
@@ -329,10 +362,11 @@ def _read(path: Path, limit: int) -> bytes:
     if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > limit:
         raise ValueError("expected a bounded, singly owned regular material file")
     with path.open("rb") as stream:
-        if _stamp(os.fstat(stream.fileno())) != _stamp(before):
+        held_before = os.fstat(stream.fileno())
+        if not _same_file_across_apis(path, before, held_before):
             raise ValueError("material file identity changed before reading")
         raw = stream.read(limit + 1)
-        if _stamp(os.fstat(stream.fileno())) != _stamp(before):
+        if _stamp(os.fstat(stream.fileno())) != _stamp(held_before):
             raise ValueError("material file changed while reading")
     _no_links(path)
     if len(raw) != before.st_size or _stamp(path.lstat()) != _stamp(before):

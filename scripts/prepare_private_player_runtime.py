@@ -59,27 +59,45 @@ def read(path: Path, limit: int) -> bytes:
     path = plain_path(path)
     before = path.stat()
 
-    def stamp(info):
+    def identity(info, *, from_path=False):
+        mode = info.st_mode
+        if (
+            from_path
+            and os.name == "nt"
+            and path.name.lower().endswith((".exe", ".bat", ".cmd", ".com"))
+        ):
+            # CPython's Windows path-stat adds these synthetic execution bits;
+            # descriptor-stat reports only the underlying file attributes.
+            require(mode & 0o111 == 0o111, "input executable path mode is inconsistent")
+            mode &= ~0o111
         return (
             info.st_dev,
             info.st_ino,
-            info.st_mode,
+            mode,
             info.st_nlink,
             info.st_size,
             info.st_mtime_ns,
-            info.st_ctime_ns,
+            getattr(info, "st_birthtime_ns", None),
         )
+
+    def stamp(info):
+        return (*identity(info), info.st_ctime_ns)
 
     require(
         stat.S_ISREG(before.st_mode) and before.st_size <= limit, "input exceeds its file budget"
     )
     with path.open("rb") as stream:
+        opened = os.fstat(stream.fileno())
+        # Windows path stat may expose creation time as ctime while fstat
+        # exposes metadata change time. Keep each clock in its own domain;
+        # neither the path nor held-descriptor change check is discarded.
         require(
-            stamp(os.fstat(stream.fileno())) == stamp(before),
+            identity(opened) == identity(before, from_path=True),
             "input identity changed before reading",
         )
+        require(stamp(plain_path(path).stat()) == stamp(before), "input changed before reading")
         raw = stream.read(limit + 1)
-        require(stamp(os.fstat(stream.fileno())) == stamp(before), "input changed while reading")
+        require(stamp(os.fstat(stream.fileno())) == stamp(opened), "input changed while reading")
     require(
         stamp(plain_path(path).stat()) == stamp(before) and len(raw) == before.st_size,
         "input changed while reading",

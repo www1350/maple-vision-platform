@@ -7,6 +7,7 @@ import os
 import stat
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -204,6 +205,168 @@ def test_changed_artifact_is_rejected_before_extracting_any_payload(tmp_path):
     with pytest.raises(ValueError, match="approved source component"):
         preparer.prepare(path, lock, output)
     assert list(output.iterdir()) == []
+
+
+def _stat_view(info, **changes):
+    values = {name: getattr(info, name) for name in dir(info) if name.startswith("st_")}
+    values.update(changes)
+    return SimpleNamespace(**values)
+
+
+@pytest.mark.parametrize("filename", ["downloaded-material.bin", "python.exe"])
+def test_preparer_reads_an_actual_file_rewritten_after_creation(tmp_path, filename):
+    path = tmp_path / filename
+    path.write_bytes(b"initial bytes")
+    time.sleep(0.02)
+    path.write_bytes(b"completed approved bytes")
+    assert preparer.read(path, 100) == b"completed approved bytes"
+
+
+def test_preparer_keeps_path_and_descriptor_change_times_in_their_own_domains(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "material.bin"
+    path.write_bytes(b"unchanged")
+    fstat = os.fstat
+
+    def different_change_time(fd):
+        info = fstat(fd)
+        return _stat_view(info, st_ctime_ns=info.st_ctime_ns + 123)
+
+    # Authored Windows metadata semantics, not a simulated Windows execution.
+    monkeypatch.setattr(preparer.os, "fstat", different_change_time)
+    assert preparer.read(path, 100) == b"unchanged"
+
+
+def test_preparer_still_rejects_descriptor_change_time_during_read(tmp_path, monkeypatch):
+    path = tmp_path / "material.bin"
+    path.write_bytes(b"unchanged content")
+    fstat = os.fstat
+    calls = 0
+
+    def changed_descriptor(fd):
+        nonlocal calls
+        calls += 1
+        info = fstat(fd)
+        return _stat_view(info, st_ctime_ns=info.st_ctime_ns + (1 if calls > 1 else 0))
+
+    monkeypatch.setattr(preparer.os, "fstat", changed_descriptor)
+    with pytest.raises(ValueError, match="changed while reading"):
+        preparer.read(path, 100)
+
+
+def test_preparer_still_rejects_path_metadata_change_while_opening(tmp_path, monkeypatch):
+    path = tmp_path / "material.bin"
+    path.write_bytes(b"unchanged content")
+    original_stat = Path.stat
+    original_open = Path.open
+    opened = False
+
+    def observe_open(item, *args, **kwargs):
+        nonlocal opened
+        stream = original_open(item, *args, **kwargs)
+        if item == path:
+            opened = True
+        return stream
+
+    def changed_path(item, *args, **kwargs):
+        info = original_stat(item, *args, **kwargs)
+        if item == path and opened:
+            return _stat_view(info, st_ctime_ns=info.st_ctime_ns + 1)
+        return info
+
+    monkeypatch.setattr(Path, "open", observe_open)
+    monkeypatch.setattr(Path, "stat", changed_path)
+    with pytest.raises(ValueError, match="input changed"):
+        preparer.read(path, 100)
+
+
+@pytest.mark.parametrize("field", ["st_dev", "st_ino", "st_size", "st_mtime_ns"])
+def test_preparer_rejects_different_opened_file_identity(tmp_path, monkeypatch, field):
+    path = tmp_path / "material.bin"
+    path.write_bytes(b"unchanged")
+    fstat = os.fstat
+
+    def different_identity(fd):
+        info = fstat(fd)
+        return _stat_view(info, **{field: getattr(info, field) + 1})
+
+    monkeypatch.setattr(preparer.os, "fstat", different_identity)
+    with pytest.raises(ValueError, match="identity changed before reading"):
+        preparer.read(path, 100)
+
+
+def _authored_windows_modes(monkeypatch, path, *, platform_name="nt", fd_change=None):
+    original_stat = Path.stat
+    original_fstat = os.fstat
+    calls = 0
+
+    def path_mode(item, *args, **kwargs):
+        info = original_stat(item, *args, **kwargs)
+        return _stat_view(info, st_mode=info.st_mode | 0o111) if item == path else info
+
+    def descriptor_mode(fd):
+        nonlocal calls
+        calls += 1
+        info = original_fstat(fd)
+        if fd_change is not None:
+            return _stat_view(info, st_mode=fd_change(info.st_mode, calls))
+        return info
+
+    # Replace this module's OS facade, never the process-wide os.name.
+    monkeypatch.setattr(preparer, "os", SimpleNamespace(name=platform_name, fstat=descriptor_mode))
+    monkeypatch.setattr(Path, "stat", path_mode)
+
+
+@pytest.mark.parametrize(
+    "filename",
+    ["material.exe", "material.EXE", "material.bat", "material.cmd", "material.com", ".exe"],
+)
+def test_preparer_accepts_only_documented_windows_path_execute_bits(
+    tmp_path, monkeypatch, filename
+):
+    path = tmp_path / filename
+    path.write_bytes(b"same approved executable material")
+    _authored_windows_modes(monkeypatch, path)
+    assert preparer.read(path, 100) == b"same approved executable material"
+
+
+@pytest.mark.parametrize("platform_name,suffix", [("posix", ".exe"), ("nt", ".dll")])
+def test_preparer_does_not_normalize_other_platforms_or_extensions(
+    tmp_path, monkeypatch, platform_name, suffix
+):
+    path = tmp_path / ("material" + suffix)
+    path.write_bytes(b"same bytes")
+    _authored_windows_modes(monkeypatch, path, platform_name=platform_name)
+    with pytest.raises(ValueError, match="identity changed before reading"):
+        preparer.read(path, 100)
+
+
+@pytest.mark.parametrize("change", ["write_permission", "file_type"])
+def test_preparer_retains_windows_cross_api_permission_and_type_checks(
+    tmp_path, monkeypatch, change
+):
+    path = tmp_path / "python.exe"
+    path.write_bytes(b"same bytes")
+
+    def different_mode(mode, _calls):
+        if change == "write_permission":
+            return mode & ~stat.S_IWUSR
+        return stat.S_IFDIR | stat.S_IMODE(mode)
+
+    _authored_windows_modes(monkeypatch, path, fd_change=different_mode)
+    with pytest.raises(ValueError, match="identity changed before reading"):
+        preparer.read(path, 100)
+
+
+def test_preparer_retains_complete_descriptor_mode_change_check(tmp_path, monkeypatch):
+    path = tmp_path / "python.exe"
+    path.write_bytes(b"same bytes")
+    _authored_windows_modes(
+        monkeypatch, path, fd_change=lambda mode, calls: mode | (0o111 if calls > 1 else 0)
+    )
+    with pytest.raises(ValueError, match="changed while reading"):
+        preparer.read(path, 100)
 
 
 def test_component_lock_keeps_the_reviewed_runtime_separate_from_application_qualification():

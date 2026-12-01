@@ -54,6 +54,12 @@ pip 的 [installation report](https://pip.pypa.io/en/stable/reference/installati
 
 ## 失败与证据
 
+首个实际 Windows 执行 [46689413951](https://github.com/www1350/maple-vision-platform/actions/runs/46689413951) 使用冻结源码 `c9d32e90946b1ab9257a8eb0a81ce47deee4a5a1`、tree `7999896a6258a49d59bdd84f0c128d35b815236f`。应用 wheel smoke 和打包通过，但运行时准备器在读取材料时以 `input identity changed before reading` 失败，后续实际私有应用安装步骤跳过。原工件 `15510434274`（964,534 B，SHA-256 `6d32b60082e028b206130de263be5da79ad97d3ffa332559166f28e94fa1c225`）及失败收据保留，不能回写为成功。
+
+准备器和依赖材料读取器原先把路径与句柄的 `st_ctime_ns` 直接比较。CPython 的 [Windows 时间语义问题](https://github.com/python/cpython/issues/157671) 说明路径 stat 的该字段可能仍是创建时间，而 fstat 是元数据变更时间。修正将跨接口的文件身份比较与各接口自身的稳定性检查分开：设备、文件身份、类型/权限、链接数、长度、mtime 及可用 birthtime 仍须一致；读取前后路径自身及持有句柄自身的完整指纹均保留 ctime 检查。没有删除变更检测，也没有放宽原批准 SHA、链接/reparse 或大小限制。原实现的时间语义反例先失败后修复，真实重写文件和各类中途变更反例另行记录。当前修正仍须由新冻结源的实际 Windows 运行验证；旧运行不因此获得安装资格。
+
+独立审阅还从两个固定版本的官方源码确认另一个差异：[path stat](https://github.com/python/cpython/blob/v3.12.10/Modules/posixmodule.c) 会为文件名以 `.exe/.bat/.cmd/.com` 结尾的普通文件合成 `0111` 执行位，[fd stat](https://github.com/python/cpython/blob/v3.12.10/Python/fileutils.c) 则只使用文件属性。对应 C 文件与固定 3.12.16 源码的 Git blob 完全相同。只修 ctime 的候选仍会拒绝 `python.exe` 的强制读回，因此保留阻断收据并继续修正：仅在 Windows、上述明确后缀及完整合成执行位这一情形，跨接口比较先去除路径视图的合成位；文件类型、真实读写权限和其他身份仍严格比较。同一路径或句柄前后的完整 mode/ctime 不归一化，其他平台、其他后缀及反向/部分执行位差异不接受。确定性本地 API 反例与真实 Windows 测试分别记录。
+
 每个阶段都保留实际失败，成功字段只在全部实际流程与证据收集完成后写入。受管子进程的失败清理放在 `finally` 中，保存失败收据本身出错也必须释放本次持有的 Popen；它不能被记为正常业务退出。
 
 工件包含原始 wheel smoke、精确 B 包、组件复用锁、准备收据、完整运行时 manifest、实际获取的 wheel/锁/report、管理记录、原生依赖 ready/exit 和界面图片。运行时组件完整原 ZIP 由明确的外部工件身份引用，不复制为新源码的运行时构建成果。包含 venv 的 `temporary` 目录不上传；必要的管理事件、程序所有权与卸载收据已由现有保留器复制到正式证据目录。

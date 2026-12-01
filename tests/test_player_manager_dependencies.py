@@ -7,10 +7,13 @@ import importlib
 import io
 import json
 import os
+import stat
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -748,3 +751,317 @@ def test_offline_invocation_flags_really_enable_utf8_with_python_environment_ign
         lines = result.stdout.decode("utf-8").splitlines()
         assert json.loads(lines[0]) == {"utf8": 1, "isolated": 1, "no_bytecode": 1}
         assert lines[1] == "中文安装输出"
+
+
+def test_material_read_real_rewritten_file_preserves_exact_bytes(tmp_path):
+    path = tmp_path / "改写后的材料.bin"
+    path.write_bytes(b"created bytes")
+    identity = path.stat()
+    # On Windows the overwrite can advance ChangeTime while birthtime stays
+    # fixed. Exercise actual filesystem APIs, without authored stat overrides.
+    time.sleep(0.02)
+    raw = b"rewritten, closed, stable material bytes"
+    with path.open("wb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    assert os.path.samestat(identity, path.stat())
+    assert dependencies._read(path, len(raw)) == raw
+
+
+def authored_material_stat_views(
+    monkeypatch, path, *, birthtime_on="both", changed_api=None, wrong_birthtime=False
+):
+    """Actual file/descriptor, with explicitly authored Windows time semantics."""
+    real_lstat = Path.lstat
+    real_fstat = os.fstat
+    path_ctime = real_lstat(path).st_ctime_ns
+    fd_calls = 0
+
+    def view(info, api):
+        attributes = {
+            name: getattr(info, name)
+            for name in (
+                "st_dev",
+                "st_ino",
+                "st_mode",
+                "st_nlink",
+                "st_size",
+                "st_mtime_ns",
+                "st_ctime_ns",
+                "st_file_attributes",
+            )
+            if hasattr(info, name)
+        }
+        # Each API is stable, but the descriptor reports metadata change time
+        # while the path reports birthtime. No inode/size/mtime is relaxed.
+        attributes["st_ctime_ns"] = path_ctime + (1_000_000_000 if api == "fd" else 0)
+        if api == changed_api and fd_calls >= 2:
+            attributes["st_ctime_ns"] += 1
+        if birthtime_on in {"both", api}:
+            attributes["st_birthtime_ns"] = 123_000_000_000
+            attributes["st_birthtime"] = 123.0
+            if wrong_birthtime and api == "fd":
+                attributes["st_birthtime_ns"] += 1
+        return SimpleNamespace(**attributes)
+
+    def by_path(selected):
+        info = real_lstat(selected)
+        return view(info, "path") if selected == path else info
+
+    def by_fd(descriptor):
+        nonlocal fd_calls
+        fd_calls += 1
+        return view(real_fstat(descriptor), "fd")
+
+    monkeypatch.setattr(Path, "lstat", by_path)
+    monkeypatch.setattr(os, "fstat", by_fd)
+
+
+@pytest.mark.parametrize("birthtime_on", ["both", "path", "fd", "neither"])
+def test_material_read_accepts_authored_path_vs_fd_ctime_difference(
+    tmp_path, monkeypatch, birthtime_on
+):
+    path = tmp_path / "stable-material.bin"
+    raw = b"same held file, stable through both APIs"
+    path.write_bytes(raw)
+    authored_material_stat_views(monkeypatch, path, birthtime_on=birthtime_on)
+    assert dependencies._read(path, len(raw)) == raw
+
+
+@pytest.mark.parametrize(
+    "changed_api,message",
+    [("fd", "file changed while reading"), ("path", "path or bytes changed while reading")],
+)
+def test_material_read_rejects_same_api_ctime_change_even_with_stable_size_and_mtime(
+    tmp_path, monkeypatch, changed_api, message
+):
+    path = tmp_path / "changing-metadata.bin"
+    path.write_bytes(b"unchanged payload")
+    authored_material_stat_views(monkeypatch, path, changed_api=changed_api)
+    with pytest.raises(ValueError, match=message):
+        dependencies._read(path, 1024)
+
+
+def test_material_read_rejects_different_available_birthtime(tmp_path, monkeypatch):
+    path = tmp_path / "birthtime-mismatch.bin"
+    path.write_bytes(b"same ordinary identity fields")
+    authored_material_stat_views(monkeypatch, path, wrong_birthtime=True)
+    with pytest.raises(ValueError, match="identity changed before reading"):
+        dependencies._read(path, 1024)
+
+
+def test_material_read_rejects_another_real_fd_with_the_same_bytes_and_mtime(tmp_path, monkeypatch):
+    path, other = tmp_path / "expected.bin", tmp_path / "other.bin"
+    path.write_bytes(b"same payload")
+    other.write_bytes(path.read_bytes())
+    initial = path.stat()
+    os.utime(other, ns=(initial.st_atime_ns, initial.st_mtime_ns))
+    assert not os.path.samestat(initial, other.stat())
+    real_open = Path.open
+
+    def replaced_open(selected, *args, **kwargs):
+        return real_open(other if selected == path else selected, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", replaced_open)
+    with pytest.raises(ValueError, match="identity changed before reading"):
+        dependencies._read(path, 1024)
+
+
+def test_material_read_rejects_real_path_replacement_after_descriptor_close(tmp_path, monkeypatch):
+    path, replacement = tmp_path / "expected.bin", tmp_path / "replacement.bin"
+    path.write_bytes(b"same payload")
+    replacement.write_bytes(path.read_bytes())
+    initial = path.stat()
+    os.utime(replacement, ns=(initial.st_atime_ns, initial.st_mtime_ns))
+    assert not os.path.samestat(initial, replacement.stat())
+    real_guard = dependencies._no_links
+    checks = 0
+
+    def replace_after_close(selected):
+        nonlocal checks
+        if selected == path:
+            checks += 1
+            if checks == 2:
+                path.unlink()
+                replacement.rename(path)
+        return real_guard(selected)
+
+    monkeypatch.setattr(dependencies, "_no_links", replace_after_close)
+    with pytest.raises(ValueError, match="path or bytes changed while reading"):
+        dependencies._read(path, 1024)
+    assert checks == 2
+    assert not os.path.samestat(initial, path.stat())
+
+
+def test_material_read_real_rewritten_executable_preserves_exact_bytes(tmp_path):
+    path = tmp_path / "改写后的运行时材料.exe"
+    path.write_bytes(b"created inert bytes; never executable code")
+    initial = path.stat()
+    time.sleep(0.02)
+    raw = b"rewritten and closed inert executable-suffix material"
+    with path.open("wb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    with path.open("rb") as stream:
+        by_path, by_fd = path.lstat(), os.fstat(stream.fileno())
+    assert os.path.samestat(initial, by_path)
+    assert os.path.samestat(by_path, by_fd)
+    if os.name == "nt":
+        assert by_fd.st_mode & 0o111 == 0
+        assert by_path.st_mode == by_fd.st_mode | 0o111
+    assert dependencies._read(path, len(raw)) == raw
+
+
+def authored_executable_stat_views(
+    monkeypatch, path, *, platform="nt", path_mode=None, fd_mode=None, changed_api=None
+):
+    """Model CPython's Windows mode split without changing shared os.name."""
+    real_lstat, real_fstat = Path.lstat, os.fstat
+    path_mode = stat.S_IFREG | 0o777 if path_mode is None else path_mode
+    fd_mode = stat.S_IFREG | 0o666 if fd_mode is None else fd_mode
+    fd_calls = 0
+
+    def view(info, api):
+        fields = {name: getattr(info, name) for name in dir(info) if name.startswith("st_")}
+        fields["st_mode"] = path_mode if api == "path" else fd_mode
+        if api == changed_api and fd_calls >= 2:
+            # Even changes only in the executable bits must remain visible to
+            # before/after checks from the same API.
+            fields["st_mode"] ^= 0o100
+        return SimpleNamespace(**fields)
+
+    def by_path(selected):
+        info = real_lstat(selected)
+        return view(info, "path") if selected == path else info
+
+    def by_fd(descriptor):
+        nonlocal fd_calls
+        fd_calls += 1
+        return view(real_fstat(descriptor), "fd")
+
+    monkeypatch.setattr(Path, "lstat", by_path)
+    # This replaces only the reader module's reference. pathlib, pytest and
+    # the process-wide os module continue to observe the real host platform.
+    monkeypatch.setattr(dependencies, "os", SimpleNamespace(name=platform, fstat=by_fd))
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "payload.exe",
+        "payload.bat",
+        "payload.cmd",
+        "payload.com",
+        "payload.EXE",
+        "payload.BAT",
+        "payload.CMD",
+        "payload.COM",
+        ".eXe",
+    ],
+)
+def test_material_read_accepts_only_authored_windows_path_executable_bits(
+    tmp_path, monkeypatch, filename
+):
+    path = tmp_path / filename
+    raw = b"same real file, authored Windows extension-derived mode"
+    path.write_bytes(raw)
+    original_platform = os.name
+    authored_executable_stat_views(monkeypatch, path)
+    assert os.name == original_platform
+    assert dependencies._read(path, len(raw)) == raw
+
+
+def test_material_read_windows_readonly_executable_keeps_readonly_permissions(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "readonly.EXE"
+    raw = b"readonly material contract"
+    path.write_bytes(raw)
+    authored_executable_stat_views(
+        monkeypatch, path, path_mode=stat.S_IFREG | 0o555, fd_mode=stat.S_IFREG | 0o444
+    )
+    assert dependencies._read(path, len(raw)) == raw
+
+
+@pytest.mark.parametrize(
+    "platform,filename",
+    [
+        ("posix", "payload.exe"),
+        ("nt", "payload.dll"),
+        ("nt", "payload.exe.backup"),
+        ("nt", "no-extension"),
+    ],
+)
+def test_material_read_never_masks_other_platform_or_other_suffix_modes(
+    tmp_path, monkeypatch, platform, filename
+):
+    path = tmp_path / filename
+    path.write_bytes(b"unexplained mode difference")
+    authored_executable_stat_views(monkeypatch, path, platform=platform)
+    with pytest.raises(ValueError, match="identity changed before reading"):
+        dependencies._read(path, 1024)
+
+
+@pytest.mark.parametrize(
+    "path_mode,fd_mode",
+    [
+        (stat.S_IFREG | 0o777, stat.S_IFREG | 0o444),
+        (stat.S_IFREG | 0o555, stat.S_IFREG | 0o666),
+        (stat.S_IFREG | 0o777, stat.S_IFDIR | 0o666),
+        (stat.S_IFREG | 0o766, stat.S_IFREG | 0o666),
+        (stat.S_IFREG | 0o666, stat.S_IFREG | 0o777),
+    ],
+)
+def test_material_read_keeps_type_rw_and_unexplained_execute_differences_strict(
+    tmp_path, monkeypatch, path_mode, fd_mode
+):
+    path = tmp_path / "strict.EXE"
+    path.write_bytes(b"unexplained mode difference")
+    authored_executable_stat_views(monkeypatch, path, path_mode=path_mode, fd_mode=fd_mode)
+    with pytest.raises(ValueError, match="identity changed before reading"):
+        dependencies._read(path, 1024)
+
+
+@pytest.mark.parametrize(
+    "changed_api,message",
+    [("fd", "file changed while reading"), ("path", "path or bytes changed while reading")],
+)
+def test_material_read_keeps_full_same_api_mode_before_and_after(
+    tmp_path, monkeypatch, changed_api, message
+):
+    path = tmp_path / "changing.EXE"
+    path.write_bytes(b"stable bytes and all other fields")
+    authored_executable_stat_views(monkeypatch, path, changed_api=changed_api)
+    with pytest.raises(ValueError, match=message):
+        dependencies._read(path, 1024)
+
+
+def test_material_read_rejects_actual_write_permission_change_on_held_executable(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "actual-permission-change.exe"
+    path.write_bytes(b"real ordinary file; never executed")
+    original_mode = stat.S_IMODE(path.stat().st_mode)
+    assert original_mode & 0o222
+    real_fstat = os.fstat
+    calls = 0
+
+    def change_before_second_stat(descriptor):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            path.chmod(original_mode & ~0o222)
+        return real_fstat(descriptor)
+
+    monkeypatch.setattr(
+        dependencies, "os", SimpleNamespace(name=os.name, fstat=change_before_second_stat)
+    )
+    try:
+        with pytest.raises(ValueError, match="file changed while reading"):
+            dependencies._read(path, 1024)
+        assert calls == 2
+        assert path.stat().st_mode & 0o222 == 0
+    finally:
+        path.chmod(original_mode)
