@@ -1803,12 +1803,12 @@ class StandalonePrevious:
         script.write_text(LEGACY_SERVER_WRAPPER, encoding="utf-8")
         ready, exited = self.output / "ready.json", self.output / "exit.json"
         self.log = (self.output / "actual-A-server.log").open("wb")
+        command, environment = self.native.modules["manager_runtime"].owned_python_launch(
+            self.python, script
+        )
         self.child = subprocess.Popen(
             [
-                str(self.python),
-                "-I",
-                "-B",
-                str(script),
+                *command,
                 str(self.bundle),
                 str(self.workspace),
                 str(ready),
@@ -1816,6 +1816,7 @@ class StandalonePrevious:
                 self.nonce,
             ],
             cwd=self.workspace.parent,
+            env=environment,
             stdin=subprocess.PIPE,
             stdout=self.log,
             stderr=subprocess.STDOUT,
@@ -2034,6 +2035,66 @@ def assert_legacy_preview_import(
         (output / "actual-A-completed-feedback.zip").write_bytes(zip_bytes)
         source_business = workspace_identity(source)
         source_bytes = tree_identity(source)
+        # Exercise the external-source capture boundary separately from the
+        # installed-program removal junction checked earlier in this gate.
+        outside = native.manager_root.parent / "旧数据导入 外部保护哨兵"
+        outside.mkdir()
+        sentinel = outside / "保留.txt"
+        sentinel.write_bytes(b"Explicit legacy-import sentinel; keep external bytes untouched.\n")
+        outside_bytes = tree_identity(outside)
+        junction = source / "测试 外部素材联接"
+        snapshots_before_junction = native.service.storage.list_snapshots()
+        try:
+            linked = subprocess.run(
+                ["cmd.exe", "/d", "/c", "mklink", "/J", str(junction), str(outside)],
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+            require(
+                linked.returncode == 0 and junction.is_junction(),
+                "actual Windows source junction creation failed",
+            )
+            native.review_import_legacy(target_id, source, error=True)
+            require(
+                native.controller.plan is None
+                and native.service.storage.state() == registry_before
+                and native.service.storage.list_workspaces() == workspaces_before
+                and native.service.storage.list_snapshots() == snapshots_before_junction
+                and native.service.runtime.child is None
+                and junction.is_junction()
+                and tree_identity(outside) == outside_bytes,
+                "source junction refusal changed confirmation, registered data or external bytes",
+            )
+            native.screenshot("legacy-source-junction-rejected-outside-data-retained")
+        finally:
+            if junction.is_junction():
+                os.rmdir(junction)
+        source_after_junction = tree_identity(source)
+        outside_after_junction = tree_identity(outside)
+        require(
+            not junction.exists()
+            and not junction.is_junction()
+            and source_after_junction == source_bytes
+            and workspace_identity(source) == source_business
+            and outside_after_junction == outside_bytes,
+            "source junction review or test-link cleanup changed retained source/external data",
+        )
+        source_junction_check = {
+            "scope": "actual_windows_native_legacy_source_junction_refusal",
+            "junction_path": str(junction),
+            "outside_directory": str(outside),
+            "sentinel_path": str(sentinel),
+            "sentinel_sha256": sha(sentinel.read_bytes()),
+            "source_sha256_before": source_bytes["sha256"],
+            "source_sha256_after": source_after_junction["sha256"],
+            "external_sha256_before": outside_bytes["sha256"],
+            "external_sha256_after": outside_after_junction["sha256"],
+            "native_directory_review_refused": True,
+            "confirmation_cleared": True,
+            "active_workspace_and_snapshot_registrations_unchanged": True,
+            "test_junction_removed_only": True,
+        }
         review = native.review_import_legacy(target_id, source)
         require(
             review["legacy_import"]["acceptance_schema"] == 1
@@ -2137,6 +2198,7 @@ def assert_legacy_preview_import(
             "native_review": review,
             "actual_import_phases": phases,
             "running_original_A_refused_without_stopping_it": True,
+            "source_junction_rejection": source_junction_check,
             "source_changed_after_review_refused_before_workspace_allocation": True,
             "reopened_without_retry_or_start": True,
             "source_files_unchanged": True,
