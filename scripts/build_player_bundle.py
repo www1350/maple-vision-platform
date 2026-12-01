@@ -52,6 +52,8 @@ _HELPERS = (
     "manager_programs.py",
     "manager_legacy.py",
     "manager_runtime.py",
+    "manager_dependencies.py",
+    "manager_private_installation.py",
     "version_manager.py",
     "managed_server.py",
 )
@@ -606,6 +608,13 @@ def build_player_bundle(wheel: Path, verification: Path, output: Path, checkout:
             "target": "new_workspace_generation",
             "source_normal_snapshot": False,
             "tasks_automatically_started": False,
+        },
+        "private_offline_installation": {
+            "schema_version": 1,
+            "mode": "explicit_private_runtime_offline",
+            "runtime_candidate": "private-cpython-3.12.16-windows-amd64-v1",
+            "dependency_materials_schema": 1,
+            "automatic_network_fallback": False,
         },
         "source_checkout": source,
         "ci_context": _ci_context(),

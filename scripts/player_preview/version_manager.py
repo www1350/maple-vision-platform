@@ -17,12 +17,13 @@ import threading
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from manager_legacy import capture_legacy_source, inspect_legacy_source
 from manager_programs import plan_program_removal, program_status, remove_programs
 from manager_runtime import (
+    PRIVATE_RUNTIME_MARKER,
     ManagerBusy,
     ManagerConflict,
     ManagerFailure,
@@ -33,6 +34,9 @@ from manager_runtime import (
 )
 from manager_storage import ManagerStorage
 from preview_common import file_hash
+
+if TYPE_CHECKING:
+    from manager_private_installation import PrivateInstallation
 
 MAX_EVENTS = 4096
 MAX_OPERATIONS = 128
@@ -85,8 +89,23 @@ def _regular_database(path: Path) -> None:
 
 
 class VersionManager:
-    def __init__(self, root: Path) -> None:
+    def __init__(
+        self, root: Path, *, private_installation: PrivateInstallation | None = None
+    ) -> None:
         self.root = Path(root).absolute()
+        if private_installation is not None:
+            from manager_private_installation import PrivateInstallation
+
+            if not isinstance(private_installation, PrivateInstallation):
+                raise ManagerConflict("private mode requires a verified installation binding")
+            private_installation.preflight_manager_root(self.root)
+        else:
+            marker = self.root / "runtime" / PRIVATE_RUNTIME_MARKER
+            if marker.exists() or marker.is_symlink():
+                raise ManagerConflict(
+                    "this manager root requires its explicit private runtime mode"
+                )
+        self.private_installation = private_installation
         self.lock = threading.RLock()
         self.storage = ManagerStorage(self.root)
         self._closed = False
@@ -117,7 +136,11 @@ class VersionManager:
                     raise ManagerConflict("unknown manager journal schema")
             info = self.database.stat()
             self._database_identity = (info.st_dev, info.st_ino)
-            self.runtime = RuntimeController(self.root / "runtime")
+            self.runtime = (
+                RuntimeController(self.root / "runtime", private_installation=private_installation)
+                if private_installation is not None
+                else RuntimeController(self.root / "runtime")
+            )
             self._events()
         except BaseException:
             if self._owner is not None:
@@ -702,6 +725,15 @@ class VersionManager:
         }
         if maintenance is not None:
             plan.update(maintenance)
+        if self.private_installation is not None and action in {
+            "install_and_switch",
+            "switch_release",
+            "reinstall",
+            "import_legacy_data",
+        }:
+            plan["private_installation"] = self.private_installation.plan_binding(
+                self.storage.release_path(target["release_id"])
+            )
         if preserve_failed_generation:
             plan["summary"] = (
                 "故障恢复：自有进程退出已核验。仅从目标版本已验证快照创建新副本；"
@@ -1002,6 +1034,21 @@ class VersionManager:
             {"state": runtime["state"], "instance_id": runtime.get("instance_id")}
         ) != canonical(saved["runtime_binding"]):
             raise ManagerConflict("owned runtime changed since review")
+        if self.private_installation is not None and action in {
+            "install_and_switch",
+            "switch_release",
+            "reinstall",
+            "import_legacy_data",
+        }:
+            expected_private = self.private_installation.plan_binding(
+                self.storage.release_path(plan["target_release"]["release_id"])
+            )
+            if canonical(plan.get("private_installation")) != canonical(expected_private):
+                raise ManagerConflict(
+                    "reviewed private runtime or offline dependency source changed"
+                )
+        elif "private_installation" in plan:
+            raise ManagerConflict("reviewed private installation mode is no longer active")
         if sum(item["kind"] == "operation_requested" for item in events) >= MAX_OPERATIONS:
             raise ManagerConflict("manager operation budget is exhausted")
         self._append(
