@@ -161,7 +161,10 @@ class _Windows:
         text = str(path.absolute())
         if text.startswith("\\\\"):
             raise ValueError("Program ownership requires a local volume")
-        access = 0x80 if directory or shared_write else 0x80000000
+        # FILE_READ_DATA / FILE_LIST_DIRECTORY (0x1) must accompany attributes:
+        # metadata-only handles do not participate in delete-sharing checks
+        # (Microsoft MS-FSA 2.1.5.1.2.1), so they cannot pin a pathname.
+        access = 0x81 if directory or shared_write else 0x80000000
         if delete:
             access |= 0x10000
         handle = self.api.CreateFileW(
@@ -428,22 +431,26 @@ def _locked(bundle: Path) -> Iterator[None]:
             raise ProgramOwnershipConflict("Maintenance lock changed")
         api = _Windows() if os.name == "nt" else None
         held = api.open(path, shared_write=True) if api is not None else None
-        descriptor = os.open(path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
         try:
-            if os.name == "nt":
-                import msvcrt
+            descriptor = os.open(path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                if os.name == "nt":
+                    import msvcrt
 
-                getattr(msvcrt, "locking")(descriptor, getattr(msvcrt, "LK_NBLCK"), 1)
-            else:
-                import fcntl
+                    getattr(msvcrt, "locking")(descriptor, getattr(msvcrt, "LK_NBLCK"), 1)
+                else:
+                    import fcntl
 
-                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            if not _equal(_database_identity(path), before["identity"]):
-                raise ProgramOwnershipConflict("Maintenance lock changed")
-            yield
+                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if not _equal(_database_identity(path), before["identity"]):
+                    raise ProgramOwnershipConflict("Maintenance lock changed")
+                yield
+            finally:
+                # Closing releases the advisory lock even on interruption.
+                os.close(descriptor)
         finally:
-            # Closing releases the advisory lock even on an interrupted operation.
-            os.close(descriptor)
+            # Also release the native pin if descriptor acquisition or closing
+            # fails. Nested finally blocks preserve the original error chain.
             if api is not None:
                 api.close(held)
 
