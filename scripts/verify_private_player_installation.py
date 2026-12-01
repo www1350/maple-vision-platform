@@ -31,6 +31,7 @@ DRIVERS = Path(__file__).resolve().parent
 _original_import_path = list(sys.path)
 sys.path.insert(0, str(DRIVERS))
 try:
+    import observe_native_driver as exit_observer
     import prepare_private_player_runtime as runtime_preparation
     import verify_player_version_manager_native as manager_native
     import verify_private_python_runtime as runtime_native
@@ -582,6 +583,7 @@ def verify(args, output: Path, report: dict) -> None:
     os.environ.clear()
     os.environ.update(inherited)
     driver_names = (
+        "observe_native_driver.py",
         "verify_private_player_installation.py",
         "prepare_private_player_runtime.py",
         "verify_private_python_runtime.py",
@@ -780,7 +782,7 @@ def verify(args, output: Path, report: dict) -> None:
         report["owned_instances"] = copy.deepcopy(native.identities)
         report["native_dialogs"] = copy.deepcopy(native.dialog_evidence)
         native.screenshot("private-reinstalled-data-retained")
-        native.cleanup_after_failure()
+        report["driver_cleanup"] = manager_native.cleanup_native_with_evidence(native, output)
         native = None
         report["phase"] = "final_material_and_runtime_reverification"
         source.revalidate(bundle=bootstrap)
@@ -829,8 +831,11 @@ def verify(args, output: Path, report: dict) -> None:
                 native, RuntimeError(report["phase"])
             )
             try:
-                native.cleanup_after_failure()
+                report["driver_cleanup"] = manager_native.cleanup_native_with_evidence(
+                    native, output
+                )
             except BaseException as error:
+                report["passed"] = False
                 report["cleanup_error"] = {"type": type(error).__name__, "detail": str(error)}
         captured = manager_native.preserve_manager_evidence(
             manager_root, output, capture_state="completed" if report.get("passed") else "failed"
@@ -844,6 +849,8 @@ def verify(args, output: Path, report: dict) -> None:
 
 
 def main() -> int:
+    lifecycle = exit_observer.Lifecycle.from_environment(Path(__file__))
+    manager_native.set_timeout_diagnostics(lifecycle)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate-dir", type=Path, required=True)
     parser.add_argument("--preparation-report", type=Path, required=True)
@@ -884,6 +891,21 @@ def main() -> int:
         report["passed"] = False
         report["error"] = {"type": type(error).__name__, "detail": str(error)}
         (output / "traceback.txt").write_text(traceback.format_exc(), encoding="utf-8")
+    if lifecycle is not None and report["passed"]:
+        require(
+            isinstance(report.get("driver_cleanup"), dict)
+            and report["driver_cleanup"].get("completed") is True,
+            "observed successful driver omitted its completed cleanup receipt",
+        )
+    exit_observer.mark(
+        lifecycle,
+        "post_verify",
+        facts={
+            "verify_returned": report["passed"],
+            "cleanup": report.get("driver_cleanup"),
+            "cleanup_error": report.get("cleanup_error"),
+        },
+    )
     write(output / "private-installation-report.json", report)
     print(
         json.dumps(
@@ -895,7 +917,18 @@ def main() -> int:
             ensure_ascii=True,
         )
     )
-    return 0 if report["passed"] else 1
+    code = 0 if report["passed"] else 1
+    exit_observer.mark(
+        lifecycle,
+        "main_returning",
+        exit_code=code,
+        report=output / "private-installation-report.json",
+        facts={
+            "cleanup": report.get("driver_cleanup"),
+            "cleanup_error": report.get("cleanup_error"),
+        },
+    )
+    return code
 
 
 if __name__ == "__main__":
