@@ -32,7 +32,7 @@
 
 工作流显式将实际 checkout 的 `engineering/private-python-runtime-v1.json` 作为 `--runtime-source-lock` 传入。准备器要求实际读取的大小、SHA-256 和原字节 Git-style blob `11358f9f4af1bbfe1dfdec17c3c1faf6c9f832fc` 同时符合原 build-report/manifest 和复用锁；来源仓库 blob `20c717c658fa969ef257e24c104e50af858c3100` 是独立字段，不能与工作区原字节 blob 混用。通过后才将实际输入原样复制为 `component-materials/runtime-source-lock.json`，并保留原工件的 `material-lock.json`。准备器不会转换换行或重新序列化来满足摘要；实际输入不匹配就失败。原工件没有归档 raw source-lock，本次复制是新的、符合原 producer 字节身份的明确 checkout 输入，不能声称找回了旧工件中的原文件。
 
-安装 driver 只接受准备目录下的固定 runtime、manifest 和两份材料锁路径。它重新核对原字节大小、摘要、Git-style blob、来源记录及原 canonical member，再把新独立 source-lock 交给原来的严格 `bind_runtime_materials`；该校验器保持不变。校验器返回的 manifest/source 摘要也必须等于预先批准的身份，避免读取期间替换成另一组自洽材料。工程 driver 复用准备器的有界、无链接、路径/句柄稳定性读取器；五份 checkout 外的 driver 原字节均纳入前后绑定，导入后恢复原 `sys.path`。安装结束再次读取原复用锁、准备报告和全部材料，不能用此时的新值刷新最初基准。
+安装 driver 只接受准备目录下的固定 runtime、manifest 和两份材料锁路径。它重新核对原字节大小、摘要、Git-style blob、来源记录及原 canonical member，再把新独立 source-lock 交给原来的严格 `bind_runtime_materials`；该校验器保持不变。校验器返回的 manifest/source 摘要也必须等于预先批准的身份，避免读取期间替换成另一组自洽材料。工程 driver 复用准备器的有界、无链接、路径/句柄稳定性读取器；包含退出观察器在内的六份 checkout 外 driver 原字节均纳入前后绑定，导入后恢复原 `sys.path`。安装结束再次读取原复用锁、准备报告和全部材料，不能用此时的新值刷新最初基准。
 
 工作流启动解释器时同样从已知准备目录推导固定路径，不能先执行准备报告指定的解释器，再等 Python driver 检查路径。准备报告中的原组件身份必须与批准复用锁逐字段、逐类型一致；最终安装报告从批准锁输出组件身份，不能复制未经核对的来源声明。
 
@@ -52,7 +52,7 @@ pip 的 [installation report](https://pip.pypa.io/en/stable/reference/installati
 
 ## 实际 Windows 门禁
 
-工作流 `.github/workflows/private-player-installation.yml` 在 `feature/private-player-installation-*` 分支上执行，可手动触发同一门禁。它保留独立的 90 分钟上限；这个上限不是实测耗时或成功证明。普通全量 CI 继续独立运行。
+工作流 `.github/workflows/private-player-installation.yml` 在 `feature/private-player-installation-*` 分支上执行，可手动触发同一门禁。退出观察增量将其 job 上限设为 120 分钟：原 observer 业务窗口仍为 70 分钟，原生步骤共 75 分钟，`always()` 证据上传另限 15 分钟，剩余 30 分钟用于前置和 post 步骤。[运行 46715318860](https://github.com/www1350/maple-vision-platform/actions/runs/46715318860) 已见前置耗时 2 分 51 秒，据此还余 27 分 09 秒；该运行的实际安装失败保持失败，预算不修改业务等待或修复其安装故障。预算不是对任意慢速前置、外部取消、上传或成功的保证。普通全量 CI 继续独立运行，完整层级预算见 [DRIVER_EXIT_OBSERVATION.md](DRIVER_EXIT_OBSERVATION.md)。
 
 1. 在单独的 build host 中用固定构建工具生成 wheel，完成已有的真实安装 smoke 和 Windows first-use，然后由原打包器生成精确 B 包。没有省略打包器原有的 Windows wheel 与源码身份要求。
 2. 将指定运行时材料准备到稳定路径，把工程 driver 复制到 checkout 外。实际管理器 helper 全部来自完整核验后的 B ZIP。
@@ -85,4 +85,8 @@ pip 的 [installation report](https://pip.pypa.io/en/stable/reference/installati
 
 工件包含原始 wheel smoke、精确 B 包、组件复用锁、此次 checkout 的原始 source-lock、其独立原字节复制件、准备收据、完整运行时 manifest、原 canonical material-lock、实际获取的 wheel/锁/report、管理记录、原生依赖 ready/exit 和界面图片。运行时组件完整原 ZIP 由明确的外部工件身份引用，不复制为新源码的运行时构建成果。包含 venv 的 `temporary` 目录不上传；必要的管理事件、程序所有权与卸载收据已由现有保留器复制到正式证据目录。
 
-主要结果在 `private-installation-report.json`。`passed=true` 仍只表示本文件定义的工程候选通过；`clean_machine_verified`、`full_a_b_matrix_verified`、`outer_installer_verified` 和 `ready_for_user_acceptance` 保持 false。最终外层安装入口、共享运行时卸载责任、旧系统 base 的明确迁移和没有预装 Python/Tk 的 Windows 实测仍需后续工程结果。
+业务流程结果在 `private-installation-report.json`。工作流另由独立标准库观察器持有实际 driver 的 `Popen`，保留原业务报告及 stdout/stderr，并要求本次 main-returning 报告摘要、真实退出码 0 和有界管道收尾同时成立，才写出外层 `driver-exit.json` 的 `passed=true`。两份结果和实际工作流结论须分别核对；业务报告已经成功而 driver 超时，外层仍失败。具体记录、日志配额及失败清理边界见 [DRIVER_EXIT_OBSERVATION.md](DRIVER_EXIT_OBSERVATION.md)。
+
+观察器启用时，原 900 秒业务等待和 60 秒失败清理截止仍 busy 会另留最多四份有界线程位置快照。它们不占四个主生命周期阶段，不读取 locals、环境、源代码行或产品状态锁；记录实际 elapsed、原期限和 busy 类型，写入失败也保留原超时。busy 不是应用 Popen 或 ready 状态证明，这些诊断不改变安装判据，也不预先解释实际失败原因。
+
+这些结果仍只涉及本文件定义的工程候选；`clean_machine_verified`、`full_a_b_matrix_verified`、`outer_installer_verified` 和 `ready_for_user_acceptance` 保持 false。最终外层安装入口、共享运行时卸载责任、旧系统 base 的明确迁移和没有预装 Python/Tk 的 Windows 实测仍需后续工程结果。

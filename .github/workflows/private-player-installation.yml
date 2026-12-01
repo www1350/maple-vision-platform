@@ -14,7 +14,11 @@ jobs:
   installation:
     name: Actual private-base offline application / Windows
     runs-on: windows-2022
-    timeout-minutes: 90
+    # Keep the observer's full 70m window plus 5m for its setup/failed cleanup
+    # and 15m for always-uploaded evidence. The remaining 30m covers preceding
+    # work/post steps; run 46715318860 used 2m51s before the native step.
+    # This reserves evidence time, not a repair of that run's installation failure.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +51,7 @@ jobs:
             --runtime-source-lock engineering/private-python-runtime-v1.json --output $prepared
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run actual native UI installation, ownership and retained-data reinstall
+        timeout-minutes: 75
         shell: pwsh
         run: |
           $prepared = Join-Path $env:RUNNER_TEMP 'maple-private-player-prepared'
@@ -56,6 +61,7 @@ jobs:
           $drivers = Join-Path $env:RUNNER_TEMP 'maple-private-player-drivers'
           New-Item -ItemType Directory -Path $drivers -ErrorAction Stop | Out-Null
           foreach ($name in @(
+            'observe_native_driver.py',
             'verify_private_player_installation.py',
             'prepare_private_player_runtime.py',
             'verify_private_python_runtime.py',
@@ -70,14 +76,23 @@ jobs:
           }
           $runtimePython = Join-Path $runtimeRoot 'python.exe'
           $evidence = Join-Path $env:RUNNER_TEMP 'maple-private-player-evidence'
-          & $runtimePython -I -B -X utf8 (Join-Path $drivers 'verify_private_player_installation.py') `
+          $driver = Join-Path $drivers 'verify_private_player_installation.py'
+          $observerEvidence = Join-Path $env:RUNNER_TEMP 'maple-private-player-driver-exit'
+          & $runtimePython -I -B -X utf8 (Join-Path $drivers 'observe_native_driver.py') `
+            --driver $driver --report (Join-Path $evidence 'private-installation-report.json') `
+            --scope private_offline_application_engineering_candidate `
+            --output $observerEvidence --timeout 4200 --exit-timeout 120 --trace-delay 15 `
+            -- $runtimePython -I -B -X utf8 $driver `
             --candidate-dir (Join-Path $env:GITHUB_WORKSPACE 'dist/private-app-candidate') `
             --preparation-report $preparationReport `
             --component-lock (Join-Path $env:GITHUB_WORKSPACE 'engineering/private-player-runtime-reuse-v1.json') `
             --forbid-checkout $env:GITHUB_WORKSPACE --output $evidence
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $observerExit = $LASTEXITCODE
+          Write-Host "Native driver observer command returned: $observerExit"
+          if ($observerExit -ne 0) { exit $observerExit }
       - name: Preserve exact application, locked wheels and actual failure evidence
         if: always()
+        timeout-minutes: 15
         uses: actions/upload-artifact@v4
         with:
           name: private-player-installation-windows-attempt-${{ github.run_attempt }}
@@ -92,6 +107,7 @@ jobs:
             ${{ runner.temp }}/maple-private-player-prepared/component-materials/material-lock.json
             ${{ runner.temp }}/maple-private-player-prepared/component-materials/runtime-source-lock.json
             ${{ runner.temp }}/maple-private-player-evidence/
+            ${{ runner.temp }}/maple-private-player-driver-exit/
             !${{ runner.temp }}/maple-private-player-evidence/temporary/
           if-no-files-found: error
           retention-days: 30

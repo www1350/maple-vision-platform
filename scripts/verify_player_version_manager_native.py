@@ -55,6 +55,42 @@ EVIDENCE_TOTAL_BYTES = 512 * 1024 * 1024
 # A complete owned environment can produce 40,000 per-entry removal receipts.
 # Keep the partial first attempt and the explicitly confirmed remaining attempt.
 EVIDENCE_MAX_FILES = 85_000
+_timeout_lifecycle = None
+
+
+def set_timeout_diagnostics(lifecycle: Any) -> None:
+    """Register before work/environment restriction; the old entry stays optional."""
+    global _timeout_lifecycle
+    _timeout_lifecycle = lifecycle
+
+
+def _raise_operation_timeout(
+    message: str,
+    *,
+    label: str,
+    elapsed_seconds: float,
+    timeout_seconds: float,
+    controller: Any,
+) -> None:
+    error = AssertionError(message)
+    if _timeout_lifecycle is not None:
+        try:
+            _timeout_lifecycle.capture_operation_timeout(
+                label,
+                elapsed_seconds=elapsed_seconds,
+                timeout_seconds=timeout_seconds,
+                busy_kind=controller.busy_kind,
+            )
+        except Exception as diagnostic_error:
+            error.add_note(
+                "Deadline diagnostic could not be saved: "
+                + type(diagnostic_error).__name__
+                + ": "
+                + str(diagnostic_error)[:1000]
+            )
+    # Busy was observed at the deadline. A late worker completion while writing
+    # diagnostics cannot change this existing failure into a successful wait.
+    raise error
 
 
 def configure_output_streams() -> None:
@@ -447,10 +483,18 @@ class NativeManager:
         """
         if threading.get_ident() != self.ui_thread:
             raise RuntimeError("native failure cleanup must run on its creating thread")
-        deadline = time.monotonic() + timeout
+        started = time.monotonic()
+        deadline = started + timeout
         while self.controller.busy and time.monotonic() < deadline:
             self.pump()
-        require(not self.controller.busy, "native cleanup still has an unfinished operation")
+        if self.controller.busy:
+            _raise_operation_timeout(
+                "native cleanup still has an unfinished operation",
+                label="native_cleanup_deadline",
+                elapsed_seconds=time.monotonic() - started,
+                timeout_seconds=timeout,
+                controller=self.controller,
+            )
         if not self.controller.closed:
             state = self.service.status()
             if state["runtime"].get("can_stop"):
@@ -469,7 +513,14 @@ class NativeManager:
             if time.monotonic() - self._last_progress >= 20:
                 print(self.controller.notice, flush=True)
                 self._last_progress = time.monotonic()
-        require(not self.controller.busy, "manager operation exceeded its deadline")
+        if self.controller.busy:
+            _raise_operation_timeout(
+                "manager operation exceeded its deadline",
+                label="native_wait_deadline",
+                elapsed_seconds=time.monotonic() - started,
+                timeout_seconds=timeout,
+                controller=self.controller,
+            )
         self.pump()
         if time.monotonic() - started > 0.5:
             require(
@@ -2714,6 +2765,63 @@ def preserve_failure(
     return record
 
 
+def native_cleanup_facts(native: NativeManager) -> dict[str, Any]:
+    """Observe held resources without adopting a PID or treating a flag as exit proof."""
+    controller = native.controller
+    child = native.service.runtime.child
+    return {
+        "ui_thread": native.ui_thread,
+        "observed_thread": threading.get_ident(),
+        "controller_closed": controller.closed,
+        "controller_busy": controller.busy,
+        "tasks_closed": controller.tasks.closed,
+        "worker_threads": [
+            {"ident": worker.ident, "name": worker.name, "alive": worker.is_alive()}
+            for worker in controller.tasks._pool._threads
+        ],
+        "root_released": native.root is None,
+        "window_released": native.window is None,
+        "service_closed": native.service._closed,
+        "owned_child": (
+            {
+                "pid": child.process.pid,
+                "held_poll": child.process.poll(),
+                "reader_alive": child.reader.is_alive(),
+            }
+            if child is not None
+            else None
+        ),
+    }
+
+
+def cleanup_native_with_evidence(native: NativeManager, output: Path) -> dict[str, Any]:
+    """A cleanup or evidence error must invalidate a pending successful return."""
+    record: dict[str, Any] = {"schema_version": 1, "completed": False}
+    cleanup_error: BaseException | None = None
+    try:
+        native.cleanup_after_failure()
+        record["completed"] = True
+    except BaseException as error:
+        cleanup_error = error
+        record["error"] = {"type": type(error).__name__, "detail": str(error)}
+    try:
+        record["facts"] = native_cleanup_facts(native)
+        with (output / "native-cleanup.json").open("xb") as stream:
+            stream.write(canonical(record) + b"\n")
+    except BaseException as artifact_error:
+        if cleanup_error is None:
+            raise
+        cleanup_error.add_note(
+            "Cleanup evidence also failed: "
+            + type(artifact_error).__name__
+            + ": "
+            + str(artifact_error)
+        )
+    if cleanup_error is not None:
+        raise cleanup_error
+    return record
+
+
 def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
     require(os.name == "nt", "this gate requires actual native Windows; it cannot pass by skipping")
     previous = args.previous_bundle.resolve()
@@ -2746,6 +2854,7 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
         native = None
         failure_error: BaseException | None = None
         failure_record: dict[str, Any] | None = None
+        report: dict[str, Any] | None = None
         required_evidence: tuple[str, ...] = ()
         maintenance_required: list[str] = []
         try:
@@ -3038,11 +3147,17 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             failure_record = capture_failure(native, error)
             raise
         finally:
+            new_cleanup_error: BaseException | None = None
             if native is not None:
                 try:
-                    native.cleanup_after_failure()
-                except Exception as error:
-                    if failure_record is not None:
+                    cleanup = cleanup_native_with_evidence(native, output)
+                    if report is not None:
+                        report["driver_cleanup"] = cleanup
+                except BaseException as error:
+                    if failure_error is None:
+                        new_cleanup_error = failure_error = error
+                        failure_record = capture_failure(native, error)
+                    elif failure_record is not None:
                         failure_record["artifact_errors"].append(
                             {
                                 "operation": "native_cleanup",
@@ -3066,6 +3181,8 @@ def _verify(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                     record=failure_record,
                     required_paths=(*required_evidence, *maintenance_required),
                 )
+            if new_cleanup_error is not None:
+                raise new_cleanup_error
 
 
 def verify(args: argparse.Namespace) -> dict[str, Any]:
@@ -3105,6 +3222,14 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> int:
     configure_output_streams()
+    original_import_path = list(sys.path)
+    sys.path.insert(0, str(Path(__file__).absolute().parent))
+    try:
+        import observe_native_driver as exit_observer
+    finally:
+        sys.path[:] = original_import_path
+    lifecycle = exit_observer.Lifecycle.from_environment(Path(__file__))
+    set_timeout_diagnostics(lifecycle)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous-bundle", type=Path, required=True)
     parser.add_argument("--candidate-dir", type=Path, required=True)
@@ -3115,7 +3240,20 @@ def main() -> int:
         report = verify(args)
     except Exception as error:
         print("Native version-manager verification failed: " + str(error), file=sys.stderr)
+        exit_observer.mark(lifecycle, "post_verify", facts={"verify_returned": False})
+        exit_observer.mark(lifecycle, "main_returning", exit_code=1)
         return 1
+    cleanup = report.get("driver_cleanup")
+    if lifecycle is not None:
+        require(
+            isinstance(cleanup, dict) and cleanup.get("completed") is True,
+            "observed successful driver omitted its completed cleanup receipt",
+        )
+    exit_observer.mark(
+        lifecycle,
+        "post_verify",
+        facts={"verify_returned": True, "cleanup": cleanup},
+    )
     print(
         json.dumps(
             {
@@ -3124,6 +3262,13 @@ def main() -> int:
                 "ready_for_user_acceptance": False,
             }
         )
+    )
+    exit_observer.mark(
+        lifecycle,
+        "main_returning",
+        exit_code=0,
+        report=args.output / "native-version-manager.json",
+        facts={"cleanup": cleanup},
     )
     return 0
 
