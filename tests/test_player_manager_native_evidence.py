@@ -34,8 +34,7 @@ def test_unchanged_previous_bundle_accepts_its_real_crlf_wheel_metadata():
 
 def test_wheel_metadata_version_rejects_duplicate_version_headers():
     metadata = (
-        b"Metadata-Version: 2.4\r\nName: example\r\n"
-        b"Version: 0.13.0\r\nVersion: 0.14.0\r\n\r\n"
+        b"Metadata-Version: 2.4\r\nName: example\r\nVersion: 0.13.0\r\nVersion: 0.14.0\r\n\r\n"
     )
     with pytest.raises(AssertionError, match="ambiguous distribution version"):
         driver.wheel_metadata_version(metadata)
