@@ -77,6 +77,11 @@ jobs:
           python -m pytest -q
           tests/test_player_windows_startup.py::test_actual_windows_venv_service_is_the_exact_owned_process
           tests/test_player_windows_program_handles.py
+          tests/test_player_manager_programs.py::test_partial_failure_is_persisted_and_new_confirmation_only_removes_remaining
+          tests/test_player_manager_programs.py::test_post_delete_event_failure_remains_unknown_and_never_replays
+          tests/test_player_manager_programs.py::test_partial_program_cannot_activate_when_interpreter_and_receipt_survive
+          'tests/test_player_manager_programs.py::test_windows_real_file_lock_records_actual_partial_without_followup[000-aaa.txt-0]'
+          'tests/test_player_manager_programs.py::test_windows_real_file_lock_records_actual_partial_without_followup[001-bbb.txt-1]'
           --junitxml=artifacts/pytest-windows-owned-process-and-handles.xml
       - uses: actions/setup-node@v4
         with:
