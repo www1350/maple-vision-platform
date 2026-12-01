@@ -306,9 +306,15 @@ def test_fixed_budgets_are_enforced(tmp_path, field, value, code):
         run(case, protocol=protocol)
 
 
-def package_fixture(case):
+def package_fixture(case, *, pretty_summary=False):
     diagnostic_raw = encoded(case.diagnostic)
-    summary_raw = encoded(case.diagnostic["public_summary"])
+    summary_raw = (
+        (
+            json.dumps(case.diagnostic["public_summary"], indent=2, ensure_ascii=False) + "\n"
+        ).encode()
+        if pretty_summary
+        else encoded(case.diagnostic["public_summary"])
+    )
     receipt = {
         "outputs": {
             "private-diagnostic.json": {
@@ -338,7 +344,7 @@ def package_fixture(case):
 
 def test_parent_package_is_bound_by_package_receipt_summary_and_diagnostic(tmp_path):
     case = authored(tmp_path)
-    package, protocol, diagnostic_raw, receipt = package_fixture(case)
+    package, protocol, diagnostic_raw, receipt = package_fixture(case, pretty_summary=True)
     actual, actual_receipt = pixel.load_parent_diagnostic(package, protocol)
     assert actual == diagnostic_raw
     assert actual_receipt == receipt
@@ -346,6 +352,40 @@ def test_parent_package_is_bound_by_package_receipt_summary_and_diagnostic(tmp_p
     changed[-1] ^= 1
     with pytest.raises(pixel.PixelSourceBlocked, match="parent_package_binding_mismatch"):
         pixel.load_parent_diagnostic(bytes(changed), protocol)
+
+
+def test_parent_summary_must_match_semantically_not_merely_by_registered_hash(tmp_path):
+    case = authored(tmp_path)
+    diagnostic_raw = encoded(case.diagnostic)
+    different_summary = encoded({"schema_version": 1, "different": True})
+    receipt = {
+        "outputs": {
+            "private-diagnostic.json": {
+                "sha256": digest(diagnostic_raw),
+                "bytes": len(diagnostic_raw),
+            },
+            "public-summary.json": {
+                "sha256": digest(different_summary),
+                "bytes": len(different_summary),
+            },
+        }
+    }
+    receipt_raw = encoded(receipt)
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        archive.writestr("private.json", diagnostic_raw)
+        archive.writestr("summary.json", different_summary)
+        archive.writestr("receipt.json", receipt_raw)
+    package = stream.getvalue()
+    protocol = deepcopy(case.protocol)
+    protocol["parent_scope"]["private_package"] = {
+        "sha256": digest(package),
+        "bytes": len(package),
+    }
+    protocol["parent_scope"]["execution_receipt_sha256"] = digest(receipt_raw)
+    protocol["parent_scope"]["public_summary_sha256"] = digest(different_summary)
+    with pytest.raises(pixel.PixelSourceBlocked, match="embedded_parent_summary_mismatch"):
+        pixel.load_parent_diagnostic(package, protocol)
 
 
 def test_parent_package_rejects_ambiguous_content_and_unsafe_names(tmp_path):

@@ -243,7 +243,8 @@ def load_parent_diagnostic(
     if diagnostic_binding.get("bytes") != len(diagnostic_raw):
         raise PixelSourceBlocked("parent_diagnostic_size_mismatch")
     diagnostic = _object(strict_json_bytes(diagnostic_raw), "invalid_parent_diagnostic")
-    if canonical_json_bytes(diagnostic.get("public_summary")) != summary_raw:
+    summary = strict_json_bytes(summary_raw)
+    if canonical_json_bytes(diagnostic.get("public_summary")) != canonical_json_bytes(summary):
         raise PixelSourceBlocked("embedded_parent_summary_mismatch")
     return diagnostic_raw, receipt
 

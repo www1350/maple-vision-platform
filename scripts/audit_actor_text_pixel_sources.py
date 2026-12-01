@@ -391,7 +391,7 @@ def run_pixel_audit(
             "status": result["public_summary"]["status"],
             "completed_utc": datetime.now(UTC).isoformat(),
             "parent_private_diagnostic_sha256": _sha(diagnostic_raw),
-            "parent_execution_receipt_sha256": _sha(reader.canonical_json_bytes(parent_receipt)),
+            "parent_execution_receipt_sha256": protocol["parent_scope"]["execution_receipt_sha256"],
             "runtime_guard_blocked_operations": guard.blocked,
             "diagnostic_calls": result["public_summary"]["diagnostic_calls"],
             "input_bytes_and_identity_unchanged_before_after": True,
