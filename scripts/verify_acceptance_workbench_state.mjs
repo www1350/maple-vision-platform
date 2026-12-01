@@ -471,6 +471,131 @@ async function previewTimelineMatchesActualSelectedOutputFiles() {
   assert.equal(h.el("feedback-preview-recording").classList.contains("hidden"),true);
 }
 
+function practiceInventory(id = "a".repeat(32)) {
+  const definitions = [["diagnostic","json","诊断说明",["scene-start","target-wait"]],
+    ["events","json","演示事件记录",["scene-start","target-wait"]],
+    ["start-frame","png","演练开始画面",["scene-start"]],["wait-frame","png","演示等待画面",["target-wait"]]];
+  const assets = definitions.map(([asset_id,kind,label,event_ids],index)=>({asset_id,kind,label,event_ids,source_id:id+"-"+asset_id,frame_sequence:index<2?null:index-2}));
+  const sources = assets.map(asset=>({source_id:asset.source_id,kind:asset.kind,local_label:asset.label,sha256:"b".repeat(64),bytes:100}));
+  return {practice_id:id,scope:"self_authored_feedback_practice",sources,ready_for_user_acceptance:false,
+    example:{example_id:"target-wait-v1",title:"自制等待演练",description:"公开自制素材，不读取游戏或录像。",scope:"self_authored_feedback_practice",source_manifest_sha256:"c".repeat(64),capture_sha256:"d".repeat(64),assets,
+      events:[{event_id:"scene-start",label:"演示开始",frame_asset_id:"start-frame",sequence:0,illustrated_time_ms:"0",code:"example_start"},{event_id:"target-wait",label:"演示目标等待",frame_asset_id:"wait-frame",sequence:1,illustrated_time_ms:"1000",code:"example_target_wait"}]},
+    observed_environment:{operating_system:"Linux",architecture:"x86_64",python_version:"3.12.0",package_version:null},
+    default_selections:sources.map(source=>({source_id:source.source_id,expected_sha256:source.sha256,rectangles:[],json_fields:source.kind==="json"?[{line:1,pointer:"/message"},{line:1,pointer:"/status"}]:[],redact_literals:[]}))};
+}
+function practiceCatalog() { return {examples:[practiceInventory().example],ready_for_user_acceptance:false}; }
+function practiceSourceDetail() { return {fields:[{line:1,pointer:"/message",label:"message",value:"Authored exercise only",selectable:true},{line:1,pointer:"/status",label:"status",value:"illustrated_wait",selectable:true}]}; }
+function installPractice(h, data = practiceInventory()) {
+  h.run('activeView="feedback";feedbackMode="practice";feedbackLedgerId="";');
+  h.assign("feedbackPracticeId",data.practice_id);h.assign("feedbackPracticeSession",data);h.assign("feedbackInventory",data);
+}
+function practicePreview(data = practiceInventory(), ids = ["diagnostic","start-frame"]) {
+  const selected = data.example.assets.filter(asset=>ids.includes(asset.asset_id));
+  const files = selected.map((asset,index)=>({source_id:asset.source_id,file_id:"file-"+index,archive_path:"evidence/file-"+index+(asset.kind==="png"?".png":".json"),media_type:asset.kind==="png"?"image/png":"application/json",bytes:30,transform:{selected_field_count:1}}));
+  const context = {context_scope:"feedback_practice_only",practice_id:data.practice_id,observed_environment:data.observed_environment,ready_for_user_acceptance:false,
+    practice:{example_id:data.example.example_id,source_manifest_sha256:data.example.source_manifest_sha256,capture_sha256:data.example.capture_sha256,scope:data.scope,
+      selected_assets:selected.map(asset=>({...asset,coverage:asset.kind==="png"?"visible_pixels_only":"selected_fields_only"})),omitted_asset_ids:data.example.assets.filter(asset=>!ids.includes(asset.asset_id)).map(asset=>asset.asset_id),events:data.example.events}};
+  return {preview_id:"e".repeat(32),preview_sha256:"f".repeat(64),files,context,manifest:{context,files},ready_for_user_acceptance:false};
+}
+async function practiceCatalogRequiresExplicitStartWithoutLedger() {
+  const h=harness();h.run('activeView="feedback";acceptanceLedgerId="";');await h.run("loadFeedback()");
+  assert.equal(h.requests.length,0);assert.equal(h.el("feedback-practice-show").disabled,false);
+  await h.run("startFeedbackPractice()");assert.equal(h.requests.length,0,"An unread catalog cannot start a session");
+  const catalog=h.run("showFeedbackPracticeCatalog()");assert.equal(h.requests[0].path,"feedback-practice");
+  await h.run("startFeedbackPractice()");assert.equal(h.requests.length,1,"A pending catalog cannot start a session");
+  h.requests[0].resolve(practiceCatalog());await catalog;
+  assert.match(h.el("feedback-practice-assets").textContent,/演练开始画面/);assert.match(h.el("feedback-practice-events").textContent,/演示目标等待/);
+  assert.equal(h.requests.length,1,"Catalog read is not consent to create a session");assert.equal(h.el("feedback-practice-start").disabled,false);
+  const started=h.run("startFeedbackPractice()");assert.equal(h.el("feedback-practice-start").disabled,true);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.requests[1].body)),{example_id:"target-wait-v1",confirmed:true});
+  assert.equal(h.requests[1].path,"feedback-practice/sessions");
+  h.requests[1].resolve(practiceInventory());await h.settle();h.requests[2].resolve(practiceSourceDetail());await started;
+  assert.equal(h.run("feedbackMode"),"practice");assert.equal(h.run("feedbackLedgerId"),"");assert.equal(h.run("acceptanceLedgerId"),"");
+  assert.equal(h.run("feedbackSelections().length"),4);assert.equal(h.run("location.hash"),"feedback/practice/"+"a".repeat(32));
+  assert.ok(h.requests.every(request=>!request.path.startsWith("acceptance/")));
+  assert.equal(h.el("feedback-confirm").checked,false);assert.equal(h.el("feedback-export").disabled,true);
+}
+async function practiceReloadRestoresOnlyItsOwnUnselectedSources() {
+  const h=harness();installPractice(h);h.assign("acceptanceLedgerId","existing-real-ledger");
+  h.run("applyFeedbackPracticeDefaults()");h.el("feedback-confirm").checked=true;
+  const pending=h.run("loadFeedback()");assert.equal(h.requests[0].path,"feedback-practice/sessions/"+"a".repeat(32));
+  h.requests[0].resolve(practiceInventory());await h.settle();h.requests[1].resolve(practiceSourceDetail());await pending;
+  assert.equal(h.run("feedbackSelections().length"),0);assert.equal(h.run("acceptanceLedgerId"),"existing-real-ledger");
+  assert.equal(h.el("feedback-confirm").checked,false);assert.equal(h.el("feedback-export").disabled,true);
+  assert.equal(h.el("feedback-choose-ledger").classList.contains("hidden"),true);
+  assert.equal(h.el("feedback-saved-runs").classList.contains("hidden"),true);
+  assert.ok(h.requests.every(request=>request.path.startsWith("feedback-practice/")));
+}
+async function latePracticeCatalogOrStartCannotChangeAnotherMode() {
+  const h=harness();h.run('activeView="feedback";');const reading=h.run("showFeedbackPracticeCatalog()");
+  h.run("closeFeedbackPracticeCatalog()");h.requests[0].resolve(practiceCatalog());await reading;
+  assert.equal(h.el("feedback-practice-catalog").classList.contains("hidden"),true);
+  h.assign("feedbackPracticeCatalog",practiceCatalog());h.el("feedback-practice-select").value="target-wait-v1";
+  await h.run("startFeedbackPractice()");assert.equal(h.requests.length,1,"A closed range does not start a session");h.run('show("feedback-practice-catalog",true);');
+  const started=h.run("startFeedbackPractice()");
+  h.run('leaveFeedbackView();activeView="acceptance";acceptanceLedgerId="new-real-ledger";');
+  h.requests[1].resolve(practiceInventory());await started;
+  assert.equal(h.run("feedbackMode"),"ledger");assert.equal(h.run("acceptanceLedgerId"),"new-real-ledger");assert.equal(h.run("location.hash"),"");
+  assert.equal(h.requests.length,2);assert.deepEqual(h.downloads,[]);
+}
+async function practiceAllSelectionPreservesMasksAndInvalidatesConsent() {
+  const h=harness(),data=practiceInventory();installPractice(h,data);
+  const id=data.example.assets.find(asset=>asset.kind==="png").source_id;
+  h.assign("selectedPracticeImage",id);h.run('feedbackDraft(selectedPracticeImage).rectangles=[{x:1,y:2,width:3,height:4}];');
+  h.assign("feedbackPreview",practicePreview());h.el("feedback-confirm").checked=true;
+  h.run("useAllFeedbackPracticeContent()");assert.equal(h.run("feedbackSelections().length"),4);
+  assert.deepEqual(h.snapshot("feedbackDraft(selectedPracticeImage).rectangles"),[{x:1,y:2,width:3,height:4}]);
+  assert.equal(h.run("feedbackPreview"),null);assert.equal(h.el("feedback-confirm").checked,false);
+  const invalid=practiceInventory();invalid.default_selections[0].source_id="foreign-session-source";h.assign("feedbackPracticeSession",invalid);
+  assert.throws(()=>h.run("applyFeedbackPracticeDefaults()"),/当前素材不一致/);
+}
+async function practicePreviewHasNoLedgerRevisionAnd409CannotRetry() {
+  const h=harness(),data=practiceInventory();installPractice(h,data);
+  h.assign("selectedPracticeText",data.sources[0].source_id);h.run('feedbackDraft(selectedPracticeText).included=true;feedbackDraft(selectedPracticeText).json_fields=[{line:1,pointer:"/message"}];');
+  const pending=h.run("generateFeedbackPreview()");assert.equal(h.requests[0].path,"feedback-practice/sessions/"+data.practice_id+"/previews");
+  assert.deepEqual(Object.keys(h.requests[0].body),["selections"]);
+  h.requests[0].reject(Object.assign(new Error("fixed source changed"),{status:409}));await pending;
+  assert.equal(h.run("feedbackNeedsRefresh"),true);assert.equal(h.run("feedbackPreview"),null);assert.equal(h.el("feedback-confirm").checked,false);
+  await h.run("generateFeedbackPreview()");assert.equal(h.requests.length,1);assert.equal(h.el("feedback-export").disabled,true);
+}
+async function practicePreviewShowsSelectedFieldsAndMissingAssets() {
+  const h=harness(),data=practiceInventory(),value=practicePreview(data);installPractice(h,data);
+  h.assign("practiceOutput",value);h.run("renderFeedbackPreviewPractice(practiceOutput)");
+  const displayed=h.el("feedback-preview-practice-assets").textContent;
+  assert.match(displayed,/诊断说明.*evidence\/file-0.json/);assert.match(displayed,/仅所选字段（1 项），不代表全文/);
+  assert.match(displayed,/演练开始画面.*evidence\/file-1.png/);assert.match(displayed,/来源关联：演示开始/);
+  assert.match(h.el("feedback-preview-practice-omitted").textContent,/演示事件记录、演示等待画面/);
+  assert.match(h.el("feedback-preview-practice-scope").textContent,/创建本次演练时实际观察的环境：Linux/);
+  value.manifest.context.practice_id="9".repeat(32);h.assign("practiceOutput",value);
+  assert.throws(()=>h.run("renderFeedbackPreviewPractice(practiceOutput)"),/当前演练来源不一致/);
+  assert.equal(h.el("feedback-preview-practice").classList.contains("hidden"),true);
+  const mismatch=practicePreview(data);mismatch.manifest.files=mismatch.files.slice(0,1);h.assign("practiceOutput",mismatch);
+  assert.throws(()=>h.run("renderFeedbackPreviewPractice(practiceOutput)"),/实际输出文件不一致/);
+}
+async function practiceAndLedgerIdenticalIdsStillRejectLateFilesAndExports() {
+  const h=harness(),data=practiceInventory(),value=practicePreview(data);installPractice(h,data);
+  h.assign("feedbackPreview",value);const reading=h.run('viewFeedbackPreviewFile("file-0")');
+  h.run('feedbackMode="ledger";feedbackLedgerId=feedbackPracticeId;');
+  h.requests[0].resolve({ok:true,text:async()=>"must not display"});await reading;
+  assert.equal(h.run("feedbackViewedFiles.size"),0);assert.notEqual(h.el("feedback-preview-text").textContent,"must not display");
+  const next=harness();installPractice(next,data);next.assign("feedbackPreview",value);
+  next.run('feedbackViewedFiles=new Set(feedbackPreview.files.map(file=>file.file_id));');next.el("feedback-confirm").checked=true;
+  const exporting=next.run("exportFeedback()");assert.equal(next.requests[0].path,"feedback-practice/sessions/"+data.practice_id+"/exports");
+  next.run('leaveFeedbackView();feedbackMode="ledger";feedbackLedgerId=feedbackPracticeId;');
+  next.requests[0].resolve({download_url:"/api/feedback-practice/sessions/"+data.practice_id+"/exports/abc",filename:"practice.zip"});await exporting;
+  assert.deepEqual(next.downloads,[]);assert.equal(next.el("feedback-confirm").checked,false);
+}
+async function practiceRoutesAndDownloadsCannotCrossSessions() {
+  const h=harness(),id="a".repeat(32);
+  assert.equal(h.run('feedbackPracticeRoute("feedback/practice/'+id+'")'),id);
+  for (const route of ["feedback", "feedback/practice/../ledger", "feedback/practice/https://invalid.test"]) assert.equal(h.run('feedbackPracticeRoute('+JSON.stringify(route)+')'),null);
+  const allowed="/api/feedback-practice/sessions/"+id+"/exports/local123";
+  h.assign("downloadPath",allowed);h.assign("practiceIdentity",id);assert.equal(h.run("safeFeedbackPracticeDownload(downloadPath,practiceIdentity)"),allowed);
+  for (const bad of ["/api/feedback-practice/sessions/"+"b".repeat(32)+"/exports/local123","/api/acceptance/ledgers/"+id+"/feedback/exports/local123","https://invalid.test"+allowed,allowed+"/../another"]) {
+    h.assign("downloadPath",bad);assert.throws(()=>h.run("safeFeedbackPracticeDownload(downloadPath,practiceIdentity)"),/当前独立演练会话/);
+  }
+}
+
 const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
   revisionConflictNeedsExplicitReread, navigationCannotCompleteOldRecordDownload,
@@ -484,7 +609,11 @@ const tests = [incompleteBindingNeverWritesUserResults, fourChoicesRequireNewExp
   recordingCatalogDistinguishesExactAndNominalTime, recordingHistoryRetainsExactDecimalsAfterRefresh,
   recordingProjectionRejectsInvalidRanges, recordingProjectionFreezesParametersAndClearsPreview,
   recordingProjectionConflictAndLateResponseCannotResumeConsent,
-  multipleRecordingProjectionsAreBlockedWithoutDroppingSelections, previewTimelineMatchesActualSelectedOutputFiles];
+  multipleRecordingProjectionsAreBlockedWithoutDroppingSelections, previewTimelineMatchesActualSelectedOutputFiles,
+  practiceCatalogRequiresExplicitStartWithoutLedger, practiceReloadRestoresOnlyItsOwnUnselectedSources,
+  latePracticeCatalogOrStartCannotChangeAnotherMode, practiceAllSelectionPreservesMasksAndInvalidatesConsent,
+  practicePreviewHasNoLedgerRevisionAnd409CannotRetry, practicePreviewShowsSelectedFieldsAndMissingAssets,
+  practiceAndLedgerIdenticalIdsStillRejectLateFilesAndExports, practiceRoutesAndDownloadsCannotCrossSessions];
 const results = [];
 for (const test of tests) { await test(); results.push({test:test.name,passed:true}); }
 console.log(JSON.stringify({source:appPath,scope:"authored_ui_state_only",ready_for_user_acceptance:false,tests:results}, null, 2));

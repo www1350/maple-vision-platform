@@ -196,6 +196,38 @@ _CONTEXT_KEYS = {
 }
 _RUN_CONTEXT_KEYS = _CONTEXT_KEYS | {"saved_run_projection_ids"}
 _RECORDING_CONTEXT_KEYS = _RUN_CONTEXT_KEYS | {"recording_projection"}
+_PRACTICE_CONTEXT_KEYS = {
+    "context_scope",
+    "practice_id",
+    "practice",
+    "observed_environment",
+    "ready_for_user_acceptance",
+}
+_PRACTICE_ASSETS = {
+    "diagnostic": ("json", None, ["scene-start", "target-wait"]),
+    "events": ("json", None, ["scene-start", "target-wait"]),
+    "start-frame": ("png", 0, ["scene-start"]),
+    "wait-frame": ("png", 1, ["target-wait"]),
+}
+_PRACTICE_EVENTS = [
+    {
+        "event_id": "scene-start",
+        "sequence": 0,
+        "illustrated_time_ms": "0",
+        "frame_asset_id": "start-frame",
+        "code": "example_start",
+    },
+    {
+        "event_id": "target-wait",
+        "sequence": 1,
+        "illustrated_time_ms": "1000",
+        "frame_asset_id": "wait-frame",
+        "code": "example_target_wait",
+    },
+]
+_SAFE_PACKAGE_VERSION = re.compile(
+    r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?:(?:a|b|rc|\.post|\.dev)[0-9]{1,4})?"
+)
 
 
 class FeedbackConflict(ValueError):
@@ -673,11 +705,123 @@ def _recording_context(value: object) -> dict[str, Any]:
     return item
 
 
+def _practice_environment(value: object) -> dict[str, Any]:
+    """A deliberately small environment vocabulary; no host/user/path strings."""
+    item = _object(
+        value,
+        "practice observed environment",
+        {
+            "operating_system",
+            "architecture",
+            "python_implementation",
+            "python_version",
+            "package_name",
+            "package_version",
+        },
+    )
+    if (
+        item["operating_system"] not in ("Windows", "Linux", "Darwin", "other")
+        or item["architecture"] not in ("x86_64", "x86", "arm64", "arm", "other")
+        or item["python_implementation"] not in ("CPython", "PyPy", "other")
+        or not isinstance(item["python_version"], str)
+        or re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", item["python_version"]) is None
+        or item["package_name"] != "maple-vision-platform"
+    ):
+        raise ValueError("invalid practice observed environment")
+    version = item["package_version"]
+    if version is not None and (
+        not isinstance(version, str) or _SAFE_PACKAGE_VERSION.fullmatch(version) is None
+    ):
+        raise ValueError("practice package version is not safely exportable")
+    return _object(strict_json(canonical_json(item)), "practice observed environment")
+
+
+def _practice_context(item: dict[str, Any]) -> None:
+    if set(item) != _PRACTICE_CONTEXT_KEYS or item["ready_for_user_acceptance"] is not False:
+        raise ValueError("invalid practice feedback context fields")
+    _identity(item["practice_id"])
+    _practice_environment(item["observed_environment"])
+    practice = _object(
+        item["practice"],
+        "practice feedback scenario",
+        {
+            "example_id",
+            "source_manifest_sha256",
+            "capture_sha256",
+            "scope",
+            "selected_assets",
+            "omitted_asset_ids",
+            "events",
+            "event_links_are_source_associations_only",
+            "is_execution_attempt",
+            "real_client_result",
+            "claims_action_success",
+            "attempt_denominator_contribution",
+        },
+    )
+    if (
+        practice["example_id"] != "target-wait-v1"
+        or practice["scope"] != "self_authored_feedback_practice"
+        or practice["event_links_are_source_associations_only"] is not True
+        or any(
+            practice[key] is not False
+            for key in ("is_execution_attempt", "real_client_result", "claims_action_success")
+        )
+        or canonical_json(practice["events"]) != canonical_json(_PRACTICE_EVENTS)
+    ):
+        raise ValueError("practice scenario is not the fixed authored example")
+    _integer(practice["attempt_denominator_contribution"], 0, 0, "practice attempt contribution")
+    _digest(practice["source_manifest_sha256"])
+    _digest(practice["capture_sha256"])
+    assets = practice["selected_assets"]
+    if not isinstance(assets, list) or not 1 <= len(assets) <= len(_PRACTICE_ASSETS):
+        raise ValueError("practice feedback needs bounded selected assets")
+    asset_ids, source_ids = [], set()
+    for value in assets:
+        asset = _object(
+            value,
+            "selected practice asset",
+            {"source_id", "asset_id", "kind", "frame_sequence", "event_ids", "coverage"},
+        )
+        asset_id = asset["asset_id"]
+        if not isinstance(asset_id, str) or asset_id not in _PRACTICE_ASSETS:
+            raise ValueError("unknown practice asset")
+        kind, frame, events = _PRACTICE_ASSETS[asset_id]
+        if canonical_json(
+            [asset["kind"], asset["frame_sequence"], asset["event_ids"], asset["coverage"]]
+        ) != canonical_json(
+            [
+                kind,
+                frame,
+                events,
+                "visible_pixels_only" if kind == "png" else "selected_fields_only",
+            ]
+        ):
+            raise ValueError("practice asset role or coverage changed")
+        source_id = _digest(asset["source_id"])
+        if source_id in source_ids:
+            raise ValueError("duplicate practice source")
+        source_ids.add(source_id)
+        asset_ids.append(asset_id)
+    if sorted(set(asset_ids)) != asset_ids:
+        raise ValueError("practice assets must be unique and sorted")
+    omitted = sorted(set(_PRACTICE_ASSETS) - set(asset_ids))
+    if canonical_json(practice["omitted_asset_ids"]) != canonical_json(omitted):
+        raise ValueError("practice omitted asset inventory changed")
+
+
 def _context_sources(context: dict[str, Any] | None, entries: Sequence[dict[str, Any]]) -> None:
-    if context is None or "recording_projection" not in context:
+    if context is None:
         return
     selected = {_digest(row.get("source_id")): row for row in entries}
-    for frame in context["recording_projection"]["frames"]:
+    if "practice" in context:
+        assets = context["practice"]["selected_assets"]
+        if set(selected) != {asset["source_id"] for asset in assets}:
+            raise FeedbackConflict("practice context does not match the selected source inventory")
+        for asset in assets:
+            if selected[asset["source_id"]].get("kind") != asset["kind"]:
+                raise FeedbackConflict("practice asset is not the selected media kind")
+    for frame in context.get("recording_projection", {}).get("frames", []):
         source = selected.get(frame["source_id"])
         if source is None or source.get("kind") != "png":
             raise FeedbackConflict("recording timing does not name a selected PNG source")
@@ -688,6 +832,9 @@ def _context(value: object) -> dict[str, Any] | None:
         return None
     item = _object(value, "feedback context")
     _encoded(item, MAX_CONTEXT_BYTES, "feedback context")
+    if item.get("context_scope") == "feedback_practice_only":
+        _practice_context(item)
+        return _object(strict_json(canonical_json(item)), "feedback context")
     if set(item) not in (_CONTEXT_KEYS, _RUN_CONTEXT_KEYS, _RECORDING_CONTEXT_KEYS):
         raise ValueError("invalid feedback context fields")
     if item["context_scope"] not in {
@@ -1011,7 +1158,7 @@ class _Source:
 
 
 class FeedbackStore:
-    """Per-ledger saved evidence allowlist and immutable local feedback previews."""
+    """Explicit saved evidence allowlist and immutable local feedback previews."""
 
     def __init__(self, evidence_root: Path, storage_root: Path, source_paths: Sequence[str]):
         self.evidence_root = Path(evidence_root).absolute()

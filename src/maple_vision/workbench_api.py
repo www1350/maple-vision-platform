@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .acceptance_ledger import AcceptanceConflict
 from .acceptance_workbench import AcceptanceWorkbench
 from .feedback_bundle import MAX_SELECTION_BYTES, FeedbackConflict
+from .feedback_practice import FeedbackPracticeConflict
+from .feedback_practice_workbench import FeedbackPracticeWorkbench
 from .input_bindings import (
     MAX_INPUT_BINDINGS_BYTES,
     MAX_INPUT_CONFIRMATION_BYTES,
@@ -108,6 +110,15 @@ class FeedbackExportInput(StrictModel):
     preview_id: Identifier
     expected_preview_sha256: RecordingIdentifier
     confirmed: bool
+
+
+class FeedbackPracticeCreateInput(StrictModel):
+    example_id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
+    confirmed: bool
+
+
+class FeedbackPracticePreviewInput(StrictModel):
+    selections: Annotated[list[FeedbackSelectionInput], Field(min_length=1, max_length=32)]
 
 
 class RecordingProjectionInput(AcceptanceRevisionInput):
@@ -518,6 +529,7 @@ def create_app(
     trial_evidence_ledger: Path | None = None,
     *,
     acceptance_service: AcceptanceWorkbench | None = None,
+    feedback_practice_service: FeedbackPracticeWorkbench | None = None,
     installed_bundle: Path | None = None,
 ) -> FastAPI:
     if (trial_evidence_root is None) != (trial_evidence_ledger is None):
@@ -530,6 +542,9 @@ def create_app(
             app.state.manager = manager
             app.state.recordings = _recording_catalog(recordings, recording_events)
             app.state.recording_results = RecordingResults(Path(root) / "recording-results")
+            app.state.feedback_practice = feedback_practice_service or FeedbackPracticeWorkbench(
+                Path(root) / "feedback-practice"
+            )
             app.state.acceptance = acceptance_service or AcceptanceWorkbench(
                 Path(root) / "acceptance",
                 installed_bundle=installed_bundle,
@@ -602,6 +617,10 @@ def create_app(
         service: AcceptanceWorkbench = api.state.acceptance
         return service
 
+    def feedback_practice() -> FeedbackPracticeWorkbench:
+        service: FeedbackPracticeWorkbench = api.state.feedback_practice
+        return service
+
     def recording(identity: str) -> dict[str, Any]:
         entry: dict[str, Any] | None = api.state.recordings.get(identity)
         if entry is None:
@@ -636,7 +655,11 @@ def create_app(
                     limit = MAX_INPUT_BINDINGS_BYTES
                 elif re.fullmatch("/api/acceptance/ledgers/[0-9a-f]{32}/user-results", path):
                     limit = 16 * 1024
-                elif re.fullmatch("/api/acceptance/ledgers/[0-9a-f]{32}/feedback/previews", path):
+                elif re.fullmatch(
+                    r"/api/(?:acceptance/ledgers/[0-9a-f]{32}/feedback|"
+                    r"feedback-practice/sessions/[0-9a-f]{32})/previews",
+                    path,
+                ):
                     limit = MAX_SELECTION_BYTES + 4096
                 elif path in {"/api/jobs", "/api/input-profile/confirmation"} or re.fullmatch(
                     "/api/sessions/[0-9a-f]{32}/key-step", path
@@ -678,7 +701,14 @@ def create_app(
             {"detail": str(exc)},
             status_code=409
             if isinstance(
-                exc, (Conflict, AcceptanceConflict, FeedbackConflict, RecordingFeedbackConflict)
+                exc,
+                (
+                    Conflict,
+                    AcceptanceConflict,
+                    FeedbackConflict,
+                    RecordingFeedbackConflict,
+                    FeedbackPracticeConflict,
+                ),
             )
             else 422,
         )
@@ -842,6 +872,71 @@ def create_app(
             media_type=media_type,
             headers={
                 "Content-Disposition": 'attachment; filename="maple-vision-feedback-'
+                + export_id
+                + '.zip"'
+            },
+        )
+
+    @api.get("/api/feedback-practice")
+    def feedback_practice_catalog() -> dict[str, Any]:
+        return feedback_practice().catalog()
+
+    @api.post("/api/feedback-practice/sessions", status_code=201)
+    def create_feedback_practice(config: FeedbackPracticeCreateInput) -> dict[str, Any]:
+        return feedback_practice().create(**config.model_dump())
+
+    @api.get("/api/feedback-practice/sessions/{identity}")
+    def saved_feedback_practice(identity: Identifier) -> dict[str, Any]:
+        return feedback_practice().get(identity)
+
+    @api.get("/api/feedback-practice/sessions/{identity}/sources/{source_id}")
+    def practice_source(
+        identity: Identifier, source_id: RecordingIdentifier, expected_sha256: RecordingIdentifier
+    ) -> dict[str, Any]:
+        return feedback_practice().source_detail(identity, source_id, expected_sha256)
+
+    @api.get("/api/feedback-practice/sessions/{identity}/sources/{source_id}/content")
+    def practice_source_content(
+        identity: Identifier, source_id: RecordingIdentifier, expected_sha256: RecordingIdentifier
+    ) -> Response:
+        raw, media_type = feedback_practice().read_source(identity, source_id, expected_sha256)
+        return Response(raw, media_type=media_type)
+
+    @api.post("/api/feedback-practice/sessions/{identity}/previews", status_code=201)
+    def create_practice_preview(
+        identity: Identifier, config: FeedbackPracticePreviewInput
+    ) -> dict[str, Any]:
+        return feedback_practice().preview(
+            identity, [selection.model_dump() for selection in config.selections]
+        )
+
+    @api.get("/api/feedback-practice/sessions/{identity}/previews/{preview_id}")
+    def saved_practice_preview(identity: Identifier, preview_id: Identifier) -> dict[str, Any]:
+        return feedback_practice().get_preview(identity, preview_id)
+
+    @api.get("/api/feedback-practice/sessions/{identity}/previews/{preview_id}/files/{file_id}")
+    def practice_preview_content(
+        identity: Identifier,
+        preview_id: Identifier,
+        file_id: Annotated[str, Field(pattern=r"^file-[0-9]{4}$")],
+    ) -> Response:
+        raw, media_type = feedback_practice().read_preview_asset(identity, preview_id, file_id)
+        return Response(raw, media_type=media_type)
+
+    @api.post("/api/feedback-practice/sessions/{identity}/exports", status_code=201)
+    def export_practice_preview(
+        identity: Identifier, config: FeedbackExportInput
+    ) -> dict[str, Any]:
+        return feedback_practice().export(identity, **config.model_dump())
+
+    @api.get("/api/feedback-practice/sessions/{identity}/exports/{export_id}")
+    def download_practice_export(identity: Identifier, export_id: Identifier) -> Response:
+        raw, media_type = feedback_practice().read_export(identity, export_id)
+        return Response(
+            raw,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": 'attachment; filename="maple-vision-feedback-practice-'
                 + export_id
                 + '.zip"'
             },
