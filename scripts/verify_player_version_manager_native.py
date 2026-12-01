@@ -26,6 +26,8 @@ import time
 import traceback
 import zipfile
 from contextlib import closing
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.error import HTTPError
@@ -71,6 +73,18 @@ def canonical(value: object) -> bytes:
 
 def sha(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def wheel_metadata_version(raw: bytes) -> str:
+    """Read the single RFC-style wheel version without assuming a line ending."""
+    metadata = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
+    require(not metadata.defects, "wheel metadata has malformed headers")
+    versions = metadata.get_all("Version", [])
+    require(
+        len(versions) == 1 and isinstance(versions[0], str),
+        "wheel metadata has an ambiguous distribution version",
+    )
+    return versions[0]
 
 
 def strict_json(raw: bytes) -> dict[str, Any]:
@@ -141,9 +155,9 @@ def bundle_payload(path: Path) -> tuple[dict[str, Any], dict[str, bytes]]:
     with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
         names = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
         require(len(names) == 1, "wheel has an ambiguous distribution identity")
-        metadata = archive.read(names[0]).decode()
+        metadata_version = wheel_metadata_version(archive.read(names[0]))
         require(
-            "\nVersion: " + manifest["package"]["version"] + "\n" in "\n" + metadata,
+            metadata_version == manifest["package"]["version"],
             "manifest version is not the actual wheel version",
         )
     return manifest, payload
