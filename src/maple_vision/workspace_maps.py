@@ -101,7 +101,7 @@ class _DirectoryAccess:
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
         if self.descriptor is None:
             return os.open(self.path / name, flags, 0o600), name
-        return os.open(name, flags | os.O_NOFOLLOW, 0o600, dir_fd=self.descriptor), name
+        return os.open(name, flags | getattr(os, "O_NOFOLLOW"), 0o600, dir_fd=self.descriptor), name
 
     def link(self, source: str, target: str) -> None:
         if self.descriptor is None:
@@ -226,7 +226,7 @@ class WorkspaceMaps:
                 self._guard()
                 yield _DirectoryAccess(self.directory, None)
             else:
-                flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+                flags = os.O_RDONLY | getattr(os, "O_DIRECTORY") | getattr(os, "O_NOFOLLOW")
                 root = os.open(self.workspace, flags)
                 held.callback(os.close, root)
                 if _identity(os.fstat(root)) != self._workspace_identity:
