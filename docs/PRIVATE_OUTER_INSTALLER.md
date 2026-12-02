@@ -4,7 +4,7 @@ D01 的首次安装程序是中文、当前用户权限的 `MapleVision-Offline-
 
 | 项目 | 此候选的合同 |
 | --- | --- |
-| 安装材料 | [Windows 入口 run 46847064548 的原始工件 15585714465](https://github.com/www1350/maple-vision-platform/actions/runs/46847064548/artifacts/15585714465)含完整载体 ZIP，SHA-256 为 `0780e490fea1a19f0ad39ff39bff826ce0e1cca031ad98875437fd0645341b65`；内层 manifest SHA-256 为 `462c2bef4b43b33d2e5214a807494b5b0bd532eee4cd3833ff3f0641eb7380ff`。应用 B 对应 e9abe0a。 |
+| 安装材料 | [Windows 入口 run 46870187699 的原始工件 15598412836](https://github.com/www1350/maple-vision-platform/actions/runs/46870187699/artifacts/15598412836)为 98,436,146 字节，归档 SHA-256 为 `b021339f497cb31a8e63b54921bf439fd355309e7ac7efa5b054b51eebd25d5e`。其中原载体 ZIP 为 101,548,916 字节，SHA-256 为 `ef7f610996334ae2b28328e23a034c66cdabf1744fbb3f00a15d1aee1f04be6c`；载体内 manifest SHA-256 为 `3e4937a99842fe338cf90c7bcb837418e77dd74852a3171ef4514b9c3c51fb1f`。载体源为 f08b828，内置应用 B 对应 d054605，复用运行时仍为 95b8707。 |
 | 程序固定位置 | 当前用户本地应用目录下的 `MapleVision-Offline-Preview`。开始菜单目录和本地应用目录须位于同一本地固定盘，祖先目录必须是普通目录。 |
 | 数据 | 沿用载体在首次显式启动时建立的位置和所有权合同。安装器发现此 manifest 已有数据目录时拒绝首次安装。业务数据不写入安装器暂存目录。 |
 | 已有程序或快捷方式 | 停止，保留原内容。重复运行此首次安装包得到中文提示和非零退出码。 |
@@ -17,11 +17,15 @@ D01 的首次安装程序是中文、当前用户权限的 `MapleVision-Offline-
 python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVision-Private-Preview.zip --output /path/to/new-build
 ```
 
-构建器先核对原 ZIP 身份与界限，再从独占文件还原 5,582 项、164,004,149 字节，并调用原载体验证器核对材料清单和完整 B 包。Go 只用标准库编译 x64 Windows 安装辅助程序。NSIS 把辅助程序和原 ZIP 纳入中文向导，再次核对原 ZIP 和材料。目标机无需 Go。输出有 EXE、构建清单、编译日志及独立构建目录。构建器只接受新的输出目录。
+构建器先核对原载体 ZIP 身份与界限，再从独占文件还原 5,582 项、164,044,306 字节，并调用原载体验证器核对材料清单和完整 B 包。Go 只用标准库编译 x64 Windows 安装辅助程序。NSIS 把辅助程序和原 ZIP 纳入中文向导，再次核对原 ZIP 和材料。目标机无需 Go。输出有 EXE、构建清单、编译日志及独立构建目录。构建器只接受新的输出目录。
 
 [原生开发方流程](../.github/workflows/private-outer-installer.yml) 在 hosted Windows 2022 中以当前账号实际执行 EXE，先运行 Win32 目录句柄与禁止替换的回归，再为已有程序、已有快捷方式、已有数据以及数据父目录被文件占用各建立一个专用反例。首次成功后逐文件复核完整载体，读取真实 Windows Shell 快捷方式目标、工作目录及参数，再次运行安装器并重新核对全部文件。流程逐次写出实际退出码、耗时、最终材料 SHA 和所验证范围。失败时保留已有日志和构建物。该 runner 预装开发工具；当前候选未经 Authenticode 签名。此安装器固定当前批准的载体，后续合并的程序维护或资料页面功能需要取得相应的新包验证后才能重新固定版本。
 
 所有真实玩家用例仍按现有验收记录登记，`ready_for_user_acceptance=false`。本候选供开发方复验。
+
+当前材料已通过该次 Windows 载体的全部八项实际 CMD 入口场景：首开、重复打开拒绝、正常重开、四项登记数据库缺失／为空的拒绝，以及原档案还原后重开。每项的 CMD 与私有 Python 均正常退出，无 kill／terminate；外部持有进程的观察器也自然退出 0。[本次载体入口作业](https://github.com/www1350/maple-vision-platform/actions/runs/46870187699/job/143422006818)
+
+这次修改只固定上述原件，应用和运行时身份保持各自原值。新的外层 EXE 编译、实际安装及开始菜单两次打开尚待本轮安装器工作流验证，中文向导须再使用对应的新 EXE 原件独立验证。下文旧 EXE 的历史通过结果不作为本轮安装器的通过凭证。
 
 ## 开始菜单链接复验
 
