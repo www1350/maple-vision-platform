@@ -42,3 +42,5 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 ## 中文安装向导实测
 
 [独立的向导验证流程](../.github/workflows/private-outer-wizard.yml) 从[已通过静默首次安装及两次开始菜单启动的工件](https://github.com/www1350/maple-vision-platform/actions/runs/46839241811/artifacts/15584745110)中取同一个 EXE，SHA-256 为 `28e9c6fcf31c0107f0634ae6e0b018ec3866e026175339a8c4f4b5b9c6615ca6`。在另一台 hosted Windows 的空产品配置中正常打开 EXE，记录持有的安装进程、欢迎页和完成页上的中文文字、可操作按钮及原始窗口截图。验证程序只激活该进程所属对话框中的主按钮。安装器正常退出后，从新建的中文开始菜单项实际打开管理器，复核安装文件、窗口、位置、数据库及正常退出。开发方的向导实测与干净 Windows 实测、玩家现场操作各有独立记录。
+
+[首轮真实向导的 Windows 记录](https://github.com/www1350/maple-vision-platform/actions/runs/46841122375/job/143321704674) 显示，安装器在 13.297 秒内正常退出，随后从开始菜单打开的管理器和 CMD 也均正常退出。欢迎页控件文字已读到，但首张截图的标题和正文仍是白底。后续观测逐次保存真实桌面截图，要求欢迎页和完成页的实际标题、正文字框在截图中都已有深色字形，再激活该页主按钮。前一轮原始截图和控件读数继续保留。[原始向导工件](https://github.com/www1350/maple-vision-platform/actions/runs/46841122375/artifacts/15585001431)

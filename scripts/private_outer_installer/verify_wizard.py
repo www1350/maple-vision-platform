@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import ctypes
 import os
+import struct
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 
 if __package__:
@@ -153,23 +155,102 @@ class Wizard:
                 at_point and user.GetAncestor(at_point, 2) == window["hwnd"], "wizard is obscured"
             )
 
+    def text_rectangles(self, stage, observed):
+        labels = [
+            item for item in observed["visible_labels"] if item["class"].casefold() == "static"
+        ]
+        expected = (
+            ("欢迎使用 " + NAME + " 安装程序", "此程序将引导你完成 " + NAME + " 的安装。")
+            if stage == "welcome"
+            else (NAME + " 安装程序结束", NAME + " 已经成功安装到本机。")
+        )
+        rectangles = {}
+        for role, prefix in zip(("title", "body"), expected, strict=True):
+            found = [item for item in labels if item["text"].startswith(prefix)]
+            gate.require(len(found) == 1, "page text does not identify a unique " + role)
+            rect = self.native.w.RECT()
+            self.native.check(
+                self.native.user.GetWindowRect(found[0]["hwnd"], ctypes.byref(rect)),
+                "read actual text control bounds",
+            )
+            rectangles[role] = [rect.left, rect.top, rect.right, rect.bottom]
+        return rectangles
+
     def click(self, stage, report, output):
         observed = self.page(stage, report)
-        self.visible_crop(observed["window"])
-        screenshot = self.native.screenshot(
-            self.child, observed["window"], output / (stage + ".png")
-        )
-        self.visible_crop(observed["window"])
+        window = observed["window"]
+        rectangles = self.text_rectangles(stage, observed)
+        attempts = report.setdefault("paint_observations", {}).setdefault(stage, [])
+        for sequence in range(1, 13):
+            self.visible_crop(window)
+            path = output / f"{stage}-{sequence:02}.png"
+            screenshot = self.native.screenshot(self.child, window, path)
+            self.visible_crop(window)
+            raw = gate.read(path, 16 * 1024 * 1024)
+            gate.require(gate.digest(raw) == screenshot["sha256"], "saved screenshot changed")
+            ink = text_pixels(raw, window["rect"], rectangles)
+            attempts.append(
+                {"screenshot": screenshot, "text_rectangles": rectangles, "dark_pixels": ink}
+            )
+            if min(ink.values()) >= 24:
+                break
+            time.sleep(0.25)
+        else:
+            raise AssertionError(
+                "named wizard text controls did not paint in the actual screenshot"
+            )
         # Re-bind after the screenshot; never send a global mouse or keyboard event.
-        current = self.read(observed["window"])
+        current = self.read(window)
         gate.require(
-            matches(stage, current) and current["primary"] == observed["primary"], "button changed"
+            matches(stage, current)
+            and current["primary"] == observed["primary"]
+            and self.text_rectangles(stage, current) == rectangles,
+            "page changed during capture",
         )
         report["pages"].append({"stage": stage, **current, "screenshot": screenshot})
         self.native.check(
             self.native.user.PostMessageW(current["primary"]["hwnd"], 0x00F5, 0, 0),  # BM_CLICK
             "activate owned wizard button",
         )
+
+
+def text_pixels(png, window, rectangles):
+    """Count real ink in the named label rectangles of our observer's RGB8 PNG."""
+    left, top, right, bottom = window
+    width, height = right - left, bottom - top
+    gate.require(png[:8] == b"\x89PNG\r\n\x1a\n" and png[12:16] == b"IHDR", "invalid screenshot")
+    header = struct.unpack_from(">IIBBBBB", png, 16)
+    gate.require(header == (width, height, 8, 2, 0, 0, 0), "unexpected screenshot format")
+    # The shared Windows screenshot routine writes unfiltered RGB rows and a
+    # single IDAT. Reject other formats rather than interpreting their pixels.
+    length, kind = struct.unpack_from(">I4s", png, 33)
+    gate.require(
+        kind == b"IDAT" and png[49 + length : 53 + length] == b"IEND", "unexpected PNG chunks"
+    )
+    rows = zlib.decompress(png[41 : 41 + length])
+    stride = 3 * width + 1
+    gate.require(
+        len(rows) == height * stride and not any(rows[::stride]),
+        "invalid screenshot scanlines",
+    )
+    counts = {}
+    for role, (x0, y0, x1, y1) in rectangles.items():
+        gate.require(left <= x0 < x1 <= right and top <= y0 < y1 <= bottom, "clipped label")
+        count = 0
+        for y in range(y0 - top, y1 - top):
+            start = y * stride + 1 + 3 * (x0 - left)
+            end = y * stride + 1 + 3 * (x1 - left)
+            count += sum(
+                max(r, g, b) < 160
+                for r, g, b in zip(
+                    rows[start:end:3],
+                    rows[start + 1 : end : 3],
+                    rows[start + 2 : end : 3],
+                    strict=True,
+                )
+            )
+        counts[role] = count
+    return counts
 
 
 def matches(stage, observed):
