@@ -479,6 +479,7 @@ def verify_map_studio(page: Page, screenshots: Path | None = None) -> dict[str, 
     original_hash = page.locator("#hash").inner_text()
     page.select_option("#map", "drill_forest_2")
     coordinate = page.get_by_label("横坐标 X", exact=True)
+    original_spawn = coordinate.input_value()
     # Keep a valid response in flight, then edit the same draft again.
     held: list[Route] = []
     pattern = "**/api/map-studio/validate"
@@ -498,6 +499,11 @@ def verify_map_studio(page: Page, screenshots: Path | None = None) -> dict[str, 
     page.locator("#validate").click()
     expect(page.locator("#status")).to_contain_text("spawn_x")
     expect(page.locator("#export")).to_be_disabled()
+    page.locator("#restore").click()
+    expect(coordinate).to_have_value(original_spawn)
+    expect(page.locator("#hash")).to_have_text(original_hash)
+    expect(page.locator("#export")).to_be_enabled()
+    expect(page.locator("#restore")).to_be_disabled()
     coordinate.fill("21")
     page.locator("#validate").click()
     expect(page.locator("#export")).to_be_enabled()
