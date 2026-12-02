@@ -654,7 +654,7 @@ def test_private_downloader_storage_hook_is_restored_after_real_exception(tmp_pa
 def test_workflow_is_isolated_and_preserves_bounded_native_failure_evidence():
     workflow = yaml.safe_load((ROOT / ".github/workflows/private-carrier-entry.yml").read_text())
     triggers = workflow.get("on", workflow.get(True))
-    assert triggers == {"push": {"branches": ["feature/private-carrier-entry-20261202-1ff"]}}
+    assert triggers == {"push": {"branches": ["feature/private-carrier-entry-*"]}}
     assert workflow["permissions"] == {"contents": "read", "actions": "read"}
     job = workflow["jobs"]["entry"]
     native = next(step for step in job["steps"] if "actual CMD" in step.get("name", ""))
