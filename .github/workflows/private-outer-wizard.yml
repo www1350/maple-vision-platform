@@ -31,7 +31,7 @@ jobs:
           EXPECTED_MANIFEST: '1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4'
         run: |
           $ErrorActionPreference = 'Stop'
-          $src = Join-Path $env:RUNNER_TEMP 'approved-setup'
+          $src = Join-Path $env:RUNNER_TEMP 'approved-setup/offline-installer-engineering-attempt-1'
           $setup = Join-Path $src 'MapleVision-Offline-Setup.exe'
           $native = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $src 'native-first-install.json') | ConvertFrom-Json
           if ($native.passed -ne $true -or $native.same_closed_profile_reopened -ne $true -or
