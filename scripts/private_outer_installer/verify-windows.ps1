@@ -112,10 +112,12 @@ $shortcut = $ws.CreateShortcut($link)
     raw_sha256 = (Get-FileHash -LiteralPath $link).Hash
 } | ConvertTo-Json -Compress | Add-Content -LiteralPath $evidence -Encoding utf8
 [System.IO.File]::Copy($link, (Join-Path $build 'native-first-install.jsonl.link-bytes'), $false)
-if ($shortcut.TargetPath -ine (Join-Path $target '打开 Maple Vision.cmd') -or
-    $shortcut.WorkingDirectory -ine $target -or $shortcut.Arguments -ne '') {
-    throw 'Published shortcut points outside the installed carrier'
-}
+& "$PSScriptRoot/observe-wscript.ps1" -LinkPath $link -Output (Join-Path $build 'native-first-install.jsonl.wscript-comparison')
+$entry = Join-Path $target '打开 Maple Vision.cmd'
+$shellReceipt = Join-Path $build 'native-first-install.jsonl.unicode-shell'
+python -I -B -X utf8 "$PSScriptRoot/read_shortcut.py" "$link" "$entry" "$target" --output "$shellReceipt"
+if ($LASTEXITCODE -ne 0) { throw 'Persisted Unicode Shell link does not bind the expected program, working directory and empty arguments' }
+$nativeShell = Get-Content -Raw -Encoding utf8 -LiteralPath $shellReceipt | ConvertFrom-Json
 $installed = @"
 import sys
 from pathlib import Path
@@ -134,8 +136,8 @@ if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $link).Hash -cne $linkHas
     scope = 'actual_hosted_windows_per_user_silent_first_install'
     passed = $true; installer_sha256 = $report.installer.sha256
     carrier_manifest_sha256 = $report.carrier_manifest_sha256; installer_source = $env:GITHUB_SHA
-    verified_carrier_files = $report.files; shortcut_target = $shortcut.TargetPath
-    shortcut_working_directory = $shortcut.WorkingDirectory; shortcut_sha256 = $linkHash
+    verified_carrier_files = $report.files; shortcut_target = $nativeShell.fields.target
+    shortcut_working_directory = $nativeShell.fields.working_directory; shortcut_sha256 = $linkHash
     windows_version = [Environment]::OSVersion.VersionString
     clean_machine_verified = $false; wizard_interaction_verified = $false
     shortcut_execution_verified = $false; ready_for_user_acceptance = $false

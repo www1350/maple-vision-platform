@@ -28,3 +28,5 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 [首次 Windows run 46832180232](https://github.com/www1350/maple-vision-platform/actions/runs/46832180232/job/143291730147) 的四项冲突按预期退出 2，实际首次安装进程退出 0，用时 13.696 秒。独立 Shell 目标／工作目录／参数断言失败，原记录没有保存三个实际字段，不能将失败归因到其中某一个。[原始工件](https://github.com/www1350/maple-vision-platform/actions/runs/46832180232/artifacts/15580024723)。
 
 修订后先发布并复核真实程序目录，再向 Windows Shell 提交已存在的中文 CMD 路径和工作目录，通过 IPersistStream 在内存中取得快捷方式原字节。程序写入新文件并复读，随后才发布到开始菜单。专项用例调用独立的 WScript.Shell 读取实际生成的链接；完整安装门禁在断言前记录目标、工作目录、参数和快捷方式原件。
+
+[独立历史复验](https://github.com/www1350/maple-vision-platform/actions/runs/46833060721/artifacts/15581371188) 中 WScript 的目标和工作目录均为空。原始 1,258 字节链接自身包含 Unicode 工作目录和 CMD 路径，在新的真实文件上生成链接后，WScript 专项也返回了空字段。两种读数分别保存。后继验证使用 Windows Shell 的宽字符接口读取原位置的真正文件：`IPersistFile.Load`、`IShellLinkW.GetPath`、`GetWorkingDirectory`、`GetArguments`。要求目标和工作目录分别绑定正确的现有对象，参数为空。另用同一份原始字节比较 WScript 在中文路径与纯 ASCII 临时路径的读数，并在独立的自制 CMD 上实际打开快捷方式，核对正常退出和在预期工作目录生成的标记。

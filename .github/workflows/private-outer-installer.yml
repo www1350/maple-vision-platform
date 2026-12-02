@@ -65,6 +65,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -111,6 +114,9 @@ jobs:
               result[key + "_same_existing_object"] = bool(observed and os.path.exists(observed) and os.path.exists(expected) and os.path.samefile(observed, expected))
           record.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
           '@ | python -I -B -X utf8 - "$record"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./scripts/private_outer_installer/observe-wscript.ps1 -LinkPath $link -Output (Join-Path $root 'unicode-and-ascii-wscript.json')
+          python -I -B -X utf8 scripts/private_outer_installer/read_shortcut.py "$link" "$entry" "$target" --observe --output (Join-Path $root 'original-unicode-shell.json')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Content -Raw -LiteralPath $record
       - name: Preserve historical observation and original link bytes
