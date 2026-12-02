@@ -105,6 +105,13 @@ if ((Get-FileHash -LiteralPath $retained).Hash -cne $dataHash -or
 Run-Setup 'first-install' 0
 $ws = New-Object -ComObject WScript.Shell
 $shortcut = $ws.CreateShortcut($link)
+[ordered]@{
+    kind = 'actual_published_shortcut'; target = $shortcut.TargetPath
+    working_directory = $shortcut.WorkingDirectory; arguments = $shortcut.Arguments
+    expected_target = (Join-Path $target '打开 Maple Vision.cmd'); expected_working_directory = $target
+    raw_sha256 = (Get-FileHash -LiteralPath $link).Hash
+} | ConvertTo-Json -Compress | Add-Content -LiteralPath $evidence -Encoding utf8
+[System.IO.File]::Copy($link, (Join-Path $build 'native-first-install.jsonl.link-bytes'), $false)
 if ($shortcut.TargetPath -ine (Join-Path $target '打开 Maple Vision.cmd') -or
     $shortcut.WorkingDirectory -ine $target -or $shortcut.Arguments -ne '') {
     throw 'Published shortcut points outside the installed carrier'

@@ -19,13 +19,6 @@ Section "首次离线安装"
   SetOutPath "$PLUGINSDIR"
   File "install-engine.exe"
   File "carrier.zip"
-  ; CreateShortCut takes its working directory from $OUTDIR. Assign the
-  ; variable only: SetOutPath would create the final program directory.
-  StrCpy $OUTDIR "$LOCALAPPDATA\MapleVision-Offline-Preview"
-  ClearErrors
-  CreateShortCut "$PLUGINSDIR\entry.lnk" "$OUTDIR\打开 Maple Vision.cmd"
-  IfErrors bad_shortcut
-  SetOutPath "$PLUGINSDIR"
   ClearErrors
   ExecWait '"$PLUGINSDIR\install-engine.exe"' $0
   IfErrors failed

@@ -25,7 +25,7 @@ jobs:
       - name: Verify Windows object ownership and no-replace publication
         shell: pwsh
         run: |
-          go test -v scripts/private_outer_installer/engine/main_windows.go scripts/private_outer_installer/engine/main_windows_test.go
+          go test -v scripts/private_outer_installer/engine/main_windows.go scripts/private_outer_installer/engine/shortcut_windows.go scripts/private_outer_installer/engine/main_windows_test.go
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Receive the fixed original carrier archive
         uses: actions/download-artifact@v4
@@ -59,3 +59,64 @@ jobs:
             ${{ runner.temp }}/outer-installer/native-first-install.json*
           if-no-files-found: warn
           retention-days: 30
+  original-shortcut:
+    name: Observe the original installer shortcut on a separate Windows machine
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[compare-original-shortcut]')
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Get the original failing attempt
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '15580024723'
+          run-id: '46832180232'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original-outer
+      - name: Open the historical EXE and observe all shortcut properties
+        shell: pwsh
+        run: |
+          $root = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/original-shortcut-observation"
+          $exe = @(Get-ChildItem -LiteralPath "$env:RUNNER_TEMP/original-outer" -Recurse -File -Filter 'MapleVision-Offline-Setup.exe')
+          $expectedSHA = '01880287a3157d3fa5420c110de27cab4ccd7bf493192ce23108b5090b2068aa'
+          if ($exe.Count -ne 1 -or (Get-FileHash -LiteralPath $exe[0].FullName).Hash -ine $expectedSHA) { throw 'Original EXE digest differs' }
+          $target = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MapleVision-Offline-Preview'
+          $entry = Join-Path $target '打开 Maple Vision.cmd'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Maple Vision 离线预览.lnk'
+          if ((Test-Path -LiteralPath $target) -or (Test-Path -LiteralPath $link)) { throw 'Original baseline requires a fresh hosted profile' }
+          $p = Start-Process -FilePath $exe[0].FullName -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); throw 'Original installer exceeded the observation deadline' }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $link -PathType Leaf)) { throw 'Original installer did not create a link' }
+          [IO.File]::Copy($link, (Join-Path $root 'original-link.bin'), $false)
+          $l = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          $observed = [ordered]@{
+            scope = 'historical_installer_shortcut_readback'; source_sha256 = $expectedSHA; actual_exit = $p.ExitCode
+            expected_target = $entry; actual_target = $l.TargetPath; target_text_matches = $l.TargetPath -ieq $entry
+            expected_directory = $target; actual_directory = $l.WorkingDirectory; directory_text_matches = $l.WorkingDirectory -ieq $target
+            expected_arguments = ''; actual_arguments = $l.Arguments; arguments_match = $l.Arguments -ceq ''
+            raw_link_sha256 = (Get-FileHash -LiteralPath $link).Hash; ready_for_user_acceptance = $false
+          }
+          $record = Join-Path $root 'original-shortcut.json'
+          $observed | ConvertTo-Json | Set-Content -LiteralPath $record -Encoding utf8
+          @'
+          import json, os, sys
+          from pathlib import Path
+          record = Path(sys.argv[1])
+          result = json.loads(record.read_text(encoding="utf-8-sig"))
+          for key in ("target", "directory"):
+              observed = result["actual_" + key]
+              expected = result["expected_" + key]
+              result[key + "_same_existing_object"] = bool(observed and os.path.exists(observed) and os.path.exists(expected) and os.path.samefile(observed, expected))
+          record.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+          '@ | python -I -B -X utf8 - "$record"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content -Raw -LiteralPath $record
+      - name: Preserve historical observation and original link bytes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-installer-shortcut-observation-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/original-shortcut-observation
+          if-no-files-found: warn

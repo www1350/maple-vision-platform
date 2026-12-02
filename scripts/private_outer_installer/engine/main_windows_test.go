@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -86,5 +88,55 @@ func TestNewFileAndAncestorOwnership(t *testing.T) {
 	}
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != "previous" {
 		t.Fatal(err)
+	}
+}
+
+func TestRealShellReadsPublishedChineseShortcut(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "离线程序")
+	if err := os.Mkdir(folder, 0700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(folder, entryName)
+	if err := os.WriteFile(target, []byte("@exit /b 0\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := shortcutBytes(target, folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(folder, "Maple Vision.lnk")
+	if err := os.WriteFile(link, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	script := `[Console]::OutputEncoding=New-Object Text.UTF8Encoding($false)
+$l=(New-Object -ComObject WScript.Shell).CreateShortcut($env:MAPLE_AUTHORED_LINK)
+@{Target=$l.TargetPath;Folder=$l.WorkingDirectory;Args=$l.Arguments}|ConvertTo-Json -Compress`
+	ps := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+	cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", script)
+	cmd.Env = append(os.Environ(), "MAPLE_AUTHORED_LINK="+link)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	var fields struct{ Target, Folder, Args string }
+	if err := json.Unmarshal(out, &fields); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	t.Logf("Shell returned target %q, working directory %q, arguments %q", fields.Target, fields.Folder, fields.Args)
+	if fields.Args != "" {
+		t.Fatal("unexpected arguments")
+	}
+	for _, pair := range [][2]string{{fields.Target, target}, {fields.Folder, folder}} {
+		actual, err := os.Stat(pair[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected, err := os.Stat(pair[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !os.SameFile(actual, expected) {
+			t.Fatalf("Shell resolves %q outside expected %q", pair[0], pair[1])
+		}
 	}
 }

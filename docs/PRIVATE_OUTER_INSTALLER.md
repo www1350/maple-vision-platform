@@ -22,3 +22,9 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 [原生开发方流程](../.github/workflows/private-outer-installer.yml) 在 hosted Windows 2022 中以当前账号实际执行 EXE，先运行 Win32 目录句柄与禁止替换的回归，再为已有程序、已有快捷方式、已有数据以及数据父目录被文件占用各建立一个专用反例。首次成功后逐文件复核完整载体，读取真实 Windows Shell 快捷方式目标、工作目录及参数，再次运行安装器并重新核对全部文件。流程逐次写出实际退出码、耗时、最终材料 SHA 和所验证范围。失败时保留已有日志和构建物。该 runner 预装开发工具；当前候选未经 Authenticode 签名。此安装器固定当前批准的载体，后续合并的程序维护或资料页面功能需要取得相应的新包验证后才能重新固定版本。
 
 所有真实玩家用例仍按现有验收记录登记，`ready_for_user_acceptance=false`。本候选供开发方复验。
+
+## 开始菜单链接复验
+
+[首次 Windows run 46832180232](https://github.com/www1350/maple-vision-platform/actions/runs/46832180232/job/143291730147) 的四项冲突按预期退出 2，实际首次安装进程退出 0，用时 13.696 秒。独立 Shell 目标／工作目录／参数断言失败，原记录没有保存三个实际字段，不能将失败归因到其中某一个。[原始工件](https://github.com/www1350/maple-vision-platform/actions/runs/46832180232/artifacts/15580024723)。
+
+修订后先发布并复核真实程序目录，再向 Windows Shell 提交已存在的中文 CMD 路径和工作目录，通过 IPersistStream 在内存中取得快捷方式原字节。程序写入新文件并复读，随后才发布到开始菜单。专项用例调用独立的 WScript.Shell 读取实际生成的链接；完整安装门禁在断言前记录目标、工作目录、参数和快捷方式原件。
