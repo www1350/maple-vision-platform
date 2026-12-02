@@ -84,6 +84,37 @@ def test_current_server_drafts_are_readable_but_do_not_invite_or_record_acceptan
         assert raw.json()["ledger"]["history"] == []
 
 
+def test_environment_check_reads_current_host_without_ledger_or_task(tmp_path, monkeypatch):
+    import platform
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("read-only environment check accessed a ledger, saved run, or task")
+
+    service = AcceptanceWorkbench(tmp_path / "acceptance", saved_run_provider=forbidden)
+    monkeypatch.setattr(service.ledger, "get", forbidden)
+    monkeypatch.setattr(service.ledger, "create", forbidden)
+    monkeypatch.setattr("maple_vision.workbench.Workbench.submit", forbidden)
+    with TestClient(
+        create_app(tmp_path / "app", acceptance_service=service), base_url=ORIGIN
+    ) as http:
+        response = http.get("/api/acceptance/current-environment")
+        assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+        card = response.json()
+        assert card["observed"]["os"] == {
+            "system": platform.system(),
+            "release": platform.release(),
+            "version": platform.version(),
+            "machine": platform.machine(),
+        }
+        assert card["observed"]["python"]["version"] == platform.python_version()
+        assert card["manifest_source_commit"] is card["installed_wheel"] is None
+        assert card["supported_combination_count"] == 0
+        assert card["live_compatibility_checked"] is False
+        assert set(card["declared_requirements"].values()) == {None}
+        assert http.get("/api/acceptance/current-environment").json() == card
+        assert service.ledger.list_summaries()["pagination"]["total"] == 0
+
+
 def test_client_cannot_supply_release_environment_or_fill_developer_results(configured):
     http, service, identity = configured
     for body in (

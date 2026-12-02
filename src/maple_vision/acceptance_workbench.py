@@ -21,6 +21,7 @@ from .acceptance_ledger import (
     OBSERVATION_SCOPE,
     AcceptanceConflict,
     AcceptanceLedger,
+    _unresolved,
 )
 from .acceptance_resources import materialize_packaged_plan, observed_binding
 from .catalog import canonical_json, strict_json
@@ -173,6 +174,55 @@ class AcceptanceWorkbench:
             **self.ledger.list_summaries(offset=offset, limit=limit),
             "ready_for_user_acceptance": False,
             "user_action_required_now": False,
+        }
+
+    def current_environment(self) -> dict[str, Any]:
+        """Observe the running workbench without selecting a ledger or collecting game data."""
+        plan = self.ledger.plan_snapshot()
+        binding = self.ledger.binding_preview(self._binding_provider(plan))
+        environment = binding["environment"] or {}
+        observed = {}
+        for name, fields in {
+            "os": ("system", "release", "version", "machine"),
+            "python": ("implementation", "version"),
+            "package": ("name", "version", "fingerprint_sha256"),
+        }.items():
+            group = environment.get(name)
+            observed[name] = {
+                key: group.get(key) if isinstance(group, dict) else None for key in fields
+            }
+        installation = environment.get("installation")
+        package_identity = binding["release_configuration"]["package_identity"]
+        source_commit = binding["release_configuration"]["source_commit"]
+        verified_wheel = (
+            isinstance(installation, dict)
+            and installation.get("source_identity_origin")
+            == "local_manifest_claim_with_package_bytes_bound"
+            and installation.get("installed_files_match_wheel") is True
+            and isinstance(installation.get("source_checkout"), dict)
+            and installation["source_checkout"].get("commit") == source_commit
+            and source_commit is not None
+            and package_identity is not None
+            and installation.get("wheel") == package_identity
+        )
+        supported = plan["support_matrix"].get("supported_combinations")
+        release = plan["release_configuration"]
+        return {
+            "plan_sha256": self.ledger.plan_sha256,
+            "observed": observed,
+            "installed_wheel": package_identity if verified_wheel else None,
+            "manifest_source_commit": source_commit if verified_wheel else None,
+            "declared_requirements": {
+                key: None if _unresolved(release[key]) else release[key]
+                for key in (
+                    "minimum_supported_windows_environment",
+                    "minimum_free_storage",
+                    "installation_permissions",
+                    "installation_network_requirement",
+                )
+            },
+            "supported_combination_count": len(supported) if isinstance(supported, list) else None,
+            "live_compatibility_checked": False,
         }
 
     @staticmethod

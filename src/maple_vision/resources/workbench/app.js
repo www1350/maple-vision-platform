@@ -155,6 +155,7 @@ function chooseView(view) {
   if (practiceRoute || caseRoute) view = "feedback";
   if (!["runs","recordings","trial","acceptance","feedback","simulator","routes","keys","content"].includes(view)) view = "runs";
   if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
+  if (activeView === "runs" && view !== "runs") el("player-environment").open = false;
   const nextPracticeId = practiceRoute || "", nextFeedbackMode = caseRoute ? "case" : practiceRoute ? "practice" : "ledger";
   const nextScope = caseRoute ? "case:" + caseRoute.ledger_id + ":" + caseRoute.case_session_id : nextFeedbackMode + ":" + (practiceRoute || acceptanceLedgerId);
   if (activeView === "feedback" && (view !== "feedback" || feedbackScopeKey() !== nextScope)) leaveFeedbackView();
@@ -538,6 +539,47 @@ function acceptanceNode(tag, value = "", className = "") {
 function acceptanceList(id, values) {
   el(id).replaceChildren(...values.map(value => acceptanceNode("li", String(value))));
 }
+let environmentRequest = 0;
+async function loadPlayerEnvironment() {
+  const request = ++environmentRequest;
+  const current = () => request === environmentRequest && activeView === "runs" && el("player-environment").open;
+  show("player-environment-facts", false);
+  el("player-environment-runtime").replaceChildren();
+  acceptanceList("player-environment-requirements", []);
+  if (!current()) return;
+  text("player-environment-status", "正在读取工作台所在电脑的环境…");
+  try {
+    const data = await api("acceptance/current-environment");
+    if (!current()) return;
+    const {os, python, package:pkg} = data.observed;
+    const rows = [["操作系统", [os.system, os.release].filter(Boolean).join(" ")],
+      ["系统版本 / 构建号", os.version], ["系统报告的架构", os.machine],
+      ["工作台 Python", [python.implementation, python.version].filter(Boolean).join(" ")],
+      ["工作台软件包版本", pkg.version],
+      ["本地源文件与资源摘要", pkg.fingerprint_sha256],
+      ["已核对的安装 wheel", data.installed_wheel?.name],
+      ["安装清单声明的源码提交", data.manifest_source_commit]];
+    for (const [label, value] of rows) {
+      const item = acceptanceNode("div");
+      item.append(acceptanceNode("dt", label), acceptanceNode("dd", value || "未取得"));
+      el("player-environment-runtime").append(item);
+    }
+    const labels = {minimum_supported_windows_environment:"最低 Windows 环境", minimum_free_storage:"可用空间",
+      installation_permissions:"安装权限", installation_network_requirement:"安装联网条件"};
+    acceptanceList("player-environment-requirements", Object.entries(labels).map(([key, label]) => {
+      const value = data.declared_requirements[key];
+      return label + " · " + (value == null ? "发布计划尚未声明" :
+        (typeof value === "string" ? value : JSON.stringify(value)) + "（计划已声明，尚未核验）");
+    }));
+    const count = data.supported_combination_count;
+    text("player-environment-status", (count === null ? "支持清单未登记。" : "当前计划登记了 " + count + " 个支持组合。") +
+      "工作台尚未验证这台电脑的真实客户端、窗口或输入方式。");
+    show("player-environment-facts", true);
+  } catch (error) {
+    if (current()) text("player-environment-status", "无法读取当前环境，请重新打开检查。" + error.message);
+  }
+}
+bind("player-environment", "toggle", loadPlayerEnvironment);
 function acceptanceBadge(status, value) {
   const tone = {passed:"success", failed:"failed", blocked:"failed", unknown:"unknown", evidence_unverified:"unverified",reported_match:"observation",reported_mismatch:"observation",reported_unknown:"unknown"}[status] || "cancelled";
   return acceptanceNode("span", value || acceptanceStatusNames[status] || status, "badge " + tone);

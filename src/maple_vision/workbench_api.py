@@ -851,6 +851,10 @@ def create_app(
     ) -> dict[str, Any]:
         return acceptance().catalog(offset=offset, limit=limit)
 
+    @api.get("/api/acceptance/current-environment")
+    def current_environment() -> dict[str, Any]:
+        return acceptance().current_environment()
+
     @api.post("/api/acceptance/ledgers", status_code=201)
     def create_acceptance_record(config: AcceptanceCreateInput) -> dict[str, Any]:
         return acceptance().create()

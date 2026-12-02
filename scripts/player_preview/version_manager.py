@@ -229,7 +229,12 @@ class VersionManager:
         return value
 
     def _release(self, release_id: str) -> dict[str, Any]:
-        value = self._registered_release(release_id)
+        return self._release_details(self._registered_release(release_id))
+
+    def _release_details(self, value: dict[str, Any]) -> dict[str, Any]:
+        # The already registered DTO describes a failure. Successful status
+        # always uses the receipt and bundle verified together below.
+        release_id = value["release_id"]
         program: dict[str, Any] = {
             "state": "invalid",
             "can_remove": False,
@@ -245,8 +250,7 @@ class VersionManager:
             "ready_for_user_acceptance": False,
         }
         try:
-            verified = self.storage.release(release_id)
-            bundle = self.storage.release_path(release_id)
+            verified, bundle = self.storage.release_with_path(release_id)
             program = program_status(bundle, verified)
             state = (
                 str(program["state"])
@@ -615,7 +619,7 @@ class VersionManager:
             preserved = self._preserved_failed(events)
             failed_versions = {item["release_id"] for item in preserved}
             runtime = self._runtime_state(events, active)
-            registered = [self._release(row["release_id"]) for row in self.storage.list_releases()]
+            registered = [self._release_details(row) for row in self.storage.list_releases()]
             active_valid = active["release_id"] is None or any(
                 row["release_id"] == active["release_id"]
                 and row["installed"]

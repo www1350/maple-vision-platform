@@ -119,3 +119,62 @@ def test_windows_maintenance_reuses_types_and_api_without_reusing_handles(progra
     finally:
         for handle in handles:
             first.close(handle)
+
+
+def test_status_verifies_each_registered_archive_once_and_detects_later_damage(
+    programs, tmp_path, monkeypatch
+):
+    import manager_storage
+    import version_manager
+    from test_player_manager_storage import bundle as authored_bundle
+
+    source, digest = authored_bundle(tmp_path)
+    manager = version_manager.VersionManager(tmp_path / "manager")
+    try:
+        releases = [
+            manager.storage.import_release(source, digest, new_installation_attempt=i > 0)
+            for i in range(4)
+        ]
+        read = manager_storage._read
+        seen = []
+
+        def measure(path, maximum):
+            if path.name in {"archive.zip", "receipt.json"}:
+                seen.append(path)
+            return read(path, maximum)
+
+        monkeypatch.setattr(manager_storage, "_read", measure)
+        result = manager.status()["releases"]
+        assert {row["release_id"] for row in result} == {row["release_id"] for row in releases}
+        assert all(row["integrity_state"] == "valid" for row in result)
+        assert sum(path.name == "receipt.json" for path in seen) == 2 * len(releases)
+        assert sum(path.name == "archive.zip" for path in seen) == len(releases)
+
+        changed = releases[1]["release_id"]
+        (manager.root / "releases" / changed / "archive.zip").write_bytes(b"changed archive")
+        checked = {row["release_id"]: row for row in manager.status()["releases"]}
+        assert checked[changed]["integrity_state"] == "invalid"
+        assert not checked[changed]["can_remove_program"]
+        assert all(
+            checked[r["release_id"]]["integrity_state"] == "valid"
+            for r in releases
+            if r["release_id"] != changed
+        )
+
+        # Registration data observed by list_releases() is only a fallback for
+        # display. An intervening on-disk alteration cannot qualify a release.
+        list_releases = manager.storage.list_releases
+        altered = releases[2]["release_id"]
+
+        def list_then_change_receipt():
+            rows = list_releases()
+            (manager.root / "releases" / altered / "receipt.json").write_bytes(b"changed receipt")
+            return rows
+
+        monkeypatch.setattr(manager.storage, "list_releases", list_then_change_receipt)
+        checked = {row["release_id"]: row for row in manager.status()["releases"]}
+        assert checked[altered]["integrity_state"] == "invalid"
+        assert checked[altered]["can_remove_program"] is False
+        assert checked[releases[0]["release_id"]]["integrity_state"] == "valid"
+    finally:
+        manager.close()

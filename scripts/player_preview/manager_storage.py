@@ -828,11 +828,16 @@ class ManagerStorage:
             raise ManagerStorageConflict("Registered release identity changed")
         return bundle
 
-    def release(self, release_id: str) -> dict[str, Any]:
+    def release_with_path(self, release_id: str) -> tuple[dict[str, Any], Path]:
+        """Bind both results to the same freshly checked receipt, archive and material tree."""
         with self._db() as db:
             receipt = self._entry(db, "releases", release_id)
-            self._verify_release(receipt)
-            return self._dto(receipt)
+            bundle = self._verify_release(receipt)
+            return self._dto(receipt), bundle
+
+    def release(self, release_id: str) -> dict[str, Any]:
+        release, _ = self.release_with_path(release_id)
+        return release
 
     def release_path(self, release_id: str) -> Path:
         with self._db() as db:
