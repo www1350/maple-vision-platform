@@ -165,6 +165,9 @@ def test_startup_still_rejects_each_wrong_identity_and_saves_no_secrets(
             self.ended = True
 
     monkeypatch.setattr(runtime, "expected_identity", lambda *args: expected)
+    # This authored case isolates the response boundary. Program ownership is
+    # exercised separately by the maintenance file-inventory regressions.
+    monkeypatch.setattr(runtime, "checked_program_ownership", lambda *args: None)
     monkeypatch.setattr(
         runtime, "checked_environment", lambda *args, **kwargs: Path(sys.executable)
     )
@@ -228,6 +231,8 @@ def test_real_extra_process_layer_is_rejected_and_identified_as_pid_only(tmp_pat
         return child
 
     monkeypatch.setattr(runtime, "expected_identity", lambda *args: expected)
+    # The real two-process fixture intentionally has no installed application.
+    monkeypatch.setattr(runtime, "checked_program_ownership", lambda *args: None)
     monkeypatch.setattr(
         runtime, "checked_environment", lambda *args, **kwargs: Path(sys.executable)
     )

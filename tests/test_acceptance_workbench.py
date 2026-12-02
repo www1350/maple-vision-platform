@@ -53,6 +53,7 @@ def saved_fixture(service):
 def test_catalog_uses_complete_installed_plan_and_does_not_create_a_user_attempt(tmp_path):
     store = AcceptanceWorkbench(tmp_path / "acceptance")
     catalog = store.catalog()
+    assert catalog["plan_sha256"] == hashlib.sha256(store.ledger.plan_path.read_bytes()).hexdigest()
     assert catalog["ledgers"] == [] and catalog["pagination"]["total"] == 0
     assert len(catalog["plan"]["user_cases"]) == 15
     assert (
@@ -82,6 +83,54 @@ def test_catalog_uses_complete_installed_plan_and_does_not_create_a_user_attempt
     assert store.get(draft["ledger"]["ledger_id"])["ledger"]["revision"] == 0
 
 
+def test_catalog_distinguishes_identical_plan_values_with_different_original_bytes(
+    service, monkeypatch
+):
+    original = service.catalog()
+    alternate = service.root / "plan-with-whitespace.json"
+    alternate.write_bytes(service.ledger.plan_path.read_bytes() + b"  \n")
+    monkeypatch.setattr(
+        "maple_vision.acceptance_workbench.materialize_packaged_plan", lambda root: alternate
+    )
+    current = AcceptanceWorkbench(service.root, binding_provider=authored_binding)
+    updated = current.catalog()
+    assert updated["plan"] == original["plan"]
+    assert updated["plan_sha256"] == hashlib.sha256(alternate.read_bytes()).hexdigest()
+    assert updated["plan_sha256"] != original["plan_sha256"]
+    assert updated["pagination"]["total"] == 0
+    alternate.write_bytes(alternate.read_bytes() + b"  ")
+    with pytest.raises(ValueError, match="plan changed"):
+        current.catalog()
+
+
+def test_environment_check_separates_plan_requirements_from_matching(service, monkeypatch):
+    plan = service.ledger.plan_snapshot()
+    plan["release_configuration"].update(
+        minimum_supported_windows_environment={"edition": "authored Windows requirement"},
+        minimum_free_storage="待定",
+        installation_permissions=[],
+        installation_network_requirement=False,
+    )
+    plan["support_matrix"]["supported_combinations"] = [{"combination_id": "authored-row"}]
+    target = service.root / "authored-plan.json"
+    target.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(
+        "maple_vision.acceptance_workbench.materialize_packaged_plan", lambda root: target
+    )
+    store = AcceptanceWorkbench(service.root, binding_provider=authored_binding)
+    card = store.current_environment()
+    assert card["declared_requirements"] == {
+        "minimum_supported_windows_environment": {"edition": "authored Windows requirement"},
+        "minimum_free_storage": None,
+        "installation_permissions": None,
+        "installation_network_requirement": False,
+    }
+    assert card["supported_combination_count"] == 1
+    assert card["live_compatibility_checked"] is False
+    assert card["manifest_source_commit"] is card["installed_wheel"] is None
+    assert store.ledger.list_summaries()["pagination"]["total"] == 0
+
+
 def test_restart_retains_full_plan_binding_and_failure_history(service):
     current = saved_fixture(service)
     identity = current["ledger"]["ledger_id"]
@@ -100,6 +149,31 @@ def test_restart_retains_full_plan_binding_and_failure_history(service):
     )
     assert updated["ledger"]["ready_for_user_acceptance"] is False
     assert sum(row["choice"] == "未执行" for row in updated["ledger"]["user_cases"]) == 14
+
+
+def test_changing_host_resources_never_changes_saved_binding_or_observation_eligibility(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    service = AcceptanceWorkbench(tmp_path / "acceptance")
+    saved = saved_fixture(service)
+    identity = saved["ledger"]["ledger_id"]
+    original_plan = service.ledger.plan_path.read_bytes()
+    free_bytes = iter((4096, 0))
+    monkeypatch.setattr(
+        "maple_vision.local_environment.shutil.disk_usage",
+        lambda _: SimpleNamespace(free=next(free_bytes)),
+    )
+    first = service.current_environment()
+    second = service.current_environment()
+    assert first["resources"]["workspace_free_bytes"]["value"] == "4096"
+    assert second["resources"]["workspace_free_bytes"]["value"] == "0"
+    assert service.get(identity) == saved
+    assert service.get(identity)["submission"]["can_record_observation"] is True
+    assert service.ledger.plan_path.read_bytes() == original_plan
+    assert "resources" not in saved["ledger"]["binding"]["environment"]
+    assert saved["ledger"]["ready_for_user_acceptance"] is False
 
 
 @pytest.mark.parametrize("choice", ["符合", "不符合", "无法判断", "未执行"])
@@ -197,6 +271,12 @@ def test_historical_plan_stays_readable_exportable_and_cannot_receive_new_result
     assert any("历史验收计划" in reason for reason in resumed["submission"]["reasons"])
     assert original_plan_path.read_bytes() == original["ledger"]["plan_raw_json"].encode("utf-8")
     catalog = newer.catalog()
+    assert catalog["plan_sha256"] == hashlib.sha256(newer.ledger.plan_path.read_bytes()).hexdigest()
+    assert (
+        resumed["ledger"]["plan_sha256"]
+        == hashlib.sha256(original_plan_path.read_bytes()).hexdigest()
+    )
+    assert catalog["plan_sha256"] != resumed["ledger"]["plan_sha256"]
     assert catalog["ledgers"][0]["plan_matches_current"] is False
     assert (
         catalog["plan"]["user_cases"][0]["expected_and_pass"] == "Authored future plan expectation."

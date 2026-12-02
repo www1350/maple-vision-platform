@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>合成地图编辑器 · Maple</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/map-studio.js" defer></script>
+</head>
+<body>
+  <main class="map-studio">
+    <header class="page-title">
+      <div><h1>合成地图编辑器</h1><p class="subtitle">调整独立模拟器的地图坐标，校验后导出新地图包。</p></div>
+      <a href="/#routes">返回地图路线</a>
+    </header>
+    <div class="workspace-grid">
+      <section class="panel setup-panel">
+        <h2>地图包</h2>
+        <button id="example" type="button" class="button subtle">打开双图演练样例</button>
+        <label for="import">导入本机地图包（JSON，最多 128 KiB）</label>
+        <input id="import" type="file" accept=".json,application/json">
+        <fieldset id="controls" disabled>
+          <legend>坐标编辑</legend>
+          <label for="map">地图</label><select id="map"></select>
+          <label for="object">对象</label><select id="object"></select>
+          <div id="fields"></div>
+          <button id="validate" type="button" class="button primary">校验当前草稿</button>
+          <button id="restore" type="button" class="button subtle" disabled>恢复全部坐标至上次校验</button>
+        </fieldset>
+        <button id="export" type="button" class="button subtle" disabled>导出已校验 JSON</button>
+      </section>
+      <section class="panel">
+        <h2>地图预览</h2>
+        <canvas id="preview" width="320" height="192" aria-label="合成地图坐标预览"></canvas>
+        <p class="field-help">蓝色为出生点，红色为怪物，绿色为平台，橙色为梯子，紫色为传送门，棕色为 NPC。坐标单位为像素。</p>
+        <p id="map-summary"></p>
+        <p id="status" role="status">打开样例或选择本机地图包。</p>
+        <p id="hash" class="field-help"></p>
+        <p class="field-help">校验检查地图结构、坐标与连接关系。路线可达性和任务完成情况需另行运行模拟验证。</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

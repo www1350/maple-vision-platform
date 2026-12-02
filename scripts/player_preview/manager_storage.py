@@ -56,6 +56,8 @@ _TABLES = {
     "key_steps": """sim_id TEXT NOT NULL, revision INTEGER NOT NULL, sequence INTEGER NOT NULL,
         key_name TEXT NOT NULL, skill TEXT, accepted INTEGER NOT NULL, reason TEXT NOT NULL,
         events TEXT NOT NULL, profile_id TEXT, PRIMARY KEY(sim_id, revision)""",
+    "boss_timer_records": """id TEXT PRIMARY KEY, boss TEXT NOT NULL, channel INTEGER NOT NULL,
+        recorded_at INTEGER NOT NULL, interval_seconds INTEGER""",
     "sims": """id TEXT PRIMARY KEY, version INTEGER NOT NULL, initial TEXT NOT NULL,
         current TEXT NOT NULL, saved TEXT""",
     "run_evidence_registrations": """job_id TEXT PRIMARY KEY, state TEXT NOT NULL,
@@ -192,7 +194,9 @@ def _read(path: Path, maximum: int) -> bytes:
     with os.fdopen(descriptor, "rb") as stream:
         if _stamp(os.fstat(stream.fileno())) != _stamp(before):
             raise ManagerStorageConflict("File changed before reading")
-        raw = stream.read(maximum + 1)
+        # Preserve the original ceiling and change checks without allocating
+        # that ceiling for every small bundle member or workspace receipt.
+        raw = stream.read(before.st_size + 1)
         if len(raw) != before.st_size or _stamp(os.fstat(stream.fileno())) != _stamp(before):
             raise ManagerStorageConflict("File changed while reading")
     if _directory(path.parent) != parent or _stamp(_regular(path, maximum)) != _stamp(before):
@@ -329,6 +333,7 @@ def _schema(connection: sqlite3.Connection, name: str) -> tuple[int, list[str], 
             "sims",
             "run_evidence_registrations",
             "owned_route_evidence_registrations",
+            "boss_timer_records",
         }
     elif name == "feedback-practice/practice.sqlite3":
         valid = version == 0 and tables in (
@@ -502,7 +507,7 @@ def _copy_tree(
 class ManagerStorage:
     """Single-manager CAS registry with independent release and data directories."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, allow_create: bool = True):
         self.root = _path(root)
         _mkdir(self.root)
         self._root_identity = _directory(self.root)
@@ -512,13 +517,20 @@ class ManagerStorage:
         if self.database.exists() or self.database.is_symlink():
             _regular(self.database, MAX_DATABASE_BYTES)
         _sidecars(self.database)
-        with closing(sqlite3.connect(self.database, timeout=10)) as db:
+        mode = "rwc" if allow_create else "rw"
+        with closing(
+            sqlite3.connect(f"{self.database.as_uri()}?mode={mode}", uri=True, timeout=10)
+        ) as db:
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             objects = db.execute(
                 "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
             ).fetchall()
             if version == 0 and not objects:
+                if not allow_create:
+                    raise ManagerStorageConflict(
+                        f"原管理数据库 {self.database.name} 缺少已登记的表。"
+                    )
                 db.execute(
                     "CREATE TABLE entries(kind TEXT NOT NULL,id TEXT NOT NULL,"
                     "raw TEXT NOT NULL,sha256 TEXT NOT NULL,PRIMARY KEY(kind,id))"
@@ -819,11 +831,16 @@ class ManagerStorage:
             raise ManagerStorageConflict("Registered release identity changed")
         return bundle
 
-    def release(self, release_id: str) -> dict[str, Any]:
+    def release_with_path(self, release_id: str) -> tuple[dict[str, Any], Path]:
+        """Bind both results to the same freshly checked receipt, archive and material tree."""
         with self._db() as db:
             receipt = self._entry(db, "releases", release_id)
-            self._verify_release(receipt)
-            return self._dto(receipt)
+            bundle = self._verify_release(receipt)
+            return self._dto(receipt), bundle
+
+    def release(self, release_id: str) -> dict[str, Any]:
+        release, _ = self.release_with_path(release_id)
+        return release
 
     def release_path(self, release_id: str) -> Path:
         with self._db() as db:
@@ -874,6 +891,34 @@ class ManagerStorage:
         if parent_workspace_id is not None and source != self.workspace_path(parent_workspace_id):
             raise ValueError("Parent workspace identity differs from the copied source")
         return self._new_tree("workspaces", source, parent_workspace_id=parent_workspace_id)
+
+    def create_workspace_from_capture(
+        self, source: Path, manifest: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Create checked external bytes without inventing a normal snapshot.
+
+        The caller finishes source-lease revalidation before migration or
+        activation. Ordinary workspace/snapshot copying is unchanged.
+        """
+        source = _path(source)
+        if source == self.root or self.root.is_relative_to(source):
+            raise ValueError("Workspace capture cannot contain manager storage")
+        frozen = _json(_canonical(manifest))
+        if set(frozen) != {"files", "directories", "sqlite"}:
+            raise ValueError("Unknown workspace capture manifest")
+        _verify_tree(source, frozen)
+        databases = {row["path"]: row for row in frozen["sqlite"]}
+        names = {row["path"] for row in frozen["files"]} & _DATABASE_PATHS
+        if len(databases) != len(frozen["sqlite"]) or set(databases) != names:
+            raise ValueError("Workspace capture database manifest differs from its files")
+        for name in sorted(names):
+            with closing(
+                sqlite3.connect((source / name).as_uri() + "?mode=ro", uri=True, timeout=1)
+            ) as connection:
+                connection.execute("BEGIN")
+                if _canonical(_logical(connection, name)) != _canonical(databases[name]):
+                    raise ManagerStorageConflict("Workspace capture database rows changed")
+        return self._new_tree("workspaces", source, frozen=frozen)
 
     def workspace(self, workspace_id: str) -> dict[str, Any]:
         with self._db() as db:
@@ -942,6 +987,23 @@ class ManagerStorage:
                 raise ManagerStorageConflict("Activation state or nonce changed")
             release = self._entry(db, "releases", release_id)
             bundle = self._verify_release(release)
+            # Existing schema-1 releases remain readable. A fresh ownership
+            # claim, however, cannot be ignored when a partial removal left an
+            # interpreter and installation.json behind.
+            if any(
+                (bundle / name).exists() or (bundle / name).is_symlink()
+                for name in (
+                    "program-installation-claim.json",
+                    "program-ownership.json",
+                    "program-maintenance.sqlite",
+                    "program-maintenance.lock",
+                    "program-removals",
+                )
+            ):
+                from manager_programs import program_status
+
+                if program_status(bundle, self._dto(release))["state"] != "installed":
+                    raise ManagerStorageConflict("Program ownership does not permit activation")
             installation = _json(_read(bundle / "installation.json", MAX_RECEIPT_BYTES))
             if (
                 installation.get("installed") is not True
@@ -975,6 +1037,34 @@ class ManagerStorage:
                 "schema_version": 1,
                 "release_id": release_id,
                 "workspace_id": workspace_id,
+                "revision": expected_revision + 1,
+                "nonce": uuid4().hex,
+            }
+            raw = _canonical(value)
+            db.execute("UPDATE active SET raw=?,sha256=? WHERE id=1", (raw.decode(), _sha(raw)))
+            return value
+
+    def deactivate(
+        self, release_id: str, *, expected_revision: int, expected_nonce: str
+    ) -> dict[str, Any]:
+        """Clear only the confirmed active pointer; retain every data registration."""
+        _identity(release_id)
+        _identity(expected_nonce)
+        if type(expected_revision) is not int or not 0 <= expected_revision < 2**53:
+            raise ValueError("Deactivation revision must be an exact nonnegative integer")
+        with self._db(write=True) as db:
+            previous = self._state(db)
+            if (
+                previous["revision"] != expected_revision
+                or previous["nonce"] != expected_nonce
+                or previous["release_id"] != release_id
+            ):
+                raise ManagerStorageConflict("Deactivation identity, state or nonce changed")
+            self._entry(db, "releases", release_id)
+            value = {
+                "schema_version": 1,
+                "release_id": None,
+                "workspace_id": None,
                 "revision": expected_revision + 1,
                 "nonce": uuid4().hex,
             }

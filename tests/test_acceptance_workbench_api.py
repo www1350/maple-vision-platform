@@ -84,6 +84,59 @@ def test_current_server_drafts_are_readable_but_do_not_invite_or_record_acceptan
         assert raw.json()["ledger"]["history"] == []
 
 
+def test_environment_check_reads_current_host_without_ledger_or_task(tmp_path, monkeypatch):
+    import platform
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("read-only environment check accessed a ledger, saved run, or task")
+
+    service = AcceptanceWorkbench(tmp_path / "acceptance", saved_run_provider=forbidden)
+    monkeypatch.setattr(service.ledger, "get", forbidden)
+    monkeypatch.setattr(service.ledger, "create", forbidden)
+    monkeypatch.setattr("maple_vision.workbench.Workbench.submit", forbidden)
+    with TestClient(
+        create_app(tmp_path / "app", acceptance_service=service), base_url=ORIGIN
+    ) as http:
+        response = http.get("/api/acceptance/current-environment")
+        assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+        card = response.json()
+        assert card["observed"]["os"] == {
+            "system": platform.system(),
+            "release": platform.release(),
+            "version": platform.version(),
+            "machine": platform.machine(),
+        }
+        assert card["observed"]["python"]["version"] == platform.python_version()
+        assert card["manifest_source_commit"] is card["installed_wheel"] is None
+        assert card["supported_combination_count"] == 0
+        assert card["live_compatibility_checked"] is False
+        assert set(card["declared_requirements"].values()) == {None}
+        refreshed = http.get("/api/acceptance/current-environment").json()
+        assert refreshed.pop("resources")["observed_at_utc"]
+        assert card.pop("resources")["observed_at_utc"]
+        assert refreshed == card
+        assert service.ledger.list_summaries()["pagination"]["total"] == 0
+
+
+def test_environment_storage_probe_uses_actual_workbench_workspace(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    paths = []
+
+    def disk(path):
+        paths.append(path)
+        return SimpleNamespace(free=2048)
+
+    monkeypatch.setattr("maple_vision.local_environment.shutil.disk_usage", disk)
+    workspace = tmp_path / "workbench-data"
+    with TestClient(create_app(workspace), base_url=ORIGIN) as http:
+        result = http.get("/api/acceptance/current-environment")
+        assert result.status_code == 200
+        assert result.json()["resources"]["workspace_free_bytes"]["value"] == "2048"
+        assert paths == [workspace.resolve()]
+        assert result.json()["live_compatibility_checked"] is False
+
+
 def test_client_cannot_supply_release_environment_or_fill_developer_results(configured):
     http, service, identity = configured
     for body in (

@@ -153,8 +153,9 @@ bind("route-form", "submit", queryRoute);
 function chooseView(view) {
   const practiceRoute = feedbackPracticeRoute(view), caseRoute = feedbackCaseRoute(view);
   if (practiceRoute || caseRoute) view = "feedback";
-  if (!["runs","recordings","trial","acceptance","feedback","simulator","routes","keys","content"].includes(view)) view = "runs";
+  if (!["runs","recordings","trial","acceptance","feedback","simulator","player-tools","routes","keys","content"].includes(view)) view = "runs";
   if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
+  if (activeView === "runs" && view !== "runs") el("player-environment").open = false;
   const nextPracticeId = practiceRoute || "", nextFeedbackMode = caseRoute ? "case" : practiceRoute ? "practice" : "ledger";
   const nextScope = caseRoute ? "case:" + caseRoute.ledger_id + ":" + caseRoute.case_session_id : nextFeedbackMode + ":" + (practiceRoute || acceptanceLedgerId);
   if (activeView === "feedback" && (view !== "feedback" || feedbackScopeKey() !== nextScope)) leaveFeedbackView();
@@ -167,7 +168,7 @@ function chooseView(view) {
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
   document.querySelectorAll("[data-view]").forEach(e=>e.classList.toggle("active", e.dataset.view===view));
-  text("view-label", {runs:"任务与回放", recordings:"真实录像复核", trial:"试用验收账本", acceptance:"本次验收", feedback:"本地反馈", simulator:"单步模拟器", routes:"地图路线", keys:"角色键位", content:"内容与模型"}[view]);
+  text("view-label", {runs:"任务与回放", recordings:"真实录像复核", trial:"试用验收账本", acceptance:"本次验收", feedback:"本地反馈", simulator:"单步模拟器", "player-tools":"玩家工具", routes:"地图路线", keys:"角色键位", content:"内容与模型"}[view]);
   if (view === "recordings" && !recordingsLoaded) loadRecordings().catch(fail);
   if (view === "recordings" && !savedResultsLoaded) loadSavedResults().catch(fail);
   if (view === "trial" && !trialEvidenceLoaded) loadTrialEvidence().catch(fail);
@@ -538,6 +539,62 @@ function acceptanceNode(tag, value = "", className = "") {
 function acceptanceList(id, values) {
   el(id).replaceChildren(...values.map(value => acceptanceNode("li", String(value))));
 }
+let environmentRequest = 0;
+function environmentResourceText(reading, byteCount = false) {
+  if (reading?.value == null) {
+    return reading?.unavailable_reason === "unsupported_platform" ? "当前系统暂不支持读取" : "未取得";
+  }
+  if (!byteCount) return String(reading.value);
+  const bytes = BigInt(reading.value);
+  const hundredths = bytes * 100n / (1024n ** 3n);
+  return (hundredths / 100n) + "." + String(hundredths % 100n).padStart(2, "0") +
+    " GiB（" + bytes.toLocaleString("zh-CN") + " 字节）";
+}
+async function loadPlayerEnvironment() {
+  const request = ++environmentRequest;
+  const current = () => request === environmentRequest && activeView === "runs" && el("player-environment").open;
+  show("player-environment-facts", false);
+  el("player-environment-runtime").replaceChildren();
+  acceptanceList("player-environment-requirements", []);
+  if (!current()) return;
+  text("player-environment-status", "正在读取工作台所在电脑的环境…");
+  try {
+    const data = await api("acceptance/current-environment");
+    if (!current()) return;
+    const {os, python, package:pkg} = data.observed;
+    const resources = data.resources;
+    const rows = [["操作系统", [os.system, os.release].filter(Boolean).join(" ")],
+      ["系统版本 / 构建号", os.version], ["系统报告的架构", os.machine],
+      ["系统逻辑处理器数", environmentResourceText(resources?.logical_cpu_count)],
+      ["系统物理内存总量", environmentResourceText(resources?.physical_memory_total_bytes, true)],
+      ["工作目录所在磁盘可用空间", environmentResourceText(resources?.workspace_free_bytes, true)],
+      ["资源信息读取时间（UTC）", resources?.observed_at_utc],
+      ["工作台 Python", [python.implementation, python.version].filter(Boolean).join(" ")],
+      ["工作台软件包版本", pkg.version],
+      ["本地源文件与资源摘要", pkg.fingerprint_sha256],
+      ["已核对的安装 wheel", data.installed_wheel?.name],
+      ["安装清单声明的源码提交", data.manifest_source_commit]];
+    for (const [label, value] of rows) {
+      const item = acceptanceNode("div");
+      item.append(acceptanceNode("dt", label), acceptanceNode("dd", value || "未取得"));
+      el("player-environment-runtime").append(item);
+    }
+    const labels = {minimum_supported_windows_environment:"最低 Windows 环境", minimum_free_storage:"可用空间",
+      installation_permissions:"安装权限", installation_network_requirement:"安装联网条件"};
+    acceptanceList("player-environment-requirements", Object.entries(labels).map(([key, label]) => {
+      const value = data.declared_requirements[key];
+      return label + " · " + (value == null ? "发布计划尚未声明" :
+        (typeof value === "string" ? value : JSON.stringify(value)) + "（计划已声明，尚未核验）");
+    }));
+    const count = data.supported_combination_count;
+    text("player-environment-status", (count === null ? "支持清单未登记。" : "当前计划登记了 " + count + " 个支持组合。") +
+      "工作台尚未验证这台电脑的真实客户端、窗口或输入方式。");
+    show("player-environment-facts", true);
+  } catch (error) {
+    if (current()) text("player-environment-status", "无法读取当前环境，请重新打开检查。" + error.message);
+  }
+}
+bind("player-environment", "toggle", loadPlayerEnvironment);
 function acceptanceBadge(status, value) {
   const tone = {passed:"success", failed:"failed", blocked:"failed", unknown:"unknown", evidence_unverified:"unverified",reported_match:"observation",reported_mismatch:"observation",reported_unknown:"unknown"}[status] || "cancelled";
   return acceptanceNode("span", value || acceptanceStatusNames[status] || status, "badge " + tone);
@@ -577,9 +634,17 @@ function renderAcceptanceContext() {
   el("acceptance-context").replaceChildren(...values.map(([name, value]) => {
     const item = document.createElement("div"); item.append(acceptanceNode("dt", name), acceptanceNode("dd", String(value))); return item;
   }));
-  text("acceptance-context-json", pretty({binding, plan_sha256:ledger?.plan_sha256,
+  const planDigest = ledger ? ledger.plan_sha256 : acceptanceCatalog?.plan_sha256;
+  text("acceptance-plan-origin", ledger ? "所选记录保存的计划原文 SHA-256" : "当前随包计划原文 SHA-256");
+  text("acceptance-plan-sha", typeof planDigest === "string" && /^[a-f0-9]{64}$/.test(planDigest) ? planDigest : "未记录");
+  const installation = environment.installation;
+  const fromLocalBundle = installation?.source_identity_origin === "local_manifest_claim_with_package_bytes_bound"
+    && installation.installed_files_match_wheel === true && installation.source_checkout?.commit === release.source_commit;
+  text("acceptance-code-origin", fromLocalBundle ? "本地安装清单声明的源码提交" : "环境记录中的源码提交");
+  text("acceptance-code-commit", typeof release.source_commit === "string" && /^[a-f0-9]{40}$/.test(release.source_commit) ? release.source_commit : "未记录");
+  text("acceptance-context-json", pretty({binding, plan_sha256:planDigest,
     context:ledger ? undefined : acceptanceCatalog?.context, readiness:ledger?.readiness}));
-  const plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
+  const plan = ledger ? ledger.plan_snapshot : acceptanceCatalog?.plan;
   const matrix = plan?.support_matrix;
   const supported = matrix?.supported_combinations;
   text("acceptance-support-status", Array.isArray(supported)
@@ -609,7 +674,7 @@ function renderAcceptanceContext() {
   text("acceptance-scope", "当前仍在研发，最终发布资格未确认。完整 v8 范围保持不变；查看或保存本地记录不会启动任务，也不会把开发检查写成用户确认。");
 }
 function renderAcceptanceDeveloperPlan() {
-  const ledger = acceptanceDetail?.ledger, plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
+  const ledger = acceptanceDetail?.ledger, plan = ledger ? ledger.plan_snapshot : acceptanceCatalog?.plan;
   const container = el("acceptance-developer-plan"); container.replaceChildren();
   const userPlan = el("acceptance-user-plan"); userPlan.replaceChildren(); show("acceptance-plan-only", Boolean(plan) && !ledger);
   show("acceptance-developer-section", Boolean(plan));

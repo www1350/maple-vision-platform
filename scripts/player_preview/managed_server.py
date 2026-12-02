@@ -365,6 +365,11 @@ def migrate(configuration: dict[str, Any], identity: dict[str, Any]) -> dict[str
 
 
 def main() -> int:
+    # The parent's TextIOWrapper does not set this child's pipe encoding, and
+    # isolated Python ignores PYTHONIOENCODING. The private protocol is UTF-8
+    # regardless of the Windows code page, including its diagnostic stream.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="strict")
     output = sys.stdout
     sys.stdout = sys.stderr
     configuration = read_message(sys.stdin)

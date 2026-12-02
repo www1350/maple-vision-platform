@@ -433,11 +433,29 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
             "manager_runtime": "base_python_3.12_tk",
             "data_strategy": "separate_workspace_generations",
         }
+        assert manifest["version_maintenance"] == {
+            "schema_version": 1,
+            "entrypoint": "Manage-Versions.cmd",
+            "operation": "remove_installed_environment_preserve_data",
+            "ownership": "installation_time_file_inventory",
+            "reinstall": "new_environment_from_original_package",
+        }
+        assert manifest["legacy_preview_import"] == {
+            "schema_version": 1,
+            "entrypoint": "Manage-Versions.cmd",
+            "operation": "explicit_legacy_preview_data_copy",
+            "source_lease": "existing_owner_database_shared_lock",
+            "target": "new_workspace_generation",
+            "source_normal_snapshot": False,
+            "tasks_automatically_started": False,
+        }
         assert {
             "Manage-Versions.cmd",
             "manage.py",
             "manager_ui.py",
             "manager_storage.py",
+            "manager_programs.py",
+            "manager_legacy.py",
             "manager_runtime.py",
             "version_manager.py",
             "managed_server.py",
@@ -458,6 +476,31 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
     assert common.verify_bundle(root) == manifest
     second = {**inputs, "output": tmp_path / "second.zip"}
     assert build(second)["bundle_sha256"] == receipt["bundle_sha256"]
+
+
+@pytest.mark.parametrize(
+    "change", ["missing_helper", "missing_contract", "schema_bool", "snapshot_int", "tasks_int"]
+)
+def test_legacy_import_bundle_contract_cannot_be_partially_published(
+    inputs, tmp_path, monkeypatch, change
+):
+    root = extract(inputs, tmp_path)
+    manifest = json.loads((root / "manifest.json").read_bytes())
+    if change == "missing_helper":
+        (root / "manager_legacy.py").unlink()
+        manifest["files"] = [row for row in manifest["files"] if row["path"] != "manager_legacy.py"]
+    elif change == "missing_contract":
+        manifest.pop("legacy_preview_import")
+    elif change == "schema_bool":
+        manifest["legacy_preview_import"]["schema_version"] = True
+    elif change == "snapshot_int":
+        manifest["legacy_preview_import"]["source_normal_snapshot"] = 0
+    else:
+        manifest["legacy_preview_import"]["tasks_automatically_started"] = 0
+    write_json(root / "manifest.json", manifest)
+    common = load_helper(monkeypatch, "preview_common")
+    with pytest.raises(ValueError, match="legacy preview import contract"):
+        common.verify_bundle(root)
 
 
 @pytest.mark.parametrize(

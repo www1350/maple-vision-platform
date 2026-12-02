@@ -1028,6 +1028,60 @@ def verify_feedback_practice(
 
 
 def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, Any]:
+    page.goto(url + "/#runs")
+    with page.expect_response(
+        lambda response: response.url == url + "/api/acceptance/current-environment"
+    ) as loaded:
+        page.locator("#player-environment summary").click()
+    require(loaded.value.request.method == "GET", "environment check performed a write")
+    card = loaded.value.json()
+    expect(page.locator("#player-environment-status")).to_contain_text("0 个支持组合")
+    expect(page.locator("#player-environment-runtime")).to_contain_text(
+        card["observed"]["os"]["version"]
+    )
+    expect(page.locator("#player-environment-runtime")).to_contain_text(
+        card["observed"]["os"]["machine"]
+    )
+    resources = card["resources"]
+    for label, field in (
+        ("系统逻辑处理器数", "logical_cpu_count"),
+        ("系统物理内存总量", "physical_memory_total_bytes"),
+        ("工作目录所在磁盘可用空间", "workspace_free_bytes"),
+    ):
+        row = page.locator("#player-environment-runtime > div").filter(has_text=label)
+        reading = resources[field]
+        if reading["value"] is None:
+            expect(row).to_contain_text(
+                "当前系统暂不支持读取"
+                if reading["unavailable_reason"] == "unsupported_platform"
+                else "未取得"
+            )
+        else:
+            exact = (
+                str(reading["value"])
+                if field == "logical_cpu_count"
+                else f"{int(reading['value']):,} 字节"
+            )
+            expect(row).to_contain_text(exact)
+    expect(page.locator("#player-environment-runtime")).to_contain_text(
+        resources["observed_at_utc"]
+    )
+    expect(page.locator("#player-environment-requirements li")).to_have_count(4)
+    expect(page.locator("#player-environment-requirements li").first).to_contain_text(
+        "发布计划尚未声明"
+    )
+    screenshot(page, screenshots, "current-host-before-task")
+    endpoint = "**/api/acceptance/current-environment"
+    page.route(
+        endpoint, lambda route: route.fulfill(status=503, json={"detail": "设备信息读取失败"})
+    )
+    try:
+        page.locator("#player-environment summary").click()
+        page.locator("#player-environment summary").click()
+        expect(page.locator("#player-environment-status")).to_contain_text("无法读取当前环境")
+        expect(page.locator("#player-environment-facts")).to_be_hidden()
+    finally:
+        page.unroute(endpoint)
     page.goto(url + "/#acceptance")
     expect(page.locator("#acceptance-create")).to_be_enabled()
     expect(page.locator("#acceptance-user-plan > details")).to_have_count(15)
@@ -1046,6 +1100,16 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-plan-sources")).to_contain_text("MASTER_SPEC.md")
     catalog = page.request.get(url + "/api/acceptance").json()
     require(catalog["pagination"]["total"] == 0, "reading the plan created a ledger")
+    packaged_plan = (
+        resource_files("maple_vision")
+        .joinpath("resources", "acceptance", "user-acceptance-v1.json")
+        .read_bytes()
+    )
+    plan_digest = hashlib.sha256(packaged_plan).hexdigest()
+    require(catalog["plan_sha256"] == plan_digest, "catalog plan differs from packaged bytes")
+    expect(page.locator("#acceptance-plan-sha")).to_have_text(plan_digest)
+    expect(page.locator("#acceptance-plan-origin")).to_contain_text("当前随包")
+    expect(page.locator("#acceptance-code-commit")).to_have_text("未记录")
     expect(page.locator("#owned-route-evidence-import")).to_be_disabled()
     open_details_for(page, "#owned-route-evidence-path")
     page.fill("#owned-route-evidence-path", "/not/imported/by-this-browser-check")
@@ -1057,6 +1121,8 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-choice")).to_be_enabled()
     expect(page.locator("#acceptance-submit")).to_be_disabled()
     expect(page.locator("#acceptance-history-count")).to_have_text("0")
+    expect(page.locator("#acceptance-plan-origin")).to_contain_text("所选记录")
+    expect(page.locator("#acceptance-plan-sha")).to_have_text(plan_digest)
     detail_json = page.locator("#acceptance-detail-json")
     open_details_for(page, "#acceptance-detail-json")
     detail = json.loads(detail_json.inner_text())
@@ -1085,6 +1151,8 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     return {
         "user_cases": 15,
         "developer_items": 30,
+        "checked_current_host_from_task_page": True,
+        "observed_host_resources": resources,
         "planned_support_and_recorded_model_result_viewed_without_ledger": True,
         "actual_user_cases_unexecuted": True,
         "unqualified_legacy_verdict_submission_disabled": True,

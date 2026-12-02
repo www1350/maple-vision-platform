@@ -21,10 +21,12 @@ from .acceptance_ledger import (
     OBSERVATION_SCOPE,
     AcceptanceConflict,
     AcceptanceLedger,
+    _unresolved,
 )
 from .acceptance_resources import materialize_packaged_plan, observed_binding
 from .catalog import canonical_json, strict_json
 from .feedback_bundle import FeedbackConflict, FeedbackStore, _recording_ranges
+from .local_environment import observe_local_resources
 from .local_files import publish_new, read_regular
 from .recording_feedback import CapturedRecordingProjection, validate_recording_projection_metadata
 
@@ -65,6 +67,7 @@ class AcceptanceWorkbench:
         *,
         binding_provider: BindingProvider | None = None,
         installed_bundle: Path | None = None,
+        resource_workspace: Path | None = None,
         saved_run_provider: SavedRunProvider | None = None,
         saved_run_projection_assets_provider: SavedRunProjectionAssetsProvider | None = None,
         recording_catalog_provider: RecordingCatalogProvider | None = None,
@@ -76,7 +79,7 @@ class AcceptanceWorkbench:
         plan_path = materialize_packaged_plan(root)
         self.ledger = AcceptanceLedger(root, plan_path)
         self.root = self.ledger.root
-        self._plan_sha256 = _sha(read_regular(plan_path, MAX_PLAN_BYTES, "acceptance plan"))
+        self._resource_workspace = self.root if resource_workspace is None else resource_workspace
         self._binding_provider = binding_provider or (
             lambda plan: observed_binding(plan, bundle_root=installed_bundle)
         )
@@ -140,7 +143,7 @@ class AcceptanceWorkbench:
         """Open an old record against its own captured plan, for read/export only."""
         raw = self.ledger.saved_plan_bytes(ledger_id)
         digest = _sha(raw)
-        if digest == self._plan_sha256:
+        if digest == self.ledger.plan_sha256:
             return self.ledger
         parent = self.root / "plans"
         if self.root.resolve() != self.root or parent.resolve() != parent or not parent.is_dir():
@@ -162,6 +165,7 @@ class AcceptanceWorkbench:
         return {
             "schema_version": 1,
             "plan": self.ledger.plan_snapshot(),
+            "plan_sha256": self.ledger.plan_sha256,
             "context": {
                 "binding": self._context_binding(),
                 "mode": "development",
@@ -173,6 +177,57 @@ class AcceptanceWorkbench:
             **self.ledger.list_summaries(offset=offset, limit=limit),
             "ready_for_user_acceptance": False,
             "user_action_required_now": False,
+        }
+
+    def current_environment(self) -> dict[str, Any]:
+        """Observe the running workbench without selecting a ledger or collecting game data."""
+        plan = self.ledger.plan_snapshot()
+        binding = self.ledger.binding_preview(self._binding_provider(plan))
+        environment = binding["environment"] or {}
+        observed = {}
+        for name, fields in {
+            "os": ("system", "release", "version", "machine"),
+            "python": ("implementation", "version"),
+            "package": ("name", "version", "fingerprint_sha256"),
+        }.items():
+            group = environment.get(name)
+            observed[name] = {
+                key: group.get(key) if isinstance(group, dict) else None for key in fields
+            }
+        installation = environment.get("installation")
+        package_identity = binding["release_configuration"]["package_identity"]
+        source_commit = binding["release_configuration"]["source_commit"]
+        verified_wheel = (
+            isinstance(installation, dict)
+            and installation.get("source_identity_origin")
+            == "local_manifest_claim_with_package_bytes_bound"
+            and installation.get("installed_files_match_wheel") is True
+            and isinstance(installation.get("source_checkout"), dict)
+            and installation["source_checkout"].get("commit") == source_commit
+            and source_commit is not None
+            and package_identity is not None
+            and installation.get("wheel") == package_identity
+        )
+        supported = plan["support_matrix"].get("supported_combinations")
+        release = plan["release_configuration"]
+        return {
+            "plan_sha256": self.ledger.plan_sha256,
+            "observed": observed,
+            # Changing host counters must never enter the frozen ledger binding.
+            "resources": observe_local_resources(self._resource_workspace),
+            "installed_wheel": package_identity if verified_wheel else None,
+            "manifest_source_commit": source_commit if verified_wheel else None,
+            "declared_requirements": {
+                key: None if _unresolved(release[key]) else release[key]
+                for key in (
+                    "minimum_supported_windows_environment",
+                    "minimum_free_storage",
+                    "installation_permissions",
+                    "installation_network_requirement",
+                )
+            },
+            "supported_combination_count": len(supported) if isinstance(supported, list) else None,
+            "live_compatibility_checked": False,
         }
 
     @staticmethod
@@ -462,7 +517,7 @@ class AcceptanceWorkbench:
         binding = snapshot["binding"]
         unresolved = set(snapshot["readiness"]["unresolved_binding_fields"])
         reasons = []
-        plan_matches = snapshot["plan_sha256"] == self._plan_sha256
+        plan_matches = snapshot["plan_sha256"] == self.ledger.plan_sha256
         observation_reasons = []
         if snapshot["storage_schema_version"] != 2:
             observation_reasons.append("该工作目录为旧版只读格式；请先迁移到新的 v2 工作副本。")
@@ -572,7 +627,7 @@ class AcceptanceWorkbench:
     ) -> tuple[
         FeedbackStore, dict[str, dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]]
     ]:
-        if snapshot["plan_sha256"] != self._plan_sha256:
+        if snapshot["plan_sha256"] != self.ledger.plan_sha256:
             raise FeedbackConflict(
                 "该记录属于历史验收计划，可查看与导出原记录；新反馈需使用当前计划。"
             )
@@ -794,7 +849,7 @@ class AcceptanceWorkbench:
         with self.ledger.locked_snapshot(
             ledger_id, expected_revision=expected_revision
         ) as snapshot:
-            if snapshot["plan_sha256"] != self._plan_sha256:
+            if snapshot["plan_sha256"] != self.ledger.plan_sha256:
                 raise FeedbackConflict("历史验收计划不能创建新的任务投影。")
             projection, saved_assets = self._saved_run_projection_assets_provider(
                 attempt_id,
@@ -942,7 +997,7 @@ class AcceptanceWorkbench:
         with self.ledger.locked_snapshot(
             ledger_id, expected_revision=expected_revision
         ) as snapshot:
-            if snapshot["plan_sha256"] != self._plan_sha256:
+            if snapshot["plan_sha256"] != self.ledger.plan_sha256:
                 raise FeedbackConflict("历史验收计划不能创建新的录像投影。")
             captured = self._recording_projection_provider(
                 session_id=session_id, start_sequence=start_sequence, frame_count=frame_count

@@ -1,0 +1,217 @@
+{
+  "artifacts": {
+    "private_installation": {
+      "artifact": {
+        "bytes": 55957060,
+        "id": 15585769274,
+        "name": "private-player-installation-windows-attempt-1",
+        "sha256": "eea5ff654ccd3aa3ac113f4db3b21ce2af5e5bcf9776b8e10a95cb1147171289"
+      },
+      "head": "e9abe0a7e5b61f3c53415efbc09834aef2e99efe",
+      "inventory": {
+        "bytes": 68323810,
+        "files": 4100
+      },
+      "job_id": 143330150560,
+      "run_attempt": 1,
+      "run_id": 46841358523,
+      "tree": "bbe5f279cbf548db3f30e0dd82b51ceca5a0e201"
+    },
+    "runtime_component": {
+      "artifact": {
+        "bytes": 38778546,
+        "id": 15502914063,
+        "name": "private-python-runtime-windows-attempt-1",
+        "sha256": "67596f69dbc880909ffa45fa0dbaae80e8a46e8b6605fbc50a3d37681a9fba98"
+      },
+      "head": "95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f",
+      "inventory": {
+        "bytes": 52029416,
+        "files": 262
+      },
+      "job_id": 142742882596,
+      "run_attempt": 1,
+      "run_id": 46675718297,
+      "tree": "38363893b63e23ad7d0ba6c9ee028c0b4ada2049"
+    }
+  },
+  "expected_components": {
+    "application_manifest_sha256": "cedf35c7591cd034e0e0faec19c76711541865fd564d7b99edcbcd9c534d12b5",
+    "runtime_manifest_sha256": "cd6d6d2c2497e0ea81496ac71efc516a21a7c3a85a4daa84f7f152635987e5f4",
+    "wheelhouse_manifest_sha256": "9e2557b59fee5deb0400666aede3440ba8a06c0a03d465cf04d7e99dca664ad2"
+  },
+  "producer_raw_artifact_recovered": false,
+  "ready_for_user_acceptance": false,
+  "repository": "www1350/maple-vision-platform",
+  "repository_id": 1469916625,
+  "runtime_members": [
+    {
+      "bytes": 38881574,
+      "path": "private-python-3.12.16-windows-amd64-candidate.zip",
+      "sha256": "883f17c6e3a32c762eec41c11e8a1ac698a312cd3a1b7d33c876a3b0678f1cfa"
+    },
+    {
+      "bytes": 1085204,
+      "path": "runtime-manifest.json",
+      "sha256": "cd6d6d2c2497e0ea81496ac71efc516a21a7c3a85a4daa84f7f152635987e5f4"
+    },
+    {
+      "bytes": 2704,
+      "path": "material-lock.json",
+      "sha256": "b5feb7d1e0dcca01423a283966e7289fe8505a1fd1c7dcfaddd5f9643353c265"
+    },
+    {
+      "bytes": 38886,
+      "path": "probe/probe-report.json",
+      "sha256": "178b16e9a291d5ac216f8f66afe4368d40a6f115b1d610b73053e779ddb54799"
+    },
+    {
+      "bytes": 30342,
+      "path": "build-report.json",
+      "sha256": "081486a7199515ac6bcc7513ebdfcdbdbcb14c7d91a6e853603e07ae7ad562d3"
+    }
+  ],
+  "runtime_source_lock_origin": "private_consumer_artifact_copy_matching_approved_original_producer_bytes",
+  "schema_version": 1,
+  "scope": "explicit_private_carrier_material_reuse",
+  "selected_private_members": [
+    {
+      "bytes": 919921,
+      "sha256": "cd32fdcab6e94303204026ea1004e5807a4fcf4a20013f497012609d38ea7c4e",
+      "source": "maple-vision-platform/maple-vision-platform/dist/private-app-candidate/maple-vision-player-preview-0.16.0-e9abe0a7e5b6-windows.zip",
+      "target": "application.zip"
+    },
+    {
+      "bytes": 1983,
+      "sha256": "f645aca253e0f7e855147cc9baf0554d1178935aa515582eb55f26f7698205a5",
+      "source": "maple-vision-platform/maple-vision-platform/engineering/private-player-runtime-reuse-v1.json",
+      "target": "runtime-reuse-lock.json"
+    },
+    {
+      "bytes": 3350,
+      "sha256": "7ecc2e1e0e103e920098ef4e56f5e395ba5490e070045d2c495a4d6eaab61709",
+      "source": "_temp/maple-private-player-prepared/component-materials/runtime-source-lock.json",
+      "target": "runtime-source-lock.json"
+    },
+    {
+      "bytes": 4853,
+      "sha256": "7d68e4b05b5a62a18ab0cff90055aacce7368c02cf3c8502a2f07c78bccbeb55",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/materials-lock.json",
+      "target": "wheelhouse-source/materials-lock.json"
+    },
+    {
+      "bytes": 1841526,
+      "sha256": "c46efd13b6aa8279f33f2864459c8ce587ea6a1a59ee20de055868d8f7688f7f",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/parser/pip-25.0.1-py3-none-any.whl",
+      "target": "wheelhouse-source/parser/pip-25.0.1-py3-none-any.whl"
+    },
+    {
+      "bytes": 1553,
+      "sha256": "60cc247a4bd92190e4b62908bae0e7e192503fbd389d5bcd15b1a3785d4572ae",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/requirements-lock.txt",
+      "target": "wheelhouse-source/requirements-lock.txt"
+    },
+    {
+      "bytes": 41917,
+      "sha256": "9e2557b59fee5deb0400666aede3440ba8a06c0a03d465cf04d7e99dca664ad2",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheelhouse.json",
+      "target": "wheelhouse-source/wheelhouse.json"
+    },
+    {
+      "bytes": 5286,
+      "sha256": "6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/annotated_doc-0.0.7-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/annotated_doc-0.0.7-py3-none-any.whl"
+    },
+    {
+      "bytes": 13427,
+      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/annotated_types-0.8.0-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/annotated_types-0.8.0-py3-none-any.whl"
+    },
+    {
+      "bytes": 134521,
+      "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/anyio-4.16.0-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/anyio-4.16.0-py3-none-any.whl"
+    },
+    {
+      "bytes": 126163,
+      "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/click-8.5.1-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/click-8.5.1-py3-none-any.whl"
+    },
+    {
+      "bytes": 159475,
+      "sha256": "896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/fastapi-0.165.0-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/fastapi-0.165.0-py3-none-any.whl"
+    },
+    {
+      "bytes": 37515,
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/h11-0.16.0-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/h11-0.16.0-py3-none-any.whl"
+    },
+    {
+      "bytes": 69583,
+      "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/idna-3.20-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/idna-3.20-py3-none-any.whl"
+    },
+    {
+      "bytes": 12580189,
+      "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/numpy-2.5.5-cp312-cp312-win_amd64.whl",
+      "target": "wheelhouse-source/wheels/numpy-2.5.5-cp312-cp312-win_amd64.whl"
+    },
+    {
+      "bytes": 60335,
+      "sha256": "2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/opentelemetry_api-1.45.2-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/opentelemetry_api-1.45.2-py3-none-any.whl"
+    },
+    {
+      "bytes": 7272166,
+      "sha256": "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/pillow-13.0.0-cp312-cp312-win_amd64.whl",
+      "target": "wheelhouse-source/wheels/pillow-13.0.0-cp312-cp312-win_amd64.whl"
+    },
+    {
+      "bytes": 494865,
+      "sha256": "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/pydantic-2.14.4-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/pydantic-2.14.4-py3-none-any.whl"
+    },
+    {
+      "bytes": 2269672,
+      "sha256": "baa107902f8e38011a5f79836d905eb6bfaac1d4b0bd09fc86509b711d0b09c8",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/pydantic_core-2.50.5-cp312-cp312-win_amd64.whl",
+      "target": "wheelhouse-source/wheels/pydantic_core-2.50.5-cp312-cp312-win_amd64.whl"
+    },
+    {
+      "bytes": 80571,
+      "sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/starlette-1.10.0-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/starlette-1.10.0-py3-none-any.whl"
+    },
+    {
+      "bytes": 45571,
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/typing_extensions-4.16.0-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/typing_extensions-4.16.0-py3-none-any.whl"
+    },
+    {
+      "bytes": 14874,
+      "sha256": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/typing_inspection-0.4.5-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/typing_inspection-0.4.5-py3-none-any.whl"
+    },
+    {
+      "bytes": 87427,
+      "sha256": "505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf",
+      "source": "_temp/maple-private-player-evidence/collection/verified-source/wheels/uvicorn-0.54.0-py3-none-any.whl",
+      "target": "wheelhouse-source/wheels/uvicorn-0.54.0-py3-none-any.whl"
+    }
+  ]
+}

@@ -25,11 +25,16 @@ jobs:
     # A/B environment or browser check could run. Run 46622480731 then spent
     # 78m06s before native verification and 37m45s in native before a real Tcl
     # lifecycle failure (not a job timeout), leaving only 4m09s for unfinished
-    # stop/report/evidence work. Maintenance and import add further operations.
-    # Keep every check and final evidence capture within a finite 180-minute
-    # Windows bound; this is a budget, not proof that qualification will pass.
+    # stop/report/evidence work. D10 adds full inventory/locked-file removal,
+    # retained events and a fourth fresh environment; import adds more work.
+    # Run 46675716164 spent 62m49s before native verification. Its 120-minute
+    # observer must finish before the job limit, with separate cleanup/upload
+    # time. Reserve 130m for native, 5m for A copy, 5m for preview upload and
+    # 10m for always-uploaded evidence. A 240m job leaves 90m for preceding
+    # work/post steps (11m54s beyond the earlier observed 78m06s prefix).
+    # This finite budget is not proof that qualification or upload will pass.
     # Linux keeps its independent 20-minute bound.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 180 || 20 }}
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 240 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -74,12 +79,18 @@ jobs:
         run: python -m ruff check .
       - name: Types
         run: python -m mypy
-      - name: Verify exact Windows virtual-environment process ownership
+      - name: Verify exact Windows process and program-handle ownership
         if: runner.os == 'Windows'
         run: >-
           python -m pytest -q
           tests/test_player_windows_startup.py::test_actual_windows_venv_service_is_the_exact_owned_process
-          --junitxml=artifacts/pytest-windows-owned-interpreter.xml
+          tests/test_player_windows_program_handles.py
+          tests/test_player_manager_programs.py::test_partial_failure_is_persisted_and_new_confirmation_only_removes_remaining
+          tests/test_player_manager_programs.py::test_post_delete_event_failure_remains_unknown_and_never_replays
+          tests/test_player_manager_programs.py::test_partial_program_cannot_activate_when_interpreter_and_receipt_survive
+          'tests/test_player_manager_programs.py::test_windows_real_file_lock_records_actual_partial_without_followup[000-aaa.txt-0]'
+          'tests/test_player_manager_programs.py::test_windows_real_file_lock_records_actual_partial_without_followup[001-bbb.txt-1]'
+          --junitxml=artifacts/pytest-windows-owned-process-and-handles.xml
       - name: Verify native Tk close and reopen ownership in an isolated process
         if: runner.os == 'Windows'
         env:
@@ -88,6 +99,12 @@ jobs:
           python -m pytest -q
           tests/test_player_manager_tk_lifecycle.py
           --junitxml=artifacts/pytest-windows-manager-tk-lifecycle.xml
+      - name: Verify strict UTF-8 private pipes with Windows code-page defaults
+        if: runner.os == 'Windows'
+        run: >-
+          python -m pytest -q
+          tests/test_player_manager_stdio.py
+          --junitxml=artifacts/pytest-windows-manager-stdio.xml
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -115,9 +132,13 @@ jobs:
           }
       - name: Tests including native ONNX adapter
         if: runner.os != 'Windows'
+        env:
+          MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR: artifacts/native-driver-cases
         run: python -m pytest -q --junitxml=artifacts/pytest.xml
       - name: Tests excluding separately accepted native Windows desktop cases
         if: runner.os == 'Windows'
+        env:
+          MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR: artifacts/native-driver-cases
         run: >-
           python -m pytest -q
           --ignore=tests/test_owned_window_windows.py
@@ -129,16 +150,29 @@ jobs:
       - name: Package the verified Windows player preview
         if: runner.os == 'Windows'
         run: python scripts/build_player_bundle.py --output-dir dist/player-preview
-      - name: Verify real Windows version update and rollback
+      - name: Verify real Windows version update, rollback and program maintenance
         if: runner.os == 'Windows'
-        run: >-
-          python scripts/verify_player_version_manager_native.py
-          --previous-bundle tests/fixtures/releases/MapleVision-0.13.0-A.zip
-          --candidate-dir dist/player-preview
-          --output artifacts/player-version-manager
-          --forbid-checkout .
+        timeout-minutes: 130
+        shell: pwsh
+        run: |
+          $python = (Get-Command python -ErrorAction Stop).Source
+          & $python scripts/observe_native_driver.py `
+            --driver scripts/verify_player_version_manager_native.py `
+            --report artifacts/player-version-manager/native-version-manager.json `
+            --scope actual_windows_packaged_tk_manager_and_owned_synthetic_versions `
+            --output artifacts/player-version-manager-driver-exit `
+            --timeout 7200 --exit-timeout 120 --trace-delay 15 `
+            -- $python scripts/verify_player_version_manager_native.py `
+            --previous-bundle tests/fixtures/releases/MapleVision-0.13.0-A.zip `
+            --candidate-dir dist/player-preview `
+            --output artifacts/player-version-manager `
+            --forbid-checkout .
+          $observerExit = $LASTEXITCODE
+          Write-Host "Native driver observer command returned: $observerExit"
+          if ($observerExit -ne 0) { exit $observerExit }
       - name: Include the unchanged supported previous version
         if: runner.os == 'Windows'
+        timeout-minutes: 5
         shell: pwsh
         run: |
           $previousBundle = 'tests/fixtures/releases/MapleVision-0.13.0-A.zip'
@@ -156,6 +190,7 @@ jobs:
           Copy-Item -LiteralPath 'scripts/player_preview/Version-Pair-Guide.txt' -Destination 'dist/player-preview/Version-Pair-Guide.txt' -ErrorAction Stop
       - name: Windows player preview download
         if: runner.os == 'Windows'
+        timeout-minutes: 5
         uses: actions/upload-artifact@v4
         with:
           name: maple-player-preview-windows-attempt-${{ github.run_attempt }}
@@ -172,6 +207,7 @@ jobs:
           python scripts/verify_acceptance_workbench_browser.py --output artifacts/acceptance-workbench-browser.json --screenshots artifacts/acceptance-workbench-browser
       - name: Test evidence
         if: always()
+        timeout-minutes: 10
         uses: actions/upload-artifact@v4
         with:
           name: platform-evidence-${{ matrix.os }}-attempt-${{ github.run_attempt }}

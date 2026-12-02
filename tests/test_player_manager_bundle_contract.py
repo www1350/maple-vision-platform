@@ -70,15 +70,19 @@ def test_original_a_remains_readable_without_advertising_new_manager(legacy_bund
     assert "version_manager" not in manifest
 
 
-def test_complete_authored_manager_inventory_is_accepted(legacy_bundle):
+@pytest.mark.parametrize("version", ["0.13.0", "0.14.0"])
+def test_complete_authored_manager_inventory_is_accepted(legacy_bundle, version):
     expected = authored_manager_bundle(legacy_bundle)
+    expected["package"]["version"] = version
+    write_manifest(legacy_bundle, expected)
     assert common().verify_bundle(legacy_bundle) == expected
 
 
-def test_declared_new_release_cannot_drop_the_entire_manager_contract(legacy_bundle):
+@pytest.mark.parametrize("version", ["0.14.0", "0.15.0"])
+def test_declared_new_release_cannot_drop_the_entire_manager_contract(legacy_bundle, version):
     manifest = json.loads((legacy_bundle / "manifest.json").read_bytes())
     # A malformed metadata claim, not an alternate version or an installed B.
-    manifest["package"]["version"] = "0.14.0"
+    manifest["package"]["version"] = version
     write_manifest(legacy_bundle, manifest)
     with pytest.raises(ValueError, match="manager"):
         common().verify_bundle(legacy_bundle)
@@ -107,4 +111,108 @@ def test_manager_files_require_explicit_supported_contract(legacy_bundle, mutati
         manifest["version_manager"]["entrypoint"] = "start.py"
     write_manifest(legacy_bundle, manifest)
     with pytest.raises(ValueError, match="manager"):
+        common().verify_bundle(legacy_bundle)
+
+
+MAINTENANCE_CONTRACT = {
+    "schema_version": 1,
+    "entrypoint": "Manage-Versions.cmd",
+    "operation": "remove_installed_environment_preserve_data",
+    "ownership": "installation_time_file_inventory",
+    "reinstall": "new_environment_from_original_package",
+}
+
+
+def authored_maintenance_bundle(root):
+    manifest = authored_manager_bundle(root)
+    manifest["package"]["version"] = "0.15.0"
+    manifest["version_maintenance"] = dict(MAINTENANCE_CONTRACT)
+    raw = b"# Authored maintenance placeholder, never executed or installed.\n"
+    (root / "manager_programs.py").write_bytes(raw)
+    manifest["files"].append(
+        {
+            "path": "manager_programs.py",
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        }
+    )
+    write_manifest(root, manifest)
+    return manifest
+
+
+def test_complete_authored_maintenance_inventory_is_accepted(legacy_bundle):
+    expected = authored_maintenance_bundle(legacy_bundle)
+    assert common().verify_bundle(legacy_bundle) == expected
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["missing_contract", "missing_helper", "boolean_schema", "wrong_operation", "entire_contract"],
+)
+def test_maintenance_contract_cannot_be_omitted_or_rewritten(legacy_bundle, mutation):
+    manifest = authored_maintenance_bundle(legacy_bundle)
+    if mutation in {"missing_contract", "entire_contract"}:
+        del manifest["version_maintenance"]
+    elif mutation == "boolean_schema":
+        manifest["version_maintenance"]["schema_version"] = True
+    elif mutation == "wrong_operation":
+        manifest["version_maintenance"]["operation"] = "delete_data"
+    if mutation in {"missing_helper", "entire_contract"}:
+        manifest["files"] = [
+            item for item in manifest["files"] if item["path"] != "manager_programs.py"
+        ]
+        (legacy_bundle / "manager_programs.py").unlink()
+    write_manifest(legacy_bundle, manifest)
+    with pytest.raises(ValueError, match="maintenance"):
+        common().verify_bundle(legacy_bundle)
+
+
+def authored_private_bundle(root):
+    manifest = authored_maintenance_bundle(root)
+    manifest["private_offline_installation"] = dict(common().PRIVATE_INSTALLATION_CONTRACT)
+    for name in sorted(common()._PRIVATE_INSTALLATION_HELPERS):
+        raw = b"# Authored private helper placeholder, never imported.\n"
+        (root / name).write_bytes(raw)
+        manifest["files"].append(
+            {"path": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+        )
+    write_manifest(root, manifest)
+    return manifest
+
+
+def test_optional_private_mode_has_complete_explicit_contract_and_helpers(legacy_bundle):
+    expected = authored_private_bundle(legacy_bundle)
+    assert common().verify_bundle(legacy_bundle) == expected
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "missing_contract",
+        "missing_dependency_helper",
+        "missing_runtime_helper",
+        "boolean_schema",
+        "boolean_dependency_schema",
+        "network_fallback",
+    ],
+)
+def test_private_mode_contract_cannot_be_partial_or_weakened(legacy_bundle, mutation):
+    manifest = authored_private_bundle(legacy_bundle)
+    if mutation == "missing_contract":
+        del manifest["private_offline_installation"]
+    elif mutation.startswith("missing_"):
+        name = (
+            "manager_dependencies.py"
+            if mutation == "missing_dependency_helper"
+            else "manager_private_installation.py"
+        )
+        manifest["files"] = [item for item in manifest["files"] if item["path"] != name]
+    elif mutation == "boolean_schema":
+        manifest["private_offline_installation"]["schema_version"] = True
+    elif mutation == "boolean_dependency_schema":
+        manifest["private_offline_installation"]["dependency_materials_schema"] = True
+    else:
+        manifest["private_offline_installation"]["automatic_network_fallback"] = True
+    write_manifest(legacy_bundle, manifest)
+    with pytest.raises(ValueError, match="private offline"):
         common().verify_bundle(legacy_bundle)

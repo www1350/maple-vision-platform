@@ -179,6 +179,8 @@
 .page-title .eyebrow{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 #keys-detail{width:auto;height:auto}
+#keys-image-viewport{max-width:100%;overflow:auto}
+#keys-image{max-width:100%;height:auto}
 #keys-row-crops{display:flex;flex-wrap:wrap;gap:6px}
 .key-review-cell{display:grid;justify-items:center;font-size:12px}
 .key-review-cell canvas{width:52px;height:52px;image-rendering:pixelated}
@@ -290,3 +292,27 @@
 @media(max-width:1050px){.feedback-edit-grid{grid-template-columns:230px minmax(0,1fr);gap:16px}.feedback-toolbar{align-items:flex-start;flex-direction:column}.feedback-mask-form{grid-template-columns:repeat(4,minmax(0,1fr))}.feedback-mask-form .button{grid-column:1/-1}.feedback-source-row{padding:12px}}
 @media(max-width:760px){.feedback-edit-grid{grid-template-columns:minmax(0,1fr)}.feedback-sources{max-height:240px}.feedback-toolbar,.feedback-generate{padding:16px;gap:14px;align-items:stretch;flex-direction:column}.feedback-toolbar-actions{display:grid;grid-template-columns:1fr 1fr}.feedback-toolbar-actions .button{white-space:normal}.feedback-preview-section .panel-heading{flex-wrap:wrap}.feedback-preview-section .panel-heading h2{min-width:180px}.feedback-preview-file{flex:1 1 100%;justify-content:space-between}.feedback-export-controls>.button{width:100%}.feedback-mask-form{gap:7px}.feedback-mask-heading{align-items:flex-start}.feedback-mask-heading .button{flex-shrink:0}}
 
+
+.map-studio{max-width:1100px}
+.map-studio .panel{padding:18px 20px}
+.map-studio .page-title a{color:var(--accent)}
+.map-studio fieldset{border:0;padding:0;margin:20px 0 12px;min-width:0}
+.map-studio legend{font-weight:650}
+.map-studio #preview{display:block;width:100%;max-width:640px;height:auto;background:#eaf0e7;image-rendering:pixelated}
+.map-studio #hash{overflow-wrap:anywhere}
+
+.metronome-panel{max-width:720px;margin-bottom:22px}
+.metronome-body{display:grid;grid-template-columns:minmax(140px,1fr) minmax(220px,1.6fr);gap:24px;padding:22px}
+.metronome-display{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:18px 20px;background:var(--soft);border-radius:6px;color:var(--green);font-variant-numeric:tabular-nums}
+.metronome-display>span,.metronome-controls>label,.metronome-help,#metronome-status{font-size:12px}
+#metronome-remaining{font-size:clamp(28px,4vw,44px);line-height:1.25}
+#metronome-pulse{display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid currentColor;border-radius:50%}
+#metronome-pulse.on-beat{background:currentColor}
+.metronome-controls>label{display:block;margin:0 0 6px}
+.metronome-controls .metronome-sound{display:flex;align-items:center;gap:6px;margin:12px 0}
+#metronome-sound{width:16px;height:16px;margin:0;accent-color:var(--green)}
+.metronome-controls .button-row{margin:0}
+#metronome-status{margin:8px 0 0;color:var(--muted)}
+.metronome-help{margin:0;padding:0 22px 20px;color:var(--muted)}
+@media(max-width:600px){.metronome-body{grid-template-columns:minmax(0,1fr);gap:14px;padding:16px}.metronome-help{padding:0 16px 16px}}
+@media(prefers-reduced-motion:reduce){#metronome-pulse.on-beat{background:transparent}}

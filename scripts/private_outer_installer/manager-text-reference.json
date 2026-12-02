@@ -1,0 +1,105 @@
+{
+  "artifact": "https://github.com/www1350/maple-vision-platform/actions/runs/46839241811/artifacts/15584745110",
+  "archive_sha256": "e5dfb289ba479cd2d673abd041dfe3324b9def62b67d3bd8a249b2627f2c84a6",
+  "member": "native-first-install-shell-reopen/manager.png",
+  "png_sha256": "30fd9c5ad66b2a93dd6f0b0b15ede34698d1df3a8d92a5623e3dcd2bf984f8d4",
+  "threshold": 160,
+  "labels": {
+    "title": {
+      "text": "备份与版本",
+      "source_rect": [
+        32,
+        56,
+        153,
+        78
+      ],
+      "seed_row": 16,
+      "seed_bits_hex": "03fff801830207fff9818cc701cffe7",
+      "mask_sha256": "898278f8ed0a66b0167756db1a3248d9ce10eef513b8a4902f10b0bc4a784dba"
+    },
+    "new_state": {
+      "text": "尚未安装",
+      "source_rect": [
+        46,
+        154,
+        103,
+        167
+      ],
+      "seed_row": 8,
+      "seed_bits_hex": "122405403880120",
+      "mask_sha256": "5bfbf601719c60e8c57901fdbd437f92c5982392bbc668e73b8edb46f13af15a"
+    },
+    "primary": {
+      "text": "审查内置离线安装",
+      "source_rect": [
+        34,
+        249,
+        129,
+        260
+      ],
+      "seed_row": 8,
+      "seed_bits_hex": "3fc3fc0044fc4510081d078a",
+      "mask_sha256": "7e5d601a5a51b878a94739608ec4c0e9cae1c32e97ae2968a65dc9085fa96141"
+    },
+    "refresh": {
+      "text": "重新读取",
+      "source_rect": [
+        427,
+        249,
+        474,
+        260
+      ],
+      "seed_row": 5,
+      "seed_bits_hex": "1241122a824a",
+      "mask_sha256": "472ae41e6d13484f7c1bd99cf870c6d6323a295fa943ff469c3ff29b0c001412"
+    },
+    "versions": {
+      "text": "已保存版本与数据",
+      "source_rect": [
+        37,
+        279,
+        132,
+        290
+      ],
+      "seed_row": 7,
+      "seed_bits_hex": "40011c17f52a2227f200813f",
+      "mask_sha256": "4e22337af4d6cf4092aa16ebe451d333114f82df6007de9125f93eedba6c29c9"
+    },
+    "reinstall": {
+      "text": "重新安装并找回数据",
+      "source_rect": [
+        210,
+        426,
+        317,
+        437
+      ],
+      "seed_row": 5,
+      "seed_bits_hex": "1241127ff0a07fe1924920101a4",
+      "mask_sha256": "34a156a96df8d6b43d874c2505bf4795e29f29a6b41a69952168d1cc805b44d1"
+    },
+    "details": {
+      "text": "查看操作记录与详情",
+      "source_rect": [
+        840,
+        616,
+        947,
+        627
+      ],
+      "seed_row": 4,
+      "seed_bits_hex": "3fc04017768827e7fe00027e508",
+      "mask_sha256": "9a2770b65a058b040df187c0bdf824ee0a0fd0b6f5bcff64720c515ebaa0c499"
+    },
+    "remove": {
+      "text": "卸载此版本程序，保留数据",
+      "source_rect": [
+        46,
+        426,
+        189,
+        437
+      ],
+      "seed_row": 9,
+      "seed_bits_hex": "2e87882e9546020108408200149122154151",
+      "mask_sha256": "7c788daeb1eb9eaff578b8853d260c732bf2ce2d602fb3dc93b0d01aa58c8964"
+    }
+  }
+}

@@ -15,10 +15,11 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from PIL import Image, ImageDraw
-from playwright.sync_api import APIResponse, Download, Page, Route, expect, sync_playwright
+from playwright.sync_api import APIResponse, Browser, Download, Page, Route, expect, sync_playwright
 
 from maple_vision.catalog import canonical_json
 from maple_vision.input_bindings import load_input_profile
+from maple_vision.map_pack import load_map_pack
 from maple_vision.recording_evaluation import review_events, summarize_recording_windows
 from maple_vision.scene import ImageFrame
 
@@ -471,6 +472,256 @@ def verify_saved_recording_results(page: Page, url: str, screenshots: Path | Non
     expect(canvas).to_be_visible()
 
 
+def verify_map_studio(page: Page, screenshots: Path | None = None) -> dict[str, object]:
+    page.get_by_role("link", name="编辑合成地图包").click()
+    page.locator("#example").click()
+    expect(page.locator("#export")).to_be_enabled()
+    original_hash = page.locator("#hash").inner_text()
+    page.select_option("#map", "drill_forest_2")
+    coordinate = page.get_by_label("横坐标 X", exact=True)
+    original_spawn = coordinate.input_value()
+    # Keep a valid response in flight, then edit the same draft again.
+    held: list[Route] = []
+    pattern = "**/api/map-studio/validate"
+    page.route(pattern, lambda route: held.append(route))
+    coordinate.fill("22")
+    with page.expect_request(pattern):
+        page.locator("#validate").click()
+    coordinate.fill("999")
+    assert len(held) == 1
+    with page.expect_response(pattern) as response:
+        held[0].continue_()
+    assert response.value.json()["content"]["maps"][1]["spawn_x"] == 22
+    page.unroute(pattern)
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(page.locator("#status")).to_contain_text("等待校验")
+    expect(page.locator("#export")).to_be_disabled()
+    page.locator("#validate").click()
+    expect(page.locator("#status")).to_contain_text("spawn_x")
+    expect(page.locator("#export")).to_be_disabled()
+    page.locator("#restore").click()
+    expect(coordinate).to_have_value(original_spawn)
+    expect(page.locator("#hash")).to_have_text(original_hash)
+    expect(page.locator("#export")).to_be_enabled()
+    expect(page.locator("#restore")).to_be_disabled()
+    coordinate.fill("21")
+    page.locator("#validate").click()
+    expect(page.locator("#export")).to_be_enabled()
+    assert original_hash != page.locator("#hash").inner_text()
+    if screenshots is not None:
+        page.screenshot(path=str(screenshots / "map-studio-validated.png"), full_page=True)
+    with page.expect_download() as pending:
+        page.locator("#export").click()
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "map-pack.json"
+        pending.value.save_as(path)
+        pack = load_map_pack(path)
+        assert pack.get("drill_forest_2").spawn_x == 21
+        expect(page.locator("#hash")).to_contain_text(pack.content_sha256)
+        page.locator("#import").set_input_files(path)
+        expect(page.locator("#map")).to_have_value("drill_forest_1")
+        expect(page.locator("#hash")).to_contain_text(pack.content_sha256)
+    page.locator("#import").set_input_files(
+        {"name": "duplicate.json", "mimeType": "application/json", "buffer": b'{"x":1,"x":2}'}
+    )
+    expect(page.locator("#status")).to_contain_text("duplicate JSON key")
+    expect(page.locator("#export")).to_be_disabled()
+    page.get_by_role("link", name="返回地图路线").click()
+    return {"edited_map": "drill_forest_2", "spawn_x": 21, "content_sha256": pack.content_sha256}
+
+
+def verify_player_metronome(
+    browser: Browser, url: str, screenshots: Path | None
+) -> dict[str, object]:
+    with browser.new_context(viewport={"width": 1280, "height": 850}) as context:
+        page = context.new_page()
+        errors: list[str] = []
+        writes: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: writes.append(req.url) if req.method == "POST" else None)
+        # Count successful native tone starts without replacing the audio output or the scheduler.
+        page.add_init_script("""
+            window.toneProbe = {starts: 0, contexts: []};
+            window.AudioContext = class extends AudioContext {
+              constructor(...args) { super(...args); toneProbe.contexts.push(this); }
+            };
+            const startTone = OscillatorNode.prototype.start;
+            OscillatorNode.prototype.start = function(...args) {
+              const result = startTone.apply(this, args);
+              toneProbe.starts++;
+              return result;
+            };
+        """)
+        page.clock.install(time="2026-01-01T00:00:00Z")
+        page.goto(url)
+        page.locator('[data-view="player-tools"]').click()
+        expect(page.locator("#view-player-tools")).to_be_visible()
+        page.clock.pause_at("2026-01-01T00:10:00Z")
+        interval = page.locator("#metronome-interval")
+        start = page.locator("#metronome-start")
+        restart = page.locator("#metronome-restart")
+        stop = page.locator("#metronome-stop")
+        sound = page.locator("#metronome-sound")
+        beats = page.locator("#metronome-beats")
+        remaining = page.locator("#metronome-remaining")
+        status = page.locator("#metronome-status")
+        expect(interval).to_have_value("6.75")
+        expect(remaining).to_have_text("6.75")
+        expect(beats).to_have_text("0")
+        expect(sound).to_be_checked()
+        expect(restart).to_be_disabled()
+        expect(stop).to_be_disabled()
+        for invalid in ["0.24", "3600.01", "0.751"]:
+            interval.fill(invalid)
+            assert not interval.evaluate("field => field.checkValidity()")
+            start.evaluate("button => button.click()")
+            expect(stop).to_be_disabled()
+        interval.fill("0.75")
+        start.click()
+        expect(start).to_be_disabled()
+        expect(status).to_contain_text("计时中")
+        page.clock.run_for(400)
+        assert 0 < float(remaining.inner_text()) < 0.75
+        restart.press("Enter")
+        restart.press("Space")
+        page.clock.run_for(480)
+        expect(beats).to_have_text("0")
+        assert page.evaluate("toneProbe.starts") == 0
+        page.locator('[data-view="player-tools"]').press("Space")
+        page.clock.run_for(350)
+        expect(beats).to_have_text("1")
+        assert page.locator("#metronome-pulse").evaluate("dot => dot.classList.contains('on-beat')")
+        assert page.evaluate("toneProbe.starts") == 1
+        page.clock.run_for(1500)
+        expect(beats).to_have_text("3")
+        assert page.evaluate("toneProbe.starts") == 3
+        sound.uncheck()
+        page.clock.run_for(750)
+        expect(beats).to_have_text("4")
+        assert page.evaluate("toneProbe.starts") == 3
+        sound.check()
+        page.clock.run_for(750)
+        expect(beats).to_have_text("5")
+        assert page.evaluate("toneProbe.starts") == 4
+        if screenshots is not None:
+            screenshots.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(screenshots / "player-metronome.png"))
+
+        page.evaluate("""() => {
+            Object.defineProperty(document, "hidden", {configurable: true, value: true});
+            Object.defineProperty(document, "visibilityState", {
+                configurable: true, value: "hidden"
+            });
+            window.dispatchEvent(new Event("blur"));
+            document.dispatchEvent(new Event("visibilitychange"));
+        }""")
+        expect(stop).to_be_enabled()
+        page.clock.fast_forward(8_250)
+        page.evaluate("""() => {
+            delete document.hidden;
+            delete document.visibilityState;
+            document.dispatchEvent(new Event("visibilitychange"));
+        }""")
+        expect(stop).to_be_enabled()
+        jumps = int(beats.inner_text()) - 5
+        audible_jumps = page.evaluate("toneProbe.starts") - 4
+        assert 0 <= jumps <= 1 and 0 <= audible_jumps <= 1
+        page.clock.run_for(750)
+        expect(beats).to_have_text(str(6 + jumps))
+        assert page.evaluate("toneProbe.starts") == 5 + audible_jumps
+        stop.click()
+        expect(start).to_be_enabled()
+        expect(stop).to_be_disabled()
+        expect(status).to_contain_text("已停止")
+        assert page.evaluate("toneProbe.contexts.every(ctx => ctx.state === 'closed')")
+        after_stop = (beats.inner_text(), page.evaluate("toneProbe.starts"))
+        page.clock.run_for(2_250)
+        assert after_stop == (beats.inner_text(), page.evaluate("toneProbe.starts"))
+
+        start.click()
+        expect(beats).to_have_text("0")
+        page.locator('[data-view="content"]').click()
+        expect(page.locator("#view-content")).to_be_visible()
+        page.clock.run_for(2_250)
+        page.locator('[data-view="player-tools"]').click()
+        expect(start).to_be_enabled()
+        expect(restart).to_be_disabled()
+        expect(beats).to_have_text("0")
+        assert page.evaluate("toneProbe.starts") == after_stop[1]
+        start.click()
+        page.evaluate("""() => addEventListener("pagehide", event => {
+            sessionStorage.setItem("verify-metronome-pagehide", JSON.stringify({
+              trusted: event.isTrusted, stopped: document.querySelector("#metronome-stop").disabled
+            }));
+        }, {once: true})""")
+        page.goto(url + "/?after-metronome")
+        assert page.evaluate("JSON.parse(sessionStorage.getItem('verify-metronome-pagehide'))") == {
+            "trusted": True,
+            "stopped": True,
+        }
+        assert not writes and not errors, (writes, errors)
+        return {
+            "default_interval_seconds": 6.75,
+            "normal_interval_seconds": 0.75,
+            "normal_beats": 5,
+            "native_tone_starts_with_one_muted_interval": 4,
+            "beats_after_8_25_second_clock_jump": jumps,
+            "tones_after_8_25_second_clock_jump": audible_jumps,
+            "keyboard_button_restart_and_manual_stop": True,
+            "blur_and_synthetic_hidden_visibility_retained_timer": True,
+            "route_exit_and_trusted_pagehide_stopped": True,
+            "http_posts": len(writes),
+        }
+
+
+def verify_boss_timer(browser: Browser, url: str, screenshots: Path | None) -> dict[str, object]:
+    with browser.new_context(viewport={"width": 390, "height": 844}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url + "/#player-tools")
+        panel = page.locator("#boss-timer")
+        expect(panel.get_by_text("尚无登记记录。")).to_be_visible()
+        panel.get_by_label("BOSS 名称").fill("测试山丘")
+        panel.get_by_label("间隔单位").select_option("1")
+        rows = panel.locator("tbody tr")
+        for index, (channel, interval) in enumerate([("3", "75"), ("6", ""), ("3", "45")], 1):
+            panel.get_by_label("频道", exact=True).fill(channel)
+            panel.get_by_label("自定间隔（可选）").fill(interval)
+            panel.get_by_role("button", name="登记现在").click()
+            expect(rows).to_have_count(index)
+
+    # A fresh browser profile shares only the server workspace with the first profile.
+    with browser.new_context(viewport={"width": 390, "height": 844}) as reopened:
+        fresh = reopened.new_page()
+        fresh.on("pageerror", lambda error: errors.append(str(error)))
+        fresh.goto(url + "/#player-tools")
+        panel = fresh.locator("#boss-timer")
+        rows = panel.locator("tbody tr")
+        expect(rows).to_have_count(3)
+        expect(rows.first.locator("[data-due]")).to_be_visible()
+        expect(rows.nth(1).locator("td").nth(4)).to_have_text("—")
+        expect(rows.last.locator("[data-due]")).to_have_count(0)
+        expect(panel.locator('[data-action="more"]')).to_be_hidden()
+        receipts = fresh.request.get(url + "/api/player-tools/boss-timer").json()["records"]
+        assert [(row["channel"], row["interval_seconds"]) for row in receipts] == [
+            (3, 45),
+            (6, None),
+            (3, 75),
+        ]
+        assert len({row["id"] for row in receipts}) == 3
+        assert int(rows.first.locator("[data-due]").get_attribute("data-due")) == (
+            receipts[0]["recorded_at"] + 45
+        )
+        rows.last.locator("summary").click()
+        expect(rows.last.locator("code")).to_contain_text(receipts[-1]["id"])
+        assert fresh.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors, errors
+        if screenshots is not None:
+            panel.screenshot(path=str(screenshots / "boss-timer-mobile.png"))
+        return {"channels": [3, 6], "retained_records": len(receipts), "latest_countdowns": 1}
+
+
 def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[str, object]:
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -587,6 +838,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         page.locator("#route-form button").click()
         expect(page.locator("#route-steps li")).to_have_count(4)
         expect(page.locator("#route-steps li").last).to_contain_text("青蘑菇树林")
+        map_studio_result = verify_map_studio(page, screenshots)
         page.click('[data-view="keys"]')
         page.fill("#keys-character", "示例区 / 一号")
         row_image = Image.new("RGB", (200, 32), "white")
@@ -623,17 +875,27 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             assert reviewed["recognition"]["automatic_skill_recognition"] is False
             assert reviewed["recognition"]["skill_candidates_generated"] is False
         screenshot = io.BytesIO()
-        Image.new("RGB", (32, 16), "navy").save(screenshot, format="PNG")
+        Image.new("RGB", (1360, 16), "navy").save(screenshot, format="PNG")
         page.locator("#keys-image-file").set_input_files(
             {"name": "fixture.png", "mimeType": "image/png", "buffer": screenshot.getvalue()}
         )
-        expect(page.locator("#keys-image")).to_have_js_property("naturalWidth", 32)
+        expect(page.locator("#keys-image")).to_have_js_property("naturalWidth", 1360)
         expect(page.locator(".key-review-cell")).to_have_count(0)
         expect(page.locator("#keys-status")).to_contain_text("截图已在浏览器内计算哈希")
+        page.set_viewport_size({"width": 390, "height": 844})
         page.check("#keys-detail")
         expect(page.locator("#keys-image")).to_have_css("max-width", "none")
+        viewport = page.locator("#keys-image-viewport")
+        right_edge = viewport.evaluate("""node => {
+            node.scrollLeft = node.scrollWidth;
+            return node.scrollLeft + node.clientWidth;
+        }""")
+        assert right_edge == 1360 and viewport.evaluate("node => node.scrollLeft") > 0
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         page.uncheck("#keys-detail")
         expect(page.locator("#keys-image")).to_have_css("max-width", "100%")
+        assert viewport.evaluate("node => node.scrollWidth === node.clientWidth")
+        page.set_viewport_size({"width": 1280, "height": 850})
         page.fill("#keys-list", "示例技能 = Ctrl")
         page.locator("#keys-form button[type=submit]").click()
         expect(page.locator("#keys-status")).to_contain_text("保存 1 项")
@@ -648,7 +910,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             confirmation = json.loads(confirmation_path.read_text(encoding="utf-8"))
             assert confirmation["profile"]["profile_id"] == "示例区 / 一号"
             assert confirmation["source_image"]["bytes"] == len(screenshot.getvalue())
-            assert confirmation["source_image"]["width"] == 32
+            assert confirmation["source_image"]["width"] == 1360
             assert confirmation["source_image"]["height"] == 16
             assert confirmation["source_image"]["image_bytes_uploaded"] is False
             assert confirmation["recognition"]["automatic_skill_recognition"] is False
@@ -743,9 +1005,12 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         assert not overflow and not errors, (overflow, errors)
         result = {
             "chromium": browser.version,
+            "player_metronome": verify_player_metronome(browser, url, screenshots),
+            "boss_channel_timer": verify_boss_timer(browser, url, screenshots),
             "run_outcome": "stopped",
             "custom_mission_outcome": "completed",
             "evidence_operations": ["replay", "reinfer", "export_bundle", "verify_bundle"],
+            "map_studio_download_reimport": map_studio_result,
             "single_step_restore_after_reload": True,
             "keyed_two_map_task": "completed_and_evidenced",
             "confirmed_profile_export_loaded": True,
@@ -753,6 +1018,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             "task_bound_to_confirmation_receipt": True,
             "reviewed_key_grid_receipt_exported": True,
             "local_key_image_preview_and_clear": True,
+            "mobile_key_image_original_width_scrolled_to_right_edge": right_edge,
             "read_only_recording_replay": True,
             "source_bound_actor_selection_download": True,
             "actor_selection_stale_image_and_response_rejected": True,

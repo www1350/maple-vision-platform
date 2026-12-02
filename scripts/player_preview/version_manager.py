@@ -17,10 +17,14 @@ import threading
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from manager_legacy import capture_legacy_source, inspect_legacy_source
+from manager_programs import plan_program_removal, program_status, remove_programs
 from manager_runtime import (
+    PRIVATE_RUNTIME_MARKER,
+    ManagerBusy,
     ManagerConflict,
     ManagerFailure,
     RuntimeController,
@@ -30,6 +34,9 @@ from manager_runtime import (
 )
 from manager_storage import ManagerStorage
 from preview_common import file_hash
+
+if TYPE_CHECKING:
+    from manager_private_installation import PrivateInstallation
 
 MAX_EVENTS = 4096
 MAX_OPERATIONS = 128
@@ -82,10 +89,26 @@ def _regular_database(path: Path) -> None:
 
 
 class VersionManager:
-    def __init__(self, root: Path) -> None:
+    def __init__(
+        self, root: Path, *, private_installation: PrivateInstallation | None = None
+    ) -> None:
         self.root = Path(root).absolute()
+        bound_root = False
+        if private_installation is not None:
+            from manager_private_installation import PrivateInstallation
+
+            if not isinstance(private_installation, PrivateInstallation):
+                raise ManagerConflict("private mode requires a verified installation binding")
+            bound_root = private_installation.preflight_manager_root(self.root)
+        else:
+            marker = self.root / "runtime" / PRIVATE_RUNTIME_MARKER
+            if marker.exists() or marker.is_symlink():
+                raise ManagerConflict(
+                    "this manager root requires its explicit private runtime mode"
+                )
+        self.private_installation = private_installation
         self.lock = threading.RLock()
-        self.storage = ManagerStorage(self.root)
+        self.storage = ManagerStorage(self.root, allow_create=not bound_root)
         self._closed = False
         self._owner: sqlite3.Connection | None = None
         self.database = self.root / "manager-runtime.sqlite"
@@ -98,12 +121,15 @@ class VersionManager:
             self._owner = sqlite3.connect(owner_path, timeout=0, check_same_thread=False)
             self._owner.execute("BEGIN EXCLUSIVE")
             _regular_database(self.database)
-            with closing(sqlite3.connect(self.database)) as db:
+            mode = "rw" if bound_root else "rwc"
+            with closing(sqlite3.connect(f"{self.database.as_uri()}?mode={mode}", uri=True)) as db:
                 schema = db.execute("PRAGMA user_version").fetchone()[0]
                 names = db.execute(
                     "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
                 ).fetchall()
                 if schema == 0 and not names:
+                    if bound_root:
+                        raise ManagerConflict(f"原管理数据库 {self.database.name} 缺少已登记的表。")
                     db.execute(
                         "CREATE TABLE events(revision INTEGER PRIMARY KEY,"
                         "raw BLOB NOT NULL,sha256 TEXT NOT NULL)"
@@ -114,7 +140,11 @@ class VersionManager:
                     raise ManagerConflict("unknown manager journal schema")
             info = self.database.stat()
             self._database_identity = (info.st_dev, info.st_ino)
-            self.runtime = RuntimeController(self.root / "runtime")
+            self.runtime = (
+                RuntimeController(self.root / "runtime", private_installation=private_installation)
+                if private_installation is not None
+                else RuntimeController(self.root / "runtime")
+            )
             self._events()
         except BaseException:
             if self._owner is not None:
@@ -199,11 +229,34 @@ class VersionManager:
         return value
 
     def _release(self, release_id: str) -> dict[str, Any]:
-        value = self._registered_release(release_id)
+        return self._release_details(self._registered_release(release_id))
+
+    def _release_details(self, value: dict[str, Any]) -> dict[str, Any]:
+        # The already registered DTO describes a failure. Successful status
+        # always uses the receipt and bundle verified together below.
+        release_id = value["release_id"]
+        program: dict[str, Any] = {
+            "state": "invalid",
+            "can_remove": False,
+            "reason": "registered_release_integrity_failed",
+            "inventory_sha256": None,
+            "remaining_files": None,
+            "remaining_bytes": None,
+            "removed_files": 0,
+            "unknown_files": 0,
+            "program_root": str(self.root / "releases" / release_id / "bundle" / ".venv"),
+            "scope": "installed_environment_only",
+            "retained": ["installation_media", "receipts", "workspaces", "snapshots"],
+            "ready_for_user_acceptance": False,
+        }
         try:
-            verified = self.storage.release(release_id)
-            bundle = self.storage.release_path(release_id)
-            state = installation_state(bundle, verified)
+            verified, bundle = self.storage.release_with_path(release_id)
+            program = program_status(bundle, verified)
+            state = (
+                str(program["state"])
+                if program["state"] in {"removed", "partial", "unknown", "invalid"}
+                else installation_state(bundle, verified)
+            )
             if state == "installed":
                 checked_environment(bundle, required=True)
         except (OSError, ValueError):
@@ -214,13 +267,15 @@ class VersionManager:
                 "integrity_state": "invalid",
                 "identity_scope": "registered_bundle_identity",
                 "error_code": "release_integrity_failed",
+                "program_ownership": program,
             }
         return {
             **verified,
             "installed": state == "installed",
             "installation_state": state,
-            "integrity_state": "valid",
+            "integrity_state": "invalid" if state == "invalid" else "valid",
             "identity_scope": "registered_bundle_identity",
+            "program_ownership": program,
         }
 
     def _workspace(self, workspace_id: str) -> dict[str, Any]:
@@ -398,6 +453,139 @@ class VersionManager:
                 return None
         return None
 
+    def _normal_snapshot_for_code(
+        self, release: dict[str, Any], events: list[dict[str, Any]]
+    ) -> dict[str, Any] | None:
+        for saved in reversed(self._retained(events)):
+            if self._registered_release(saved["release_id"])["code_id"] == release["code_id"]:
+                return self.storage.snapshot(saved["snapshot_id"])
+        return None
+
+    def _removal_context(
+        self,
+        release: dict[str, Any],
+        active: dict[str, Any],
+        events: list[dict[str, Any]],
+        runtime: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Qualify process facts, never infer exit from a port or absent lock."""
+        if runtime["state"] == "unowned_pending":
+            raise ManagerConflict("实例归属或退出状态未知，不能卸载程序。")
+        if runtime.get("busy_jobs"):
+            raise ManagerBusy("工作台仍有进行中的请求或任务，不能卸载程序。")
+        is_active = release["release_id"] == active["release_id"]
+        if is_active and runtime["state"] == "running":
+            return {"mode": "normal_snapshot", "exit_proof": None}
+        if is_active:
+            proof = self._proved_recovery_exit(active, events)
+            if proof is None:
+                raise ManagerConflict("尚未核验自有进程退出，不能卸载活动版本。")
+            mode = (
+                "normal_snapshot"
+                if runtime["state"] == "stopped" and proof["normal_exit_claimed"]
+                else "preserve_failed_generation"
+            )
+            return {"mode": mode, "exit_proof": proof}
+        if runtime["state"] == "failed" and self.runtime.child is not None:
+            if self.runtime.child.process.poll() is None:
+                raise ManagerConflict("仍持有未正常关闭的实例，不能卸载程序。")
+        for launch in self._launches(events):
+            if launch["release_id"] != release["release_id"]:
+                continue
+            if launch["instance_id"] == runtime.get("instance_id"):
+                raise ManagerConflict("所选版本仍有自有实例；请先明确正常停止。")
+            ended = self._exit_for(launch, events)
+            if ended is None or not (
+                ended.get("graceful") is True
+                or ended.get("owned_process_exited") is True
+                or ended.get("state") in {"exited", "not_launched"}
+            ):
+                raise ManagerConflict("所选版本的既有实例退出尚未核验，不能卸载。")
+        return {"mode": "inactive_preserved", "exit_proof": None}
+
+    def _maintenance_capabilities(
+        self,
+        release: dict[str, Any],
+        active: dict[str, Any],
+        events: list[dict[str, Any]],
+        runtime: dict[str, Any],
+        *,
+        active_valid: bool,
+    ) -> dict[str, Any]:
+        can_remove = (
+            release["program_ownership"]["can_remove"] is True
+            and release["integrity_state"] == "valid"
+        )
+        remove_reason = release["program_ownership"]["reason"]
+        if can_remove:
+            try:
+                self._removal_context(release, active, events, runtime)
+            except (OSError, ValueError) as exc:
+                can_remove, remove_reason = False, str(exc)
+        can_reinstall = False
+        reinstall_reason: str | None = "仅从所选代码版本已验证的正常快照找回数据。"
+        if not release["installed"] and runtime["state"] != "unowned_pending":
+            try:
+                can_reinstall = self._normal_snapshot_for_code(release, events) is not None
+                if not can_reinstall:
+                    reinstall_reason = "没有该代码版本已验证的正常快照；不能用另一版本的数据代替。"
+                elif runtime.get("busy_jobs"):
+                    can_reinstall = False
+                    reinstall_reason = "工作台仍有进行中的请求或任务。"
+                elif active["release_id"] is not None and runtime["state"] == "failed":
+                    can_reinstall = self._proved_recovery_exit(active, events) is not None
+                    reinstall_reason = (
+                        None if can_reinstall else "当前故障实例尚未核验自有进程退出。"
+                    )
+                else:
+                    reinstall_reason = None
+            except (OSError, ValueError):
+                reinstall_reason = "该代码版本的保留快照无法核验。"
+        import_reason = None
+        if not release["installed"] or release["integrity_state"] != "valid":
+            import_reason = "请先安装并核验所选版本，再导入旧工作台数据。"
+        elif runtime["state"] not in {"running", "stopped"} or not active_valid:
+            import_reason = "当前实例或活动版本状态未核验；请先完成正常停止或故障恢复。"
+        elif runtime.get("busy_jobs") or runtime.get("inflight_requests"):
+            import_reason = "工作台仍有进行中的请求或任务。"
+        elif active["workspace_id"] is not None and runtime["state"] == "stopped":
+            proof = self._proved_recovery_exit(active, events)
+            if proof is None or proof["normal_exit_claimed"] is not True:
+                import_reason = "当前数据代际尚无可核验的正常退出记录。"
+        return {
+            **release,
+            "can_remove_program": can_remove,
+            "remove_program_reason": remove_reason,
+            "can_reinstall": can_reinstall,
+            "reinstall_reason": reinstall_reason,
+            "can_import_legacy_data": import_reason is None,
+            "import_legacy_reason": import_reason,
+        }
+
+    def _retained_detail(
+        self, row: dict[str, Any], release: dict[str, Any], failed_versions: set[str]
+    ) -> dict[str, Any]:
+        try:
+            data_path: str | None = str(self.storage.workspace_path(row["workspace_id"]))
+        except (OSError, ValueError):
+            data_path = None
+        try:
+            snapshot_path: str | None = str(self.storage.snapshot_path(row["snapshot_id"]))
+        except (OSError, ValueError):
+            snapshot_path = None
+        return {
+            **row,
+            "data_path": data_path,
+            "data_directory_available": data_path is not None,
+            "data_manifest_scope": "creation_copy",
+            "snapshot_path": snapshot_path,
+            "snapshot_verified": snapshot_path is not None,
+            "return_ready": row["release_id"] not in failed_versions
+            and release["integrity_state"] == "valid"
+            and release["installed"]
+            and snapshot_path is not None,
+        }
+
     def status(self) -> dict[str, Any]:
         with self.lock:
             events = self._events()
@@ -430,13 +618,26 @@ class VersionManager:
             values = list(operations.values())
             preserved = self._preserved_failed(events)
             failed_versions = {item["release_id"] for item in preserved}
-            releases = [self._release(row["release_id"]) for row in self.storage.list_releases()]
+            runtime = self._runtime_state(events, active)
+            registered = [self._release_details(row) for row in self.storage.list_releases()]
+            active_valid = active["release_id"] is None or any(
+                row["release_id"] == active["release_id"]
+                and row["installed"]
+                and row["integrity_state"] == "valid"
+                for row in registered
+            )
+            releases = [
+                self._maintenance_capabilities(
+                    row, active, events, runtime, active_valid=active_valid
+                )
+                for row in registered
+            ]
             release_by_id = {item["release_id"]: item for item in releases}
             return {
                 "schema_version": 1,
                 "revision": len(events),
                 "manager_root": str(self.root),
-                "active_release": self._release(active["release_id"])
+                "active_release": release_by_id[active["release_id"]]
                 if active["release_id"]
                 else None,
                 "active_workspace": self._workspace(active["workspace_id"])
@@ -444,20 +645,23 @@ class VersionManager:
                 else None,
                 "releases": releases,
                 "retained_versions": [
-                    {
-                        **item,
-                        "return_ready": item["release_id"] not in failed_versions
-                        and release_by_id[item["release_id"]]["integrity_state"] == "valid",
-                    }
+                    self._retained_detail(item, release_by_id[item["release_id"]], failed_versions)
                     for item in self._retained(events)
                 ],
                 "preserved_failed_generations": preserved,
-                "runtime": self._runtime_state(events, active),
+                "runtime": runtime,
                 "operations": values[-20:],
                 "last_operation": values[-1] if values else None,
                 "scope": _SCOPE,
                 "ready_for_user_acceptance": False,
             }
+
+    def _preflight_plan_capacity(self) -> None:
+        events = self._events()
+        if len(events) >= MAX_EVENTS:
+            raise ManagerConflict("manager journal is full")
+        if sum(event["kind"] == "operation_requested" for event in events) >= MAX_OPERATIONS:
+            raise ManagerConflict("manager operation budget is exhausted")
 
     def _prepare(
         self,
@@ -467,7 +671,9 @@ class VersionManager:
         restore_snapshot_id: str | None = None,
         new_installation_attempt: bool = False,
         preserve_failed_generation: bool = False,
+        maintenance: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        self._preflight_plan_capacity()
         status = self.status()
         runtime = status["runtime"]
         if runtime["state"] == "unowned_pending":
@@ -480,7 +686,7 @@ class VersionManager:
             raise ManagerConflict("there is no running owned instance that can be normally stopped")
         active = self.storage.state()
         if preserve_failed_generation and (
-            action != "switch_release"
+            action not in {"switch_release", "reinstall"}
             or active["workspace_id"] is None
             or restore_snapshot_id is None
         ):
@@ -525,6 +731,17 @@ class VersionManager:
             "scope": _SCOPE,
             "ready_for_user_acceptance": False,
         }
+        if maintenance is not None:
+            plan.update(maintenance)
+        if self.private_installation is not None and action in {
+            "install_and_switch",
+            "switch_release",
+            "reinstall",
+            "import_legacy_data",
+        }:
+            plan["private_installation"] = self.private_installation.plan_binding(
+                self.storage.release_path(target["release_id"])
+            )
         if preserve_failed_generation:
             plan["summary"] = (
                 "故障恢复：自有进程退出已核验。仅从目标版本已验证快照创建新副本；"
@@ -542,6 +759,161 @@ class VersionManager:
             },
         )
         return plan
+
+    def _maintenance_details(self, release_id: str) -> dict[str, Any]:
+        release_root = self.root / "releases" / release_id
+        retained_data = []
+        for row in self.storage.list_workspaces():
+            try:
+                data_path: str | None = str(self.storage.workspace_path(row["workspace_id"]))
+            except (OSError, ValueError):
+                # A historical mutable copy is not the source of snapshot recovery.
+                # Keep its registration visible, without following a replacement
+                # link or claiming missing/unverified bytes are still available.
+                data_path = None
+            retained_data.append(
+                {
+                    "workspace_id": row["workspace_id"],
+                    "data_path": data_path,
+                    "data_directory_available": data_path is not None,
+                }
+            )
+        return {
+            "retained_data": retained_data,
+            "retained_materials": [str(release_root / "archive.zip"), str(release_root / "bundle")],
+        }
+
+    def plan_remove_program(self, release_id: str) -> dict[str, Any]:
+        with self.lock:
+            _identity(release_id)
+            status = self.status()
+            target = next(
+                (row for row in status["releases"] if row["release_id"] == release_id), None
+            )
+            if target is None:
+                self.storage.release(release_id)
+                raise AssertionError("unreachable")
+            if not target["can_remove_program"]:
+                raise ManagerConflict(
+                    target["remove_program_reason"] or "所选程序当前不能自动卸载。"
+                )
+            active = self.storage.state()
+            context = self._removal_context(target, active, self._events(), status["runtime"])
+            program = plan_program_removal(
+                self.storage.release_path(release_id), self.storage.release(release_id)
+            )
+            return self._prepare(
+                "remove_program",
+                target,
+                maintenance={
+                    **self._maintenance_details(release_id),
+                    "program_removal": program,
+                    "program_removal_mode": context["mode"],
+                    "removal_exit_proof": context["exit_proof"],
+                    "snapshot_before_removal": context["mode"] == "normal_snapshot",
+                    "reinstall_of_release_id": None,
+                    "data_restore_required": False,
+                    "summary": (
+                        "卸载所选版本已安装的程序，保留安装材料和数据。"
+                        + (
+                            "活动版本将先正常退出并保存正常快照。"
+                            if context["mode"] == "normal_snapshot"
+                            else "异常代际仅保留，不生成正常快照，也不承诺可恢复。"
+                            if context["mode"] == "preserve_failed_generation"
+                            else "其它版本与所有既有数据、快照保持保留。"
+                        )
+                    ),
+                },
+            )
+
+    def plan_reinstall(self, release_id: str, zip_path: Path) -> dict[str, Any]:
+        with self.lock:
+            _identity(release_id)
+            self._preflight_plan_capacity()
+            status = self.status()
+            selected = next(
+                (row for row in status["releases"] if row["release_id"] == release_id), None
+            )
+            if selected is None:
+                self.storage.release(release_id)
+                raise AssertionError("unreachable")
+            if not selected["can_reinstall"]:
+                raise ManagerConflict(selected["reinstall_reason"] or "所选版本暂不能找回数据。")
+            snapshot = self._normal_snapshot_for_code(selected, self._events())
+            if snapshot is None:
+                raise ManagerConflict("该代码版本没有正常快照；不会改用其它版本的数据。")
+            path = Path(zip_path).absolute()
+            digest = file_hash(path)
+            if digest != selected["bundle_sha256"]:
+                raise ManagerConflict("请选择所选版本完整且完全匹配的原 ZIP。")
+            preserve_failed = (
+                status["runtime"]["state"] == "failed"
+                or (status["active_release"] or {}).get("integrity_state") == "invalid"
+            )
+            if (
+                preserve_failed
+                and self._proved_recovery_exit(self.storage.state(), self._events()) is None
+            ):
+                raise ManagerConflict("当前故障实例尚未核验自有退出；未创建新安装目录。")
+            # Validate registered history and build the review before allocating
+            # another release. A deterministic preparation failure must not consume
+            # a fresh installation slot; later filesystem races remain rechecked.
+            maintenance = {
+                **self._maintenance_details(release_id),
+                "program_removal": None,
+                "program_removal_mode": None,
+                "snapshot_before_removal": False,
+                "reinstall_of_release_id": release_id,
+                "data_restore_required": True,
+                "summary": (
+                    "使用完全匹配的原 ZIP 创建新的独立安装目录；从同一代码版本"
+                    "已验证的正常快照创建新工作副本。原程序残留、数据登记和仍可用的副本"
+                    "继续保留，旧任务不自动续跑。"
+                ),
+            }
+            release = self.storage.import_release(path, digest, new_installation_attempt=True)
+            if release["code_id"] != selected["code_id"]:
+                raise ManagerConflict("新安装目录与所选版本的代码身份不同。")
+            target = self._release(release["release_id"])
+            return self._prepare(
+                "reinstall",
+                target,
+                restore_snapshot_id=snapshot["snapshot_id"],
+                new_installation_attempt=True,
+                preserve_failed_generation=preserve_failed,
+                maintenance=maintenance,
+            )
+
+    def _legacy_import_target(self, release_id: str) -> dict[str, Any]:
+        selected = next(
+            (row for row in self.status()["releases"] if row["release_id"] == release_id), None
+        )
+        if selected is None:
+            raise ManagerConflict("所选版本没有登记；请先安装目标版本。")
+        if selected["can_import_legacy_data"] is not True:
+            raise ManagerConflict(selected["import_legacy_reason"] or "暂不能导入旧工作台数据。")
+        return selected
+
+    def plan_import_legacy(self, release_id: str, source_path: Path) -> dict[str, Any]:
+        """Review an external producer's stopped data without registering a workspace."""
+        with self.lock:
+            _identity(release_id)
+            self._preflight_plan_capacity()
+            target = self._legacy_import_target(release_id)
+            details = self._maintenance_details(release_id)
+            summary = inspect_legacy_source(Path(source_path).absolute(), manager_root=self.root)
+            return self._prepare(
+                "import_legacy_data",
+                target,
+                maintenance={
+                    **details,
+                    "legacy_import": summary,
+                    "summary": (
+                        "将已核验的旧工作台数据复制到新的受管工作副本；"
+                        "旧目录和现有代际保留，不合并覆盖，也不自动续跑旧任务。"
+                    ),
+                },
+            )
 
     def plan_import(
         self, zip_path: Path, *, new_installation_attempt: bool = False
@@ -670,6 +1042,21 @@ class VersionManager:
             {"state": runtime["state"], "instance_id": runtime.get("instance_id")}
         ) != canonical(saved["runtime_binding"]):
             raise ManagerConflict("owned runtime changed since review")
+        if self.private_installation is not None and action in {
+            "install_and_switch",
+            "switch_release",
+            "reinstall",
+            "import_legacy_data",
+        }:
+            expected_private = self.private_installation.plan_binding(
+                self.storage.release_path(plan["target_release"]["release_id"])
+            )
+            if canonical(plan.get("private_installation")) != canonical(expected_private):
+                raise ManagerConflict(
+                    "reviewed private runtime or offline dependency source changed"
+                )
+        elif "private_installation" in plan:
+            raise ManagerConflict("reviewed private installation mode is no longer active")
         if sum(item["kind"] == "operation_requested" for item in events) >= MAX_OPERATIONS:
             raise ManagerConflict("manager operation budget is exhausted")
         self._append(
@@ -799,6 +1186,19 @@ class VersionManager:
             phase = "installation"
             try:
                 target = self.storage.release(plan["target_release"]["release_id"])
+                if action == "import_legacy_data":
+                    self._legacy_import_target(target["release_id"])
+                if action == "reinstall":
+                    original = self._registered_release(plan["reinstall_of_release_id"])
+                    snapshot = self._normal_snapshot_for_code(original, self._events())
+                    if (
+                        target["code_id"] != original["code_id"]
+                        or target["bundle_sha256"] != original["bundle_sha256"]
+                        or target["release_id"] == original["release_id"]
+                        or snapshot is None
+                        or snapshot["snapshot_id"] != plan["restore_snapshot_id"]
+                    ):
+                        raise ManagerConflict("找回所需的原版本身份或正常快照已改变。")
                 if (
                     action == "install_and_switch"
                     and self._import_restore_snapshot(target, active, self._events())
@@ -823,6 +1223,49 @@ class VersionManager:
                     release_id=target["release_id"],
                     identity=identity,
                 )
+                imported_workspace = None
+                if action == "import_legacy_data":
+                    phase = "legacy_source_capture"
+                    review = plan["legacy_import"]
+                    if (
+                        review["acceptance_schema"] == 2
+                        and capabilities["acceptance_copy_migration_to_v2"] is False
+                    ):
+                        raise ManagerConflict("所选旧版本不能打开来源中的新记录格式。")
+                    # The cooperative source lease spans capture and workspace
+                    # publication. Its final source check must finish before any
+                    # active-generation snapshot, migration, startup or CAS.
+                    with capture_legacy_source(
+                        Path(review["source_path"]),
+                        self._directory(token, "legacy-source"),
+                        manager_root=self.root,
+                        expected_sha256=review["source_sha256"],
+                    ) as captured:
+                        if canonical(captured.summary) != canonical(review):
+                            raise ManagerConflict("旧数据来源或审查摘要已改变；请重新选择核对。")
+                        self._phase(
+                            token,
+                            "legacy_source_captured",
+                            source_sha256=review["source_sha256"],
+                            producer_version=None,
+                            normal_stop_snapshot=False,
+                        )
+                        imported_workspace = self.storage.create_workspace_from_capture(
+                            captured.data, captured.manifest
+                        )
+                        self._phase(
+                            token,
+                            "legacy_copy_created",
+                            workspace_id=imported_workspace["workspace_id"],
+                            source_sha256=review["source_sha256"],
+                            normal_stop_snapshot=False,
+                        )
+                    self._phase(
+                        token,
+                        "legacy_source_verified_unchanged",
+                        source_sha256=review["source_sha256"],
+                        source_modified=False,
+                    )
                 phase = "normal_stop_and_snapshot"
                 preserve_failed = (
                     plan.get("recovery_mode") == "restore_saved_version_preserve_failed_generation"
@@ -873,10 +1316,13 @@ class VersionManager:
                     snapshot = None
                 else:
                     snapshot = self._snapshot_active(token, active)
-                restore = plan["restore_snapshot_id"] or (
-                    snapshot["snapshot_id"] if snapshot else None
+                restore = (
+                    None
+                    if imported_workspace is not None
+                    else plan["restore_snapshot_id"]
+                    or (snapshot["snapshot_id"] if snapshot else None)
                 )
-                workspace = (
+                workspace = imported_workspace or (
                     self.storage.restore_snapshot(restore)
                     if restore
                     else self.storage.create_workspace()
@@ -944,6 +1390,120 @@ class VersionManager:
 
     def switch_release(self, token: str, expected_revision: int) -> dict[str, Any]:
         return self._switch(token, expected_revision, "switch_release")
+
+    def reinstall(self, token: str, expected_revision: int) -> dict[str, Any]:
+        return self._switch(token, expected_revision, "reinstall")
+
+    def import_legacy(self, token: str, expected_revision: int) -> dict[str, Any]:
+        return self._switch(token, expected_revision, "import_legacy_data")
+
+    def remove_program(self, token: str, expected_revision: int) -> dict[str, Any]:
+        with self.lock:
+            plan, active = self._consume(token, expected_revision, "remove_program")
+            phase = "program_removal_validation"
+            try:
+                target = self.storage.release(plan["target_release"]["release_id"])
+                for field in (
+                    "release_id",
+                    "code_id",
+                    "bundle_sha256",
+                    "package",
+                    "source_checkout",
+                ):
+                    if canonical(target[field]) != canonical(plan["target_release"][field]):
+                        raise ManagerConflict("所选卸载版本的登记身份已改变。")
+                bundle = self.storage.release_path(target["release_id"])
+                program = plan_program_removal(bundle, target)
+                if canonical(program) != canonical(plan["program_removal"]):
+                    raise ManagerConflict("所选程序的路径、内容或剩余删除范围已改变。")
+                events = self._events()
+                context = self._removal_context(
+                    target, active, events, self._runtime_state(events, active)
+                )
+                if canonical(context) != canonical(
+                    {
+                        "mode": plan["program_removal_mode"],
+                        "exit_proof": plan["removal_exit_proof"],
+                    }
+                ):
+                    raise ManagerConflict("卸载所需的自有退出证明或数据保留方式已改变。")
+                phase = "program_removal_data_preservation"
+                if context["mode"] == "normal_snapshot":
+                    self._snapshot_active(token, active)
+                elif context["mode"] == "preserve_failed_generation":
+                    proof = context["exit_proof"]
+                    if proof["basis"] == "own_process_handle_exit":
+                        self._append(
+                            "runtime_exit_observed",
+                            {
+                                "instance_id": proof["instance_id"],
+                                "receipt": {
+                                    "state": "failed",
+                                    "owned_process_exited": True,
+                                    "was_started": True,
+                                    "graceful": False,
+                                    "exit_code": proof["exit_code"],
+                                    "basis": "own_process_handle_exit",
+                                },
+                            },
+                        )
+                    self.runtime.release_exited_handle()
+                    self._append(
+                        "failed_generation_preserved",
+                        {
+                            "operation_id": token,
+                            "release_id": target["release_id"],
+                            "version": target["package"]["version"],
+                            "workspace_id": active["workspace_id"],
+                            "data_path": str(self.storage.workspace_path(active["workspace_id"])),
+                            "snapshot_created": False,
+                            "return_ready": False,
+                            "source_generation_verified_for_copy": False,
+                            "reason": "program_removal_after_failed_owned_exit",
+                            "ready_for_user_acceptance": False,
+                        },
+                    )
+                    self._phase(
+                        token,
+                        "failed_generation_preserved_without_copy",
+                        workspace_id=active["workspace_id"],
+                        exit_proof=proof,
+                    )
+                # Normal shutdown may have changed installed files. Never turn
+                # those new bytes into a broader deletion permission.
+                if canonical(plan_program_removal(bundle, target)) != canonical(program):
+                    raise ManagerConflict("正常退出期间程序文件改变；卸载尚未开始。")
+                if target["release_id"] == active["release_id"]:
+                    phase = "program_removal_deactivation"
+                    state = self.storage.deactivate(
+                        target["release_id"],
+                        expected_revision=active["revision"],
+                        expected_nonce=active["nonce"],
+                    )
+                    self._phase(token, "active_pointer_cleared", storage_state=state)
+                phase = "program_removal"
+                receipt = remove_programs(bundle, target, expected_plan=program, operation_id=token)
+                self._phase(
+                    token,
+                    "program_removal_result",
+                    release_id=target["release_id"],
+                    receipt=receipt,
+                )
+                if receipt["state"] != "removed":
+                    raise ManagerFailure("程序卸载未全部完成；已保存实际进度，未自动重试。")
+                self._append("operation_completed", {"operation_id": token, "phase": "completed"})
+            except BaseException as exc:
+                self._append(
+                    "operation_failed",
+                    {
+                        "operation_id": token,
+                        "phase": phase,
+                        "error_code": type(exc).__name__,
+                        "earlier_phases_preserved": True,
+                    },
+                )
+                raise
+            return self.status()
 
     def start(self, token: str, expected_revision: int) -> dict[str, Any]:
         with self.lock:

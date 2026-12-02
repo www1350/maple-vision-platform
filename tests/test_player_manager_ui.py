@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import copy
+import gc
 import importlib
 import sqlite3
 import sys
 import threading
 import time
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -16,10 +18,13 @@ import pytest
 
 from scripts.player_preview.manager_ui import (
     ManagerController,
+    VersionManagerWindow,
     checked_plan,
     checked_status,
     confirmation_label,
+    maintenance_description,
     plan_description,
+    program_state_label,
     workbench_url,
 )
 
@@ -96,9 +101,11 @@ class AuthoredService:
             "action": action,
             "target_release": copy.deepcopy(target),
             "source_release": copy.deepcopy(self.value["active_release"]),
-            "source_workspace_id": self.value["active_workspace"]["workspace_id"],
+            "source_workspace_id": (self.value["active_workspace"] or {}).get("workspace_id"),
             "restore_snapshot_id": "2" * 32 if action == "switch_release" else None,
-            "retained_workspace_ids": [self.value["active_workspace"]["workspace_id"]],
+            "retained_workspace_ids": [self.value["active_workspace"]["workspace_id"]]
+            if self.value["active_workspace"]
+            else [],
             "summary": "明确自制的界面协议样例，不是实际安装或跨版本验收。",
             "scope": "managed_project_owned_preview",
             "ready_for_user_acceptance": False,
@@ -190,6 +197,293 @@ class AuthoredService:
         self.calls.append(("close",))
         assert self.value["runtime"]["state"] != "running"
         self.closed = True
+
+
+class AuthoredMaintenanceService(AuthoredService):
+    """Maintenance DTO-only fixture; never deletes a real program or user data."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.b = release("b" * 64, "0.15.0")
+        self.b.update(
+            can_remove_program=True,
+            remove_program_reason="可信安装时清单已核验。",
+            can_reinstall=True,
+            reinstall_reason="存在同代码正常快照。",
+            program_ownership={
+                "state": "installed",
+                "program_root": "X:/自制 界面样例/B/.venv",
+                "remaining_files": 8,
+                "remaining_bytes": 160,
+                "removed_files": 0,
+                "unknown_files": 0,
+                "scope": "installed_environment_only",
+                "inventory_sha256": "e" * 64,
+                "ready_for_user_acceptance": False,
+            },
+        )
+        self.a.update(
+            can_remove_program=False,
+            remove_program_reason="旧安装没有可信清单，不能自动移除。",
+            can_reinstall=False,
+            reinstall_reason="尚无同代码正常快照。",
+            program_ownership={"state": "unsupported"},
+        )
+        self.value.update(
+            active_release=copy.deepcopy(self.b),
+            releases=[copy.deepcopy(self.a), copy.deepcopy(self.b)],
+        )
+        self.saved_workspace = copy.deepcopy(self.value["active_workspace"])
+        self.partial = False
+
+    def plan_remove_program(self, identity: str) -> dict[str, Any]:
+        target = next(row for row in self.value["releases"] if row["release_id"] == identity)
+        plan = self._plan("remove_program", target)
+        ownership = target["program_ownership"]
+        active = (self.value["active_release"] or {}).get("release_id") == identity
+        plan.update(
+            program_removal={
+                "program_root": ownership["program_root"],
+                "remaining_files": ownership["remaining_files"],
+                "remaining_bytes": ownership["remaining_bytes"],
+                "inventory_sha256": ownership["inventory_sha256"],
+                "state_sha256": "f" * 64,
+                "removal_revision": 0,
+                "plan_sha256": "0" * 64,
+            },
+            program_removal_mode="normal_snapshot" if active else "inactive_preserved",
+            snapshot_before_removal=active,
+            retained_data=[
+                {"data_directory_available": True, **copy.deepcopy(self.saved_workspace)}
+            ],
+            retained_materials=["X:/自制 界面样例/B/bundle", "X:/自制 界面样例/B/original.zip"],
+            restore_snapshot_id="2" * 32,
+            reinstall_of_release_id=None,
+            data_restore_required=False,
+        )
+        self.plans[plan["token"]] = copy.deepcopy(plan)
+        return plan
+
+    def plan_reinstall(self, identity: str, path: Path) -> dict[str, Any]:
+        self.calls.append(("reinstall_input", identity, path))
+        target = copy.deepcopy(self.b)
+        target.update(
+            release_id="c" * 64,
+            same_code_as=identity,
+            installed=False,
+            installation_state="not_installed",
+        )
+        self.value["releases"].append(copy.deepcopy(target))
+        self.value["revision"] += 1
+        plan = self._plan("reinstall", target)
+        plan.update(
+            program_removal=None,
+            snapshot_before_removal=False,
+            retained_data=[
+                {"data_directory_available": True, **copy.deepcopy(self.saved_workspace)}
+            ],
+            retained_materials=["X:/自制 界面样例/B/original.zip"],
+            restore_snapshot_id="2" * 32,
+            reinstall_of_release_id=identity,
+            data_restore_required=True,
+        )
+        self.plans[plan["token"]] = copy.deepcopy(plan)
+        return plan
+
+    def remove_program(self, token: str, revision: int) -> dict[str, Any]:
+        self._commit("remove_program", token, revision)
+        identity = self.plans[token]["target_release"]["release_id"]
+        target = next(row for row in self.value["releases"] if row["release_id"] == identity)
+        target["program_ownership"].update(
+            state="partial" if self.partial else "removed",
+            remaining_files=7 if self.partial else 0,
+            remaining_bytes=140 if self.partial else 0,
+            removed_files=1 if self.partial else 8,
+        )
+        target.update(installed=False, installation_state="partial" if self.partial else "removed")
+        if (self.value["active_release"] or {}).get("release_id") == identity:
+            self.value["active_release"] = self.value["active_workspace"] = None
+            self.value["retained_versions"] = [
+                {
+                    "release_id": identity,
+                    "snapshot_id": "2" * 32,
+                    "workspace_id": self.saved_workspace["workspace_id"],
+                }
+            ]
+        if self.partial:
+            raise ManagerFailure("所选程序有文件仍被占用，实际已移除一项，其余保留。")
+        target["can_remove_program"] = False
+        return self.status()
+
+    def reinstall(self, token: str, revision: int) -> dict[str, Any]:
+        self._commit("reinstall", token, revision)
+        target = copy.deepcopy(self.plans[token]["target_release"])
+        target.update(installed=True, installation_state="installed")
+        self.value["active_release"] = target
+        self.value["active_workspace"] = {
+            "workspace_id": "5" * 32,
+            "data_path": "X:/自制 界面样例/恢复副本",
+        }
+        return self.status()
+
+
+class AuthoredLegacyImportService(AuthoredService):
+    """Only a UI contract: no directory discovery, copying, migration or native result."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.b = release("b" * 64, "0.16.0")
+        for target in (self.a, self.b):
+            target.update(
+                integrity_state="valid",
+                can_import_legacy_data=True,
+                import_legacy_reason=None,
+            )
+        self.value.update(
+            active_release=copy.deepcopy(self.a),
+            releases=[copy.deepcopy(self.a), copy.deepcopy(self.b)],
+        )
+
+    def plan_import_legacy(self, identity: str, source_path: Path) -> dict[str, Any]:
+        self.calls.append(("legacy_input", identity, source_path))
+        target = next(row for row in self.value["releases"] if row["release_id"] == identity)
+        plan = self._plan("import_legacy_data", target)
+        plan.update(
+            new_installation_attempt=False,
+            legacy_import={
+                "schema_version": 1,
+                "source_path": str(source_path),
+                "source_format": "recognized_preview_workspace",
+                "producer_version": None,
+                "source_sha256": "d" * 64,
+                "file_count": 7,
+                "total_bytes": 17_592,
+                "acceptance_schema": 1,
+                "record_counts": {"tasks": 3, "completed_tasks": 2, "ledgers": 1},
+                "external_paths_followed": False,
+                "normal_stop_snapshot": False,
+                "source_modified": False,
+                "tasks_automatically_started": False,
+            },
+        )
+        self.plans[plan["token"]] = copy.deepcopy(plan)
+        return plan
+
+    def import_legacy(self, token: str, revision: int) -> dict[str, Any]:
+        self._commit("import_legacy_data", token, revision)
+        self.value["active_release"] = copy.deepcopy(self.plans[token]["target_release"])
+        self.value["active_workspace"] = {
+            "workspace_id": "8" * 32,
+            "data_path": "X:/自制 界面样例/旧数据导入副本",
+        }
+        self.value["runtime"] = {"state": "stopped", "url": None, "busy_jobs": []}
+        return self.status()
+
+
+@pytest.fixture
+def legacy_import():
+    service = AuthoredLegacyImportService()
+    controller = ManagerController(service, open_browser=lambda _url: None)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    yield controller, service
+    if service.block:
+        service.block.set()
+    finish(controller)
+    if not controller.tasks.closed:
+        controller.tasks.close()
+
+
+@pytest.mark.parametrize("operation", ["remove_program", "reinstall"])
+def test_retained_maintenance_plan_exception_does_not_retain_controller(operation):
+    service = AuthoredMaintenanceService()
+    controller = ManagerController(service)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    original_error = RuntimeError("authored maintenance planning failure remains inspectable")
+    inputs = []
+
+    def fail(*args):
+        inputs.append(args)
+        raise original_error
+
+    if operation == "remove_program":
+        service.plan_remove_program = fail
+        assert controller.prepare_remove_program()
+        expected_inputs = (service.b["release_id"],)
+    else:
+        service.plan_reinstall = fail
+        path = Path("authored-maintenance-only.zip")
+        assert controller.prepare_reinstall(path)
+        expected_inputs = (service.b["release_id"], path)
+    completion = None
+    deadline = time.monotonic() + 3
+    while completion is None and time.monotonic() < deadline:
+        completion = controller.tasks.poll()
+        if completion is None:
+            time.sleep(0.002)
+    assert completion is not None and completion.error is original_error
+    assert completion.error.__traceback__ is not None and inputs == [expected_inputs]
+    controller.tasks.close()
+    reference = weakref.ref(controller)
+    controller = None
+    gc.collect()
+    # Keep the original planning error and its frames inspectable, without
+    # retaining the controller and its on_change callback through the worker.
+    assert reference() is None
+    assert str(completion.error) == "authored maintenance planning failure remains inspectable"
+
+
+def test_retained_legacy_import_plan_exception_does_not_retain_controller():
+    service = AuthoredLegacyImportService()
+    controller = ManagerController(service)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    original_error = RuntimeError("authored legacy planning failure remains inspectable")
+    inputs = []
+
+    def fail(*args):
+        inputs.append(args)
+        raise original_error
+
+    service.plan_import_legacy = fail
+    source = Path("authored-legacy-only-directory")
+    assert controller.prepare_import_legacy(source)
+    completion = None
+    deadline = time.monotonic() + 3
+    while completion is None and time.monotonic() < deadline:
+        completion = controller.tasks.poll()
+        if completion is None:
+            time.sleep(0.002)
+    assert completion is not None and completion.error is original_error
+    assert completion.error.__traceback__ is not None
+    assert inputs == [(service.b["release_id"], source.absolute())]
+    controller.tasks.close()
+    reference = weakref.ref(controller)
+    controller = None
+    gc.collect()
+    # The actual planning traceback keeps the declared source/target and error,
+    # but must not keep the controller that owns the window callback.
+    assert reference() is None
+    assert str(completion.error) == "authored legacy planning failure remains inspectable"
+
+
+@pytest.fixture
+def maintenance():
+    service = AuthoredMaintenanceService()
+    controller = ManagerController(service, open_browser=lambda _url: None)
+    controller.refresh()
+    finish(controller)
+    controller.select_release(service.b["release_id"])
+    yield controller, service
+    if service.block:
+        service.block.set()
+    finish(controller)
+    if not controller.tasks.closed:
+        controller.tasks.close()
 
 
 def finish(controller: ManagerController, *, timeout: float = 3) -> None:
@@ -694,3 +988,506 @@ def test_native_workspace_oracle_compares_raw_business_rows_not_coordination_byt
         database.execute("UPDATE saved SET value=?", ('{"kept":true}',))
         database.commit()
     assert workspace_identity(source) != before
+
+
+def test_remove_review_names_verified_scope_and_preservation_without_deleting(maintenance):
+    controller, service = maintenance
+    before = copy.deepcopy(service.value)
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert not controller.error
+    assert service.value == before
+    assert not any(call[0] == "commit" for call in service.calls)
+    plan = controller.plan
+    body = plan_description(plan, controller.status)
+    assert "卸载所选版本已安装的程序，保留安装材料和数据" in body
+    assert plan["program_removal"]["program_root"] in body
+    assert "8 个文件，160 字节" in body
+    assert all(item["data_path"] in body for item in plan["retained_data"])
+    assert all(path in body for path in plan["retained_materials"])
+    assert "先正常停止并核验退出" in body
+    assert "管理器、共享 Python、其他版本和外部录像不在删除范围" in body
+    assert confirmation_label(plan) == "确认卸载 0.15.0 程序，保留数据"
+
+
+def test_inactive_remove_binds_selected_target_without_replacing_active(maintenance):
+    controller, service = maintenance
+    service.value["active_release"] = copy.deepcopy(service.a)
+    controller.refresh()
+    finish(controller)
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.plan["source_release"]["release_id"] == service.a["release_id"]
+    assert controller.plan["target_release"]["release_id"] == service.b["release_id"]
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert controller.status["active_release"]["release_id"] == service.a["release_id"]
+    assert controller.status["active_workspace"]["workspace_id"] == "1" * 32
+
+
+def test_stale_remove_plan_clears_confirmation_without_automatic_retry(maintenance):
+    controller, service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    service.value["revision"] += 1
+    assert controller.confirm()
+    finish(controller)
+    assert "旧确认已作废" in controller.error
+    assert controller.plan is None
+    assert controller.selected_release()["program_ownership"]["state"] == "installed"
+    assert len([call for call in service.calls if call[0] == "commit"]) == 1
+    assert not controller.confirm()
+
+
+def test_partial_remove_preserves_actual_state_and_requires_fresh_explicit_review(maintenance):
+    controller, service = maintenance
+    service.partial = True
+    old_workspace = copy.deepcopy(service.value["active_workspace"])
+    assert controller.prepare_remove_program()
+    finish(controller)
+    old_token = controller.plan["token"]
+    assert controller.confirm()
+    finish(controller)
+    assert controller.status_current and controller.error
+    assert controller.plan is None
+    target = controller.selected_release()
+    assert target["program_ownership"]["state"] == "partial"
+    assert target["program_ownership"]["removed_files"] == 1
+    assert target["program_ownership"]["remaining_files"] == 7
+    assert controller.status["active_workspace"] is None
+    assert controller.status["active_release"] is None
+    assert service.saved_workspace == old_workspace
+    assert "仅部分移除" in program_state_label(target)
+    assert "未自动继续删除" in maintenance_description(target)
+    assert "没有自动重试" in controller.notice
+    controller.refresh()
+    finish(controller)
+    assert len([call for call in service.calls if call[0] == "commit"]) == 1
+    assert not controller.confirm()
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.plan["token"] != old_token
+    assert controller.plan["program_removal"]["remaining_files"] == 7
+    assert controller.plan["program_removal_mode"] == "inactive_preserved"
+    assert controller.plan["snapshot_before_removal"] is False
+    assert len([call for call in service.calls if call[0] == "commit"]) == 1
+    first_entry_failed = copy.deepcopy(target)
+    first_entry_failed["program_ownership"].update(removed_files=0, remaining_files=8)
+    assert program_state_label(first_entry_failed) == "程序卸载未完成，尚无文件被移除"
+    assert "未自动继续删除" in maintenance_description(first_entry_failed)
+
+
+def test_removed_data_reinstall_requires_original_zip_new_directory_and_confirmation(maintenance):
+    controller, service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert "程序已卸载" in controller.notice
+    assert controller.selected_release()["installed"] is False
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert controller.status["active_release"] is None
+    original_workspace = copy.deepcopy(service.saved_workspace)
+    current_a_workspace = {"workspace_id": "6" * 32, "data_path": "X:/自制 界面样例/A当前副本"}
+    service.value.update(
+        active_release=copy.deepcopy(service.a), active_workspace=current_a_workspace
+    )
+    controller.refresh()
+    finish(controller)
+    path = Path("X:/自制 原始包/Maple 0.15.0.zip")
+    assert controller.prepare_reinstall(path)
+    finish(controller)
+    assert not controller.error
+    plan = controller.plan
+    assert plan["action"] == "reinstall"
+    assert plan["reinstall_of_release_id"] == service.b["release_id"]
+    assert plan["target_release"]["release_id"] != service.b["release_id"]
+    assert plan["target_release"]["code_id"] == service.b["code_id"]
+    assert controller.status["active_workspace"] == current_a_workspace
+    assert ("reinstall_input", service.b["release_id"], path) in service.calls
+    description = plan_description(plan, controller.status)
+    assert "同一代码的已验证正常快照" in description
+    assert "不是版本升级" in description
+    assert "完成后需另行启动" in description
+    assert "当前版本 0.13.0 → 找回数据后的 0.15.0" in description
+    assert "当前数据代际：" + current_a_workspace["workspace_id"][:12] in description
+    assert "先正常停止仍在运行的当前工作台并保留其正常快照" in description
+    assert "切换后保持停止" in description
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert (
+        controller.status["active_workspace"]["workspace_id"] != original_workspace["workspace_id"]
+    )
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert "请另行启动" in controller.notice
+    assert [call[1] for call in service.calls if call[0] == "commit"] == [
+        "remove_program",
+        "reinstall",
+    ]
+
+
+def test_reinstall_review_discloses_unavailable_original_workspace_with_valid_snapshot(maintenance):
+    controller, service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    assert controller.confirm()
+    finish(controller)
+    service.saved_workspace.update(data_path=None, data_directory_available=False)
+
+    assert controller.prepare_reinstall(Path("same-original.zip"))
+    finish(controller)
+    assert not controller.error
+    plan = controller.plan
+    description = plan_description(plan, controller.status)
+    assert plan["restore_snapshot_id"] == "2" * 32
+    assert "原数据目录当前无法核验" in description
+    assert "保留登记不代表目录仍完整" in description
+    assert "同一代码的已验证正常快照" in description
+    assert service.saved_workspace["workspace_id"][:12] in description
+    assert "None" not in description
+    assert [call[1] for call in service.calls if call[0] == "commit"] == ["remove_program"]
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert controller.status["active_workspace"]["data_path"] is not None
+
+
+@pytest.mark.parametrize(
+    ("available", "path"),
+    [(True, None), (False, "X:/unverified/location"), (1, "X:/authored/location"), (None, None)],
+)
+def test_maintenance_review_rejects_inconsistent_data_availability(maintenance, available, path):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    incomplete = copy.deepcopy(controller.plan)
+    incomplete["retained_data"][0].update(data_directory_available=available, data_path=path)
+    with pytest.raises(ValueError, match="保留范围不完整"):
+        checked_plan(incomplete, controller.status)
+
+
+def test_unsupported_legacy_install_never_prepares_removal_from_new_scan(maintenance):
+    controller, service = maintenance
+    controller.select_release(service.a["release_id"])
+    before = list(service.calls)
+    assert not controller.prepare_remove_program()
+    assert not controller.prepare_reinstall(Path("anything.zip"))
+    assert service.calls == before
+    assert "无可信程序清单" in maintenance_description(controller.selected_release())
+    assert "旧安装没有可信清单" in maintenance_description(controller.selected_release())
+
+
+def test_pending_remove_captures_selected_id_and_rejects_interleaved_operations(maintenance):
+    controller, service = maintenance
+    service.block = threading.Event()
+    service.entered.clear()
+    assert controller.prepare_remove_program()
+    assert service.entered.wait(1)
+    controller.select_release(service.a["release_id"])
+    assert controller.selected_release_id == service.b["release_id"]
+    assert not controller.prepare_reinstall(Path("changed.zip"))
+    assert not controller.refresh()
+    assert not controller.confirm()
+    service.block.set()
+    finish(controller)
+    assert controller.plan["target_release"]["release_id"] == service.b["release_id"]
+    assert not any(call[0] == "commit" for call in service.calls)
+
+
+def test_reinstall_picker_cancellation_clears_old_review(maintenance):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.controller, window.root = controller, object()
+    window.filedialog = SimpleNamespace(askopenfilename=lambda **_kwargs: "")
+    window.choose_reinstall()
+    assert controller.plan is None
+    assert not controller.confirm()
+
+
+def test_maintenance_review_rejects_missing_scope_or_wrong_reinstall_snapshot(maintenance):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    incomplete = copy.deepcopy(controller.plan)
+    incomplete["program_removal"].pop("program_root")
+    with pytest.raises(ValueError, match="实际程序删除范围"):
+        checked_plan(incomplete, controller.status)
+    controller.cancel_plan()
+    assert controller.prepare_reinstall(Path("same-original.zip"))
+    finish(controller)
+    incomplete = copy.deepcopy(controller.plan)
+    incomplete["restore_snapshot_id"] = None
+    with pytest.raises(ValueError, match="恢复快照"):
+        checked_plan(incomplete, controller.status)
+
+
+def test_failed_generation_removal_does_not_qualify_a_normal_restore(maintenance):
+    controller, _service = maintenance
+    assert controller.prepare_remove_program()
+    finish(controller)
+    plan = copy.deepcopy(controller.plan)
+    plan.update(
+        program_removal_mode="preserve_failed_generation",
+        snapshot_before_removal=False,
+        restore_snapshot_id=None,
+    )
+    plan["target_release"]["can_reinstall"] = False
+    body = plan_description(checked_plan(plan, controller.status), controller.status)
+    assert "故障代际仅在原位置保留" in body
+    assert "不为其生成正常快照，不能保证可找回" in body
+    assert "保留数据不代表已经具备自动找回条件" in body
+
+
+def test_legacy_directory_picker_reviews_unknown_source_before_explicit_import(legacy_import):
+    controller, service = legacy_import
+    source = Path("旧 工作台/已保存数据").absolute()
+    picker_calls = []
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.controller, window.root = controller, object()
+
+    def choose(**kwargs):
+        picker_calls.append(kwargs)
+        return str(source)
+
+    window.filedialog = SimpleNamespace(askdirectory=choose)
+    original = copy.deepcopy(controller.status["active_workspace"])
+    window.choose_legacy_import()
+    finish(controller)
+    assert not controller.error
+    assert picker_calls == [
+        {"parent": window.root, "title": "选择旧工作台数据目录", "mustexist": True}
+    ]
+    assert ("legacy_input", service.b["release_id"], source) in service.calls
+    plan = controller.plan
+    assert plan["action"] == "import_legacy_data"
+    assert controller.status["active_workspace"] == original
+    assert not any(call[0] == "commit" for call in service.calls)
+    description = plan_description(plan, controller.status)
+    for detail in (
+        str(source),
+        "来源程序版本尚未证明",
+        "不是原版正常快照",
+        "不跟随外部素材路径",
+        "旧任务不会自动继续",
+        "原目录不会被修改",
+        "不合并覆盖现有代际",
+        "目录变化会使方案作废",
+        "刷新或重开管理器不会自动导入",
+        "历史任务 3 项，其中完成 2 项",
+    ):
+        assert detail in description
+    assert plan["legacy_import"]["source_sha256"] not in description
+    assert confirmation_label(plan) == "确认导入旧数据并切换到 0.16.0"
+    assert controller.confirm()
+    finish(controller)
+    assert not controller.error
+    assert controller.plan is None
+    assert controller.status["active_release"]["release_id"] == service.b["release_id"]
+    assert controller.status["active_workspace"]["workspace_id"] != original["workspace_id"]
+    assert controller.status["runtime"]["state"] == "stopped"
+    assert "旧工作台数据已导入新的工作副本" in controller.notice
+    assert "请另行启动工作台" in controller.notice
+    assert [call[1] for call in service.calls if call[0] == "commit"] == ["import_legacy_data"]
+    controller.refresh()
+    finish(controller)
+    assert not controller.confirm()
+    assert [call[1] for call in service.calls if call[0] == "commit"] == ["import_legacy_data"]
+
+
+def test_legacy_import_freezes_target_and_path_during_background_review(legacy_import):
+    controller, service = legacy_import
+    service.block = threading.Event()
+    service.entered.clear()
+    source = Path("旧数据 空格/原始目录")
+    assert controller.prepare_import_legacy(source)
+    assert service.entered.wait(1)
+    controller.select_release(service.a["release_id"])
+    assert controller.selected_release_id == service.b["release_id"]
+    assert not controller.prepare_import_legacy(Path("another-directory"))
+    assert not controller.refresh()
+    assert not controller.confirm()
+    service.block.set()
+    finish(controller)
+    assert not controller.error
+    assert controller.plan["target_release"]["release_id"] == service.b["release_id"]
+    assert controller.plan["legacy_import"]["source_path"] == str(source.absolute())
+    assert [call for call in service.calls if call[0] == "legacy_input"] == [
+        ("legacy_input", service.b["release_id"], source.absolute())
+    ]
+    assert not any(call[0] == "commit" for call in service.calls)
+
+
+@pytest.mark.parametrize("changed_selection", [False, True])
+def test_legacy_picker_cancel_or_changed_target_cannot_reuse_previous_review(
+    legacy_import, changed_selection
+):
+    controller, service = legacy_import
+    assert controller.prepare_import_legacy(Path("first-directory"))
+    finish(controller)
+    before = list(service.calls)
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.controller, window.root = controller, object()
+
+    def choose(**_kwargs):
+        if changed_selection:
+            controller.select_release(service.a["release_id"])
+            return str(Path("second-directory").absolute())
+        return ""
+
+    window.filedialog = SimpleNamespace(askdirectory=choose)
+    window.choose_legacy_import()
+    assert controller.plan is None
+    assert not controller.confirm()
+    assert service.calls == before
+
+
+@pytest.mark.parametrize("changed_field", ["source", "target"])
+def test_legacy_review_rejects_service_response_for_a_different_choice(
+    legacy_import, monkeypatch, changed_field
+):
+    controller, service = legacy_import
+    prepare = service.plan_import_legacy
+
+    def changed(identity, path):
+        plan = prepare(identity, path)
+        if changed_field == "source":
+            plan["legacy_import"]["source_path"] = str(Path("another-directory").absolute())
+        else:
+            plan["target_release"] = copy.deepcopy(service.a)
+        return plan
+
+    monkeypatch.setattr(service, "plan_import_legacy", changed)
+    assert controller.prepare_import_legacy(Path("reviewed-directory"))
+    finish(controller)
+    assert controller.plan is None
+    assert "与所选旧目录或目标版本不符" in controller.error
+    assert not controller.confirm()
+    assert not any(call[0] == "commit" for call in service.calls)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"schema_version": True},
+        {"producer_version": "0.13.0"},
+        {"acceptance_schema": True},
+        {"file_count": True},
+        {"source_sha256": "d" * 63},
+        {"normal_stop_snapshot": True},
+        {"external_paths_followed": 0},
+        {"source_modified": True},
+        {"tasks_automatically_started": True},
+        {"record_counts": {"tasks": 2, "completed_tasks": 3, "ledgers": 1}},
+        {"record_counts": {"tasks": 2, "completed_tasks": 1, "ledgers": False}},
+    ],
+)
+def test_legacy_review_rejects_unproved_provenance_and_untyped_safety_claims(
+    legacy_import, changed
+):
+    controller, _service = legacy_import
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    broken = copy.deepcopy(controller.plan)
+    broken["legacy_import"].update(changed)
+    with pytest.raises(ValueError, match="旧工作台"):
+        checked_plan(broken, controller.status)
+
+
+def test_legacy_review_does_not_treat_a_missing_unknown_version_as_a_checked_field(legacy_import):
+    controller, _service = legacy_import
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    broken = copy.deepcopy(controller.plan)
+    broken["legacy_import"].pop("producer_version")
+    with pytest.raises(ValueError, match="来源、范围或保留说明不完整"):
+        checked_plan(broken, controller.status)
+
+
+def test_legacy_import_rechecks_capability_and_cannot_borrow_snapshot_recovery(legacy_import):
+    controller, service = legacy_import
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    broken = copy.deepcopy(controller.plan)
+    broken["restore_snapshot_id"] = "2" * 32
+    with pytest.raises(ValueError, match="导入目标或复制方式"):
+        checked_plan(broken, controller.status)
+    row = next(
+        item for item in service.value["releases"] if item["release_id"] == service.b["release_id"]
+    )
+    row.update(can_import_legacy_data=False, import_legacy_reason="当前仍有运行中的任务。")
+    controller.refresh()
+    finish(controller)
+    assert controller.plan is None
+    assert "当前仍有运行中的任务" in maintenance_description(controller.selected_release())
+    before = list(service.calls)
+    assert not controller.prepare_import_legacy(Path("saved-directory"))
+    assert service.calls == before
+    wrong = copy.deepcopy(controller.status)
+    wrong["releases"][1]["can_import_legacy_data"] = 1
+    with pytest.raises(ValueError, match="导入条件不完整"):
+        checked_status(wrong)
+
+
+def test_legacy_source_change_at_confirmation_discards_review_without_replay(legacy_import):
+    controller, service = legacy_import
+    original = copy.deepcopy(controller.status["active_workspace"])
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    service.failure = ManagerConflict("旧目录在确认前变化；原目录保留。")
+    assert controller.confirm()
+    finish(controller)
+    assert controller.error
+    assert controller.plan is None
+    assert controller.status["active_workspace"] == original
+    assert "没有自动重试" in controller.notice
+    assert not controller.confirm()
+    controller.refresh()
+    finish(controller)
+    reopened = ManagerController(service)
+    try:
+        reopened.refresh()
+        finish(reopened)
+        assert reopened.plan is None
+        assert not reopened.confirm()
+        assert [call[1] for call in service.calls if call[0] == "commit"] == ["import_legacy_data"]
+    finally:
+        reopened.tasks.close()
+
+
+@pytest.mark.parametrize("incomplete", ["old_generation", "wrong_target", "running"])
+def test_legacy_import_success_message_requires_actual_new_stopped_target(
+    legacy_import, monkeypatch, incomplete
+):
+    controller, service = legacy_import
+    original = copy.deepcopy(controller.status["active_workspace"])
+    commit = service.import_legacy
+
+    def unfinished(token, revision):
+        status = commit(token, revision)
+        if incomplete == "old_generation":
+            status["active_workspace"] = original
+        elif incomplete == "wrong_target":
+            status["active_release"] = copy.deepcopy(service.a)
+        else:
+            status["runtime"] = {
+                "state": "running",
+                "url": "http://127.0.0.1:49201/",
+                "version": service.b["package"]["version"],
+                "busy_jobs": [],
+            }
+        return status
+
+    monkeypatch.setattr(service, "import_legacy", unfinished)
+    assert controller.prepare_import_legacy(Path("saved-directory"))
+    finish(controller)
+    assert controller.confirm()
+    finish(controller)
+    assert "尚未核实新的停止代际" in controller.error
+    assert "已导入新的工作副本" not in controller.notice
+    assert not controller.confirm()

@@ -7,6 +7,8 @@
   <title>Maple · 离线验证工作台</title>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
+  <script src="/static/metronome.js" defer></script>
+  <script src="/static/boss-timer.js" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -20,6 +22,7 @@
         <button class="nav-item" data-view="feedback" type="button"><span aria-hidden="true">▧</span> 本地反馈</button>
         <button class="nav-item" data-view="trial" type="button"><span aria-hidden="true">✓</span> 试用验收账本</button>
         <button class="nav-item" data-view="simulator" type="button"><span aria-hidden="true">◇</span> 单步模拟器</button>
+        <button class="nav-item" data-view="player-tools" type="button"><span aria-hidden="true">◷</span> 玩家工具</button>
         <button class="nav-item" data-view="routes" type="button"><span aria-hidden="true">↱</span> 地图路线</button>
         <button class="nav-item" data-view="keys" type="button"><span aria-hidden="true">⌨</span> 角色键位</button>
         <button class="nav-item" data-view="content" type="button"><span aria-hidden="true">▧</span> 内容与模型</button>
@@ -33,6 +36,15 @@
         <div id="global-error" class="notice error hidden" role="alert"></div>
         <section id="view-runs" class="view">
           <div class="page-title"><div><h1>任务与回放</h1><p class="subtitle">启动任务，查看实际结果，并回放观测、动作与状态。</p></div><span class="scope-pill">独立模拟器</span></div>
+          <details id="player-environment" class="panel acceptance-panel-body acceptance-technical">
+            <summary>开始前检查</summary>
+            <p id="player-environment-status" role="status"></p>
+            <div id="player-environment-facts" class="hidden">
+              <dl id="player-environment-runtime" class="acceptance-context"></dl>
+              <p class="field-help">以上是工作台所在电脑的系统读数。物理内存总量不代表当前可分配内存；磁盘可用空间会变化，尚未预留。重新打开本检查可更新读数。</p>
+              <h3>发布环境要求</h3><ul id="player-environment-requirements" class="acceptance-list"></ul>
+            </div>
+          </details>
           <div class="workspace-grid">
             <section class="panel setup-panel" aria-labelledby="new-run-heading">
               <div class="panel-heading"><h2 id="new-run-heading">新建验证任务</h2></div>
@@ -160,7 +172,15 @@
               <details id="acceptance-blockers-details"><summary>查看尚未满足的交付条件</summary><ul id="acceptance-blockers" class="acceptance-list"></ul></details>
               <details><summary>支持范围</summary><p id="acceptance-support-status"></p><ul id="acceptance-support-rows" class="acceptance-list"></ul></details>
               <details><summary>开发验证摘要</summary><p id="acceptance-model-measurement"></p><p id="acceptance-model-admission"></p></details>
-              <details><summary>版本与资料</summary><ul id="acceptance-plan-sources" class="acceptance-list"></ul><pre id="acceptance-context-json" class="json-view" tabindex="0"></pre></details>
+              <details><summary>版本与资料</summary>
+                <dl class="acceptance-context">
+                  <div><dt id="acceptance-plan-origin">计划原文 SHA-256</dt><dd id="acceptance-plan-sha"></dd></div>
+                  <div><dt id="acceptance-code-origin">源码提交</dt><dd id="acceptance-code-commit"></dd></div>
+                </dl>
+                <p class="field-help">这份计划引用的资料路径</p>
+                <ul id="acceptance-plan-sources" class="acceptance-list"></ul>
+                <pre id="acceptance-context-json" class="json-view" tabindex="0"></pre>
+              </details>
               <details class="acceptance-technical"><summary>导入已封存的项目自有路线证据</summary><p class="field-help">填写 OwnedLiveRouteExecution 已封存目录。这里只被动复制并核对原 manifest 和字节，不会执行路线、重放、重推理、调用模型或发送游戏输入。</p><div class="field-row"><label for="owned-route-evidence-path">本机路线目录<input id="owned-route-evidence-path" type="text" maxlength="4096" autocomplete="off" placeholder="例如 C:\MapleVision\routes\20261201-..." /></label></div><div class="button-row"><button id="owned-route-evidence-import" class="button subtle" type="button">导入固定证据</button><span id="owned-route-evidence-status" class="field-help" role="status" aria-live="polite"></span></div></details>
             </div>
           </section>
@@ -306,8 +326,34 @@
             <section class="panel simulator-panel"><div class="panel-heading"><h2>独立场景</h2><span id="sim-clock" class="count">尚未创建</span></div><div class="frame-stage large"><img id="sim-frame" alt="单步模拟器的实际渲染画面" class="hidden"><div id="sim-empty" class="frame-placeholder">创建会话以查看场景</div></div><div id="sim-outcome" class="notice hidden"></div><div class="evidence-tabs" role="tablist" aria-label="模拟器信息"><button class="tab active" data-sim-evidence="observation" role="tab" aria-selected="true" type="button">视觉观测</button><button class="tab" data-sim-evidence="ground_truth" role="tab" aria-selected="false" type="button">验证真值</button></div><p id="sim-evidence-note" class="field-help">视觉观测由实际渲染帧产生。</p><pre id="sim-json" class="json-view" tabindex="0"></pre></section>
           </div>
         </section>
+        <section id="view-player-tools" class="view hidden">
+          <div class="page-title"><h1>玩家工具</h1></div>
+          <section class="panel metronome-panel" aria-labelledby="metronome-heading">
+            <div class="panel-heading"><h2 id="metronome-heading">节拍器</h2></div>
+            <div class="metronome-body">
+              <div class="metronome-display">
+                <span>距下一拍</span>
+                <div><strong id="metronome-remaining">6.75</strong> 秒</div>
+                <span><i id="metronome-pulse" aria-hidden="true"></i>已完成 <b id="metronome-beats">0</b> 拍</span>
+              </div>
+              <div class="metronome-controls">
+                <label for="metronome-interval">间隔（秒）</label>
+                <input id="metronome-interval" type="number" min="0.25" max="3600" step="0.01" value="6.75" required>
+                <label class="metronome-sound"><input id="metronome-sound" type="checkbox" checked> 提示音</label>
+                <div class="button-row">
+                  <button id="metronome-start" class="button primary" type="button">开始</button>
+                  <button id="metronome-restart" class="button subtle" type="button" disabled>重新计时</button>
+                  <button id="metronome-stop" class="button subtle" type="button" disabled>停止</button>
+                </div>
+                <p id="metronome-status" role="status">已停止</p>
+              </div>
+            </div>
+            <p class="metronome-help">到点后自动开始下一轮。点击「重新计时」可从头倒数，按钮有焦点时也可按空格或回车。切到其他窗口仍继续计时，后台提示音可能因浏览器调度而延迟。离开「玩家工具」或关闭本页会停止。</p>
+          </section>
+          <div id="boss-timer"></div>
+        </section>
         <section id="view-routes" class="view hidden">
-          <div class="page-title"><h1>地图路线</h1></div>
+          <div class="page-title"><h1>地图路线</h1><a class="button subtle" href="/map-studio">编辑合成地图包</a></div>
           <p id="routes-empty" class="notice hidden">启动工作台时指定 --examples examples 可载入示例世界图。</p>
           <div id="routes-workspace" class="workspace-grid hidden">
             <form id="route-form" class="panel setup-panel">
@@ -342,7 +388,7 @@
               <p class="field-help">可直接对照游戏窗口，也可选择一张键位截图。图片仅在本页预览，不上传；确认凭证保存图片哈希和尺寸，不会把人工核对写成自动识别。</p>
               <input id="keys-image-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="选择键位截图">
               <label id="keys-detail-toggle" class="hidden"><input type="checkbox" id="keys-detail"> 原图尺寸核对键帽与技能图标</label>
-              <div style="max-width:100%;overflow:auto"><img id="keys-image" class="hidden" style="max-width:100%;height:auto" alt="当前角色的键位设置截图"></div>
+              <div id="keys-image-viewport"><img id="keys-image" class="hidden" alt="当前角色的键位设置截图"></div>
               <button id="keys-row-start" class="button subtle hidden" type="button">检查 A–L 键行</button>
               <button id="keys-row-confirm" class="button subtle hidden" type="button">确认九格复核结果</button>
               <p id="keys-row-status" role="status"></p>

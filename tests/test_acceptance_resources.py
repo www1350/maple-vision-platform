@@ -143,6 +143,21 @@ def test_observation_is_stable_and_does_not_inherit_planned_release(installed: I
     assert resources.observed_binding(intended)["environment"] != environment
 
 
+def test_current_environment_card_rechecks_installed_wheel_on_each_read(
+    installed: Installed, tmp_path: Path
+) -> None:
+    from maple_vision.acceptance_workbench import AcceptanceWorkbench
+
+    service = AcceptanceWorkbench(tmp_path / "environment", installed_bundle=installed.bundle)
+    actual = service.current_environment()
+    assert actual["installed_wheel"]["sha256"] == digest(installed.wheel.read_bytes())
+    assert actual["manifest_source_commit"] == installed.manifest["source_checkout"]["commit"]
+    assert actual["supported_combination_count"] == 0 and not actual["live_compatibility_checked"]
+    installed.wheel.write_bytes(installed.wheel.read_bytes() + b"changed")
+    with pytest.raises(ValueError):
+        service.current_environment()
+
+
 def test_verified_local_bundle_binds_bytes_without_qualifying_release(installed: Installed) -> None:
     observed = resources.observed_binding(plan(), bundle_root=installed.bundle)
     release = observed["release_configuration"]

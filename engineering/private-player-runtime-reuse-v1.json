@@ -1,0 +1,55 @@
+{
+  "application_installation_qualified": false,
+  "artifact": {
+    "bytes": 38778546,
+    "id": 15502914063,
+    "name": "private-python-runtime-windows-attempt-1",
+    "sha256": "67596f69dbc880909ffa45fa0dbaae80e8a46e8b6605fbc50a3d37681a9fba98"
+  },
+  "clean_machine_qualified": false,
+  "head": "95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f",
+  "job_id": 142742882596,
+  "members": [
+    {
+      "bytes": 38881574,
+      "path": "private-python-3.12.16-windows-amd64-candidate.zip",
+      "sha256": "883f17c6e3a32c762eec41c11e8a1ac698a312cd3a1b7d33c876a3b0678f1cfa"
+    },
+    {
+      "bytes": 1085204,
+      "path": "runtime-manifest.json",
+      "sha256": "cd6d6d2c2497e0ea81496ac71efc516a21a7c3a85a4daa84f7f152635987e5f4"
+    },
+    {
+      "bytes": 2704,
+      "path": "material-lock.json",
+      "sha256": "b5feb7d1e0dcca01423a283966e7289fe8505a1fd1c7dcfaddd5f9643353c265"
+    },
+    {
+      "bytes": 38886,
+      "path": "probe/probe-report.json",
+      "sha256": "178b16e9a291d5ac216f8f66afe4368d40a6f115b1d610b73053e779ddb54799"
+    },
+    {
+      "bytes": 30342,
+      "path": "build-report.json",
+      "sha256": "081486a7199515ac6bcc7513ebdfcdbdbcb14c7d91a6e853603e07ae7ad562d3"
+    }
+  ],
+  "original_component_qualified": true,
+  "ready_for_user_acceptance": false,
+  "repository": "www1350/maple-vision-platform",
+  "run_id": 46675718297,
+  "runtime_source_lock": {
+    "bytes": 3350,
+    "git_blob": "11358f9f4af1bbfe1dfdec17c3c1faf6c9f832fc",
+    "sha256": "7ecc2e1e0e103e920098ef4e56f5e395ba5490e070045d2c495a4d6eaab61709",
+    "source_git_blob": "20c717c658fa969ef257e24c104e50af858c3100",
+    "source_head": "95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f",
+    "source_path": "engineering/private-python-runtime-v1.json",
+    "source_tree": "38363893b63e23ad7d0ba6c9ee028c0b4ada2049"
+  },
+  "schema_version": 1,
+  "scope": "explicit_runtime_component_reuse",
+  "tree": "38363893b63e23ad7d0ba6c9ee028c0b4ada2049"
+}

@@ -251,6 +251,7 @@ def test_post_construction_cleanup_failure_retains_still_alive_owned_handle(tmp_
             raise PermissionError("authored failed cleanup of own handle")
 
     monkeypatch.setattr(runtime, "expected_identity", lambda *a: {"version": "0.13.0"})
+    monkeypatch.setattr(runtime, "checked_program_ownership", lambda *a: None)
     monkeypatch.setattr(runtime, "checked_environment", lambda *a, **k: Path(sys.executable))
     monkeypatch.setattr(runtime, "OwnedProcess", AuthoredStillAlive)
     with pytest.raises(Exception):
@@ -275,3 +276,167 @@ def test_recovered_exit_never_follows_an_instance_ancestor_link(tmp_path):
         pytest.skip("OS cannot create authored symlinks")
     with pytest.raises(ValueError, match="link|reparse"):
         runtime.RuntimeController.recovered_exit(alias / instance.name)
+
+
+def test_actual_isolated_owned_child_cannot_create_uninventoried_import_bytecode(tmp_path):
+    """Exercise Python's real -I/-B behavior, not an argv-only assertion."""
+    module = tmp_path / "authored_late_import.py"
+    module.write_text("value = 'authored import completed'\n", encoding="utf-8")
+    runner = tmp_path / "authored_probe.py"
+    runner.write_text(
+        "import json, pathlib, sys\n"
+        "configuration = json.loads(sys.stdin.readline())\n"
+        "sys.path.insert(0, str(pathlib.Path(__file__).parent))\n"
+        "import authored_late_import\n"
+        "print(json.dumps({'event': 'probe', 'token': configuration['token'], "
+        "'value': authored_late_import.value, 'isolated': sys.flags.isolated, "
+        "'dont_write_bytecode': sys.dont_write_bytecode}), flush=True)\n",
+        encoding="utf-8",
+    )
+    child = runtime.OwnedProcess(Path(sys.executable), runner, {}, tmp_path, timeout=5)
+    try:
+        result = child.wait_event("probe")
+        assert child.process.wait(timeout=5) == 0
+        assert result["value"] == "authored import completed"
+        assert result["isolated"] == 1
+        assert result["dont_write_bytecode"] is True
+        assert not (tmp_path / "__pycache__").exists()
+    finally:
+        if child.process.poll() is None:
+            child.abort_failed_start()
+        else:
+            child.finish()
+
+
+@pytest.mark.parametrize("failure", [None, "pip", "ownership_seal"])
+def test_installation_ownership_is_claimed_before_creation_and_sealed_after_probe(
+    tmp_path, monkeypatch, failure
+):
+    bundle, release = bundle_fixture(tmp_path, monkeypatch)
+    release["scope"] = "authored_manager_fixture"
+    controller = runtime.RuntimeController(tmp_path / "runtime")
+    operation = controller.root / "operations" / ("a" * 32) / "install"
+    operation.mkdir(parents=True)
+    calls = []
+    identity = {"version": "0.13.0", "authored_not_executed": True}
+
+    def claim(location, registered, *, operation_id):
+        assert location == bundle and registered is release
+        assert not (bundle / ".venv").exists()
+        assert not (bundle / "installation.json").exists()
+        assert operation_id == "a" * 32
+        calls.append("claim")
+        return {"authored_claim": True}
+
+    def command(argv, **kwargs):
+        calls.append("command")
+        python = runtime.environment_python(bundle)
+        python.parent.mkdir(parents=True, exist_ok=True)
+        python.write_bytes(b"authored non-executable interpreter")
+        if failure == "pip" and "pip" in argv:
+            raise subprocess.CalledProcessError(1, argv)
+
+    def probe(*args, **kwargs):
+        assert calls[0] == "claim"
+        calls.append("probe")
+        return {"identity": identity}
+
+    def seal(location, registered, saved_claim, actual_identity):
+        assert calls[-1] == "probe"
+        assert saved_claim == {"authored_claim": True}
+        assert actual_identity is identity
+        receipt = json.loads((bundle / "installation.json").read_bytes())
+        assert receipt["installed_identity"] == identity and receipt["installed"] is True
+        calls.append("seal")
+        if failure == "ownership_seal":
+            raise OSError("authored ownership publication failure")
+        return {"authored_inventory": True}
+
+    monkeypatch.setattr(runtime, "pinned_dependencies", lambda *a: ["pillow==1.0"])
+    monkeypatch.setattr(runtime, "begin_installation_ownership", claim)
+    monkeypatch.setattr(runtime, "complete_installation_ownership", seal)
+    monkeypatch.setattr(runtime.subprocess, "run", command)
+    monkeypatch.setattr(controller, "_once", probe)
+    if failure is None:
+        result = controller.install(bundle, release, operation)
+        assert result["installed_identity"] == identity
+        assert calls[0] == "claim" and calls[-2:] == ["probe", "seal"]
+        assert runtime.installation_state(bundle, release) == "installed"
+    else:
+        with pytest.raises((OSError, subprocess.CalledProcessError)):
+            controller.install(bundle, release, operation)
+        assert runtime.installation_state(bundle, release) == "failed"
+        if failure == "pip":
+            assert "probe" not in calls and "seal" not in calls
+        previous = list(calls)
+        with pytest.raises(runtime.ManagerConflict, match="previous environment"):
+            controller.install(bundle, release, operation)
+        assert calls == previous
+        assert (bundle / "manager-install-failure.json").is_file()
+
+
+def test_existing_legacy_installation_is_not_given_a_fresh_deletion_claim(tmp_path, monkeypatch):
+    bundle, release = bundle_fixture(tmp_path, monkeypatch)
+    python = runtime.environment_python(bundle)
+    python.parent.mkdir(parents=True)
+    python.write_bytes(b"authored legacy interpreter; never executed")
+    (bundle / "installation.json").write_bytes(runtime.canonical({"installed": True, **release}))
+    controller = runtime.RuntimeController(tmp_path / "runtime")
+    operation = controller.root / "operations" / ("b" * 32) / "install"
+    operation.mkdir(parents=True)
+    monkeypatch.setattr(controller, "_once", lambda *a, **k: {"identity": {"legacy": True}})
+    monkeypatch.setattr(runtime, "program_status", lambda *a: {"state": "unsupported"})
+    monkeypatch.setattr(
+        runtime, "begin_installation_ownership", lambda *a, **k: pytest.fail("no new claim")
+    )
+    monkeypatch.setattr(
+        runtime, "complete_installation_ownership", lambda *a, **k: pytest.fail("no new inventory")
+    )
+    assert controller.install(bundle, release, operation) == {"identity": {"legacy": True}}
+    assert not (bundle / "program-installation-claim.json").exists()
+
+
+@pytest.mark.parametrize("state", ["removed", "partial", "unknown", "invalid"])
+def test_maintenance_blocked_environment_cannot_execute_even_with_interpreter_remaining(
+    tmp_path, monkeypatch, state
+):
+    bundle, release = bundle_fixture(tmp_path, monkeypatch)
+    python = runtime.environment_python(bundle)
+    python.parent.mkdir(parents=True)
+    python.write_bytes(b"authored remaining interpreter; must never execute")
+    (bundle / "installation.json").write_bytes(runtime.canonical({"installed": True, **release}))
+    controller = runtime.RuntimeController(tmp_path / "runtime")
+    operation = controller.root / "operations" / ("b" * 32) / "install"
+    operation.mkdir(parents=True)
+    monkeypatch.setattr(runtime, "program_status", lambda *a: {"state": state})
+    monkeypatch.setattr(runtime, "OwnedProcess", lambda *a, **k: pytest.fail("must not spawn"))
+    for action in (
+        lambda: controller.install(bundle, release, operation),
+        lambda: controller.migrate(bundle, release, tmp_path, operation),
+        lambda: controller.start(bundle, release, tmp_path, operation),
+    ):
+        with pytest.raises(runtime.ManagerConflict, match="不能执行"):
+            action()
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "program-installation-claim.json",
+        "program-ownership.json",
+        "program-maintenance.sqlite",
+        "program-maintenance.lock",
+        "program-removals",
+    ],
+)
+def test_incomplete_maintenance_marker_cannot_use_the_legacy_execution_exception(
+    tmp_path, monkeypatch, marker
+):
+    path = tmp_path / marker
+    if marker == "program-removals":
+        path.mkdir()
+    else:
+        path.write_bytes(b"{}")
+    monkeypatch.setattr(runtime, "program_status", lambda *a: {"state": "unsupported"})
+    with pytest.raises(runtime.ManagerConflict, match="不能执行"):
+        runtime.checked_program_ownership(tmp_path, {})

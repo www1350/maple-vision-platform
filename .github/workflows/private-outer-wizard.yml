@@ -1,0 +1,60 @@
+name: Private Chinese installer wizard
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/private-outer-wizard-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  wizard:
+    name: Open the qualified installer and use its real Chinese wizard
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch the approved original artifact and verify its complete identity
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python -I -B -X utf8 scripts/receive_private_wizard_installer.py "$env:RUNNER_TEMP/approved-setup"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Observe the non-silent installer on a fresh hosted profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $env:RUNNER_TEMP 'approved-setup'
+          $source = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $src 'wizard-source.json') | ConvertFrom-Json
+          $setup = Join-Path $src $source.installer.filename
+          $expectedEXE = $source.installer.sha256
+          $expectedManifest = $source.carrier.manifest_sha256
+          $target = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MapleVision-Offline-Preview'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Maple Vision 离线预览.lnk'
+          $state = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "MapleVision/private-carrier-v1/$expectedManifest"
+          foreach ($path in @($target, $link, $state)) {
+              if (Test-Path -LiteralPath $path) { throw "Hosted wizard fixture requires a fresh private profile: $path" }
+          }
+          $output = Join-Path $env:RUNNER_TEMP 'normal-installer-wizard'
+          python -I -B -X utf8 scripts/private_outer_installer/verify_wizard.py "$setup" "$expectedEXE" "$output"
+          $wizardExit = $LASTEXITCODE
+          if (Test-Path -LiteralPath $output -PathType Container) {
+              Copy-Item -LiteralPath (Join-Path $src 'wizard-source.json') -Destination $output
+              Copy-Item -LiteralPath (Join-Path $src 'github-artifact.json') -Destination $output
+          }
+          if ($wizardExit -ne 0) { exit $wizardExit }
+          python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py "$link" "$target" "$expectedManifest" "$output/installed-first-open"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain the original wizard controls, screenshots, and normal Shell launch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-chinese-setup-wizard-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/normal-installer-wizard/
+          if-no-files-found: warn
+          retention-days: 30

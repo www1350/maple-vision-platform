@@ -205,6 +205,55 @@ def test_failure_retains_original_error_and_full_journal_after_source_deletion(t
     )
 
 
+@pytest.mark.parametrize("sqlite_collision", ["database", "sidecars"])
+def test_collector_preserves_independent_files_in_a_new_capture(
+    tmp_path, monkeypatch, sqlite_collision
+):
+    output = tmp_path / "outside-evidence"
+    output.mkdir()
+    with authored_manager(tmp_path) as (root, expected, _, required):
+        original_mkdir = Path.mkdir
+        independent = {}
+        inserted = False
+
+        def mkdir_with_independent_writer(path, *args, **kwargs):
+            nonlocal inserted
+            original_mkdir(path, *args, **kwargs)
+            if inserted or path.parent != output / "manager-evidence":
+                return
+            inserted = True
+            names = [required[1], required[1] + "-journal"]
+            if sqlite_collision == "database":
+                names.append("manager.sqlite")
+            else:
+                names.extend("manager.sqlite" + suffix for suffix in ("-journal", "-shm", "-wal"))
+            for name in names:
+                destination = path / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                independent[destination] = b"independent authored bytes: " + name.encode()
+                with destination.open("xb") as stream:
+                    stream.write(independent[destination])
+
+        # Install actual competing files as soon as the new capture directory exists.
+        monkeypatch.setattr(Path, "mkdir", mkdir_with_independent_writer)
+        result = driver.preserve_manager_evidence(
+            root, output, required_paths=required, capture_state="authored_destination_collision"
+        )
+        assert not result["complete"]
+        assert {error["source_path"] for error in result["artifact_errors"]} == {
+            required[1],
+            "manager.sqlite",
+        }
+        assert all(error["error_type"] == "FileExistsError" for error in result["artifact_errors"])
+        assert all(path.read_bytes() == raw for path, raw in independent.items())
+        index = json.loads((output / result["index_path"]).read_bytes())
+        files = {row["source_path"]: row for row in index["files"]}
+        assert "manager.sqlite" not in files and required[1] not in files
+        assert (output / files[required[0]]["artifact_path"]).read_bytes() == expected[required[0]]
+        assert "manager-runtime.sqlite" in files
+        assert not list((output / result["index_path"]).parent.glob(".staging-*"))
+
+
 def test_missing_required_failure_receipt_prevents_complete_evidence(tmp_path):
     output = tmp_path / "outside-evidence"
     output.mkdir()
@@ -242,6 +291,93 @@ def test_copy_error_is_reported_without_replacing_original_failure(tmp_path, mon
             row.get("error_type") == "PermissionError" and row.get("source_path") == required[1]
             for row in report["artifact_errors"]
         )
+
+
+def test_external_legacy_input_and_completed_zip_survive_temporary_source_cleanup(tmp_path):
+    """Authored raw-input retention; this is not an installed A import or native GUI proof."""
+    output = tmp_path / "outside-legacy-evidence"
+    output.mkdir()
+    with tempfile.TemporaryDirectory(dir=tmp_path, prefix="authored-legacy-") as temporary:
+        source = Path(temporary) / "旧工作台 数据"
+        source.mkdir()
+        (source / "empty-retained-directory").mkdir()
+        with closing(sqlite3.connect(source / "sessions.sqlite")) as db:
+            db.execute("CREATE TABLE authored_record(value TEXT)")
+            db.execute("INSERT INTO authored_record VALUES ('原始数据字节')")
+            db.commit()
+        (source / "owner.sqlite").write_bytes(b"")
+        feedback = source / "acceptance/feedback/exports/complete.zip"
+        feedback.parent.mkdir(parents=True)
+        with zipfile.ZipFile(feedback, "w") as archive:
+            archive.writestr("authored.json", b'{"scope":"retention-only"}\n')
+        expected = {
+            path.relative_to(source).as_posix(): path.read_bytes()
+            for path in source.rglob("*")
+            if path.is_file()
+        }
+        receipt = driver.preserve_legacy_source(source, output)
+        assert receipt["complete"] and receipt["errors"] == []
+        assert {row["source_path"] for row in receipt["files"]} == set(expected)
+    assert not source.exists()
+    retained = output / "source-retained"
+    assert (retained / "empty-retained-directory").is_dir()
+    for row in receipt["files"]:
+        raw = (retained / row["source_path"]).read_bytes()
+        assert raw == expected[row["source_path"]]
+        assert len(raw) == row["bytes"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
+    assert json.loads((output / "source-preservation.json").read_bytes()) == receipt
+
+
+def test_external_legacy_retention_does_not_follow_a_link_to_unowned_bytes(tmp_path):
+    source, output = tmp_path / "source", tmp_path / "output"
+    source.mkdir()
+    output.mkdir()
+    outside = tmp_path / "unowned"
+    outside.mkdir()
+    sentinel = outside / "sentinel.json"
+    sentinel.write_bytes(b'{"scope":"unowned-not-to-copy"}\n')
+    link = source / "unexpected-link"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip(
+            "host cannot create this authored symlink; native Windows tests a real junction"
+        )
+    receipt = driver.preserve_legacy_source(source, output)
+    assert receipt["complete"] is False
+    assert receipt["files"] == []
+    assert receipt["errors"][0]["source_path"] == "unexpected-link"
+    assert "link or reparse point" in receipt["errors"][0]["error"]
+    assert sentinel.read_bytes() == b'{"scope":"unowned-not-to-copy"}\n'
+    assert not (output / "source-retained/unexpected-link").exists()
+
+
+def test_external_legacy_retention_reports_change_and_keeps_other_original_files(
+    tmp_path, monkeypatch
+):
+    source, output = tmp_path / "source", tmp_path / "output"
+    source.mkdir()
+    output.mkdir()
+    changing, stable = source / "changed.json", source / "stable.json"
+    changing.write_bytes(b'{"authored":1}\n')
+    stable.write_bytes(b'{"authored":"preserved"}\n')
+    original_read = Path.read_bytes
+
+    def mutate_after_read(path):
+        raw = original_read(path)
+        if path == changing:
+            path.write_bytes(b'{"authored":"changed during retention"}\n')
+        return raw
+
+    with monkeypatch.context() as context:
+        context.setattr(Path, "read_bytes", mutate_after_read)
+        receipt = driver.preserve_legacy_source(source, output)
+    assert receipt["complete"] is False
+    assert receipt["errors"][0]["source_path"] == "changed.json"
+    assert "changed during preservation" in receipt["errors"][0]["error"]
+    assert [row["source_path"] for row in receipt["files"]] == ["stable.json"]
+    assert not (output / "source-retained/changed.json").exists()
+    assert (output / "source-retained/stable.json").read_bytes() == stable.read_bytes()
 
 
 def test_cp1252_entry_streams_preserve_wait_progress_as_utf8(monkeypatch):

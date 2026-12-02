@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .acceptance_ledger import AcceptanceConflict
 from .acceptance_observations import AcceptanceObservations
 from .acceptance_workbench import AcceptanceWorkbench
+from .boss_timer import register_boss_timer
 from .feedback_bundle import MAX_SELECTION_BYTES, FeedbackConflict
 from .feedback_practice import FeedbackPracticeConflict
 from .feedback_practice_workbench import FeedbackPracticeWorkbench
@@ -28,6 +29,7 @@ from .input_bindings import (
     confirm_input_profile,
 )
 from .lab import FAULTS
+from .map_pack import MAX_MAP_PACK_BYTES, parse_map_pack
 from .recording_evaluation import (
     _event_report,
     _recording_window_report,
@@ -592,6 +594,7 @@ def create_app(
             app.state.acceptance = acceptance_service or AcceptanceWorkbench(
                 Path(root) / "acceptance",
                 installed_bundle=installed_bundle,
+                resource_workspace=manager.root,
                 saved_run_provider=manager.saved_run_catalog,
                 saved_run_projection_assets_provider=manager.saved_run_projection_assets,
             )
@@ -656,6 +659,8 @@ def create_app(
         service: Workbench = api.state.manager
         return service
 
+    register_boss_timer(api, manager)
+
     def recording_results() -> RecordingResults:
         service: RecordingResults = api.state.recording_results
         return service
@@ -702,7 +707,9 @@ def create_app(
             size = int(length)
             if size > 4096:
                 path = request.url.path
-                if path == "/api/input-profile":
+                if path == "/api/map-studio/validate":
+                    limit = MAX_MAP_PACK_BYTES
+                elif path == "/api/input-profile":
                     limit = MAX_INPUT_BINDINGS_BYTES
                 elif re.fullmatch(
                     r"/api/acceptance/ledgers/[0-9a-f]{32}/user-(?:results|observations)", path
@@ -773,9 +780,41 @@ def create_app(
     def page() -> Response:
         return Response(resources.joinpath("index.html").read_bytes(), media_type="text/html")
 
+    @api.get("/map-studio")
+    def map_studio() -> Response:
+        return Response(resources.joinpath("map-studio.html").read_bytes(), media_type="text/html")
+
+    @api.get("/api/map-studio/example")
+    def map_studio_example() -> dict[str, object]:
+        sample = files("maple_vision").joinpath(
+            "resources", "practice", "maps", "dead-forest-drill.json"
+        )
+        return parse_map_pack(sample.read_bytes()).manifest()
+
+    @api.post("/api/map-studio/validate")
+    async def map_studio_validate(request: Request) -> dict[str, object]:
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(chunk) > MAX_MAP_PACK_BYTES - len(data):
+                raise HTTPException(413, "地图包超过 128 KiB")
+            data.extend(chunk)
+        try:
+            return parse_map_pack(bytes(data)).manifest()
+        except ValueError as exc:
+            # A duplicate key can contain JSON-escaped lone surrogates. Keep
+            # the diagnostic displayable as UTF-8 and bounded like its input.
+            detail = str(exc)[:512].encode("utf-8", "backslashreplace").decode("utf-8")
+            raise HTTPException(422, detail) from exc
+
     @api.get("/static/{name}")
     def asset(name: str) -> Response:
-        types = {"app.css": "text/css", "app.js": "text/javascript"}
+        types = {
+            "app.css": "text/css",
+            "app.js": "text/javascript",
+            "metronome.js": "text/javascript",
+            "boss-timer.js": "text/javascript",
+            "map-studio.js": "text/javascript",
+        }
         if name not in types:
             raise HTTPException(404)
         return Response(resources.joinpath(name).read_bytes(), media_type=types[name])
@@ -817,6 +856,10 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
     ) -> dict[str, Any]:
         return acceptance().catalog(offset=offset, limit=limit)
+
+    @api.get("/api/acceptance/current-environment")
+    def current_environment() -> dict[str, Any]:
+        return acceptance().current_environment()
 
     @api.post("/api/acceptance/ledgers", status_code=201)
     def create_acceptance_record(config: AcceptanceCreateInput) -> dict[str, Any]:

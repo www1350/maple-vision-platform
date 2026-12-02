@@ -139,6 +139,8 @@ def _exercise_tk(output: Path) -> None:
     original_gc_threshold = gc.get_threshold()
     assert gc.isenabled()
     finalizers = []
+    expected_finalizers = []
+    variables_by_window = {}
     unraisable = []
     callback_errors = []
     original_unraisable = sys.unraisablehook
@@ -180,10 +182,18 @@ def _exercise_tk(output: Path) -> None:
             if isinstance(value, (tk.Misc, tk.Variable))
         }
         references["window"] = weakref.ref(native.window)
-        variables = ["current_var", "runtime_var", "workspace_var", "notice_var", "error_var"]
+        variables = sorted(
+            name for name, value in vars(native.window).items() if isinstance(value, tk.Variable)
+        )
+        assert {"current_var", "runtime_var", "workspace_var", "notice_var", "error_var"} <= set(
+            variables
+        )
+        variables_by_window[label] = variables
         assert all(getattr(native.window, name)._tk is native.root.tk for name in variables)
         for name in variables:
-            weakref.finalize(getattr(native.window, name), finalized, label + ":" + name)
+            identity = label + ":" + name
+            expected_finalizers.append(identity)
+            weakref.finalize(getattr(native.window, name), finalized, identity)
         return native, references
 
     def exercise(native, *, negative_cases):
@@ -294,7 +304,8 @@ def _exercise_tk(output: Path) -> None:
     unrelated.destroy()
     unrelated = None
     assert not unraisable and not callback_errors
-    assert len(finalizers) == 10 and all(row["thread"] == owner for row in finalizers)
+    assert sorted(row["name"] for row in finalizers) == sorted(expected_finalizers)
+    assert all(row["thread"] == owner for row in finalizers)
     assert gc.isenabled() and gc.get_threshold() == original_gc_threshold
     report = {
         "scope": "authored_service_actual_Windows_Tk_lifetime_not_A_B_qualification",
@@ -308,6 +319,7 @@ def _exercise_tk(output: Path) -> None:
             reference() is None for reference in second_refs.values()
         ),
         "variable_finalizers": finalizers,
+        "variables_by_window": variables_by_window,
         "new_product_worker_collection": first_worker_collection,
         "unraisable": unraisable,
         "callback_errors": callback_errors,

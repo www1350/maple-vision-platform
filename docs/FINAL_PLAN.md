@@ -10,6 +10,8 @@
 
 **当前研发入口（2026-12-01）**　持续实现、自测、修复、回归和合并下一项，不把中间工程验证交给用户。D07 [用户观察与步骤证据](ACCEPTANCE_OBSERVATIONS.md)已接通四种空说明选择及 UA12 的实际操作适配器。新记录使用报告状态，旧 v1 证明门禁仍严格；步骤会话在业务前绑定，两个数据库通过固定请求和真实生产者收据恢复，未知中断不重放。来源失效时保留原报告，历史计划读取不写事件，已完成 ZIP 继续核验原字节。schema 1 只读并支持显式复制迁移，原记录不原地改写。
 
+v0.15.0 正在实现 D10 的[受管程序维护](PLAYER_MAINTENANCE.md)：通过安装时可信清单移除所选独立环境，保留安装材料、所有数据和证据；部分完成不自动重放。找回需要完整原 ZIP、新安装目录和同代码正常快照。后续冻结包须实际验证 Windows 文件占用、路径保护、卸载后重开以及 HTTP 旧记录恢复。产品级卸载、旧目录导入与最终独立安装器继续列为后续工程，构造测试不能替代真实平台结果。
+
 UA12 [独立随包反馈演练](FEEDBACK_PRACTICE.md)的准确版本结果见 [PR112](https://github.com/www1350/maple-vision-platform/pull/112)；它仍可不依赖账本／任务运行。D07 的完整冻结回归、安装包、真实 Chromium 与准确 head CI 已由 [PR114](https://github.com/www1350/maple-vision-platform/pull/114)验证并合并。UA13 [备份与版本管理器](PLAYER_VERSION_MANAGER.md)已进入实现收尾与统一验证：真实 A `0.13.0` 和新 B `0.14.0` 使用独立环境及数据代际，正常返回依据各自固定快照；明确故障恢复保留异常原副本，并要求自有进程实际退出和健康目标验证。原生 Windows 门禁使用实际包在 checkout 外运行 A→B→A→B、安装失败、新目录重装、繁忙拒绝、关闭重开及损坏恢复，结果写包外，不回写已经测试的 B ZIP。其最终通过状态由对应准确提交的 CI 与 PR 收据给出，不能从测试脚本存在推断。其他 UA 的实际步骤适配器、UA15、D01 的最终安装器、D10 的卸载／额外旧目录导入以及真实感知／客户端与完整 v8 余项仍未完成。实际用户用例保持 `not_run`、`ready_for_user_acceptance=false`。统一计划和原始 v8 的 22 章范围不变，完整门禁通过后才统一交付验收。
 
 **已有证据接入（2026-12-01）**　[验收工作台与本地反馈](ACCEPTANCE_WORKBENCH.md)已接通[已保存 structured offline run](SAVED_RUN_EVIDENCE.md)和[封存的原生 owned route](OWNED_ROUTE_EVIDENCE.md)：真实 attempt、任务终态与登记状态分别保留，有界 trace 与精确已存 PNG 不调用回放或模型。新增[规范化录像原帧反馈](SAVED_RECORDING_FEEDBACK.md)，固定连续 1–16 帧并保留原时间，以脱敏 PNG 序列和清单导出；录像不成为任务尝试，来源与时间精度不升级。上述任务生产者仍是 project-owned synthetic；长视频／跨窗口处理、真实任务素材、发布资格及 v8 余项继续开发，`ready_for_user_acceptance=false`。
