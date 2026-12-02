@@ -19,6 +19,7 @@ DRIVER = textwrap.dedent(
     """
     import importlib.util
     import json
+    import os
     import sys
     import threading
     import time
@@ -49,11 +50,11 @@ DRIVER = textwrap.dedent(
 
         authored_synchronous_main_before_post_verify()
     elif mode == 'finish_after_diagnostic':
-        trace = lifecycle.directory / 'shutdown-tracebacks.txt'
+        # Inspect the writer's open handle while the diagnostic is live.
         deadline = time.monotonic() + 5
-        while not trace.stat().st_size and time.monotonic() < deadline:
+        while not os.fstat(lifecycle.trace_fd).st_size and time.monotonic() < deadline:
             time.sleep(0.005)
-        assert trace.stat().st_size
+        assert os.fstat(lifecycle.trace_fd).st_size
     elif mode == 'late_post_verify':
         # Arrive shortly before the initial total-budget diagnostic. A fresh
         # post-verify timer must not push that diagnostic past the outer bound.
@@ -124,7 +125,8 @@ def test_diagnostic_before_total_deadline_does_not_make_a_completed_scenario_fai
     tmp_path, monkeypatch
 ):
     result, output, report, cleanup = execute(tmp_path, "finish_after_diagnostic", monkeypatch)
-    assert result["passed"] is True and result["normal_exit_observed"] is True
+    assert result["passed"] is True, result["failure"]
+    assert result["normal_exit_observed"] is True
     assert result["held_Popen_exit_code"] == 0 and cleanup == []
     assert json.loads(report.read_bytes())["passed"] is True
     assert (output / "shutdown-tracebacks.txt").stat().st_size > 0
