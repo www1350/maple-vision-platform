@@ -1,0 +1,288 @@
+name: Frozen application Windows workspace maps
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feature/workspace-map-native-qualification-*'
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONNOUSERSITE: '1'
+  PYTHONOPTIMIZE: '0'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  ORT_DISABLE_TELEMETRY: '1'
+  EXPECTED_APPLICATION_COMMIT: '3890f41131c33f561895fd5def4982d15dbe3f1a'
+  EXPECTED_APPLICATION_TREE: 'c3d5ae5e8fa5f60bcf8a50a2e5642b8d1b0e1261'
+
+jobs:
+  workspace-maps:
+    name: Actual directory handles / frozen application / Windows 2022
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Record engineering workflow identity separately from the application
+        shell: pwsh
+        env:
+          ENGINEERING_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          ENGINEERING_WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'workspace-map-native-qualification'
+          New-Item -ItemType Directory -Path $output -ErrorAction Stop | Out-Null
+          @{
+            engineering_event_commit = $env:GITHUB_SHA
+            engineering_ref = $env:GITHUB_REF
+            engineering_workflow_commit = $env:ENGINEERING_WORKFLOW_SHA
+            engineering_workflow_ref = $env:ENGINEERING_WORKFLOW_REF
+            event_name = $env:GITHUB_EVENT_NAME
+            run_id = $env:GITHUB_RUN_ID
+            run_attempt = $env:GITHUB_RUN_ATTEMPT
+            expected_application_commit = $env:EXPECTED_APPLICATION_COMMIT
+            expected_application_tree = $env:EXPECTED_APPLICATION_TREE
+          } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $output 'engineering-workflow.json')
+          git config --global core.autocrlf false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check out only the frozen application under test
+        uses: actions/checkout@v4
+        with:
+          ref: '3890f41131c33f561895fd5def4982d15dbe3f1a'
+          path: application
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+
+      - name: Prepare an external proof recorder and isolated test interpreter
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'workspace-map-native-qualification'
+          @'
+          import argparse
+          import hashlib
+          import json
+          import os
+          import platform
+          from pathlib import Path
+          import subprocess
+          import sys
+          import time
+          import xml.etree.ElementTree as ET
+
+          APP = Path(os.environ['GITHUB_WORKSPACE']) / 'application'
+          OUT = Path(os.environ['RUNNER_TEMP']) / 'workspace-map-native-qualification'
+          REQUIRED = 'test_windows_publication_holds_ancestors_and_directory_against_rename'
+
+          def write(name, value):
+              (OUT / name).write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
+
+          def git(*args):
+              return subprocess.check_output(['git', *args], cwd=APP).decode('utf-8').strip()
+
+          def digest(path):
+              value = hashlib.sha256()
+              with path.open('rb') as stream:
+                  for block in iter(lambda: stream.read(1024 * 1024), b''):
+                      value.update(block)
+              return value.hexdigest()
+
+          def snapshot():
+              files = {}
+              for name in git('ls-files', '-z').split('\0'):
+                  if not name:
+                      continue
+                  path = APP / name
+                  if path.is_symlink():
+                      files[name] = {'symlink_target': os.readlink(path)}
+                  elif path.is_file():
+                      files[name] = {'bytes': path.stat().st_size, 'sha256': digest(path)}
+                  else:
+                      files[name] = {'missing_or_nonregular': True}
+              return {
+                  'commit': git('rev-parse', 'HEAD'),
+                  'tree': git('rev-parse', 'HEAD^{tree}'),
+                  'tracked_status': git('status', '--porcelain', '--untracked-files=no'),
+                  'files': files,
+              }
+
+          def require_source(value):
+              assert value['commit'] == os.environ['EXPECTED_APPLICATION_COMMIT']
+              assert value['tree'] == os.environ['EXPECTED_APPLICATION_TREE']
+              assert not value['tracked_status'], value['tracked_status']
+              assert not any(row.get('missing_or_nonregular') for row in value['files'].values())
+
+          def logged(name, command):
+              environment = dict(os.environ)
+              environment.pop('PYTHONHOME', None)
+              environment['PYTHONPATH'] = str(APP / 'src') + os.pathsep + str(APP)
+              record = {
+                  'command': command, 'cwd': str(APP), 'python': sys.executable,
+                  'pythonpath': environment['PYTHONPATH'], 'returncode': None,
+                  'terminate_requested': False, 'kill_requested': False,
+              }
+              started = time.monotonic()
+              try:
+                  with (OUT / (name + '.log')).open('xb') as log:
+                      with subprocess.Popen(command, cwd=APP, env=environment,
+                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+                          record['pid'] = process.pid
+                          for block in iter(lambda: process.stdout.read1(65536), b''):
+                              log.write(block)
+                              log.flush()
+                              sys.stdout.buffer.write(block)
+                              sys.stdout.buffer.flush()
+                          record['returncode'] = process.wait()
+              finally:
+                  record['elapsed_seconds'] = round(time.monotonic() - started, 6)
+                  write(name + '-process.json', record)
+              return record['returncode']
+
+          def selected_pins():
+              needed = {
+                  'requirements-dev.txt': {'pytest', 'iniconfig', 'packaging', 'pluggy',
+                                           'pygments', 'colorama', 'httpx'},
+                  'requirements-training.txt': {'certifi', 'httpcore'},
+              }
+              pins, sources = {}, {}
+              for filename, names in needed.items():
+                  sources[filename] = digest(APP / filename)
+                  found = set()
+                  for line in (APP / filename).read_text(encoding='utf-8').splitlines():
+                      name, separator, version = line.strip().partition('==')
+                      name = name.lower().replace('_', '-')
+                      if name not in names:
+                          continue
+                      assert separator and version and name not in pins
+                      pins[name] = name + '==' + version
+                      found.add(name)
+                  assert found == names, (filename, found, names)
+              path = OUT / 'pinned-test-requirements.txt'
+              path.write_text('\n'.join(pins[name] for name in sorted(pins)) + '\n', encoding='utf-8')
+              write('selected-test-pins.json', {'pins': pins, 'source_sha256': sources,
+                    'training_packages_installed': False})
+              return path
+
+          def qualify(cases, process):
+              allowed_skips = {
+                  'test_directory_swapped_at_stage_creation_cannot_write_to_external_target',
+                  'test_preexisting_linked_map_directory_never_reads_or_writes_outside_workspace',
+                  'test_hardlinked_map_file_is_not_read_or_overwritten',
+              }
+              required = [case for case in cases if case.get('name') == REQUIRED]
+              foreign = [case.get('name') for case in cases
+                         if case.get('classname', '').split('.')[-1] != 'test_workspace_maps']
+              failures = [case.get('name') for case in cases
+                          if case.find('failure') is not None or case.find('error') is not None]
+              skipped = [{'name': case.get('name'), 'reason': case.find('skipped').get('message')}
+                         for case in cases if case.find('skipped') is not None]
+              unexpected_skips = [case for case in skipped if case['name'] not in allowed_skips]
+              native_passed = len(required) == 1 and not any(
+                  required[0].find(tag) is not None for tag in ('skipped', 'failure', 'error'))
+              return {
+                  'pytest_returncode': process['returncode'], 'test_cases': len(cases),
+                  'expected_frozen_test_cases': 26, 'failed_cases': failures, 'skipped_cases': skipped,
+                  'foreign_test_cases': foreign,
+                  'unexpected_skipped_cases': unexpected_skips,
+                  'required_native_case': REQUIRED, 'required_native_case_passed': native_passed,
+                  'passed': process['returncode'] == 0 and len(cases) == 26 and not failures and not foreign and not unexpected_skips and native_passed,
+              }
+
+          def main(mode):
+              assert os.name == 'nt', 'This qualification requires actual Windows'
+              assert sys.version_info[:3] == (3, 12, 10), sys.version
+              if mode == 'before':
+                  write('runtime.json', {'python': sys.version, 'executable': sys.executable,
+                        'prefix': sys.prefix, 'platform': platform.platform(),
+                        'runner_os': os.environ.get('RUNNER_OS'),
+                        'observer_sha256': digest(Path(__file__))})
+                  before = snapshot()
+                  write('source-before.json', before)
+                  require_source(before)
+              elif mode == 'install':
+                  pins = selected_pins()
+                  assert logged('pip-install', [sys.executable, '-m', 'pip', 'install',
+                      '--only-binary=:all:', '--no-deps', '-r', str(APP / 'requirements-player.txt'),
+                      '-r', str(pins)]) == 0
+                  assert logged('pip-check', [sys.executable, '-m', 'pip', 'check']) == 0
+                  assert logged('pip-freeze', [sys.executable, '-m', 'pip', 'freeze', '--all']) == 0
+              elif mode == 'test':
+                  before = json.loads((OUT / 'source-before.json').read_text(encoding='utf-8'))
+                  assert snapshot() == before, 'Application changed before pytest'
+                  status = logged('pytest', [sys.executable, '-m', 'pytest', '-q', '-rA',
+                      'tests/test_workspace_maps.py', '--junitxml=' + str(OUT / 'pytest.xml'),
+                      '--basetemp=' + str(OUT / 'pytest-workspace')])
+                  raise SystemExit(status)
+              else:
+                  after = snapshot()
+                  write('source-after.json', after)
+                  before = json.loads((OUT / 'source-before.json').read_text(encoding='utf-8'))
+                  process = json.loads((OUT / 'pytest-process.json').read_text(encoding='utf-8'))
+                  cases = list(ET.parse(OUT / 'pytest.xml').getroot().iter('testcase'))
+                  result = qualify(cases, process)
+                  result['application_commit'] = after['commit']
+                  result['application_tree'] = after['tree']
+                  result['source_unchanged'] = before == after
+                  result['tracked_files_checked'] = len(after['files'])
+                  result['scope'] = 'actual Windows workspace map persistence; no real-client or user acceptance'
+                  result['ready_for_user_acceptance'] = False
+                  result['passed'] = result['passed'] and result['source_unchanged']
+                  write('qualification.json', result)
+                  require_source(after)
+                  assert result['passed'], result
+
+          parser = argparse.ArgumentParser()
+          parser.add_argument('mode', choices=('before', 'install', 'test', 'after'))
+          mode = parser.parse_args().mode
+          try:
+              main(mode)
+          except Exception as error:
+              write(mode + '-error.json', {'type': type(error).__name__, 'message': str(error)})
+              raise
+          '@ | Set-Content -Encoding utf8 (Join-Path $output 'observe.py')
+          python -m venv (Join-Path $env:RUNNER_TEMP 'workspace-map-native-env')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $python = Join-Path $env:RUNNER_TEMP 'workspace-map-native-env/Scripts/python.exe'
+          & $python (Join-Path $output 'observe.py') before
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install only the existing pinned player and test dependency closure
+        shell: pwsh
+        run: |
+          $python = Join-Path $env:RUNNER_TEMP 'workspace-map-native-env/Scripts/python.exe'
+          $observer = Join-Path $env:RUNNER_TEMP 'workspace-map-native-qualification/observe.py'
+          & $python $observer install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run the complete workspace maps file once on actual Windows
+        shell: pwsh
+        run: |
+          $python = Join-Path $env:RUNNER_TEMP 'workspace-map-native-env/Scripts/python.exe'
+          $observer = Join-Path $env:RUNNER_TEMP 'workspace-map-native-qualification/observe.py'
+          & $python $observer test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Require unchanged application bytes and an executed passing native directory hold case
+        if: always()
+        shell: pwsh
+        run: |
+          $python = Join-Path $env:RUNNER_TEMP 'workspace-map-native-env/Scripts/python.exe'
+          $observer = Join-Path $env:RUNNER_TEMP 'workspace-map-native-qualification/observe.py'
+          & $python $observer after
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve actual source snapshots, raw output, JUnit, exit code and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frozen-workspace-map-native-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workspace-map-native-qualification/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
