@@ -23,6 +23,14 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 
 所有真实玩家用例仍按现有验收记录登记，`ready_for_user_acceptance=false`。本候选供开发方复验。
 
+## 当前固定安装器与向导输入
+
+本轮向导输入固定为 `b4242478` 的原安装器，应用为 `401b854`，载体为 `480b1b2`。[实际 Windows 作业](https://github.com/www1350/maple-vision-platform/actions/runs/46871794978/job/143427603894)完成静默首次安装、冲突拒绝，以及两次从同一开始菜单打开和正常关闭管理器；两次关闭后的完整档案、位置、数据库与链接一致。
+
+[固定安装器原工件](https://github.com/www1350/maple-vision-platform/actions/runs/46871794978/artifacts/15597274048)为 99,880,944 字节，SHA-256 为 `8077b58458f07cc6c8c1457eaeb1b4096f2a6d716586249b14d1a0d30f4cc00f`。其中 `MapleVision-Offline-Setup.exe` 为 99,586,872 字节，SHA-256 为 `2b5153b1ebb79c1cb168b008298b91ce64c5d65012524feec9ae49f679f5b40f`。向导接收器核对同一份载体材料锁、构建清单和静默复开原报告后，才接收该 EXE。
+
+新向导的实际欢迎页、完成页及安装后开始菜单结果由后续独立 Windows 作业记录；此处尚不登记新向导通过。本固定安装器对应 `401b854` 应用，后续地图与连续观察组合应用须有自己的安装材料和验证记录。`ready_for_user_acceptance=false`，真实用户用例仍为 `not_run`。
+
 ## 开始菜单链接复验
 
 [首次 Windows run 46832180232](https://github.com/www1350/maple-vision-platform/actions/runs/46832180232/job/143291730147) 的四项冲突按预期退出 2，实际首次安装进程退出 0，用时 13.696 秒。独立 Shell 目标／工作目录／参数断言失败，原记录没有保存三个实际字段，不能将失败归因到其中某一个。[原始工件](https://github.com/www1350/maple-vision-platform/actions/runs/46832180232/artifacts/15580024723)。
