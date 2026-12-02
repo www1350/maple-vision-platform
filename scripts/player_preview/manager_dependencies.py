@@ -365,7 +365,9 @@ def _read(path: Path, limit: int) -> bytes:
         held_before = os.fstat(stream.fileno())
         if not _same_file_across_apis(path, before, held_before):
             raise ValueError("material file identity changed before reading")
-        raw = stream.read(limit + 1)
+        # The policy ceiling is not a buffer size for every small runtime file.
+        # One extra byte still detects growth beyond the checked file size.
+        raw = stream.read(before.st_size + 1)
         if _stamp(os.fstat(stream.fileno())) != _stamp(held_before):
             raise ValueError("material file changed while reading")
     _no_links(path)

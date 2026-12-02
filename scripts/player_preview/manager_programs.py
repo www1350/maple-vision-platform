@@ -392,7 +392,9 @@ def _read(path: Path, maximum: int = MAX_PROGRAM_RECEIPT_BYTES) -> bytes:
             raise ValueError("Maintenance record budget exceeded")
         descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         with os.fdopen(descriptor, "rb") as stream:
-            raw = stream.read(maximum + 1)
+            # The captured entry already bounds size; retain its full before/
+            # after digests while avoiding a policy-sized buffer per receipt.
+            raw = stream.read(before["bytes"] + 1)
         after = _entry(path, "record")
         if (
             len(raw) != before["bytes"]

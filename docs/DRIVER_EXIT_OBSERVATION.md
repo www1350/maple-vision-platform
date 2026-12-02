@@ -10,7 +10,7 @@
 
 - 私有安装仍使用同一固定私有解释器，以及 `-I -B -X utf8`、checkout 外 driver 和原有全部业务参数。私有 driver 在原 `restricted_environment()` 前建立诊断对象；原环境隔离函数不放宽。包括观察器在内的六份 driver 文件由原逻辑在运行前后绑定。
 - 旧版本管理原生门禁仍使用其选定 Python 和原参数。观察器实际持有这次 `Popen`，不按 PID 或端口接管任何其他进程。
-- 原环境逐项转发，唯一新增变量是本次诊断目录、nonce、driver 字节身份及诊断延时。记录不包含环境变量秘密；参数及 cwd 明确保留。不会用 `runpy` 替换原入口或删除隔离参数。
+- 原环境逐项转发，唯一新增变量包含本次诊断目录、nonce、driver 字节身份、诊断延时及总预算诊断的单调时刻。记录不包含环境变量秘密；参数及 cwd 明确保留。不会用 `runpy` 替换原入口或删除隔离参数。
 
 原业务报告保留原样。外层成功还必须满足：实际 held `Popen` 退出码为 0；stdout/stderr 已在有界等待内达到 EOF；本次 PID、nonce、参数、解释器和隔离标记一致；`main_started → post_verify → main_returning → atexit_reached` 属于这次运行；main-returning 所记录的原报告大小与 SHA 等于退出后实际字节；报告的工程 scope、`schema_version`、`passed` 和 readiness 类型/值正确；driver 与观察器源字节未变。
 
@@ -20,7 +20,7 @@
 
 post-verify 与 main-returning 记录实际 Python 线程名称、ID、daemon/alive 状态和栈，以及实际管理器关闭状态、持有子进程及工作线程状态。线程列表和栈有明确上限，截取情况单独记录；这些瞬时状态本身不代替外部退出证明。
 
-post-verify 启动一次有界 `faulthandler.dump_traceback_later`，明确 `repeat=False, exit=False`。诊断文件描述符保留到实际进程退出，避免解释器对象清理期间提前关闭并被其他文件复用。官方 [faulthandler 文档](https://docs.python.org/3.12/library/faulthandler.html) 说明了延时栈与描述符生命周期要求；实际栈内容来自执行，不能由构造的成功布尔值代替。
+post-verify 启动一次有界 `faulthandler.dump_traceback_later`，明确 `repeat=False, exit=False`。后继修复还在 driver 建立诊断对象时预设一次总预算到期前的栈，具体规则见下节。诊断文件描述符保留到实际进程退出，避免解释器对象清理期间提前关闭并被其他文件复用。官方 [faulthandler 文档](https://docs.python.org/3.12/library/faulthandler.html) 说明了延时栈与描述符生命周期要求；实际栈内容来自执行，不能由构造的成功布尔值代替。
 
 每个 stdout/stderr 默认最多保存 8 MiB。读到超额字节即失败，仅保存实际原始前缀，明确记录已观察与已保留字节；截断后绝不继续计成功。阶段记录总额 2 MiB、原报告 4 MiB、traceback 16 MiB；输出必须新建，拒绝链接、重解析点、与业务报告目录或 driver 重叠及旧报告复用。
 
@@ -37,6 +37,20 @@ post-verify 启动一次有界 `faulthandler.dump_traceback_later`，明确 `rep
 截止时的 busy 失败已冻结：即使线程在诊断期间结束，仍抛出原超时消息。写快照失败作为异常附注保留，不能替换原超时。未启用退出观察器的旧入口不产生这些文件。该增量只增加实际位置证据，不延长原 900／60 秒等待、不优化或绕过产品核验，也不据此认定已查明 PR116 或私有安装失败的原因。
 
 诊断对象在任何快照 I/O 前先锁存 deadline 次数，并将该事实附在原四个阶段上。外层要求次数始终为零，另外读取、核对和绑定实际快照；出现 deadline、未完成快照或不合法快照均不能通过。因此，即使调用方误吞原超时、写出 `passed:true` 并正常退出，甚至写快照失败而没有留下文件，原四阶段中的 deadline 事实仍会阻止外层成功。
+
+### 总预算到期前的实际栈
+
+准确源码 `a85666586101129d3f30807e1bc8a33c142137e3` 的完整 Windows [运行 46729934541](https://github.com/www1350/maple-vision-platform/actions/runs/46729934541) 在原生步骤达到 7,200 秒总预算后失败。官方工件中的外层收据是 `driver_total_timeout`、`normal_exit_observed=false`；只有 `main_started`，没有业务等待快照或 post-verify 栈。最终 held driver 退出码 1 是 observer 请求 terminate 后记录的，不能当作自然退出。这说明只在 post-verify 或界面等待分支启用诊断不足以观察同步业务代码停滞；日志中的“正在正常停止”也不能确定卡住的函数。
+
+后继观察器在启动实际 child 前记录 `started_monotonic`、`total_trace_monotonic` 和提前量；提前量为原 `trace_delay` 与总预算一半中的较小者，生产工作流仍为截止前 15 秒。child 按这个绝对单调时刻启动一次 C faulthandler watchdog，不因进程启动延迟重新获得完整时间。Python 3.12 的 [monotonic 时钟](https://docs.python.org/3.12/library/time.html#time.monotonic) 是系统级且不受墙钟调整影响。已有四字段的旧诊断配置继续可读；未启用观察器的入口不新增定时器。
+
+post-verify 仍保留原退出诊断，但重新设定 watchdog 时取原延时和剩余总诊断时间中的较小者，已经到期则尽快输出，不能把原诊断推迟到总预算之外。两次调用都保持 `repeat=False, exit=False`，最多输出原总预算栈和一份后续 post-verify 栈，继续使用原 16 MiB trace 配额与留到 OS 退出的描述符。兼容文件名 `shutdown-tracebacks.txt` 因此也可能包含场景尚未返回时的栈。
+
+这个提前采样是位置证据，不是业务超时判定。若场景随后在原预算内完成、四阶段和实际退出全部合格，非空采样不会使它失败；实际超时仍先封失败再清理 held driver。机器未调度、driver 尚未初始化、文件写入失败或外部取消仍可能导致没有可用栈，不能保证每次总超时均能完成诊断，也不据此推断未记录的调用。
+
+私有 [运行 46729652813](https://github.com/www1350/maple-vision-platform/actions/runs/46729652813) 则取得了两份真实业务截止快照：同一 worker 从 `RuntimeController._once:608` 的运行时重验推进到 `:624` 的后验，均在私有文件清单读取路径；返回后主线程在 executor 的退出 join 等待该 worker。这不是同一调用永久死锁的证明。所定位读取函数按配额申请缓冲区的独立缺陷及最小修复见 [私有原生门禁](PRIVATE_PLAYER_NATIVE_GATE.md)；新 Windows 结果必须重新取得。
+
+观察器读取小阶段文件也存在按上限申请缓冲区的同类问题。它现在只申请已核实文件大小加一字节，原上限准入、前后 held/path 身份和长度检查全部保留。实际小文件分配反例、总超时前主线程/worker 栈、晚到 post-verify 不推迟采样，以及采样后正常完成仍通过均有真实子进程回归；这些作者实验不等于 Windows 产品门禁。
 
 ## 工作流的有限时间预算
 

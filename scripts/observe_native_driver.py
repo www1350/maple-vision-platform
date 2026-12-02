@@ -70,7 +70,9 @@ def read(path, limit):
     require(before.st_size <= limit, "observation file exceeds its byte budget")
     with path.open("rb") as stream:
         opened = os.fstat(stream.fileno())
-        raw = stream.read(limit + 1)
+        # The quota is an admission bound, not a per-file allocation request.
+        # Read one byte past the checked size; all held/path checks below stay.
+        raw = stream.read(before.st_size + 1)
         held_after = os.fstat(stream.fileno())
     after = plain_path(path).stat()
 
@@ -139,6 +141,17 @@ class Lifecycle:
         self.armed = False
         _live_diagnostics.append(self)
         atexit.register(self.mark, "atexit_reached")
+        total_trace = self.configuration.get("total_trace_monotonic")
+        if total_trace is not None:
+            # A synchronous operation may never reach post_verify or the UI's
+            # deadline branch. Python 3.12's monotonic clock is system-wide;
+            # startup delay must not move this observation past the outer bound.
+            faulthandler.dump_traceback_later(
+                max(0.001, total_trace - time.monotonic()),
+                repeat=False,
+                file=self.trace_fd,
+                exit=False,
+            )
         self.mark("main_started")
 
     @classmethod
@@ -147,9 +160,10 @@ class Lifecycle:
         if raw is None:
             return None
         value = parse(raw)
+        required = {"directory", "nonce", "driver", "trace_delay"}
         require(
             isinstance(value, dict)
-            and set(value) == {"directory", "nonce", "driver", "trace_delay"},
+            and required <= set(value) <= required | {"total_trace_monotonic"},
             "invalid observation configuration",
         )
         require(
@@ -160,6 +174,13 @@ class Lifecycle:
             type(value["trace_delay"]) in (int, float) and 0 < value["trace_delay"] <= 300,
             "invalid diagnostic delay",
         )
+        if "total_trace_monotonic" in value:
+            require(
+                type(value["total_trace_monotonic"]) in (int, float)
+                and math.isfinite(value["total_trace_monotonic"])
+                and value["total_trace_monotonic"] >= 0,
+                "invalid total diagnostic time",
+            )
         return cls(value, Path(driver).absolute())
 
     def mark(self, stage, *, report=None, exit_code=None, facts=None):
@@ -214,9 +235,11 @@ class Lifecycle:
         pending.rename(published)
         self.total_bytes += len(raw)
         if stage == "post_verify" and not self.armed:
-            faulthandler.dump_traceback_later(
-                self.configuration["trace_delay"], repeat=False, file=self.trace_fd, exit=False
-            )
+            delay = self.configuration["trace_delay"]
+            total_trace = self.configuration.get("total_trace_monotonic")
+            if total_trace is not None:
+                delay = min(delay, max(0.001, total_trace - time.monotonic()))
+            faulthandler.dump_traceback_later(delay, repeat=False, file=self.trace_fd, exit=False)
             self.armed = True
 
     def capture_operation_timeout(self, label, *, elapsed_seconds, timeout_seconds, busy_kind):
@@ -547,11 +570,15 @@ def observe(
     observer_before = descriptor(Path(__file__), MAX_SOURCE_BYTES)
     output.mkdir(parents=True)
     nonce = secrets.token_hex(32)
+    started = time.monotonic()
+    total_trace_margin = min(trace_delay, timeout / 2)
+    total_trace = started + timeout - total_trace_margin
     configuration = {
         "directory": str(output),
         "nonce": nonce,
         "driver": before,
         "trace_delay": trace_delay,
+        "total_trace_monotonic": total_trace,
     }
     environment = {**os.environ, ENVIRONMENT: canonical(configuration).decode().strip()}
     launch = {
@@ -565,6 +592,9 @@ def observe(
         "timeout_seconds": timeout,
         "post_verify_timeout_seconds": exit_timeout,
         "stream_quota_bytes": stream_bytes,
+        "started_monotonic": started,
+        "total_trace_monotonic": total_trace,
+        "total_trace_margin_seconds": total_trace_margin,
     }
     write_new(output / "launch.json", launch)
     child = None
@@ -575,7 +605,6 @@ def observe(
     records = []
     marker_files = []
     trace_identity = None
-    started = time.monotonic()
     heartbeat = started
     post_verify_seen = None
 

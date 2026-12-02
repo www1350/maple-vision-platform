@@ -192,7 +192,9 @@ def _read(path: Path, maximum: int) -> bytes:
     with os.fdopen(descriptor, "rb") as stream:
         if _stamp(os.fstat(stream.fileno())) != _stamp(before):
             raise ManagerStorageConflict("File changed before reading")
-        raw = stream.read(maximum + 1)
+        # Preserve the original ceiling and change checks without allocating
+        # that ceiling for every small bundle member or workspace receipt.
+        raw = stream.read(before.st_size + 1)
         if len(raw) != before.st_size or _stamp(os.fstat(stream.fileno())) != _stamp(before):
             raise ManagerStorageConflict("File changed while reading")
     if _directory(path.parent) != parent or _stamp(_regular(path, maximum)) != _stamp(before):

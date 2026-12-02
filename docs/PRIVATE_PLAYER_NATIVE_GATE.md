@@ -81,6 +81,22 @@ pip 的 [installation report](https://pip.pypa.io/en/stable/reference/installati
 
 同一前驱 `313e529` 的完整 Windows CI [46698103988](https://github.com/www1350/maple-vision-platform/actions/runs/46698103988) 保留实际结果：5,289 passed、71 skipped、1 failed。唯一失败是准备器的反斜杠 ZIP 路径反例。固定 CPython [3.12.10](https://github.com/python/cpython/blob/v3.12.10/Lib/zipfile/__init__.py) 与 [3.12.16](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Lib/zipfile/__init__.py) 的 `ZipInfo` 在创建和读取时都会按宿主分隔符转换名称，并截断 NUL；旧 fixture 因而没有在 Windows 写入预期的反斜杠原名，原校验器仅看规范化后的 `filename` 也不足以拒绝这种输入。新 fixture 明确保存两个 ZIP header 中的原名，并先断言真实 `orig_filename`；准备器同时要求原名与 `filename` 完全一致，保留其余路径、类型、配额及批准材料检查。真实 ZIP 读取的两种分隔符视图与 NUL 反例在修复前产生四项实际失败，另保留合法嵌套及中文路径的正例；这是本地边界验证，不等于 Windows 门禁通过。
 
+退出诊断候选 `a85666586101129d3f30807e1bc8a33c142137e3`、tree `c64e0d3e4d872cc0fe4b06d81975c7cf34290971` 的实际私有 [运行 46729652813](https://github.com/www1350/maple-vision-platform/actions/runs/46729652813) 仍失败。900.031 秒业务截止和 60 秒清理截止的两份真实快照均记录 `maple-manager_0` 正在完整运行时文件复核；调用位置从 `_once` 的 probe 前复核推进到 probe 后复核，不能解释为同一调用永久死锁。日志中的 pip 依赖／应用安装及 `pip check` 已结束，但管理事件尚无 `installation_verified`，本次不能借用其他运行的安装资格。`main_returning` 声明退出码 1、引用失败报告；随后原始线程栈显示主线程在 `concurrent.futures.thread._python_exit` 等待该 worker。外层在 post-verify 后 120 秒仍未见实际退出，才终止自己持有的 driver：`terminate_requested=true`、`normal_exit_observed=false`。最后 held exit code 1 不是正常退出证明。原快照、栈、报告、清理失败和外层失败分别保留。
+
+据真实快照定位到的 `_read`，另做了当前 Linux CPython 3.12.16 的独立内存分配反例：原代码对小文件也调用 `stream.read(policy_limit + 1)`。同一 27 B 内容的实际 tracemalloc 峰值如下；这是本地分配测量，不是 Windows 耗时或根因比例测量。
+
+| 读取器 | 该调用原策略上限 | 原实现峰值 | 按已核文件大小读取后的峰值 |
+|---|---:|---:|---:|
+| 依赖／私有 runtime 材料 | 128 MiB | 134,224,562 B | 7,239 B |
+| 版本与工作区存储 | 256 MiB | 268,441,618 B | 6,431 B |
+| 程序拥有权记录 | 16 MiB | 16,787,519 B | 1,062,283 B |
+
+三处修正仅将读取请求改成已核验的文件大小加一；程序记录使用既有完整 `_entry` 的大小，其前后摘要仍保留。原策略上限、普通文件／链接／重解析点要求、路径与句柄身份、读取前后稳定性、精确长度和调用方批准摘要全部保持，各次 `revalidate()` 也全部保持。额外一个字节用于发现超过已核大小的增长；没有用文件大小或 mtime 缓存替代实际内容读取。程序记录原有 1 MiB 分块摘要解释了其仍约 1 MiB 的峰值。
+
+三份低峰值反例在原实现分别实际失败；相同专项中的真实增长、截断、同大小重写、句柄关闭后的同内容替换、空文件、精确边界及超额拒绝原本通过，修复后继续通过。三处生产修复的首轮本地广泛专项为 284 passed、6 个需要真实 Windows 的 skipped。独立复核随后发现新测试的 2 MiB 峰值上限没有容纳原 Windows 摘要器同时持有的 1 MiB ctypes buffer 与 `buffer.raw` 生成的 1 MiB bytes；本地真实 ctypes 重叠反例测得 2,100,821 B。最终作者测试因此采用 4 MiB 上限，仍明显低于三份原失败的 16／128／256 MiB 分配；没有改变任何文件策略上限、生产摘要缓冲或既有测试。最终这 24 项专项另行重跑，原 284／6 结果保留其原测试身份。
+
+这些本地结果不证明新 Windows 安装通过，也不证明旧完整原生门禁的全部耗时原因；旧失败原样保留。原 900／60／45 秒业务期限、退出观察、数据保护和最终用户准入均不因这项分配修正改变。
+
 每个阶段都保留实际失败，成功字段只在全部实际流程与证据收集完成后写入。受管子进程的失败清理放在 `finally` 中，保存失败收据本身出错也必须释放本次持有的 Popen；它不能被记为正常业务退出。
 
 工件包含原始 wheel smoke、精确 B 包、组件复用锁、此次 checkout 的原始 source-lock、其独立原字节复制件、准备收据、完整运行时 manifest、原 canonical material-lock、实际获取的 wheel/锁/report、管理记录、原生依赖 ready/exit 和界面图片。运行时组件完整原 ZIP 由明确的外部工件身份引用，不复制为新源码的运行时构建成果。包含 venv 的 `temporary` 目录不上传；必要的管理事件、程序所有权与卸载收据已由现有保留器复制到正式证据目录。
