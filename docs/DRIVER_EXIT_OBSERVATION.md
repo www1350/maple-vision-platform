@@ -20,7 +20,7 @@
 
 post-verify 与 main-returning 记录实际 Python 线程名称、ID、daemon/alive 状态和栈，以及实际管理器关闭状态、持有子进程及工作线程状态。线程列表和栈有明确上限，截取情况单独记录；这些瞬时状态本身不代替外部退出证明。
 
-post-verify 启动一次有界 `faulthandler.dump_traceback_later`，明确 `repeat=False, exit=False`。后继修复还在 driver 建立诊断对象时预设一次总预算到期前的栈，具体规则见下节。诊断文件描述符保留到实际进程退出，避免解释器对象清理期间提前关闭并被其他文件复用。官方 [faulthandler 文档](https://docs.python.org/3.12/library/faulthandler.html) 说明了延时栈与描述符生命周期要求；实际栈内容来自执行，不能由构造的成功布尔值代替。
+driver 建立诊断对象时预设一次总预算到期前的 `faulthandler.dump_traceback_later`，明确 `repeat=False, exit=False`。post-verify 只在自己的诊断时刻更早时提前这个 watchdog；兼容旧配置没有总预算时，仍在 post-verify 启动一次。具体规则见下节。诊断文件描述符保留到实际进程退出，避免解释器对象清理期间提前关闭并被其他文件复用。官方 [faulthandler 文档](https://docs.python.org/3.12/library/faulthandler.html) 说明了延时栈与描述符生命周期要求；实际栈内容来自执行，不能由构造的成功布尔值代替。
 
 每个 stdout/stderr 默认最多保存 8 MiB。读到超额字节即失败，仅保存实际原始前缀，明确记录已观察与已保留字节；截断后绝不继续计成功。阶段记录总额 2 MiB、原报告 4 MiB、traceback 16 MiB；输出必须新建，拒绝链接、重解析点、与业务报告目录或 driver 重叠及旧报告复用。
 
@@ -44,13 +44,21 @@ post-verify 启动一次有界 `faulthandler.dump_traceback_later`，明确 `rep
 
 后继观察器在启动实际 child 前记录 `started_monotonic`、`total_trace_monotonic` 和提前量；提前量为原 `trace_delay` 与总预算一半中的较小者，生产工作流仍为截止前 15 秒。child 按这个绝对单调时刻启动一次 C faulthandler watchdog，不因进程启动延迟重新获得完整时间。Python 3.12 的 [monotonic 时钟](https://docs.python.org/3.12/library/time.html#time.monotonic) 是系统级且不受墙钟调整影响。已有四字段的旧诊断配置继续可读；未启用观察器的入口不新增定时器。
 
-post-verify 仍保留原退出诊断，但重新设定 watchdog 时取原延时和剩余总诊断时间中的较小者，已经到期则尽快输出，不能把原诊断推迟到总预算之外。两次调用都保持 `repeat=False, exit=False`，最多输出原总预算栈和一份后续 post-verify 栈，继续使用原 16 MiB trace 配额与留到 OS 退出的描述符。兼容文件名 `shutdown-tracebacks.txt` 因此也可能包含场景尚未返回时的栈。
+post-verify 仍保留原退出诊断：仅当 `post_verify + trace_delay` 严格早于已经安排的总预算诊断时刻，才以原延时替换 watchdog。原总预算诊断更早、相等或已经到期时，保留已有单次采样，不重复安排一个 1 ms 的异步采样。旧配置没有总预算时继续在 post-verify 启动一次。所有调用保持 `repeat=False, exit=False`，不在 main-returning 或 atexit 取消 watchdog；原 16 MiB trace 配额和留到 OS 退出的描述符不变。兼容文件名 `shutdown-tracebacks.txt` 因此也可能包含场景尚未返回时的栈。四个阶段 JSON 仍分别记录实际线程状态和栈，不依赖第二次 C 采样。
 
 这个提前采样是位置证据，不是业务超时判定。若场景随后在原预算内完成、四阶段和实际退出全部合格，非空采样不会使它失败；实际超时仍先封失败再清理 held driver。机器未调度、driver 尚未初始化、文件写入失败或外部取消仍可能导致没有可用栈，不能保证每次总超时均能完成诊断，也不据此推断未记录的调用。
 
 私有 [运行 46729652813](https://github.com/www1350/maple-vision-platform/actions/runs/46729652813) 则取得了两份真实业务截止快照：同一 worker 从 `RuntimeController._once:608` 的运行时重验推进到 `:624` 的后验，均在私有文件清单读取路径；返回后主线程在 executor 的退出 join 等待该 worker。这不是同一调用永久死锁的证明。所定位读取函数按配额申请缓冲区的独立缺陷及最小修复见 [私有原生门禁](PRIVATE_PLAYER_NATIVE_GATE.md)；新 Windows 结果必须重新取得。
 
 观察器读取小阶段文件也存在按上限申请缓冲区的同类问题。它现在只申请已核实文件大小加一字节，原上限准入、前后 held/path 身份和长度检查全部保留。实际小文件分配反例、总超时前主线程/worker 栈、晚到 post-verify 不推迟采样，以及采样后正常完成仍通过均有真实子进程回归；这些作者实验不等于 Windows 产品门禁。
+
+### 已到期诊断与正常退出的竞争（2026-12-02）
+
+集成应用 `ae936a2890047b13815afad4b67019b0f3bd1c19` 的 [Windows CI 46851071798 / job 143355618796](https://github.com/www1350/maple-vision-platform/actions/runs/46851071798/job/143355618796) 保留一次真实失败：`test_diagnostic_before_total_deadline_does_not_make_a_completed_scenario_fail` 的子进程以 `3221225477`（`0xC0000005`）退出，外层正确拒绝；全套为 5,684 通过、1 失败、76 跳过。实际 checkout `120fe9d7d68c35536148c6439159ecd69ce933e9` 与应用 head 的 tree 相同。原 JUnit 已保留，该次工件没有失败子进程的栈，不能据退出码断定具体 C 调用。
+
+已独立复现的调度缺陷是：原诊断已经写出字节后，post-verify 又安排 1 ms 原生 watchdog，与 main-returning、atexit 及解释器清理紧邻。CPython 的 [问题 #140815](https://github.com/python/cpython/issues/140815) 记录了类似 watchdog 与帧清理竞争；这只支持调查方向，不替代本次缺失的原生栈。修复移除这个重复安排，保留早到 post-verify、未完成 worker 和晚到 post-verify 的真实诊断、原超时以及正常退出判据，不增加重试或忽略异常退出。
+
+确定性调度反例覆盖总诊断已过期、相等、仍更早和 child 延迟初始化，另保留早到 post-verify 与旧配置。真实子进程专项继续验证实际堆栈、四阶段、报告和 EOF。测试可通过 `MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR` 将各次独立 child 的原始源文件、报告、阶段、采样及流写入新的保留目录；它是开发诊断，不向产品添加环境变量或用户步骤。新的 Windows 专项与综合运行各自记录结果，原失败不重定性。
 
 ## 工作流的有限时间预算
 

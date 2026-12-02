@@ -132,9 +132,13 @@ jobs:
           }
       - name: Tests including native ONNX adapter
         if: runner.os != 'Windows'
+        env:
+          MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR: artifacts/native-driver-cases
         run: python -m pytest -q --junitxml=artifacts/pytest.xml
       - name: Tests excluding separately accepted native Windows desktop cases
         if: runner.os == 'Windows'
+        env:
+          MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR: artifacts/native-driver-cases
         run: >-
           python -m pytest -q
           --ignore=tests/test_owned_window_windows.py

@@ -27,6 +27,14 @@
 
 源码提交来自本地 manifest 声明，已与该目录中的包字节建立关联，但没有因此取得发布者签名或远端提交认证。环境记录明确保存 `source_identity_origin=local_manifest_claim_with_package_bytes_bound`、`publisher_authentication=not_established` 和 `release_qualification=not_established`。即使这些本地检查全部通过，`release_id` 仍为空，不签发验收邀请。
 
+## 当前资源读数
+
+任务首页的「开始前检查」另外只读展示系统逻辑处理器数、系统物理内存总量、当前工作目录所在磁盘的可用空间和读取时间。重新打开检查会重新采样；零可用空间显示为零，读取失败显示「未取得」，尚未实现内存读取的平台显示「当前系统暂不支持读取」。空间和内存以 GiB 及精确字节数展示。
+
+这些数据只描述运行工作台的电脑。物理内存总量不是当前可分配内存或容器配额；磁盘空间没有被预留，也没有据此认定安装可完成、性能足够或真实客户端兼容。Windows 内存来自 `GlobalMemoryStatusEx`，Linux 来自 `SC_PHYS_PAGES × SC_PAGE_SIZE`；CPU 使用 `os.cpu_count()`，磁盘只查询已配置工作目录所在的卷，不扫描其他目录或盘符，不向网页返回本地路径和系统异常文本。
+
+`GET /api/acceptance/current-environment` 将这些有时间戳的读数放在独立的 `resources` 字段。字节数使用十进制字符串，未知值为 `null` 并保留来源和原因。它们不进入不可变账本绑定、用户观察或发布门禁；可用空间变化不会使已有验收记录失配。原计划和正式支持清单保持原状态。开发复验包括 `tests/test_local_environment.py` 的真实 Windows/Linux 计数器用例、HTTP 目录选择与账本稳定性检查，以及实际 Chromium 显示核对。
+
 ## 保存、冲突与历史
 
 新 schema 2 [用户观察](ACCEPTANCE_OBSERVATIONS.md)允许四种选择留空说明，不要求手工选证据。UA12 步骤会话在操作前建立，保存时固定当时事件链；新报告的选择标签与证据是否可验证分别显示。普通本地报告不虚构正式发布身份；旧 `/user-results` 的严格准入规则保留。旧 schema 1 数据库只读打开，须显式复制到新目录才能迁移，启动不原地升级。

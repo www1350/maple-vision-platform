@@ -1042,6 +1042,30 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#player-environment-runtime")).to_contain_text(
         card["observed"]["os"]["machine"]
     )
+    resources = card["resources"]
+    for label, field in (
+        ("系统逻辑处理器数", "logical_cpu_count"),
+        ("系统物理内存总量", "physical_memory_total_bytes"),
+        ("工作目录所在磁盘可用空间", "workspace_free_bytes"),
+    ):
+        row = page.locator("#player-environment-runtime > div").filter(has_text=label)
+        reading = resources[field]
+        if reading["value"] is None:
+            expect(row).to_contain_text(
+                "当前系统暂不支持读取"
+                if reading["unavailable_reason"] == "unsupported_platform"
+                else "未取得"
+            )
+        else:
+            exact = (
+                str(reading["value"])
+                if field == "logical_cpu_count"
+                else f"{int(reading['value']):,} 字节"
+            )
+            expect(row).to_contain_text(exact)
+    expect(page.locator("#player-environment-runtime")).to_contain_text(
+        resources["observed_at_utc"]
+    )
     expect(page.locator("#player-environment-requirements li")).to_have_count(4)
     expect(page.locator("#player-environment-requirements li").first).to_contain_text(
         "发布计划尚未声明"
@@ -1128,6 +1152,7 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
         "user_cases": 15,
         "developer_items": 30,
         "checked_current_host_from_task_page": True,
+        "observed_host_resources": resources,
         "planned_support_and_recorded_model_result_viewed_without_ledger": True,
         "actual_user_cases_unexecuted": True,
         "unqualified_legacy_verdict_submission_disabled": True,

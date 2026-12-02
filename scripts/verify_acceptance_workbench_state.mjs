@@ -788,7 +788,29 @@ async function caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode() {
   for(const bad of [path.replace(session.ledger_id,"f".repeat(32)),path.replace(session.case_session_id,"e".repeat(32)),"/api/feedback-practice/sessions/"+session.ledger_id+"/exports/opaque-file",path+"?next=other"]){h.assign("caseDownload",bad);assert.throws(()=>h.run("safeFeedbackCaseDownload(caseDownload,caseFixture.ledger_id,caseFixture.case_session_id)"));}
 }
 
-const tests = [readOnlyOrMismatchedContextNeverWritesObservations, fourChoicesRequireNewExplicitConfirmation,
+async function currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct() {
+  const h = harness();
+  h.run('activeView = "runs";'); h.el("player-environment").open = true;
+  const pending = h.run("loadPlayerEnvironment()");
+  assert.equal(h.requests[0].path, "acceptance/current-environment");
+  assert.equal(h.requests[0].body, undefined);
+  h.requests[0].resolve({observed:{os:{system:"Fixture",release:"1",version:"1",machine:"x64"},python:{},package:{}},
+    resources:{observed_at_utc:"2026-12-02T10:00:00.000Z",logical_cpu_count:{value:null,unavailable_reason:"counter_unavailable"},
+      physical_memory_total_bytes:{value:null,unavailable_reason:"unsupported_platform"},workspace_free_bytes:{value:"0",unavailable_reason:null}},
+    declared_requirements:{},supported_combination_count:0});
+  await pending;
+  const rows = h.el("player-environment-runtime").textContent;
+  assert.match(rows, /系统逻辑处理器数未取得/);
+  assert.match(rows, /系统物理内存总量当前系统暂不支持读取/);
+  assert.match(rows, /工作目录所在磁盘可用空间0\.00 GiB（0 字节）/);
+  assert.match(rows, /2026-12-02T10:00:00.000Z/);
+  assert.match(h.run('environmentResourceText({value:"9223372036854775845"},true)'), /9,223,372,036,854,775,845 字节/);
+  assert.match(h.el("player-environment-status").textContent, /尚未验证/);
+  assert.equal(h.requests.length, 1);
+}
+
+const tests = [currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct,
+  readOnlyOrMismatchedContextNeverWritesObservations, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
   scopeFollowsOnlyTheSelectedPlanAndHidesOnFailedRead, planAndCodeProvenanceStayWithTheirSelectedRecord,
   revisionConflictNeedsExplicitReread, navigationCannotCompleteOldRecordDownload,

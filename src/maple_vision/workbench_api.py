@@ -594,6 +594,7 @@ def create_app(
             app.state.acceptance = acceptance_service or AcceptanceWorkbench(
                 Path(root) / "acceptance",
                 installed_bundle=installed_bundle,
+                resource_workspace=manager.root,
                 saved_run_provider=manager.saved_run_catalog,
                 saved_run_projection_assets_provider=manager.saved_run_projection_assets,
             )

@@ -151,6 +151,31 @@ def test_restart_retains_full_plan_binding_and_failure_history(service):
     assert sum(row["choice"] == "未执行" for row in updated["ledger"]["user_cases"]) == 14
 
 
+def test_changing_host_resources_never_changes_saved_binding_or_observation_eligibility(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    service = AcceptanceWorkbench(tmp_path / "acceptance")
+    saved = saved_fixture(service)
+    identity = saved["ledger"]["ledger_id"]
+    original_plan = service.ledger.plan_path.read_bytes()
+    free_bytes = iter((4096, 0))
+    monkeypatch.setattr(
+        "maple_vision.local_environment.shutil.disk_usage",
+        lambda _: SimpleNamespace(free=next(free_bytes)),
+    )
+    first = service.current_environment()
+    second = service.current_environment()
+    assert first["resources"]["workspace_free_bytes"]["value"] == "4096"
+    assert second["resources"]["workspace_free_bytes"]["value"] == "0"
+    assert service.get(identity) == saved
+    assert service.get(identity)["submission"]["can_record_observation"] is True
+    assert service.ledger.plan_path.read_bytes() == original_plan
+    assert "resources" not in saved["ledger"]["binding"]["environment"]
+    assert saved["ledger"]["ready_for_user_acceptance"] is False
+
+
 @pytest.mark.parametrize("choice", ["符合", "不符合", "无法判断", "未执行"])
 def test_exact_four_choices_and_explicit_confirmation(service, choice):
     current = saved_fixture(service)

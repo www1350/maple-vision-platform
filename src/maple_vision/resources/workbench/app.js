@@ -540,6 +540,16 @@ function acceptanceList(id, values) {
   el(id).replaceChildren(...values.map(value => acceptanceNode("li", String(value))));
 }
 let environmentRequest = 0;
+function environmentResourceText(reading, byteCount = false) {
+  if (reading?.value == null) {
+    return reading?.unavailable_reason === "unsupported_platform" ? "当前系统暂不支持读取" : "未取得";
+  }
+  if (!byteCount) return String(reading.value);
+  const bytes = BigInt(reading.value);
+  const hundredths = bytes * 100n / (1024n ** 3n);
+  return (hundredths / 100n) + "." + String(hundredths % 100n).padStart(2, "0") +
+    " GiB（" + bytes.toLocaleString("zh-CN") + " 字节）";
+}
 async function loadPlayerEnvironment() {
   const request = ++environmentRequest;
   const current = () => request === environmentRequest && activeView === "runs" && el("player-environment").open;
@@ -552,8 +562,13 @@ async function loadPlayerEnvironment() {
     const data = await api("acceptance/current-environment");
     if (!current()) return;
     const {os, python, package:pkg} = data.observed;
+    const resources = data.resources;
     const rows = [["操作系统", [os.system, os.release].filter(Boolean).join(" ")],
       ["系统版本 / 构建号", os.version], ["系统报告的架构", os.machine],
+      ["系统逻辑处理器数", environmentResourceText(resources?.logical_cpu_count)],
+      ["系统物理内存总量", environmentResourceText(resources?.physical_memory_total_bytes, true)],
+      ["工作目录所在磁盘可用空间", environmentResourceText(resources?.workspace_free_bytes, true)],
+      ["资源信息读取时间（UTC）", resources?.observed_at_utc],
       ["工作台 Python", [python.implementation, python.version].filter(Boolean).join(" ")],
       ["工作台软件包版本", pkg.version],
       ["本地源文件与资源摘要", pkg.fingerprint_sha256],

@@ -237,9 +237,15 @@ class Lifecycle:
         if stage == "post_verify" and not self.armed:
             delay = self.configuration["trace_delay"]
             total_trace = self.configuration.get("total_trace_monotonic")
-            if total_trace is not None:
-                delay = min(delay, max(0.001, total_trace - time.monotonic()))
-            faulthandler.dump_traceback_later(delay, repeat=False, file=self.trace_fd, exit=False)
+            # Only advance a still-pending diagnostic. Replacing an earlier or
+            # already elapsed watchdog does not add useful deadline coverage;
+            # in particular, an expired total deadline used to create a second
+            # 1 ms native dump during normal interpreter teardown. Keep the
+            # original one-shot and its descriptor alive through actual exit.
+            if total_trace is None or time.monotonic() + delay < total_trace:
+                faulthandler.dump_traceback_later(
+                    delay, repeat=False, file=self.trace_fd, exit=False
+                )
             self.armed = True
 
     def capture_operation_timeout(self, label, *, elapsed_seconds, timeout_seconds, busy_kind):

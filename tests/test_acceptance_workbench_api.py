@@ -111,8 +111,30 @@ def test_environment_check_reads_current_host_without_ledger_or_task(tmp_path, m
         assert card["supported_combination_count"] == 0
         assert card["live_compatibility_checked"] is False
         assert set(card["declared_requirements"].values()) == {None}
-        assert http.get("/api/acceptance/current-environment").json() == card
+        refreshed = http.get("/api/acceptance/current-environment").json()
+        assert refreshed.pop("resources")["observed_at_utc"]
+        assert card.pop("resources")["observed_at_utc"]
+        assert refreshed == card
         assert service.ledger.list_summaries()["pagination"]["total"] == 0
+
+
+def test_environment_storage_probe_uses_actual_workbench_workspace(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    paths = []
+
+    def disk(path):
+        paths.append(path)
+        return SimpleNamespace(free=2048)
+
+    monkeypatch.setattr("maple_vision.local_environment.shutil.disk_usage", disk)
+    workspace = tmp_path / "workbench-data"
+    with TestClient(create_app(workspace), base_url=ORIGIN) as http:
+        result = http.get("/api/acceptance/current-environment")
+        assert result.status_code == 200
+        assert result.json()["resources"]["workspace_free_bytes"]["value"] == "2048"
+        assert paths == [workspace.resolve()]
+        assert result.json()["live_compatibility_checked"] is False
 
 
 def test_client_cannot_supply_release_environment_or_fill_developer_results(configured):

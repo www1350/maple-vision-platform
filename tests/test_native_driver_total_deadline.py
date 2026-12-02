@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import textwrap
 import tracemalloc
 from pathlib import Path
@@ -80,6 +82,13 @@ DRIVER = textwrap.dedent(
 
 
 def execute(tmp_path, mode, monkeypatch):
+    artifact_root = os.environ.get("MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR")
+    if artifact_root:
+        destination = Path(artifact_root).absolute()
+        destination.mkdir(parents=True, exist_ok=True)
+        # Preserve the original authored source, observer records and streams,
+        # including failures and incomplete stages, without replacing an earlier run.
+        tmp_path = Path(tempfile.mkdtemp(prefix=f"{mode}-", dir=destination))
     script = tmp_path / "authored-total-deadline.py"
     script.write_text(DRIVER, encoding="utf-8")
     report, output = tmp_path / "scenario/report.json", tmp_path / "observer"

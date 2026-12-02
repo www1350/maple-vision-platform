@@ -26,6 +26,7 @@ from .acceptance_ledger import (
 from .acceptance_resources import materialize_packaged_plan, observed_binding
 from .catalog import canonical_json, strict_json
 from .feedback_bundle import FeedbackConflict, FeedbackStore, _recording_ranges
+from .local_environment import observe_local_resources
 from .local_files import publish_new, read_regular
 from .recording_feedback import CapturedRecordingProjection, validate_recording_projection_metadata
 
@@ -66,6 +67,7 @@ class AcceptanceWorkbench:
         *,
         binding_provider: BindingProvider | None = None,
         installed_bundle: Path | None = None,
+        resource_workspace: Path | None = None,
         saved_run_provider: SavedRunProvider | None = None,
         saved_run_projection_assets_provider: SavedRunProjectionAssetsProvider | None = None,
         recording_catalog_provider: RecordingCatalogProvider | None = None,
@@ -77,6 +79,7 @@ class AcceptanceWorkbench:
         plan_path = materialize_packaged_plan(root)
         self.ledger = AcceptanceLedger(root, plan_path)
         self.root = self.ledger.root
+        self._resource_workspace = self.root if resource_workspace is None else resource_workspace
         self._binding_provider = binding_provider or (
             lambda plan: observed_binding(plan, bundle_root=installed_bundle)
         )
@@ -210,6 +213,8 @@ class AcceptanceWorkbench:
         return {
             "plan_sha256": self.ledger.plan_sha256,
             "observed": observed,
+            # Changing host counters must never enter the frozen ledger binding.
+            "resources": observe_local_resources(self._resource_workspace),
             "installed_wheel": package_identity if verified_wheel else None,
             "manifest_source_commit": source_commit if verified_wheel else None,
             "declared_requirements": {
