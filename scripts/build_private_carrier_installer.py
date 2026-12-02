@@ -69,8 +69,6 @@ def build(archive: Path, output: Path, compiler: Path, go: Path | None = None) -
     go = (go or Path(shutil.which("go") or "go")).resolve(strict=True)
     engine_source = carrier.read(TEMPLATE.parent / "engine" / "main_windows.go")
     carrier.write_new(work / "main_windows.go", engine_source)
-    link_source = carrier.read(TEMPLATE.parent / "engine" / "shortcut_windows.go")
-    carrier.write_new(work / "shortcut_windows.go", link_source)
     go_env = dict(
         environment,
         GOOS="windows",
@@ -95,7 +93,6 @@ def build(archive: Path, output: Path, compiler: Path, go: Path | None = None) -
                 "-o",
                 "install-engine.exe",
                 "main_windows.go",
-                "shortcut_windows.go",
             ],
             cwd=work,
             env=go_env,
@@ -133,7 +130,6 @@ def build(archive: Path, output: Path, compiler: Path, go: Path | None = None) -
         "files": MEMBERS,
         "expanded_bytes": EXPANDED_BYTES,
         "installer": {"filename": EXE, **carrier.record(binary)},
-        "shortcut_source_sha256": hashlib.sha256(link_source).hexdigest(),
         "engine_source_sha256": hashlib.sha256(engine_source).hexdigest(),
         "engine_sha256": hashlib.sha256(carrier.read(work / "install-engine.exe")).hexdigest(),
         "go_compiler": str(go),

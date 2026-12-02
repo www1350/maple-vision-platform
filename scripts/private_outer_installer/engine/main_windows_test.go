@@ -3,10 +3,7 @@ package main
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"syscall"
 	"testing"
 )
@@ -89,52 +86,5 @@ func TestNewFileAndAncestorOwnership(t *testing.T) {
 	}
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != "previous" {
 		t.Fatal(err)
-	}
-}
-
-func TestRealShellReadsPublishedChineseShortcut(t *testing.T) {
-	folder := filepath.Join(t.TempDir(), "离线程序")
-	if err := os.Mkdir(folder, 0700); err != nil {
-		t.Fatal(err)
-	}
-	target := filepath.Join(folder, entryName)
-	payload := "@echo off\r\nif not \"%~1\"==\"\" exit /b 7\r\n>shell-open-witness.txt echo owned-shortcut-fixture\r\nexit /b 0\r\n"
-	if err := os.WriteFile(target, []byte(payload), 0600); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := shortcutBytes(target, folder)
-	if err != nil {
-		t.Fatal(err)
-	}
-	link := filepath.Join(t.TempDir(), "打开 Maple Vision.lnk")
-	if err := os.WriteFile(link, raw, 0600); err != nil {
-		t.Fatal(err)
-	}
-	_, source, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("test source not available")
-	}
-	reader := filepath.Join(filepath.Dir(source), "..", "read_shortcut.py")
-	check := exec.Command("python", "-I", "-B", "-X", "utf8", reader, link, target, folder)
-	out, err := check.CombinedOutput()
-	t.Log(string(out))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// This fixture is the only link executed: the target is an authored, finite
-	// CMD that writes a unique witness using its actual working directory.
-	script := `$ErrorActionPreference='Stop'
-$p=Start-Process -FilePath $env:MAPLE_AUTHORED_LINK -PassThru
-if ($null -eq $p -or -not $p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw 'authored shortcut did not exit normally' }`
-	ps := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	command := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", script)
-	command.Env = append(os.Environ(), "MAPLE_AUTHORED_LINK="+link)
-	out, err = command.CombinedOutput()
-	if err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	witness, err := os.ReadFile(filepath.Join(folder, "shell-open-witness.txt"))
-	if err != nil || strings.TrimSpace(string(witness)) != "owned-shortcut-fixture" {
-		t.Fatalf("shortcut witness: %q %v", witness, err)
 	}
 }

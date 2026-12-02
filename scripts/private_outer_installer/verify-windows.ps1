@@ -132,6 +132,9 @@ Run-Setup 'repeat-first-install' 2
 $installed | python -I -B -X utf8 - $target $report.carrier_manifest_sha256
 if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $link).Hash -cne $linkHash -or
     (Test-Path -LiteralPath $data)) { throw 'Repeat installer changed data, carrier or shortcut' }
+$launch = Join-Path $build 'native-first-install-shell'
+python -I -B -X utf8 "$PSScriptRoot/verify_installed_shortcut.py" "$link" "$target" $report.carrier_manifest_sha256 "$launch"
+if ($LASTEXITCODE -ne 0) { throw 'Actual Shell activation of the installed shortcut did not qualify' }
 [ordered]@{
     scope = 'actual_hosted_windows_per_user_silent_first_install'
     passed = $true; installer_sha256 = $report.installer.sha256
@@ -140,5 +143,5 @@ if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $link).Hash -cne $linkHas
     shortcut_working_directory = $nativeShell.fields.working_directory; shortcut_sha256 = $linkHash
     windows_version = [Environment]::OSVersion.VersionString
     clean_machine_verified = $false; wizard_interaction_verified = $false
-    shortcut_execution_verified = $false; ready_for_user_acceptance = $false
+    shortcut_execution_verified = $true; ready_for_user_acceptance = $false
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'native-first-install.json') -Encoding utf8

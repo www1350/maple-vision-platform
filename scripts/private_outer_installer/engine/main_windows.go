@@ -364,6 +364,10 @@ func install() error {
 	if len(archive.File) != 5582 {
 		return errors.New("incorrect original ZIP member count")
 	}
+	shortcut, err := bytesAt(filepath.Join(filepath.Dir(exe), "entry.lnk"), 1<<20)
+	if err != nil {
+		return err
+	}
 	stage := filepath.Join(local, "MapleVision-install-"+rand.Text())
 	if err := os.Mkdir(stage, 0700); err != nil {
 		return err
@@ -381,6 +385,17 @@ func install() error {
 		return err
 	}
 	if err := absent(link); err != nil {
+		return err
+	}
+	candidate, err := open(stage+".lnk", false, syscall.GENERIC_READ|syscall.GENERIC_WRITE|deleteAccess, syscall.CREATE_NEW)
+	if err != nil {
+		return err
+	}
+	defer candidate.Close()
+	if _, err := candidate.Write(shortcut); err != nil {
+		return err
+	}
+	if err := matches(candidate, sha256.Sum256(shortcut)); err != nil {
 		return err
 	}
 	if err := publish(root, target); err != nil {
@@ -401,21 +416,6 @@ func install() error {
 	return checkTree(target, fresh, archive, false, func() error {
 		if err := stateFree(local, &parents); err != nil {
 			return err
-		}
-		shortcut, err := shortcutBytes(filepath.Join(target, entryName), target)
-		if err != nil {
-			return fmt.Errorf("%w: %v", shortcutFailure, err)
-		}
-		candidate, err := open(stage+".lnk", false, syscall.GENERIC_READ|syscall.GENERIC_WRITE|deleteAccess, syscall.CREATE_NEW)
-		if err != nil {
-			return fmt.Errorf("%w: %v", shortcutFailure, err)
-		}
-		defer candidate.Close()
-		if _, err := candidate.Write(shortcut); err != nil {
-			return fmt.Errorf("%w: %v", shortcutFailure, err)
-		}
-		if err := matches(candidate, sha256.Sum256(shortcut)); err != nil {
-			return fmt.Errorf("%w: %v", shortcutFailure, err)
 		}
 		if err := publish(candidate, link); err != nil {
 			return fmt.Errorf("%w: %v", shortcutFailure, err)

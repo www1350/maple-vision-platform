@@ -25,7 +25,7 @@ jobs:
       - name: Verify Windows object ownership and no-replace publication
         shell: pwsh
         run: |
-          go test -v scripts/private_outer_installer/engine/main_windows.go scripts/private_outer_installer/engine/shortcut_windows.go scripts/private_outer_installer/engine/main_windows_test.go
+          go test -v scripts/private_outer_installer/engine/main_windows.go scripts/private_outer_installer/engine/main_windows_test.go
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Receive the fixed original carrier archive
         uses: actions/download-artifact@v4
@@ -57,6 +57,7 @@ jobs:
             ${{ runner.temp }}/outer-installer/installer-build.json
             ${{ runner.temp }}/outer-installer/compile.log
             ${{ runner.temp }}/outer-installer/native-first-install.json*
+            ${{ runner.temp }}/outer-installer/native-first-install-shell/
           if-no-files-found: warn
           retention-days: 30
   original-shortcut:
@@ -118,6 +119,11 @@ jobs:
           & ./scripts/private_outer_installer/observe-wscript.ps1 -LinkPath $link -Output (Join-Path $root 'unicode-and-ascii-wscript.json')
           python -I -B -X utf8 scripts/private_outer_installer/read_shortcut.py "$link" "$entry" "$target" --observe --output (Join-Path $root 'original-unicode-shell.json')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $wide = Get-Content -Raw -LiteralPath (Join-Path $root 'original-unicode-shell.json') | ConvertFrom-Json
+          if ($wide.passed) {
+              python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py "$link" "$target" ffa9e828b059bf839bf68294a5b9e3070dbe0ace5c36149ad24095f7577156b9 (Join-Path $root 'normal-shell-launch')
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           Get-Content -Raw -LiteralPath $record
       - name: Preserve historical observation and original link bytes
         if: always()
