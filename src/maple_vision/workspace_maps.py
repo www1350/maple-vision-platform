@@ -6,6 +6,7 @@ identities are checked again before publishing or admitting saved bytes.
 """
 
 import ctypes
+import hashlib
 import os
 import re
 import stat
@@ -14,7 +15,7 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from .catalog import canonical_json
@@ -22,6 +23,7 @@ from .map_pack import MAX_MAP_PACK_BYTES, MapPack, parse_map_pack
 
 MAX_WORKSPACE_MAP_FILES = 32
 MAX_WORKSPACE_MAP_BYTES = 4 * 1024 * 1024
+MAX_MAP_COMMIT_BYTES = 256
 MAP_SELECTION_PREFIX = "workspace-"
 _FILE = re.compile(r"([0-9a-f]{64})\.json\Z")
 _SELECTION = re.compile(r"workspace-([0-9a-f]{64})\Z")
@@ -29,6 +31,14 @@ _SELECTION = re.compile(r"workspace-([0-9a-f]{64})\Z")
 
 class WorkspaceMapConflict(ValueError):
     """The owned library is unavailable, changed or at capacity."""
+
+
+class WorkspaceMapUnconfirmed(WorkspaceMapConflict):
+    """A receipt moved, but the actual committed bytes could not be confirmed."""
+
+
+class _CommitMismatch(WorkspaceMapConflict):
+    """Stable saved bytes do not form a valid completed map."""
 
 
 def _identity(info: os.stat_result) -> tuple[int, int]:
@@ -80,6 +90,21 @@ def _entry(pack: MapPack) -> dict[str, Any]:
     }
 
 
+def _commit_name(digest: str) -> str:
+    return ".committed-" + digest + ".json"
+
+
+def _commit_bytes(pack: MapPack, raw: bytes) -> bytes:
+    return canonical_json(
+        {
+            "schema_version": 1,
+            "content_sha256": pack.content_sha256,
+            "map_sha256": hashlib.sha256(raw).hexdigest(),
+            "map_bytes": len(raw),
+        }
+    ).encode("utf-8")
+
+
 @dataclass
 class WorkspaceMapSnapshot:
     packs: dict[str, MapPack]
@@ -90,6 +115,7 @@ class WorkspaceMapSnapshot:
 class _DirectoryAccess:
     path: Path
     descriptor: int | None
+    commit_state: Literal["pending", "unconfirmed", "committed"] = "pending"
 
     def stat(self, name: str) -> os.stat_result:
         if self.descriptor is None:
@@ -103,23 +129,27 @@ class _DirectoryAccess:
             return os.open(self.path / name, flags, 0o600), name
         return os.open(name, flags | getattr(os, "O_NOFOLLOW"), 0o600, dir_fd=self.descriptor), name
 
-    def link(self, source: str, target: str) -> None:
+    def rename(self, source: str, target: str) -> None:
+        """Move an entry atomically without replacing any destination object."""
         if self.descriptor is None:
-            os.link(self.path / source, self.path / target, follow_symlinks=False)
-        else:
-            os.link(
-                source,
-                target,
-                src_dir_fd=self.descriptor,
-                dst_dir_fd=self.descriptor,
-                follow_symlinks=False,
-            )
-
-    def unlink(self, name: str) -> None:
-        if self.descriptor is None:
-            (self.path / name).unlink()
-        else:
-            os.unlink(name, dir_fd=self.descriptor)
+            # Windows rename rejects an existing target, including an empty file.
+            os.rename(self.path / source, self.path / target)
+            return
+        library = ctypes.CDLL(None, use_errno=True)
+        rename = getattr(library, "renameat2", None)
+        if rename is None:
+            raise WorkspaceMapConflict("当前文件系统不支持安全的拒覆盖发布。")
+        rename.argtypes = [
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_uint,
+        ]
+        rename.restype = ctypes.c_int
+        if rename(self.descriptor, os.fsencode(source), self.descriptor, os.fsencode(target), 1):
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code))
 
 
 @contextmanager
@@ -142,10 +172,11 @@ def _hold_windows_directory(path: Path) -> Iterator[None]:
     create.restype = ctypes.c_void_p
     close = kernel.CloseHandle
     close.argtypes, close.restype = [ctypes.c_void_p], ctypes.c_int
-    # Zero desired access permits metadata-only opening; share read/write but
-    # not DELETE, which also forbids rename. OPEN_REPARSE_POINT prevents following
-    # a component replaced before the open. Recheck its identity after the hold.
-    handle = create(str(path), 0, 0x3, None, 3, 0x02000000 | 0x00200000, None)
+    # FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES participates in delete-sharing
+    # checks; metadata-only access does not (Microsoft MS-FSA 2.1.5.1.2.1).
+    # Share read/write but not DELETE to forbid rename. OPEN_REPARSE_POINT avoids
+    # following a replaced component; recheck its identity after the hold.
+    handle = create(str(path), 0x81, 0x3, None, 3, 0x02000000 | 0x00200000, None)
     if handle == ctypes.c_void_p(-1).value or handle is None:
         raise WorkspaceMapConflict("无法保持工作区目录身份，地图未保存。")
     try:
@@ -154,7 +185,8 @@ def _hold_windows_directory(path: Path) -> Iterator[None]:
             raise WorkspaceMapConflict("保持目录期间路径已改变。")
         yield
     finally:
-        close(handle)
+        if not close(handle):
+            raise OSError("无法关闭工作区目录句柄。")
 
 
 class WorkspaceMaps:
@@ -200,7 +232,9 @@ class WorkspaceMaps:
             for entry in entries:
                 if len(result) >= MAX_WORKSPACE_MAP_FILES:
                     raise WorkspaceMapConflict("工作区地图目录超过 32 个文件的容量。")
-                info = entry.stat(follow_symlinks=False)
+                # Windows DirEntry.stat caches zero inode/device/link counts.
+                # Read the actual entry without following a substituted link.
+                info = (self.directory / entry.name).lstat()
                 if not _regular(info):
                     raise WorkspaceMapConflict("地图目录包含链接、共享硬链接或非普通文件。")
                 if info.st_size > MAX_MAP_PACK_BYTES:
@@ -242,17 +276,16 @@ class WorkspaceMaps:
                     raise WorkspaceMapConflict("地图目录已改变。")
                 yield _DirectoryAccess(self.directory, directory)
 
-    def _read(self, name: str, expected: os.stat_result) -> MapPack:
-        match = _FILE.fullmatch(name)
-        if match is None:
-            raise ValueError("invalid saved map filename")
+    def _read_bytes(self, name: str, expected: os.stat_result, maximum: int) -> bytes:
+        if not _regular(expected) or expected.st_size > maximum:
+            raise _CommitMismatch("保存的地图文件不符合类型或大小限制。")
         self._guard()
         path = self.directory / name
         with os.fdopen(os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), "rb") as stream:
             before = os.fstat(stream.fileno())
             if not _regular(before) or not _same_file_across_apis(expected, before):
                 raise WorkspaceMapConflict("读取地图前文件已改变。")
-            raw = stream.read(MAX_MAP_PACK_BYTES + 1)
+            raw = stream.read(maximum + 1)
             after = os.fstat(stream.fileno())
         self._guard()
         current = path.lstat()
@@ -263,9 +296,33 @@ class WorkspaceMaps:
             or _stamp(expected) != _stamp(current)
         ):
             raise WorkspaceMapConflict("读取地图时文件已改变。")
-        pack = parse_map_pack(raw)
-        if pack.content_sha256 != match[1]:
-            raise WorkspaceMapConflict("地图内容与已保存版本的身份不符。")
+        return raw
+
+    def _read(self, name: str, expected: os.stat_result) -> MapPack:
+        match = _FILE.fullmatch(name)
+        if match is None:
+            raise ValueError("invalid saved map filename")
+        raw = self._read_bytes(name, expected, MAX_MAP_PACK_BYTES)
+        try:
+            pack = parse_map_pack(raw)
+        except ValueError as exc:
+            raise _CommitMismatch("保存的地图内容未通过校验。") from exc
+        if pack.content_sha256 != match[1] or raw != canonical_json(pack.to_dict()).encode("utf-8"):
+            raise _CommitMismatch("地图内容与已保存版本的身份不符。")
+        return pack
+
+    def _read_committed(self, name: str, inventory: dict[str, os.stat_result]) -> MapPack:
+        pack = self._read(name, inventory[name])
+        receipt = _commit_name(pack.content_sha256)
+        if receipt not in inventory:
+            raise _CommitMismatch("该地图尚未完成保存，原文件已保留。")
+        actual = self._read_bytes(receipt, inventory[receipt], MAX_MAP_COMMIT_BYTES)
+        raw = canonical_json(pack.to_dict()).encode("utf-8")
+        if actual != _commit_bytes(pack, raw):
+            raise _CommitMismatch("地图保存凭据与内容不一致，原文件已保留。")
+        self._guard()
+        if _stamp((self.directory / name).lstat()) != _stamp(inventory[name]):
+            raise WorkspaceMapConflict("核对地图保存凭据时内容已改变。")
         return pack
 
     def snapshot(self) -> WorkspaceMapSnapshot:
@@ -275,14 +332,14 @@ class WorkspaceMaps:
             problem = None
             try:
                 inventory = self._inventory()
-                for name, info in sorted(inventory.items()):
+                for name in sorted(inventory):
                     match = _FILE.fullmatch(name)
                     if match is None:
                         # Incomplete stages/unknown files occupy quota but are never choices.
                         continue
                     identity = MAP_SELECTION_PREFIX + match[1]
                     try:
-                        packs[identity] = self._read(name, info)
+                        packs[identity] = self._read_committed(name, inventory)
                     except (OSError, ValueError):
                         unavailable.append(
                             {
@@ -319,82 +376,133 @@ class WorkspaceMaps:
                 name = match[1] + ".json"
                 if name not in inventory:
                     raise KeyError(selection)
-                return self._read(name, inventory[name])
+                return self._read_committed(name, inventory)
             except OSError as exc:
                 raise WorkspaceMapConflict("保存的地图已改变或无法读取。") from exc
 
-    def _remove_owned(
-        self, directory: _DirectoryAccess, name: str, identity: tuple[int, int]
+    @staticmethod
+    def _write_stage(directory: _DirectoryAccess, raw: bytes) -> tuple[str, tuple[int, int]]:
+        descriptor, name = directory.create_stage()
+        with os.fdopen(descriptor, "wb") as stream:
+            identity = _identity(os.fstat(stream.fileno()))
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return name, identity
+
+    def _verify_stage(
+        self, directory: _DirectoryAccess, name: str, identity: tuple[int, int], raw: bytes
     ) -> None:
-        try:
-            info = directory.stat(name)
-            if _not_link(info) and stat.S_ISREG(info.st_mode) and _identity(info) == identity:
-                directory.unlink(name)
-        except (OSError, ValueError):
-            # Do not touch a replacement path. Residual stages cannot be selected.
-            pass
+        info = directory.stat(name)
+        if not _regular(info) or _identity(info) != identity:
+            raise WorkspaceMapConflict("暂存地图文件已改变，原文件已保留。")
+        if self._read_bytes(name, info, len(raw)) != raw:
+            raise WorkspaceMapConflict("暂存地图字节已改变，原文件已保留。")
 
     def _publish(self, raw: bytes, pack: MapPack, directory: _DirectoryAccess) -> None:
         self._guard()
-        descriptor, stage = directory.create_stage()
-        identity = _identity(os.fstat(descriptor))
+        receipt = _commit_bytes(pack, raw)
+        if len(receipt) > MAX_MAP_COMMIT_BYTES:
+            raise WorkspaceMapConflict("地图保存凭据超过大小限制。")
+        stage, identity = self._write_stage(directory, raw)
+        receipt_stage, receipt_identity = self._write_stage(directory, receipt)
         target = pack.content_sha256 + ".json"
-        published_identity = None
+        published = False
         try:
-            with os.fdopen(descriptor, "wb") as stream:
-                stream.write(raw)
-                stream.flush()
-                os.fsync(stream.fileno())
-            self._guard()
-            info = directory.stat(stage)
-            if not _regular(info) or _identity(info) != identity:
-                raise WorkspaceMapConflict("暂存地图文件已改变。")
-            # Create-only publication cannot replace a prior version, even on collision.
-            directory.link(stage, target)
-            published_identity = identity
-            target_info = directory.stat(target)
-            stage_info = directory.stat(stage)
-            if (
-                _identity(target_info) != identity
-                or _identity(stage_info) != identity
-                or not _not_link(target_info)
-                or not _not_link(stage_info)
-            ):
-                raise WorkspaceMapConflict("发布时暂存地图被替换，未登记新版本。")
-            self._remove_owned(directory, stage, identity)
-            self._guard()
+            self._verify_stage(directory, stage, identity, raw)
+            self._verify_stage(directory, receipt_stage, receipt_identity, receipt)
+            directory.rename(stage, target)
+            published = True
+            self._verify_stage(directory, target, identity, raw)
             if self._read(target, directory.stat(target)) != pack:
                 raise WorkspaceMapConflict("发布后的地图内容与提交不一致。")
+            self._verify_stage(directory, receipt_stage, receipt_identity, receipt)
+            self._guard()
+            # Only the actual valid pair is a committed map. A successful rename
+            # alone is insufficient if its source name was externally replaced.
+            directory.commit_state = "unconfirmed"
+            try:
+                directory.rename(receipt_stage, _commit_name(pack.content_sha256))
+            except OSError as exc:
+                # The operation may have taken effect before reporting an I/O
+                # error. Preserve both locations; never roll back a possible commit.
+                raise WorkspaceMapUnconfirmed(
+                    "地图保存结果未确认；请保留工作区，重新打开后核对已保存版本，不要重复保存。"
+                ) from exc
+            try:
+                actual = self._read_committed(
+                    target,
+                    {
+                        target: directory.stat(target),
+                        _commit_name(pack.content_sha256): directory.stat(
+                            _commit_name(pack.content_sha256)
+                        ),
+                    },
+                )
+                if actual != pack:
+                    raise _CommitMismatch("实际保存的地图与提交不一致。")
+            except _CommitMismatch:
+                directory.commit_state = "pending"
+                raise
+            except (OSError, ValueError) as exc:
+                raise WorkspaceMapUnconfirmed(
+                    "地图保存结果未确认；请保留工作区，重新打开后核对已保存版本，不要重复保存。"
+                ) from exc
+            directory.commit_state = "committed"
         except BaseException:
-            if published_identity is not None:
-                self._remove_owned(directory, target, published_identity)
+            if published and directory.commit_state == "pending":
+                try:
+                    directory.rename(target, ".pending-failed-" + uuid4().hex)
+                except (OSError, ValueError):
+                    # Even if retention fails, raw without its commit receipt
+                    # remains unselectable after restart. Never unlink a path.
+                    pass
             raise
-        finally:
-            self._remove_owned(directory, stage, identity)
 
     def save(self, data: bytes) -> dict[str, Any]:
         # Parse the actual upload before touching storage, including duplicate keys.
         pack = parse_map_pack(data)
         raw = canonical_json(pack.to_dict()).encode("utf-8")
+        receipt = _commit_bytes(pack, raw)
+        response = {**_entry(pack), "created": False, "manifest": pack.manifest()}
         with self.lock:
+            directory: _DirectoryAccess | None = None
             try:
                 with self._publication_directory() as directory:
                     inventory = self._inventory()
                     name = pack.content_sha256 + ".json"
                     created = name not in inventory
+                    response["created"] = created
                     if not created:
-                        if self._read(name, inventory[name]) != pack:
+                        if self._read_committed(name, inventory) != pack:
                             raise WorkspaceMapConflict("已存在的地图版本不一致，不能覆盖。")
+                        directory.commit_state = "committed"
                     else:
+                        if _commit_name(pack.content_sha256) in inventory:
+                            raise WorkspaceMapConflict("保存凭据已有对应名称，原文件已保留。")
                         if (
-                            len(inventory) >= MAX_WORKSPACE_MAP_FILES
-                            or sum(info.st_size for info in inventory.values()) + len(raw)
+                            len(inventory) + 2 > MAX_WORKSPACE_MAP_FILES
+                            or sum(info.st_size for info in inventory.values())
+                            + len(raw)
+                            + len(receipt)
                             > MAX_WORKSPACE_MAP_BYTES
                         ):
                             raise WorkspaceMapConflict(
                                 "地图目录已满（最多 32 个文件、4 MiB），未保存新图。"
                             )
                         self._publish(raw, pack, directory)
-                return {**_entry(pack), "created": created, "manifest": pack.manifest()}
+                return response
             except OSError as exc:
+                if directory is not None and directory.commit_state == "committed":
+                    return {
+                        **response,
+                        "storage_warning": (
+                            "地图版本已保存，但关闭存储时出现异常；"
+                            "请保留工作区并正常关闭后重新打开。"
+                        ),
+                    }
+                if directory is not None and directory.commit_state == "unconfirmed":
+                    raise WorkspaceMapUnconfirmed(
+                        "地图保存结果未确认；请保留工作区，重新打开后核对已保存版本，不要重复保存。"
+                    ) from exc
                 raise WorkspaceMapConflict("地图未保存：工作区存储不可用或空间不足。") from exc

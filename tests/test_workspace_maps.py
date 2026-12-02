@@ -2,12 +2,14 @@
 
 import ctypes
 import errno
+import hashlib
 import importlib.util
 import json
 import os
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -178,14 +180,14 @@ def test_builtin_selection_cannot_receive_a_caller_supplied_map_snapshot(tmp_pat
 
 def test_concurrent_http_saves_enforce_real_file_limit_without_overwriting(tmp_path):
     with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
-        for n in range(31):
+        for n in range(15):
             assert save(http, changed(n)).status_code == 201
         with ThreadPoolExecutor(max_workers=2) as pool:
-            responses = list(pool.map(lambda n: save(http, changed(n)), (31, 32)))
+            responses = list(pool.map(lambda n: save(http, changed(n)), (15, 16)))
         assert sorted(response.status_code for response in responses) == [201, 409]
         content = http.get("/api/content").json()
         entries = content["workspace_maps"]["entries"]
-        assert len(entries) == 32
+        assert len(entries) == 16
         assert set(content["maps"]) == set(content["mission_options"])
         assert len(list((tmp_path / "map-library").iterdir())) == 32
         assert save(http, changed(0)).status_code == 200
@@ -197,7 +199,7 @@ def test_concurrent_same_content_is_one_publication(tmp_path):
             responses = list(pool.map(lambda _: save(http, SAMPLE.read_bytes()), range(4)))
         assert sorted(response.status_code for response in responses) == [200, 200, 200, 201]
         assert len({response.json()["selection_id"] for response in responses}) == 1
-        assert len(list((tmp_path / "map-library").iterdir())) == 1
+        assert len(list((tmp_path / "map-library").iterdir())) == 2
 
 
 def test_catalog_cannot_observe_half_published_registration(tmp_path, monkeypatch):
@@ -235,7 +237,7 @@ def test_catalog_cannot_observe_half_published_registration(tmp_path, monkeypatc
 
 
 def test_pending_files_occupy_quota_but_never_become_map_choices(tmp_path, monkeypatch):
-    monkeypatch.setattr(workspace_maps, "MAX_WORKSPACE_MAP_FILES", 2)
+    monkeypatch.setattr(workspace_maps, "MAX_WORKSPACE_MAP_FILES", 3)
     with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
         first = save(http, SAMPLE.read_bytes()).json()
         pending = tmp_path / "map-library/.pending-interrupted"
@@ -248,17 +250,17 @@ def test_pending_files_occupy_quota_but_never_become_map_choices(tmp_path, monke
 
 
 def test_combined_byte_limit_includes_existing_non_catalog_files(tmp_path, monkeypatch):
-    length = len(canonical_json(load_map_pack(SAMPLE).to_dict()).encode())
-    monkeypatch.setattr(workspace_maps, "MAX_WORKSPACE_MAP_BYTES", length + 2)
     with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
         first = save(http, SAMPLE.read_bytes()).json()
+        length = sum(path.stat().st_size for path in (tmp_path / "map-library").iterdir())
+        monkeypatch.setattr(workspace_maps, "MAX_WORKSPACE_MAP_BYTES", length + 2)
         (tmp_path / "map-library/.pending-old").write_bytes(b"xx")
         assert save(http, changed(1)).status_code == 409
         assert save(http, SAMPLE.read_bytes()).status_code == 200
         assert set(http.get("/api/content").json()["maps"]) == {"builtin", first["selection_id"]}
 
 
-@pytest.mark.parametrize("failure", ["write", "post_publish_verify"])
+@pytest.mark.parametrize("failure", ["write", "receipt_write", "post_publish_verify"])
 def test_storage_failure_preserves_previous_maps_and_leaves_no_selectable_partial(
     tmp_path, monkeypatch, failure
 ):
@@ -268,9 +270,14 @@ def test_storage_failure_preserves_previous_maps_and_leaves_no_selectable_partia
         before = {path.name: path.read_bytes() for path in (tmp_path / "map-library").iterdir()}
         store = app.state.manager.workspace_maps
         original_read = store._read
+        original_fsync, sync_calls = os.fsync, 0
 
-        def fail_write(_):
-            raise OSError(errno.ENOSPC, "authored full disk")
+        def fail_write(descriptor):
+            nonlocal sync_calls
+            sync_calls += 1
+            if failure == "write" or sync_calls == 2:
+                raise OSError(errno.ENOSPC, "authored full disk")
+            return original_fsync(descriptor)
 
         def fail_new_read(name, info):
             if name not in before:
@@ -278,14 +285,16 @@ def test_storage_failure_preserves_previous_maps_and_leaves_no_selectable_partia
             return original_read(name, info)
 
         with monkeypatch.context() as patch:
-            if failure == "write":
+            if failure in {"write", "receipt_write"}:
                 patch.setattr(workspace_maps.os, "fsync", fail_write)
             else:
                 patch.setattr(store, "_read", fail_new_read)
             assert save(http, changed(1)).status_code == 409
-        assert {
-            path.name: path.read_bytes() for path in (tmp_path / "map-library").iterdir()
-        } == before
+        after = {path.name: path.read_bytes() for path in (tmp_path / "map-library").iterdir()}
+        assert {name: after[name] for name in before} == before
+        residual = set(after) - set(before)
+        assert len(residual) == (1 if failure == "write" else 2)
+        assert all(name.startswith(".pending-") for name in residual)
         assert set(http.get("/api/content").json()["maps"]) == {"builtin", first["selection_id"]}
 
 
@@ -347,7 +356,7 @@ def test_opened_map_directory_replacement_is_rejected_without_touching_either_co
         assert save(http, changed(1)).status_code == 409
         assert http.get("/api/content").json()["workspace_maps"]["problem"]
         assert list(directory.iterdir()) == []
-        assert len(list(retained.iterdir())) == 1
+        assert len(list(retained.iterdir())) == 2
         assert (
             load_map_pack(retained / (first["content_sha256"] + ".json")).manifest()
             == first["manifest"]
@@ -419,58 +428,66 @@ def test_directory_swapped_at_stage_creation_cannot_write_to_external_target(tmp
 
 def test_replaced_stage_inode_is_not_published_or_deleted_as_our_stage(tmp_path, monkeypatch):
     manager = Workbench(tmp_path)
-    real_link = os.link
+    original_rename = workspace_maps._DirectoryAccess.rename
     captured = {}
 
-    def replace_stage(source, target, *args, **kwargs):
-        stage = Path(source)
-        if not stage.is_absolute():
-            stage = manager.workspace_maps.directory / stage
+    def replace_stage(access, source, target):
+        if captured or workspace_maps._FILE.fullmatch(target) is None:
+            return original_rename(access, source, target)
+        stage = access.path / source
         retained = stage.with_name(".pending-retained-owned")
         original = stage.read_bytes()
         stage.rename(retained)
         stage.write_bytes(original)
-        captured.update(stage=stage, original=original, replacement=stage.stat().st_ino)
-        return real_link(source, target, *args, **kwargs)
+        captured.update(original=original, replacement=workspace_maps._identity(stage.stat()))
+        return original_rename(access, source, target)
 
-    monkeypatch.setattr(os, "link", replace_stage)
+    monkeypatch.setattr(workspace_maps._DirectoryAccess, "rename", replace_stage)
     try:
         with pytest.raises(workspace_maps.WorkspaceMapConflict):
             manager.save_map(SAMPLE.read_bytes())
-        assert captured["stage"].stat().st_ino == captured["replacement"]
-        assert captured["stage"].read_bytes() == captured["original"]
+        retained = [
+            path
+            for path in manager.workspace_maps.directory.iterdir()
+            if workspace_maps._identity(path.stat()) == captured["replacement"]
+        ]
+        assert len(retained) == 1
+        assert retained[0].read_bytes() == captured["original"]
         assert manager.workspace_maps.snapshot().public["entries"] == []
-        # An unknown replacement is not ours to delete. Its shared hard link
-        # fails admission and the failed directory is preserved for inspection.
-        targets = list(manager.workspace_maps.directory.glob("*.json"))
-        assert len(targets) == 1
-        assert targets[0].stat().st_ino == captured["replacement"]
+        assert all(path.stat().st_nlink == 1 for path in manager.workspace_maps.directory.iterdir())
     finally:
         manager.close()
 
 
-def test_target_replaced_after_link_is_not_granted_rollback_deletion_authority(
+def test_target_replaced_after_publish_is_not_granted_rollback_deletion_authority(
     tmp_path, monkeypatch
 ):
     manager = Workbench(tmp_path)
-    original_link = workspace_maps._DirectoryAccess.link
+    original_rename = workspace_maps._DirectoryAccess.rename
     captured = {}
 
     def replace_published_target(access, source, target):
-        original_link(access, source, target)
+        original_rename(access, source, target)
+        if workspace_maps._FILE.fullmatch(target) is None:
+            return
         published = access.path / target
         retained = access.path / ".pending-retained-published"
         published.rename(retained)
         foreign = b"authored independent replacement that the writer does not own"
         published.write_bytes(foreign)
-        captured.update(path=published, raw=foreign, identity=published.stat().st_ino)
+        captured.update(raw=foreign, identity=workspace_maps._identity(published.stat()))
 
-    monkeypatch.setattr(workspace_maps._DirectoryAccess, "link", replace_published_target)
+    monkeypatch.setattr(workspace_maps._DirectoryAccess, "rename", replace_published_target)
     try:
         with pytest.raises(workspace_maps.WorkspaceMapConflict):
             manager.save_map(SAMPLE.read_bytes())
-        assert captured["path"].stat().st_ino == captured["identity"]
-        assert captured["path"].read_bytes() == captured["raw"]
+        retained = [
+            path
+            for path in manager.workspace_maps.directory.iterdir()
+            if workspace_maps._identity(path.stat()) == captured["identity"]
+        ]
+        assert len(retained) == 1
+        assert retained[0].read_bytes() == captured["raw"]
         assert manager.workspace_maps.snapshot().public["entries"] == []
     finally:
         manager.close()
@@ -495,7 +512,7 @@ def test_windows_directory_hold_uses_pointer_width_handle_and_denies_delete_shar
     monkeypatch.setattr(ctypes, "WinDLL", lambda *args, **kwargs: kernel, raising=False)
     with workspace_maps._hold_windows_directory(tmp_path):
         assert not closed
-    assert calls == [(str(tmp_path), 0, 3, None, 3, 0x02200000, None)]
+    assert calls == [(str(tmp_path), 0x81, 3, None, 3, 0x02200000, None)]
     assert create.restype is ctypes.c_void_p
     assert close.argtypes == [ctypes.c_void_p]
     assert closed == [handle]
@@ -523,7 +540,7 @@ def test_windows_publication_holds_ancestors_and_directory_against_rename(tmp_pa
     try:
         saved = manager.save_map(SAMPLE.read_bytes())
         assert saved["selection_id"] in manager.maps
-        assert attempts == ["workspace", "map-library"]
+        assert attempts == ["workspace", "map-library"] * 2
     finally:
         manager.close()
     # The handles were released; normal owner shutdown does not leave a directory lock.
@@ -561,7 +578,7 @@ def test_real_version_manager_snapshot_restore_keeps_saved_maps_without_schema_c
         assert save(http, changed(2)).status_code == 201
     assert {path.name: path.read_bytes() for path in (root / "map-library").iterdir()} == original
     assert (
-        len(list((storage.snapshot_path(snapshot["snapshot_id"]) / "map-library").iterdir())) == 2
+        len(list((storage.snapshot_path(snapshot["snapshot_id"]) / "map-library").iterdir())) == 4
     )
 
 
@@ -626,5 +643,382 @@ def test_read_uses_common_identity_across_windows_stat_apis_but_keeps_change_che
         else:
             with pytest.raises(workspace_maps.WorkspaceMapConflict):
                 store._read(target.name, expected_view)
+    finally:
+        manager.close()
+
+
+def test_completed_map_has_a_bounded_content_receipt_and_two_single_link_files(tmp_path):
+    store = workspace_maps.WorkspaceMaps(tmp_path)
+    saved = store.save(SAMPLE.read_bytes())
+    paths = list(store.directory.iterdir())
+    assert len(paths) == 2
+    assert all(path.stat().st_nlink == 1 for path in paths)
+    raw = (store.directory / (saved["content_sha256"] + ".json")).read_bytes()
+    receipt_raw = next(store.directory.glob(".committed-*.json")).read_bytes()
+    assert len(receipt_raw) <= 256
+    assert json.loads(receipt_raw) == {
+        "schema_version": 1,
+        "content_sha256": saved["content_sha256"],
+        "map_sha256": hashlib.sha256(raw).hexdigest(),
+        "map_bytes": len(raw),
+    }
+    assert not list(store.directory.glob(".pending-*"))
+
+
+def test_raw_only_development_file_is_retained_without_automatic_admission(tmp_path):
+    store = workspace_maps.WorkspaceMaps(tmp_path)
+    store.directory.mkdir()
+    pack = load_map_pack(SAMPLE)
+    target = store.directory / (pack.content_sha256 + ".json")
+    raw = canonical_json(pack.to_dict()).encode()
+    target.write_bytes(raw)
+    identity = workspace_maps._identity(target.stat())
+    assert store.snapshot().public["entries"] == []
+    with pytest.raises(workspace_maps.WorkspaceMapConflict, match="尚未完成"):
+        store.get("workspace-" + pack.content_sha256)
+    with pytest.raises(workspace_maps.WorkspaceMapConflict):
+        store.save(SAMPLE.read_bytes())
+    assert list(store.directory.iterdir()) == [target]
+    assert target.read_bytes() == raw
+    assert workspace_maps._identity(target.stat()) == identity
+
+
+@pytest.mark.parametrize(
+    "damage", ["partial", "oversize", "boolean_schema", "boolean_bytes", "hash", "extra"]
+)
+def test_changed_receipt_is_not_admitted_or_repaired_in_place(tmp_path, damage):
+    store = workspace_maps.WorkspaceMaps(tmp_path)
+    saved = store.save(SAMPLE.read_bytes())
+    target = store.directory / (saved["content_sha256"] + ".json")
+    original = target.read_bytes()
+    receipt = next(store.directory.glob(".committed-*.json"))
+    value = json.loads(receipt.read_bytes())
+    if damage == "partial":
+        raw = b'{"schema_version":'
+    elif damage == "oversize":
+        raw = b" " * 257
+    else:
+        if damage == "boolean_schema":
+            value["schema_version"] = True
+        elif damage == "boolean_bytes":
+            value["map_bytes"] = True
+        elif damage == "hash":
+            value["map_sha256"] = "0" * 64
+        else:
+            value["extra"] = "not permitted"
+        raw = canonical_json(value).encode()
+    receipt.write_bytes(raw)
+    assert workspace_maps.WorkspaceMaps(tmp_path).snapshot().public["entries"] == []
+    with pytest.raises(workspace_maps.WorkspaceMapConflict):
+        store.get(saved["selection_id"])
+    with pytest.raises(workspace_maps.WorkspaceMapConflict):
+        store.save(SAMPLE.read_bytes())
+    assert target.read_bytes() == original
+    assert receipt.read_bytes() == raw
+
+
+def test_failed_payload_retention_still_requires_commit_after_workbench_restart(
+    tmp_path, monkeypatch
+):
+    app = create_app(tmp_path)
+    with TestClient(app, base_url="http://localhost") as http:
+        first = save(http, SAMPLE.read_bytes()).json()
+        store = app.state.manager.workspace_maps
+        original_read, original_rename = store._read, workspace_maps._DirectoryAccess.rename
+
+        def fail_new_read(name, info):
+            if name != first["content_sha256"] + ".json":
+                raise workspace_maps.WorkspaceMapConflict("authored payload verification failure")
+            return original_read(name, info)
+
+        def fail_retention(access, source, target):
+            if target.startswith(".pending-failed-"):
+                raise PermissionError(errno.EACCES, "authored retention failure")
+            return original_rename(access, source, target)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "_read", fail_new_read)
+            patch.setattr(workspace_maps._DirectoryAccess, "rename", fail_retention)
+            response = save(http, changed(1))
+            assert response.status_code == 409
+            assert "save_state" not in response.json()
+        retained = {path.name: path.read_bytes() for path in store.directory.iterdir()}
+        assert len(retained) == 4
+        target = next(
+            name
+            for name in retained
+            if workspace_maps._FILE.fullmatch(name) and name != first["content_sha256"] + ".json"
+        )
+        assert ".committed-" + target not in retained
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
+        assert set(http.get("/api/content").json()["maps"]) == {"builtin", first["selection_id"]}
+        assert http.get("/api/map-studio/maps/workspace-" + target[:-5]).status_code == 409
+        assert save(http, changed(1)).status_code == 409
+        monkeypatch.setattr(workspace_maps, "MAX_WORKSPACE_MAP_FILES", 4)
+        assert save(http, changed(2)).status_code == 409
+        assert save(http, SAMPLE.read_bytes()).status_code == 200
+    assert {
+        path.name: path.read_bytes() for path in (tmp_path / "map-library").iterdir()
+    } == retained
+
+
+def test_external_replace_at_retention_boundary_preserves_actual_foreign_inode(
+    tmp_path, monkeypatch
+):
+    store = workspace_maps.WorkspaceMaps(tmp_path)
+    foreign = tmp_path / "independent-original.bin"
+    raw = b"independent replacement must be preserved"
+    foreign.write_bytes(raw)
+    identity = workspace_maps._identity(foreign.stat())
+    ready, replaced = threading.Event(), threading.Event()
+    captured, errors = {}, []
+    original_rename = workspace_maps._DirectoryAccess.rename
+
+    def external_actor():
+        try:
+            assert ready.wait(5)
+            os.replace(foreign, captured["path"])
+            assert workspace_maps._identity(captured["path"].stat()) == identity
+        except BaseException as error:
+            errors.append(error)
+        finally:
+            replaced.set()
+
+    def fail_verification(name, info):
+        raise workspace_maps.WorkspaceMapConflict("authored failure before receipt publication")
+
+    def pause_retention(access, source, target):
+        if target.startswith(".pending-failed-"):
+            captured["path"] = access.path / source
+            ready.set()
+            assert replaced.wait(5)
+        return original_rename(access, source, target)
+
+    actor = threading.Thread(target=external_actor)
+    actor.start()
+    monkeypatch.setattr(store, "_read", fail_verification)
+    monkeypatch.setattr(workspace_maps._DirectoryAccess, "rename", pause_retention)
+    try:
+        with pytest.raises(workspace_maps.WorkspaceMapConflict):
+            store.save(SAMPLE.read_bytes())
+    finally:
+        ready.set()
+        actor.join(6)
+    assert not actor.is_alive() and not errors
+    kept = [
+        path
+        for path in store.directory.iterdir()
+        if workspace_maps._identity(path.stat()) == identity
+    ]
+    assert len(kept) == 1 and kept[0].read_bytes() == raw
+    assert workspace_maps.WorkspaceMaps(tmp_path).snapshot().public["entries"] == []
+
+
+@pytest.mark.parametrize("replacement", [b'{"schema_version":', b" " * 257])
+def test_receipt_replaced_at_rename_is_preserved_and_never_reported_saved(
+    tmp_path, monkeypatch, replacement
+):
+    app = create_app(tmp_path)
+    foreign = tmp_path / "independent-receipt.bin"
+    foreign.write_bytes(replacement)
+    identity = workspace_maps._identity(foreign.stat())
+    original_rename = workspace_maps._DirectoryAccess.rename
+
+    def replace_receipt(access, source, target):
+        if target.startswith(".committed-"):
+            os.replace(foreign, access.path / source)
+        return original_rename(access, source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(workspace_maps._DirectoryAccess, "rename", replace_receipt)
+        with TestClient(app, base_url="http://localhost") as http:
+            response = save(http, SAMPLE.read_bytes())
+            assert response.status_code == 409
+            assert "save_state" not in response.json()
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
+        assert http.get("/api/content").json()["workspace_maps"]["entries"] == []
+    kept = [
+        path
+        for path in (tmp_path / "map-library").iterdir()
+        if workspace_maps._identity(path.stat()) == identity
+    ]
+    assert len(kept) == 1 and kept[0].read_bytes() == replacement
+
+
+def test_io_after_receipt_rename_reports_unconfirmed_without_rollback_or_retry(
+    tmp_path, monkeypatch
+):
+    app = create_app(tmp_path)
+    with TestClient(app, base_url="http://localhost") as http:
+        store = app.state.manager.workspace_maps
+        original = store._read_bytes
+
+        def unknown_receipt(name, info, maximum):
+            if name.startswith(".committed-"):
+                raise PermissionError(errno.EACCES, "authored receipt read failure")
+            return original(name, info, maximum)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "_read_bytes", unknown_receipt)
+            response = save(http, SAMPLE.read_bytes())
+            assert response.status_code == 409
+            assert response.json()["save_state"] == "unconfirmed"
+            assert "未确认" in response.json()["detail"]
+            assert "未保存" not in response.json()["detail"]
+        retained = {path.name: path.read_bytes() for path in store.directory.iterdir()}
+        assert len(retained) == 2 and not any(name.startswith(".pending-") for name in retained)
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
+        assert len(http.get("/api/content").json()["workspace_maps"]["entries"]) == 1
+        assert save(http, SAMPLE.read_bytes()).status_code == 200
+    assert {
+        path.name: path.read_bytes() for path in (tmp_path / "map-library").iterdir()
+    } == retained
+
+
+def test_verified_commit_remains_saved_when_directory_close_fails(tmp_path, monkeypatch):
+    app = create_app(tmp_path)
+    with TestClient(app, base_url="http://localhost") as http:
+        store = app.state.manager.workspace_maps
+        original = store._publication_directory
+
+        @contextmanager
+        def fail_after_close():
+            with original() as directory:
+                yield directory
+            raise OSError(errno.EIO, "authored late close error")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "_publication_directory", fail_after_close)
+            response = save(http, SAMPLE.read_bytes())
+            assert response.status_code == 201
+            assert response.json()["created"] is True
+            assert "storage_warning" in response.json()
+            selected = response.json()["selection_id"]
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
+        assert selected in http.get("/api/content").json()["maps"]
+        assert save(http, SAMPLE.read_bytes()).status_code == 200
+
+
+def test_receipt_rename_that_took_effect_before_io_error_is_not_rolled_back(tmp_path, monkeypatch):
+    original_rename = workspace_maps._DirectoryAccess.rename
+    retained_attempts = []
+
+    def uncertain_rename(access, source, target):
+        if target.startswith(".pending-failed-"):
+            retained_attempts.append(target)
+            raise PermissionError(errno.EACCES, "authored retention refusal")
+        original_rename(access, source, target)
+        if target.startswith(".committed-"):
+            raise OSError(errno.EIO, "authored error after actual atomic rename")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(workspace_maps._DirectoryAccess, "rename", uncertain_rename)
+        with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
+            response = save(http, SAMPLE.read_bytes())
+            assert response.status_code == 409
+            assert response.json()["save_state"] == "unconfirmed"
+            assert "未保存" not in response.json()["detail"]
+    assert retained_attempts == []
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as http:
+        assert len(http.get("/api/content").json()["workspace_maps"]["entries"]) == 1
+        assert save(http, SAMPLE.read_bytes()).status_code == 200
+
+
+def test_receipt_bytes_are_reserved_before_any_stage_is_created(tmp_path, monkeypatch):
+    measured = tmp_path / "measured"
+    measured.mkdir()
+    store = workspace_maps.WorkspaceMaps(measured)
+    store.save(SAMPLE.read_bytes())
+    required = sum(path.stat().st_size for path in store.directory.iterdir())
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    attempt = workspace_maps.WorkspaceMaps(fresh)
+    monkeypatch.setattr(workspace_maps, "MAX_WORKSPACE_MAP_BYTES", required - 1)
+    with pytest.raises(workspace_maps.WorkspaceMapConflict, match="已满"):
+        attempt.save(SAMPLE.read_bytes())
+    assert list(attempt.directory.iterdir()) == []
+    monkeypatch.setattr(workspace_maps, "MAX_WORKSPACE_MAP_BYTES", required)
+    assert attempt.save(SAMPLE.read_bytes())["created"] is True
+
+
+def test_atomic_rename_never_overwrites_an_existing_destination(tmp_path):
+    store = workspace_maps.WorkspaceMaps(tmp_path)
+    with store._publication_directory() as directory:
+        source, target = directory.path / "source", directory.path / "target"
+        source.write_bytes(b"new")
+        target.write_bytes(b"independent")
+        identity = workspace_maps._identity(target.stat())
+        with pytest.raises(FileExistsError):
+            directory.rename(source.name, target.name)
+        assert source.read_bytes() == b"new"
+        assert target.read_bytes() == b"independent"
+        assert workspace_maps._identity(target.stat()) == identity
+
+
+def test_cached_directory_metadata_does_not_replace_real_map_file_identity(tmp_path, monkeypatch):
+    manager = Workbench(tmp_path / "workspace")
+    library = manager.workspace_maps.directory
+    actual_scandir = os.scandir
+
+    class EntryView:
+        def __init__(self, entry):
+            self.name = entry.name
+            self.entry = entry
+
+        def stat(self, *, follow_symlinks=True):
+            actual = self.entry.stat(follow_symlinks=follow_symlinks)
+            values = {name: getattr(actual, name) for name in dir(actual) if name.startswith("st_")}
+            # CPython's Windows DirEntry.stat does not populate these three fields.
+            values.update(st_dev=0, st_ino=0, st_nlink=0)
+            return SimpleNamespace(**values)
+
+    class DirectoryView:
+        def __init__(self, entries):
+            self.entries = entries
+
+        def __enter__(self):
+            self.entries.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self.entries.__exit__(*args)
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            return EntryView(next(self.entries))
+
+    def projected_scandir(path):
+        entries = actual_scandir(path)
+        if not isinstance(path, int) and Path(path) == library:
+            return DirectoryView(entries)
+        return entries
+
+    monkeypatch.setattr(workspace_maps.os, "scandir", projected_scandir)
+    try:
+        first = manager.save_map(SAMPLE.read_bytes())
+        selected = first["selection_id"]
+        saved = library / (first["content_sha256"] + ".json")
+        original = saved.read_bytes()
+        with os.scandir(library) as entries:
+            projected = next(entries).stat(follow_symlinks=False)
+        assert (projected.st_dev, projected.st_ino, projected.st_nlink) == (0, 0, 0)
+        assert selected in manager.maps
+        assert manager.workspace_maps.get(selected).manifest() == first["manifest"]
+        repeated = manager.save_map(SAMPLE.read_bytes())
+        assert repeated["selection_id"] == selected and repeated["created"] is False
+        assert saved.read_bytes() == original
+
+        alias = tmp_path / "retained-hardlink.json"
+        os.link(saved, alias)
+        assert saved.lstat().st_nlink == 2
+        assert selected not in manager.maps
+        with pytest.raises(workspace_maps.WorkspaceMapConflict):
+            manager.workspace_maps.get(selected)
+        with pytest.raises(workspace_maps.WorkspaceMapConflict):
+            manager.save_map(SAMPLE.read_bytes())
+        assert saved.read_bytes() == alias.read_bytes() == original
+        assert saved.lstat().st_nlink == 2
     finally:
         manager.close()

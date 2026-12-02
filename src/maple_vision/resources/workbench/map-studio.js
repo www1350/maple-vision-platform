@@ -183,6 +183,11 @@ async function saveMap() {
       method:"POST", headers:{"Content-Type":"application/json"}, body
     });
     const data = await response.json();
+    if (data.save_state === "unconfirmed") {
+      await loadCatalog();
+      if (token === revision) message(data.detail);
+      return;
+    }
     if (!response.ok) throw new Error(data.detail || "HTTP " + response.status);
     if (data.manifest.content_sha256 !== manifest.content_sha256) throw new Error("保存结果与提交版本不一致。");
     await loadCatalog();
@@ -190,8 +195,9 @@ async function saveMap() {
     savedVersion(data.selection_id, manifest.content_sha256);
     byId("saved-maps").value = data.selection_id;
     byId("load-saved").disabled = false;
-    message(data.created ? "合成地图已保存。可返回工作台选择此版本，再点击运行。"
-      : "此合成地图版本已在工作区中。可返回工作台选择运行。");
+    message(data.storage_warning || (data.created
+      ? "合成地图已保存。可返回工作台选择此版本，再点击运行。"
+      : "此合成地图版本已在工作区中。可返回工作台选择运行。"));
   } catch (error) {
     if (token === revision) message("保存失败：" + error.message);
   } finally {

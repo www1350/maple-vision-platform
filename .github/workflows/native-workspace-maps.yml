@@ -1,0 +1,97 @@
+name: Windows workspace map file operations
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feature/continuous-readonly-workspace-maps-*'
+permissions:
+  contents: read
+env:
+  ORT_DISABLE_TELEMETRY: '1'
+jobs:
+  workspace-maps:
+    name: Actual map files and replacement guards / Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the pinned test environment
+        run: python -m pip install -r requirements-dev.txt
+      - name: Install this exact application
+        run: python -m pip install --no-build-isolation --no-deps -e .
+      - name: Record the exact source before verification
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, json, pathlib, subprocess
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          paths = ["src/maple_vision/workspace_maps.py", "tests/test_workspace_maps.py", ".github/workflows/native-workspace-maps.yml"]
+          value = {"commit": git("rev-parse", "HEAD"), "tree": git("rev-parse", "HEAD^{tree}"), "tracked_dirty": bool(git("status", "--porcelain", "--untracked-files=no")), "sha256": {name: hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest() for name in paths}}
+          output = pathlib.Path("artifacts/native-workspace-maps")
+          output.mkdir(parents=True, exist_ok=True)
+          (output / "source-before.json").write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+          if value["tracked_dirty"]:
+              raise SystemExit("Tracked source is dirty before verification")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check the Windows types
+        run: python -m mypy
+      - name: Exercise actual map file operations and retain their original files
+        run: >-
+          python -m pytest -q -ra tests/test_workspace_maps.py
+          --basetemp=artifacts/native-workspace-maps/pytest
+          --junitxml=artifacts/native-workspace-maps/pytest.xml
+      - name: Record source after verification
+        if: always()
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, json, pathlib, subprocess
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          paths = ["src/maple_vision/workspace_maps.py", "tests/test_workspace_maps.py", ".github/workflows/native-workspace-maps.yml"]
+          value = {"commit": git("rev-parse", "HEAD"), "tree": git("rev-parse", "HEAD^{tree}"), "tracked_dirty": bool(git("status", "--porcelain", "--untracked-files=no")), "sha256": {name: hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest() for name in paths}}
+          output = pathlib.Path("artifacts/native-workspace-maps")
+          output.mkdir(parents=True, exist_ok=True)
+          (output / "source-after.json").write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+          before = json.loads((output / "source-before.json").read_text(encoding="utf-8"))
+          if value != before or value["tracked_dirty"]:
+              raise SystemExit("Tracked source changed during verification")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Require actual Windows directory and metadata cases
+        shell: pwsh
+        run: |
+          @'
+          import json, os, pathlib, xml.etree.ElementTree as ET
+          if os.name != "nt":
+              raise SystemExit("This qualification requires actual Windows")
+          output = pathlib.Path("artifacts/native-workspace-maps")
+          root = ET.parse(output / "pytest.xml").getroot()
+          required = ["test_windows_publication_holds_ancestors_and_directory_against_rename", "test_cached_directory_metadata_does_not_replace_real_map_file_identity"]
+          observed = {}
+          for name in required:
+              matches = [case for case in root.iter("testcase") if case.get("name") == name]
+              if len(matches) != 1 or any(matches[0].find(tag) is not None for tag in ("failure", "error", "skipped")):
+                  raise SystemExit("Required actual Windows case did not pass: " + name)
+              observed[name] = {"passed": True, "seconds": matches[0].get("time")}
+          source = json.loads((output / "source-before.json").read_text(encoding="utf-8"))
+          value = {"scope": "actual_windows_workspace_map_file_operations", "source": source, "required_cases": observed, "passed": True, "ready_for_user_acceptance": False}
+          (output / "qualification.json").write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve original map verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-workspace-maps-attempt-${{ github.run_attempt }}
+          path: artifacts/native-workspace-maps/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

@@ -476,6 +476,8 @@ def verify_map_studio(page: Page, screenshots: Path | None = None) -> dict[str, 
     page.get_by_role("link", name="编辑合成地图包").click()
     page.locator("#example").click()
     expect(page.locator("#export")).to_be_enabled()
+    page.get_by_text("地图校验详情", exact=True).click()
+    expect(page.locator("#hash")).to_be_visible()
     original_hash = page.locator("#hash").inner_text()
     page.select_option("#map", "drill_forest_2")
     coordinate = page.get_by_label("横坐标 X", exact=True)

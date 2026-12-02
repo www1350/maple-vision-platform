@@ -49,7 +49,7 @@ from .recordings import _load_frame, _validated_manifest
 from .sim_types import SimAction
 from .trial_evidence import verify_trial_evidence
 from .workbench import Conflict, Workbench
-from .workspace_maps import WorkspaceMapConflict
+from .workspace_maps import WorkspaceMapConflict, WorkspaceMapUnconfirmed
 
 Identifier = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 RecordingIdentifier = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -818,6 +818,8 @@ def create_app(
         data = await map_studio_bytes(request)
         try:
             result = await run_in_threadpool(manager().save_map, data)
+        except WorkspaceMapUnconfirmed as exc:
+            return JSONResponse({"save_state": "unconfirmed", "detail": str(exc)}, status_code=409)
         except WorkspaceMapConflict:
             raise
         except ValueError as exc:
