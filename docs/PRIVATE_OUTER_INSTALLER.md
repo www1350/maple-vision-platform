@@ -25,7 +25,11 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 
 当前材料已通过该次 Windows 载体的全部八项实际 CMD 入口场景：首开、重复打开拒绝、正常重开、四项登记数据库缺失／为空的拒绝，以及原档案还原后重开。每项的 CMD 与私有 Python 均正常退出，无 kill／terminate；外部持有进程的观察器也自然退出 0。[本次载体入口作业](https://github.com/www1350/maple-vision-platform/actions/runs/46870187699/job/143422006818)
 
-这次修改只固定上述原件，应用和运行时身份保持各自原值。新的外层 EXE 编译、实际安装及开始菜单两次打开尚待本轮安装器工作流验证，中文向导须再使用对应的新 EXE 原件独立验证。下文旧 EXE 的历史通过结果不作为本轮安装器的通过凭证。
+本轮向导接收器固定 [outer run 46872737555 的原始工件 15599328901](https://github.com/www1350/maple-vision-platform/actions/runs/46872737555/artifacts/15599328901)，安装器源码为 `c08d98a`。GitHub 工件归档为 99,895,777 字节，SHA-256 为 `f7f548f8bf267539ed1ce87f29aa306c7ac4cf879b43cd6131234cdd64219fe7`；其中原 `MapleVision-Offline-Setup.exe` 为 99,606,350 字节，SHA-256 为 `09e2bd9b30f2615b2afb56a21b1703e7c51008c256e83bc8361b7ed1ddb62ece`。该 EXE 仍装入上表的 f08b828 载体、d054605 应用和 95b8707 运行时。
+
+这份原 EXE 已完成实际静默首次安装、已有内容冲突拒绝和两次真实开始菜单打开。两次 CMD 与私有 Python 均自然退出 0，未 terminate；关闭后的五个数据文件共 26,279 字节，位置绑定、完整档案和两个数据库的原字节保持一致。[本次 Windows 安装与复开记录](https://github.com/www1350/maple-vision-platform/actions/runs/46872737555)
+
+本次只更新原件接收绑定，不重新构建 EXE；载体材料锁、应用和运行时身份保持不变。中文向导的实际欢迎页、完成页、按钮及安装后启动仍待本轮专用工作流验证。下文旧 EXE 的历史向导结果不作为本轮中文向导的通过凭证。
 
 ## 开始菜单链接复验
 
