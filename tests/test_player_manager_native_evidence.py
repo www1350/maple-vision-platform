@@ -205,6 +205,55 @@ def test_failure_retains_original_error_and_full_journal_after_source_deletion(t
     )
 
 
+@pytest.mark.parametrize("sqlite_collision", ["database", "sidecars"])
+def test_collector_preserves_independent_files_in_a_new_capture(
+    tmp_path, monkeypatch, sqlite_collision
+):
+    output = tmp_path / "outside-evidence"
+    output.mkdir()
+    with authored_manager(tmp_path) as (root, expected, _, required):
+        original_mkdir = Path.mkdir
+        independent = {}
+        inserted = False
+
+        def mkdir_with_independent_writer(path, *args, **kwargs):
+            nonlocal inserted
+            original_mkdir(path, *args, **kwargs)
+            if inserted or path.parent != output / "manager-evidence":
+                return
+            inserted = True
+            names = [required[1], required[1] + "-journal"]
+            if sqlite_collision == "database":
+                names.append("manager.sqlite")
+            else:
+                names.extend("manager.sqlite" + suffix for suffix in ("-journal", "-shm", "-wal"))
+            for name in names:
+                destination = path / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                independent[destination] = b"independent authored bytes: " + name.encode()
+                with destination.open("xb") as stream:
+                    stream.write(independent[destination])
+
+        # Install actual competing files as soon as the new capture directory exists.
+        monkeypatch.setattr(Path, "mkdir", mkdir_with_independent_writer)
+        result = driver.preserve_manager_evidence(
+            root, output, required_paths=required, capture_state="authored_destination_collision"
+        )
+        assert not result["complete"]
+        assert {error["source_path"] for error in result["artifact_errors"]} == {
+            required[1],
+            "manager.sqlite",
+        }
+        assert all(error["error_type"] == "FileExistsError" for error in result["artifact_errors"])
+        assert all(path.read_bytes() == raw for path, raw in independent.items())
+        index = json.loads((output / result["index_path"]).read_bytes())
+        files = {row["source_path"]: row for row in index["files"]}
+        assert "manager.sqlite" not in files and required[1] not in files
+        assert (output / files[required[0]]["artifact_path"]).read_bytes() == expected[required[0]]
+        assert "manager-runtime.sqlite" in files
+        assert not list((output / result["index_path"]).parent.glob(".staging-*"))
+
+
 def test_missing_required_failure_receipt_prevents_complete_evidence(tmp_path):
     output = tmp_path / "outside-evidence"
     output.mkdir()
