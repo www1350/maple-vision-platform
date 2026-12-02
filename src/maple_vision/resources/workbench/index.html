@@ -152,13 +152,15 @@
         <section id="view-acceptance" class="view hidden">
           <div class="page-title"><div><p class="eyebrow">计划 · 条件 · 记录</p><h1>本次验收</h1><p class="subtitle">查看完整交付计划，保留明确选择、原始失败和每次复验记录。</p></div><span class="scope-pill">完整 v8 范围</span></div>
           <p id="acceptance-status" class="notice" role="status" aria-live="polite">正在读取本地验收计划…</p>
-          <section class="panel acceptance-overview" aria-labelledby="acceptance-overview-heading">
+          <section id="acceptance-overview" class="panel acceptance-overview" aria-labelledby="acceptance-overview-heading">
             <div class="panel-heading"><h2 id="acceptance-overview-heading">当前交付条件</h2><span id="acceptance-readiness" class="badge cancelled">统一验收尚未开放</span></div>
             <div class="acceptance-panel-body">
               <p id="acceptance-scope" class="acceptance-scope-note">当前仍在研发。这里可查看计划与已有记录，不要求你开始验收；开发记录不会自动成为用户确认。</p>
               <dl id="acceptance-context" class="acceptance-context"></dl>
               <details id="acceptance-blockers-details"><summary>查看尚未满足的交付条件</summary><ul id="acceptance-blockers" class="acceptance-list"></ul></details>
-              <details><summary>版本、环境与计划来源</summary><pre id="acceptance-context-json" class="json-view" tabindex="0"></pre></details>
+              <details><summary>支持范围</summary><p id="acceptance-support-status"></p><ul id="acceptance-support-rows" class="acceptance-list"></ul></details>
+              <details><summary>开发验证摘要</summary><p id="acceptance-model-measurement"></p><p id="acceptance-model-admission"></p></details>
+              <details><summary>版本与资料</summary><ul id="acceptance-plan-sources" class="acceptance-list"></ul><pre id="acceptance-context-json" class="json-view" tabindex="0"></pre></details>
               <details class="acceptance-technical"><summary>导入已封存的项目自有路线证据</summary><p class="field-help">填写 OwnedLiveRouteExecution 已封存目录。这里只被动复制并核对原 manifest 和字节，不会执行路线、重放、重推理、调用模型或发送游戏输入。</p><div class="field-row"><label for="owned-route-evidence-path">本机路线目录<input id="owned-route-evidence-path" type="text" maxlength="4096" autocomplete="off" placeholder="例如 C:\MapleVision\routes\20261201-..." /></label></div><div class="button-row"><button id="owned-route-evidence-import" class="button subtle" type="button">导入固定证据</button><span id="owned-route-evidence-status" class="field-help" role="status" aria-live="polite"></span></div></details>
             </div>
           </section>
@@ -211,7 +213,7 @@
             <details class="acceptance-technical"><summary>本次记录的完整来源与诊断</summary><pre id="acceptance-detail-json" class="json-view" tabindex="0"></pre></details>
           </section>
           <section id="acceptance-plan-only" class="panel acceptance-plan-panel hidden" aria-labelledby="acceptance-user-plan-heading"><div class="panel-heading"><h2 id="acceptance-user-plan-heading">后续统一验收的完整步骤</h2><span id="acceptance-user-plan-count" class="count">15 项</span></div><div class="acceptance-panel-body"><p class="field-help">先查看每一步要做什么、预期结果和自动记录内容。当前无需执行这些步骤，也无需为了查阅计划而创建记录。</p><div id="acceptance-user-plan"></div></div></section>
-          <section class="panel acceptance-plan-panel" aria-labelledby="acceptance-plan-heading"><div class="panel-heading"><h2 id="acceptance-plan-heading">完整交付范围与开发验证</h2><span id="acceptance-developer-count" class="count">30 项</span></div><div id="acceptance-developer-plan" class="acceptance-panel-body"></div></section>
+          <section id="acceptance-developer-section" class="panel acceptance-plan-panel" aria-labelledby="acceptance-plan-heading"><div class="panel-heading"><h2 id="acceptance-plan-heading">完整交付范围与开发验证</h2><span id="acceptance-developer-count" class="count">30 项</span></div><div id="acceptance-developer-plan" class="acceptance-panel-body"></div></section>
         </section>
         <section id="view-feedback" class="view hidden">
           <div class="page-title"><div><p class="eyebrow">选择 · 脱敏 · 本地保存</p><h1>本地反馈</h1><p class="subtitle">从已保存的证据中明确选择内容，逐份查看处理结果，再导出反馈包。</p></div><span class="scope-pill">仅保存在本机</span></div>

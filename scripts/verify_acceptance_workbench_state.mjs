@@ -171,6 +171,42 @@ async function historicalPlanCanBeReadAndExportedWithoutNewResults() {
   assert.equal(h.el("acceptance-submit").disabled, true); assert.equal(h.el("acceptance-export").disabled, false);
   await h.run("submitAcceptanceResult()"); assert.equal(h.requests.length, 2);
 }
+async function scopeFollowsOnlyTheSelectedPlanAndHidesOnFailedRead() {
+  const h = harness(), current = detail("current"), historical = detail("historical", false);
+  function setScope(record, label, supported, matches, uncertain) {
+    Object.assign(record.ledger.plan_snapshot, {
+      support_matrix:{supported_combinations:supported, planned_combinations:[{title:label, maps:[]}]},
+      current_evidence_boundary:{v6_strict_post_anchor_actor_matches:matches, v6_uncertain_reference_frames:uncertain, v6_candidate_promoted:false},
+      governing_sources:[label + ".md"]
+    });
+  }
+  setScope(current, "当前计划", [], {numerator:0, denominator:48}, 25);
+  setScope(historical, "<历史计划>", [{combination_id:"old-scope"}], {numerator:2, denominator:7}, 0);
+  h.assign("acceptanceCatalog", {plan:current.ledger.plan_snapshot, context:{binding:{}, mode:"current-only-marker"}});
+  h.run("renderAcceptanceContext()");
+  assert.match(h.el("acceptance-support-status").textContent, /0 个/);
+  assert.match(h.el("acceptance-model-measurement").textContent, /0\/48.+25 帧/);
+  h.assign("acceptanceDetail", historical); h.run("renderAcceptanceContext()");
+  assert.match(h.el("acceptance-support-status").textContent, /1 个/);
+  assert.match(h.el("acceptance-support-rows").textContent, /old-scope.+<历史计划>.+地图待确定/);
+  assert.match(h.el("acceptance-plan-sources").textContent, /<历史计划>\.md/);
+  assert.match(h.el("acceptance-model-measurement").textContent, /2\/7.+0 帧/);
+  assert.doesNotMatch(h.el("acceptance-context-json").textContent, /current-only-marker/);
+  delete historical.ledger.plan_snapshot.support_matrix;
+  historical.ledger.plan_snapshot.current_evidence_boundary.v6_strict_post_anchor_actor_matches.denominator = 0;
+  h.assign("acceptanceDetail", historical); h.run("renderAcceptanceContext()");
+  assert.match(h.el("acceptance-support-status").textContent, /缺少/);
+  assert.equal(h.el("acceptance-support-rows").textContent, "");
+  assert.match(h.el("acceptance-model-measurement").textContent, /未记录有效计数/);
+  assert.equal(h.requests.length, 0);
+  h.el("acceptance-select").value = "unavailable";
+  const pending = h.run("selectAcceptanceLedger()");
+  h.requests[0].reject(new Error("unavailable")); await pending;
+  for (const id of ["acceptance-overview", "acceptance-developer-section", "acceptance-plan-only"]) {
+    assert.equal(h.el(id).classList.contains("hidden"), true, "Failed selection retained stale data in " + id);
+  }
+  assert.equal(h.requests.length, 1);
+}
 async function revisionConflictNeedsExplicitReread() {
   const h = harness(); installDetail(h); h.el("acceptance-confirm").checked = true;
   const pending = h.run("submitAcceptanceResult()"); h.requests[0].reject(Object.assign(new Error("authored conflict"), {status:409})); await pending;
@@ -724,6 +760,7 @@ async function caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode() {
 
 const tests = [readOnlyOrMismatchedContextNeverWritesObservations, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
+  scopeFollowsOnlyTheSelectedPlanAndHidesOnFailedRead,
   revisionConflictNeedsExplicitReread, navigationCannotCompleteOldRecordDownload,
   previewNeedsEveryFileAndNewConfirmationAfterEdits, stalePreviewFileCannotCountAsReviewed, editedDraftRejectsPendingPreview,
   sourceConflictInvalidatesPreviewAndExport, navigationCannotCompleteOldFeedbackDownload, masksUseNaturalPixelCoordinates,
