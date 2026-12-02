@@ -453,7 +453,7 @@ class DesktopObservationWorkbench:
             windows = backend.list_windows()
             self._tokens.clear()
             now = self._clock()
-            rows = []
+            rows: list[dict[str, Any]] = []
             omitted = 0
             for window in windows:
                 bounds = window.client_bounds
