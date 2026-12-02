@@ -473,7 +473,7 @@ def test_windows_directory_hold_uses_pointer_width_handle_and_denies_delete_shar
     monkeypatch.setattr(ctypes, "WinDLL", lambda *args, **kwargs: kernel, raising=False)
     with workspace_maps._hold_windows_directory(tmp_path):
         assert not closed
-    assert calls == [(str(tmp_path), 0, 3, None, 3, 0x02200000, None)]
+    assert calls == [(str(tmp_path), 0x81, 3, None, 3, 0x02200000, None)]
     assert create.restype is ctypes.c_void_p
     assert close.argtypes == [ctypes.c_void_p]
     assert closed == [handle]
@@ -604,5 +604,74 @@ def test_read_uses_common_identity_across_windows_stat_apis_but_keeps_change_che
         else:
             with pytest.raises(workspace_maps.WorkspaceMapConflict):
                 store._read(target.name, expected_view)
+    finally:
+        manager.close()
+
+
+def test_cached_directory_metadata_does_not_replace_real_map_file_identity(tmp_path, monkeypatch):
+    manager = Workbench(tmp_path / "workspace")
+    library = manager.workspace_maps.directory
+    actual_scandir = os.scandir
+
+    class EntryView:
+        def __init__(self, entry):
+            self.name = entry.name
+            self.entry = entry
+
+        def stat(self, *, follow_symlinks=True):
+            actual = self.entry.stat(follow_symlinks=follow_symlinks)
+            values = {name: getattr(actual, name) for name in dir(actual) if name.startswith("st_")}
+            # CPython's Windows DirEntry.stat does not populate these three fields.
+            values.update(st_dev=0, st_ino=0, st_nlink=0)
+            return SimpleNamespace(**values)
+
+    class DirectoryView:
+        def __init__(self, entries):
+            self.entries = entries
+
+        def __enter__(self):
+            self.entries.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self.entries.__exit__(*args)
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            return EntryView(next(self.entries))
+
+    def projected_scandir(path):
+        entries = actual_scandir(path)
+        if not isinstance(path, int) and Path(path) == library:
+            return DirectoryView(entries)
+        return entries
+
+    monkeypatch.setattr(workspace_maps.os, "scandir", projected_scandir)
+    try:
+        first = manager.save_map(SAMPLE.read_bytes())
+        selected = first["selection_id"]
+        saved = library / (first["content_sha256"] + ".json")
+        original = saved.read_bytes()
+        with os.scandir(library) as entries:
+            projected = next(entries).stat(follow_symlinks=False)
+        assert (projected.st_dev, projected.st_ino, projected.st_nlink) == (0, 0, 0)
+        assert selected in manager.maps
+        assert manager.workspace_maps.get(selected).manifest() == first["manifest"]
+        repeated = manager.save_map(SAMPLE.read_bytes())
+        assert repeated["selection_id"] == selected and repeated["created"] is False
+        assert saved.read_bytes() == original
+
+        alias = tmp_path / "retained-hardlink.json"
+        os.link(saved, alias)
+        assert saved.lstat().st_nlink == 2
+        assert selected not in manager.maps
+        with pytest.raises(workspace_maps.WorkspaceMapConflict):
+            manager.workspace_maps.get(selected)
+        with pytest.raises(workspace_maps.WorkspaceMapConflict):
+            manager.save_map(SAMPLE.read_bytes())
+        assert saved.read_bytes() == alias.read_bytes() == original
+        assert saved.lstat().st_nlink == 2
     finally:
         manager.close()

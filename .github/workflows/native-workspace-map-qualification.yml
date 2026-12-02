@@ -16,8 +16,8 @@ env:
   PYTHONOPTIMIZE: '0'
   PIP_DISABLE_PIP_VERSION_CHECK: '1'
   ORT_DISABLE_TELEMETRY: '1'
-  EXPECTED_APPLICATION_COMMIT: '3890f41131c33f561895fd5def4982d15dbe3f1a'
-  EXPECTED_APPLICATION_TREE: 'c3d5ae5e8fa5f60bcf8a50a2e5642b8d1b0e1261'
+  EXPECTED_APPLICATION_COMMIT: 'f2f42fa11ea6b9b26b406ea8568f0b921db11065'
+  EXPECTED_APPLICATION_TREE: 'e6a9dd7596ca99b1aa9201664e81b6fd44d2481d'
 
 jobs:
   workspace-maps:
@@ -50,7 +50,7 @@ jobs:
       - name: Check out only the frozen application under test
         uses: actions/checkout@v4
         with:
-          ref: '3890f41131c33f561895fd5def4982d15dbe3f1a'
+          ref: 'f2f42fa11ea6b9b26b406ea8568f0b921db11065'
           path: application
           fetch-depth: 1
           persist-credentials: false
@@ -187,11 +187,11 @@ jobs:
                   required[0].find(tag) is not None for tag in ('skipped', 'failure', 'error'))
               return {
                   'pytest_returncode': process['returncode'], 'test_cases': len(cases),
-                  'expected_frozen_test_cases': 26, 'failed_cases': failures, 'skipped_cases': skipped,
+                  'expected_frozen_test_cases': 27, 'failed_cases': failures, 'skipped_cases': skipped,
                   'foreign_test_cases': foreign,
                   'unexpected_skipped_cases': unexpected_skips,
                   'required_native_case': REQUIRED, 'required_native_case_passed': native_passed,
-                  'passed': process['returncode'] == 0 and len(cases) == 26 and not failures and not foreign and not unexpected_skips and native_passed,
+                  'passed': process['returncode'] == 0 and len(cases) == 27 and not failures and not foreign and not unexpected_skips and native_passed,
               }
 
           def main(mode):
