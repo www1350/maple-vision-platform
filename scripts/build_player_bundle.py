@@ -226,6 +226,7 @@ def _package_files(checkout: Path) -> dict[str, bytes]:
         "maple_vision/__init__.py",
         "maple_vision/cli.py",
         "maple_vision/owned_window.py",
+        "maple_vision/resources/workbench/desktop-observation.js",
         "maple_vision/resources/acceptance/user-acceptance-v1.json",
         "maple_vision/resources/feedback-practice/target-wait-v1.json",
         "maple_vision/resources/practice/classes/throwing_star.json",

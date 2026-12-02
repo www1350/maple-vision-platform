@@ -171,6 +171,9 @@ maple-vision-practice = "maple_vision.owned_window:main"
     package.mkdir(parents=True)
     for name in ("__init__.py", "cli.py", "owned_window.py"):
         (package / name).write_text("# Self-authored packaging fixture; never executed.\n")
+    observation_ui = package / "resources/workbench/desktop-observation.js"
+    observation_ui.parent.mkdir(parents=True)
+    observation_ui.write_text("// Self-authored packaging fixture; never executed.\n")
     plan = package / "resources/acceptance/user-acceptance-v1.json"
     plan.parent.mkdir(parents=True)
     plan.write_bytes((ROOT / "engineering/user-acceptance-v1.json").read_bytes())

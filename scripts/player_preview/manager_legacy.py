@@ -50,6 +50,7 @@ MAX_REVIEW_STAGES = 3
 MAX_OWNER_BACKUP_SECONDS = 10
 MAX_OPERATION_RECEIPT_BYTES = 64 * 1024
 _TERMINAL_JOBS = {"finished", "error", "cancelled", "interrupted"}
+_OBSERVATION_OWNER = "desktop-observations/owner.sqlite"
 _LEASE_MUTEX = threading.Lock()
 _LEASED_SOURCES: set[tuple[int, int]] = set()
 
@@ -77,6 +78,12 @@ def _source_path(source: Path, manager_root: Path) -> tuple[Path, Path]:
         raise LegacySourceConflict("旧数据目录不能包含管理器目录，也不能位于管理器目录内。")
     if source.drive.startswith("\\\\"):
         raise LegacySourceConflict("旧数据导入只支持本机目录，不能使用网络共享目录。")
+    observation_owner = source / _OBSERVATION_OWNER
+    if observation_owner.exists() or observation_owner.is_symlink():
+        # This older capture protocol holds only the original root owner lease.
+        # Never silently admit a second independently owned runtime through the
+        # shared managed-storage database allowlist.
+        raise LegacySourceConflict("旧目录导入尚不支持含窗口观察记录的目录；原数据已保留。")
     return source, manager_root
 
 
@@ -173,6 +180,14 @@ def _capture_manifest(
 ) -> dict[str, Any]:
     lease.verify_owner()
     before = _inventory(lease.source)
+    if any(
+        name in before
+        for name in (_OBSERVATION_OWNER, *(_OBSERVATION_OWNER + suffix for suffix in _SIDECARS))
+    ):
+        # This decision is made from the fixed inventory, not a second racy
+        # exists check. Never ordinary-open a newly appeared independent owner:
+        # closing that descriptor could cancel this process's POSIX SQLite lock.
+        raise LegacySourceConflict("旧目录导入尚不支持含窗口观察记录的目录；原数据已保留。")
     _complete_databases(before)
     if "owner.sqlite" not in before or "sessions.sqlite" not in before:
         raise LegacySourceConflict("所选目录缺少旧工作台的归属锁或任务数据库。")

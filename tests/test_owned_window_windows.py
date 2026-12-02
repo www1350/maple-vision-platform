@@ -13,6 +13,152 @@ from maple_vision.owned_evidence import verify_owned_window_evidence
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="native Windows desktop acceptance")
+@pytest.mark.parametrize("stop_reason", ["frame_limit", "manual_stop", "focus_lost"])
+def test_native_workbench_readonly_observation_lifecycle(tmp_path, stop_reason):
+    import hashlib
+    import importlib.util
+
+    from fastapi.testclient import TestClient
+
+    from maple_vision.desktop_observation_series import ObservationSeriesConfig
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+    from maple_vision.workbench_api import create_app
+
+    output = (
+        Path("artifacts/windows-observation-workbench") / stop_reason
+        if os.environ.get("GITHUB_ACTIONS")
+        else tmp_path / stop_reason
+    )
+    output.mkdir(parents=True)
+    title = f"Maple Vision Read-only Workbench {stop_reason} {os.getpid()}"
+    helper = Path(__file__).resolve().parents[1] / "scripts" / "owned_observation_window.py"
+    spec = importlib.util.spec_from_file_location("owned_observation_window", helper)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    window = module.OwnedObservationWindow(title, output / "owned-window")
+    observed = []
+    receipt = {
+        "scope": "actual_windows_owned_window_workbench_readonly_capture",
+        "passed": False,
+        "stop_reason": stop_reason,
+        "real_client_result": False,
+        "ready_for_user_acceptance": False,
+        "observed": observed,
+    }
+    try:
+        receipt["owned_window_start"] = window.start()
+        config = ObservationSeriesConfig(
+            max_frames=6 if stop_reason == "frame_limit" else 12,
+            max_duration_ms=8000,
+            interval_ms=120,
+        )
+        service = DesktopObservationWorkbench(output / "observations", config=config)
+        api = create_app(output / "workspace", desktop_observation_service=service)
+        with TestClient(api, base_url="http://localhost") as http:
+            empty = http.get("/api/desktop-observation").json()
+            assert empty["available"] is True and empty["sessions"] == []
+            candidates = http.post("/api/desktop-observation/windows", json={})
+            assert candidates.status_code == 200, candidates.text
+            selected = next(
+                item for item in candidates.json()["windows"] if item["identity"]["title"] == title
+            )
+            assert selected["identity"]["process_id"] == receipt["owned_window_start"]["pid"]
+            started = http.post(
+                "/api/desktop-observation/start",
+                json={"selection_token": selected["selection_token"]},
+            )
+            assert started.status_code == 202, started.text
+            identity = started.json()["id"]
+            base = "/api/desktop-observation/sessions/" + identity
+            assert (
+                http.post(
+                    "/api/desktop-observation/start",
+                    json={"selection_token": selected["selection_token"]},
+                ).status_code
+                == 409
+            )
+            # Only this test driver focuses its own fixture. Production observation
+            # does not change foreground windows or send keyboard/mouse input.
+            receipt["owned_window_focus"] = window.focus()
+            action_requested = False
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                current = http.get(base).json()
+                if not observed or observed[-1] != current:
+                    observed.append(current)
+                if current["terminal"]:
+                    break
+                if current["completed_frames"] >= 2 and not action_requested:
+                    if stop_reason == "manual_stop":
+                        stopped = http.post(base + "/stop", json={})
+                        assert stopped.status_code == 202, stopped.text
+                        receipt["stop_response"] = stopped.json()
+                        action_requested = True
+                    elif stop_reason == "focus_lost":
+                        receipt["owned_window_handoff"] = window.lose_focus()
+                        action_requested = True
+                time.sleep(0.02)
+            else:
+                pytest.fail("actual read-only workbench job did not reach a terminal state")
+            assert current["terminal_reason"] == stop_reason, current
+            assert current["verified"] is True and current["viewer_member"] == "index.html"
+            assert current["mode"] == "raw-window" and current["model_calls"] == 0
+            assert current["input_enabled"] is False and current["owner_identity"] == "unconfirmed"
+            count = current["completed_frames"]
+            assert count == 6 if stop_reason == "frame_limit" else 2 <= count < 12
+            viewer = http.get(base + "/files/index.html")
+            assert viewer.status_code == 200, viewer.text
+            assert "script-src 'unsafe-inline'" in viewer.headers["content-security-policy"]
+            assert viewer.headers["x-content-type-options"] == "nosniff"
+            report = http.get(base + "/files/series.json")
+            assert report.status_code == 200, report.text
+            series = report.json()
+            assert series["terminal"]["completed_frames"] == count
+            assert series["terminal"]["reason"] == stop_reason
+            assert series["real_client_result"] is False
+            assert not any(
+                event["kind"] in {"dispatch_authorized", "key_down_recorded", "resumed"}
+                for event in series["events"]
+            )
+            frame_hashes = []
+            for index in range(count):
+                member = f"frames/{index:06d}/capture.png"
+                image = http.get(base + "/files/" + member)
+                assert image.status_code == 200
+                digest = hashlib.sha256(image.content).hexdigest()
+                assert digest == series["files"][member]["sha256"]
+                frame_hashes.append(digest)
+            assert len(set(frame_hashes)) > 1
+            assert http.get(base + "/files/owner.sqlite").status_code == 404
+            before = report.content
+            assert http.get(base).json() == current
+            assert http.get(base + "/files/series.json").content == before
+            receipt.update(
+                passed=True,
+                id=identity,
+                final=current,
+                capture_sha256=frame_hashes,
+                saved_series_sha256=hashlib.sha256(before).hexdigest(),
+                http_viewer_sha256=hashlib.sha256(viewer.content).hexdigest(),
+                repeated_reads_unchanged=True,
+            )
+    finally:
+        receipt["owned_window_close"] = window.close()
+        if not (
+            receipt["owned_window_close"]["normal_exit"] is True
+            and receipt["owned_window_close"]["returncode"] == 0
+            and receipt["owned_window_close"]["forced_termination"] is False
+            and receipt["owned_window_close"]["helper_unchanged"] is True
+        ):
+            receipt["passed"] = False
+        (output / "native-workbench-report.json").write_text(
+            json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    assert receipt["passed"] is True, receipt
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="native Windows desktop acceptance")
 def test_native_external_window_capture_focus_and_resume(tmp_path):
     import tkinter as tk
 

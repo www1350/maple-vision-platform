@@ -19,6 +19,8 @@ from .acceptance_ledger import AcceptanceConflict
 from .acceptance_observations import AcceptanceObservations
 from .acceptance_workbench import AcceptanceWorkbench
 from .boss_timer import register_boss_timer
+from .desktop_observation_api import register_desktop_observation
+from .desktop_observation_workbench import DesktopObservationWorkbench
 from .feedback_bundle import MAX_SELECTION_BYTES, FeedbackConflict
 from .feedback_practice import FeedbackPracticeConflict
 from .feedback_practice_workbench import FeedbackPracticeWorkbench
@@ -578,6 +580,7 @@ def create_app(
     *,
     acceptance_service: AcceptanceWorkbench | None = None,
     feedback_practice_service: FeedbackPracticeWorkbench | None = None,
+    desktop_observation_service: DesktopObservationWorkbench | None = None,
     installed_bundle: Path | None = None,
 ) -> FastAPI:
     if (trial_evidence_root is None) != (trial_evidence_ledger is None):
@@ -586,8 +589,13 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         manager = Workbench(root, examples)
+        desktop_observations: DesktopObservationWorkbench | None = None
         try:
             app.state.manager = manager
+            desktop_observations = desktop_observation_service or DesktopObservationWorkbench(
+                Path(root)
+            )
+            app.state.desktop_observations = desktop_observations
             app.state.recordings = _recording_catalog(recordings, recording_events)
             app.state.recording_results = RecordingResults(Path(root) / "recording-results")
             app.state.feedback_practice = feedback_practice_service or FeedbackPracticeWorkbench(
@@ -647,7 +655,11 @@ def create_app(
             )
             yield
         finally:
-            manager.close()
+            try:
+                if desktop_observations is not None:
+                    desktop_observations.close()
+            finally:
+                manager.close()
 
     api = FastAPI(
         title="Maple Vision Workbench",
@@ -662,6 +674,12 @@ def create_app(
         return service
 
     register_boss_timer(api, manager)
+
+    def desktop_observations() -> DesktopObservationWorkbench:
+        service: DesktopObservationWorkbench = api.state.desktop_observations
+        return service
+
+    register_desktop_observation(api, desktop_observations)
 
     def recording_results() -> RecordingResults:
         service: RecordingResults = api.state.recording_results
@@ -748,10 +766,11 @@ def create_app(
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-store"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' data: blob:; "
-            "frame-ancestors 'none'; base-uri 'none'"
-        )
+        if "Content-Security-Policy" not in response.headers:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; img-src 'self' data: blob:; "
+                "frame-ancestors 'none'; base-uri 'none'"
+            )
         return response
 
     @api.exception_handler(KeyError)
@@ -842,6 +861,7 @@ def create_app(
             "app.js": "text/javascript",
             "metronome.js": "text/javascript",
             "boss-timer.js": "text/javascript",
+            "desktop-observation.js": "text/javascript",
             "map-studio.js": "text/javascript",
         }
         if name not in types:

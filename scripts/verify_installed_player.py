@@ -853,7 +853,12 @@ def verify_workbench(executable, workspace, output, environment):
                 "packaged layered hunt cannot be selected",
             )
             assets = {}
-            for path in ("/", "/static/app.js", "/static/app.css"):
+            for path in (
+                "/",
+                "/static/app.js",
+                "/static/app.css",
+                "/static/desktop-observation.js",
+            ):
                 with urlopen(origin + path, timeout=5) as reply:
                     raw = reply.read()
                 require(bool(raw), f"installed workbench served an empty asset: {path}")
@@ -861,7 +866,18 @@ def verify_workbench(executable, workspace, output, environment):
                     require(b'id="saved-results-workspace"' in raw, "saved-result UI is missing")
                     require(b'id="acceptance-form"' in raw, "acceptance UI is missing")
                     require(b'id="feedback-preview-section"' in raw, "local feedback UI is missing")
+                    require(
+                        b'id="view-desktop-observation"' in raw,
+                        "read-only window observation UI is missing",
+                    )
                 assets[path] = hashlib.sha256(raw).hexdigest()
+            observation_catalog = request_json(origin, "/api/desktop-observation")
+            require(
+                observation_catalog.get("sessions") == []
+                and observation_catalog.get("active_id") is None
+                and type(observation_catalog.get("available")) is bool,
+                "opening the installed observation entry must not start a window job",
+            )
             practice_feedback = verify_installed_feedback_practice(origin)
             case_observations = verify_installed_case_observations(origin)
             before_restart_acceptance = request_json(origin, "/api/acceptance")
@@ -1029,6 +1045,13 @@ def verify_workbench(executable, workspace, output, environment):
                 "trace_sha256": hashlib.sha256(trace_path.read_bytes()).hexdigest(),
                 "action_replay_verified": True,
                 "served_assets_sha256": assets,
+                "desktop_observation_entry": {
+                    "available": observation_catalog["available"],
+                    "initial_sessions": 0,
+                    "initial_active_id": None,
+                    "catalog_read_only": True,
+                    "native_capture_exercised": False,
+                },
                 "saved_recording_result_viewer_available": True,
                 "acceptance_and_feedback": acceptance,
                 "saved_recording_feedback": recording_feedback,
