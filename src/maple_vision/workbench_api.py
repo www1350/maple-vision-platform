@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .acceptance_ledger import AcceptanceConflict
 from .acceptance_observations import AcceptanceObservations
 from .acceptance_workbench import AcceptanceWorkbench
+from .boss_timer import register_boss_timer
 from .feedback_bundle import MAX_SELECTION_BYTES, FeedbackConflict
 from .feedback_practice import FeedbackPracticeConflict
 from .feedback_practice_workbench import FeedbackPracticeWorkbench
@@ -657,6 +658,8 @@ def create_app(
         service: Workbench = api.state.manager
         return service
 
+    register_boss_timer(api, manager)
+
     def recording_results() -> RecordingResults:
         service: RecordingResults = api.state.recording_results
         return service
@@ -807,6 +810,8 @@ def create_app(
         types = {
             "app.css": "text/css",
             "app.js": "text/javascript",
+            "metronome.js": "text/javascript",
+            "boss-timer.js": "text/javascript",
             "map-studio.js": "text/javascript",
         }
         if name not in types:

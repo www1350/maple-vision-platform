@@ -153,7 +153,7 @@ bind("route-form", "submit", queryRoute);
 function chooseView(view) {
   const practiceRoute = feedbackPracticeRoute(view), caseRoute = feedbackCaseRoute(view);
   if (practiceRoute || caseRoute) view = "feedback";
-  if (!["runs","recordings","trial","acceptance","feedback","simulator","routes","keys","content"].includes(view)) view = "runs";
+  if (!["runs","recordings","trial","acceptance","feedback","simulator","player-tools","routes","keys","content"].includes(view)) view = "runs";
   if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
   if (activeView === "runs" && view !== "runs") el("player-environment").open = false;
   const nextPracticeId = practiceRoute || "", nextFeedbackMode = caseRoute ? "case" : practiceRoute ? "practice" : "ledger";
@@ -168,7 +168,7 @@ function chooseView(view) {
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
   document.querySelectorAll("[data-view]").forEach(e=>e.classList.toggle("active", e.dataset.view===view));
-  text("view-label", {runs:"任务与回放", recordings:"真实录像复核", trial:"试用验收账本", acceptance:"本次验收", feedback:"本地反馈", simulator:"单步模拟器", routes:"地图路线", keys:"角色键位", content:"内容与模型"}[view]);
+  text("view-label", {runs:"任务与回放", recordings:"真实录像复核", trial:"试用验收账本", acceptance:"本次验收", feedback:"本地反馈", simulator:"单步模拟器", "player-tools":"玩家工具", routes:"地图路线", keys:"角色键位", content:"内容与模型"}[view]);
   if (view === "recordings" && !recordingsLoaded) loadRecordings().catch(fail);
   if (view === "recordings" && !savedResultsLoaded) loadSavedResults().catch(fail);
   if (view === "trial" && !trialEvidenceLoaded) loadTrialEvidence().catch(fail);

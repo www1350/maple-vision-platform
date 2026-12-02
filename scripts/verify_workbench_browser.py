@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from PIL import Image, ImageDraw
-from playwright.sync_api import APIResponse, Download, Page, Route, expect, sync_playwright
+from playwright.sync_api import APIResponse, Browser, Download, Page, Route, expect, sync_playwright
 
 from maple_vision.catalog import canonical_json
 from maple_vision.input_bindings import load_input_profile
@@ -524,6 +524,150 @@ def verify_map_studio(page: Page, screenshots: Path | None = None) -> dict[str, 
     return {"edited_map": "drill_forest_2", "spawn_x": 21, "content_sha256": pack.content_sha256}
 
 
+def verify_player_metronome(
+    browser: Browser, url: str, screenshots: Path | None
+) -> dict[str, object]:
+    with browser.new_context(viewport={"width": 1280, "height": 850}) as context:
+        page = context.new_page()
+        errors: list[str] = []
+        writes: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: writes.append(req.url) if req.method == "POST" else None)
+        # Count successful native tone starts without replacing the audio output or the scheduler.
+        page.add_init_script("""
+            window.toneProbe = {starts: 0, contexts: []};
+            window.AudioContext = class extends AudioContext {
+              constructor(...args) { super(...args); toneProbe.contexts.push(this); }
+            };
+            const startTone = OscillatorNode.prototype.start;
+            OscillatorNode.prototype.start = function(...args) {
+              const result = startTone.apply(this, args);
+              toneProbe.starts++;
+              return result;
+            };
+        """)
+        page.clock.install(time="2026-01-01T00:00:00Z")
+        page.goto(url)
+        page.locator('[data-view="player-tools"]').click()
+        expect(page.locator("#view-player-tools")).to_be_visible()
+        page.clock.pause_at("2026-01-01T00:10:00Z")
+        interval = page.locator("#metronome-interval")
+        start = page.locator("#metronome-start")
+        restart = page.locator("#metronome-restart")
+        stop = page.locator("#metronome-stop")
+        sound = page.locator("#metronome-sound")
+        beats = page.locator("#metronome-beats")
+        remaining = page.locator("#metronome-remaining")
+        status = page.locator("#metronome-status")
+        expect(interval).to_have_value("6.75")
+        expect(remaining).to_have_text("6.75")
+        expect(beats).to_have_text("0")
+        expect(sound).to_be_checked()
+        expect(restart).to_be_disabled()
+        expect(stop).to_be_disabled()
+        for invalid in ["0.24", "3600.01", "0.751"]:
+            interval.fill(invalid)
+            assert not interval.evaluate("field => field.checkValidity()")
+            start.evaluate("button => button.click()")
+            expect(stop).to_be_disabled()
+        interval.fill("0.75")
+        start.click()
+        expect(start).to_be_disabled()
+        expect(status).to_contain_text("计时中")
+        page.clock.run_for(400)
+        assert 0 < float(remaining.inner_text()) < 0.75
+        restart.press("Enter")
+        restart.press("Space")
+        page.clock.run_for(480)
+        expect(beats).to_have_text("0")
+        assert page.evaluate("toneProbe.starts") == 0
+        page.locator('[data-view="player-tools"]').press("Space")
+        page.clock.run_for(350)
+        expect(beats).to_have_text("1")
+        assert page.locator("#metronome-pulse").evaluate("dot => dot.classList.contains('on-beat')")
+        assert page.evaluate("toneProbe.starts") == 1
+        page.clock.run_for(1500)
+        expect(beats).to_have_text("3")
+        assert page.evaluate("toneProbe.starts") == 3
+        sound.uncheck()
+        page.clock.run_for(750)
+        expect(beats).to_have_text("4")
+        assert page.evaluate("toneProbe.starts") == 3
+        sound.check()
+        page.clock.run_for(750)
+        expect(beats).to_have_text("5")
+        assert page.evaluate("toneProbe.starts") == 4
+        if screenshots is not None:
+            screenshots.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(screenshots / "player-metronome.png"))
+
+        page.evaluate("""() => {
+            Object.defineProperty(document, "hidden", {configurable: true, value: true});
+            Object.defineProperty(document, "visibilityState", {
+                configurable: true, value: "hidden"
+            });
+            window.dispatchEvent(new Event("blur"));
+            document.dispatchEvent(new Event("visibilitychange"));
+        }""")
+        expect(stop).to_be_enabled()
+        page.clock.fast_forward(8_250)
+        page.evaluate("""() => {
+            delete document.hidden;
+            delete document.visibilityState;
+            document.dispatchEvent(new Event("visibilitychange"));
+        }""")
+        expect(stop).to_be_enabled()
+        jumps = int(beats.inner_text()) - 5
+        audible_jumps = page.evaluate("toneProbe.starts") - 4
+        assert 0 <= jumps <= 1 and 0 <= audible_jumps <= 1
+        page.clock.run_for(750)
+        expect(beats).to_have_text(str(6 + jumps))
+        assert page.evaluate("toneProbe.starts") == 5 + audible_jumps
+        stop.click()
+        expect(start).to_be_enabled()
+        expect(stop).to_be_disabled()
+        expect(status).to_contain_text("已停止")
+        assert page.evaluate("toneProbe.contexts.every(ctx => ctx.state === 'closed')")
+        after_stop = (beats.inner_text(), page.evaluate("toneProbe.starts"))
+        page.clock.run_for(2_250)
+        assert after_stop == (beats.inner_text(), page.evaluate("toneProbe.starts"))
+
+        start.click()
+        expect(beats).to_have_text("0")
+        page.locator('[data-view="content"]').click()
+        expect(page.locator("#view-content")).to_be_visible()
+        page.clock.run_for(2_250)
+        page.locator('[data-view="player-tools"]').click()
+        expect(start).to_be_enabled()
+        expect(restart).to_be_disabled()
+        expect(beats).to_have_text("0")
+        assert page.evaluate("toneProbe.starts") == after_stop[1]
+        start.click()
+        page.evaluate("""() => addEventListener("pagehide", event => {
+            sessionStorage.setItem("verify-metronome-pagehide", JSON.stringify({
+              trusted: event.isTrusted, stopped: document.querySelector("#metronome-stop").disabled
+            }));
+        }, {once: true})""")
+        page.goto(url + "/?after-metronome")
+        assert page.evaluate("JSON.parse(sessionStorage.getItem('verify-metronome-pagehide'))") == {
+            "trusted": True,
+            "stopped": True,
+        }
+        assert not writes and not errors, (writes, errors)
+        return {
+            "default_interval_seconds": 6.75,
+            "normal_interval_seconds": 0.75,
+            "normal_beats": 5,
+            "native_tone_starts_with_one_muted_interval": 4,
+            "beats_after_8_25_second_clock_jump": jumps,
+            "tones_after_8_25_second_clock_jump": audible_jumps,
+            "keyboard_button_restart_and_manual_stop": True,
+            "blur_and_synthetic_hidden_visibility_retained_timer": True,
+            "route_exit_and_trusted_pagehide_stopped": True,
+            "http_posts": len(writes),
+        }
+
+
 def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[str, object]:
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -797,6 +941,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         assert not overflow and not errors, (overflow, errors)
         result = {
             "chromium": browser.version,
+            "player_metronome": verify_player_metronome(browser, url, screenshots),
             "run_outcome": "stopped",
             "custom_mission_outcome": "completed",
             "evidence_operations": ["replay", "reinfer", "export_bundle", "verify_bundle"],
