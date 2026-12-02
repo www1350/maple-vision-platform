@@ -18,37 +18,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: '46839241811'
-          artifact-ids: '15584745110'
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/approved-setup
-      - name: Observe the non-silent installer on a fresh hosted profile
+      - name: Fetch the approved original artifact and verify its complete identity
         shell: pwsh
         env:
-          EXPECTED_EXE: '28e9c6fcf31c0107f0634ae6e0b018ec3866e026175339a8c4f4b5b9c6615ca6'
-          EXPECTED_MANIFEST: '1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4'
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python -I -B -X utf8 scripts/receive_private_wizard_installer.py "$env:RUNNER_TEMP/approved-setup"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Observe the non-silent installer on a fresh hosted profile
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $src = Join-Path $env:RUNNER_TEMP 'approved-setup/offline-installer-engineering-attempt-1'
-          $setup = Join-Path $src 'MapleVision-Offline-Setup.exe'
-          $native = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $src 'native-first-install.json') | ConvertFrom-Json
-          if ($native.passed -ne $true -or $native.same_closed_profile_reopened -ne $true -or
-              $native.installer_source -cne 'f28f4a6fbed5ffd5ca3162dab664d40392058edb' -or
-              $native.installer_sha256 -ine $env:EXPECTED_EXE -or $native.carrier_manifest_sha256 -ine $env:EXPECTED_MANIFEST) {
-              throw 'Downloaded historical native receipt does not bind the approved integrated EXE'
-          }
+          $src = Join-Path $env:RUNNER_TEMP 'approved-setup'
+          $source = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $src 'wizard-source.json') | ConvertFrom-Json
+          $setup = Join-Path $src $source.installer.filename
+          $expectedEXE = $source.installer.sha256
+          $expectedManifest = $source.carrier.manifest_sha256
           $target = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MapleVision-Offline-Preview'
           $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Maple Vision 离线预览.lnk'
-          $state = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "MapleVision/private-carrier-v1/$env:EXPECTED_MANIFEST"
+          $state = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "MapleVision/private-carrier-v1/$expectedManifest"
           foreach ($path in @($target, $link, $state)) {
               if (Test-Path -LiteralPath $path) { throw "Hosted wizard fixture requires a fresh private profile: $path" }
           }
           $output = Join-Path $env:RUNNER_TEMP 'normal-installer-wizard'
-          python -I -B -X utf8 scripts/private_outer_installer/verify_wizard.py "$setup" "$env:EXPECTED_EXE" "$output"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py "$link" "$target" "$env:EXPECTED_MANIFEST" "$output/installed-first-open"
+          python -I -B -X utf8 scripts/private_outer_installer/verify_wizard.py "$setup" "$expectedEXE" "$output"
+          $wizardExit = $LASTEXITCODE
+          if (Test-Path -LiteralPath $output -PathType Container) {
+              Copy-Item -LiteralPath (Join-Path $src 'wizard-source.json') -Destination $output
+              Copy-Item -LiteralPath (Join-Path $src 'github-artifact.json') -Destination $output
+          }
+          if ($wizardExit -ne 0) { exit $wizardExit }
+          python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py "$link" "$target" "$expectedManifest" "$output/installed-first-open"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain the original wizard controls, screenshots, and normal Shell launch
         if: always()
