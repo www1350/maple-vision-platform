@@ -7,7 +7,10 @@
 | 开发自测 | 程序维护修复 0e0fbe3 在 Linux 全量回归中 5,641 项通过、50 项跳过。310 条移除记录的状态查询从 317 次数据库连接降至 4 次，查询结果摘要一致。[维护 PR #123](https://github.com/www1350/maple-vision-platform/pull/123) |
 | Windows 私有离线安装 | 相同修复提交完成离线安装、实际依赖装载、正常关闭、保留数据和重装重开。外层驱动自然退出，用时 693.843 秒。[原始证据](https://github.com/www1350/maple-vision-platform/actions/runs/46829222989/artifacts/15580696125) |
 | Windows 入口及数据保护 | 新载体在首次打开、重复启动、正常重开以及登记库／日志库缺失或清空和恢复等共 8 个场景中取得预期退出码并复核留存文件。[八场景原始证据](https://github.com/www1350/maple-vision-platform/actions/runs/46831109780/artifacts/15578969547) |
-| 其他 Windows 门禁 | 原综合维护在 7,200 秒触及时限。完整 A/B 更新、回滚、维护仍以综合原生任务的最终状态和报告为准。首次安装器另有静默首装、已有目标拒绝与开始菜单检查。[综合 Windows](https://github.com/www1350/maple-vision-platform/actions/runs/46829257746/job/143281938589) · [安装器 Windows](https://github.com/www1350/maple-vision-platform/actions/runs/46832180232/job/143291730147) |
+| Windows 综合维护 | [原任务](https://github.com/www1350/maple-vision-platform/actions/runs/46788146003/job/143143373021)执行到 7,200 秒触及时限。修复后，[PR #123 的综合任务](https://github.com/www1350/maple-vision-platform/actions/runs/46829257746/job/143281938589)在更早的子进程诊断断言失败，未执行维护。集成应用 fa101fb 已通过 Windows 默认测试并进入[更新、回滚与维护原生步骤](https://github.com/www1350/maple-vision-platform/actions/runs/46832674499/job/143293372304)。完整场景的结论以该步骤最终报告为准。[诊断测试修订](https://github.com/www1350/maple-vision-platform/pull/128)单独记录。 |
+| 集成应用开发自测 | fa101fb 在 Linux 全量通过 5,663 项、跳过 50 项；已验证 wheel 安装、地图包编辑导出再导入、支持矩阵与历史计划的来源展示。[集成 PR #127](https://github.com/www1350/maple-vision-platform/pull/127) |
+| 第 04 章素材索引复核 | 从集成载体所装的 fa101fb wheel 运行素材 CLI。首次导入写入一条 SQLite 记录，第二次导入保留同一条；按实体与版本查询及全库校验取得同一素材 ID。索引、素材登记及内容 CLI 回归 69 项通过。[索引与命令](ANIMATION_ASSETS.md) |
+| 集成应用与 Windows 安装器 | [应用 B 的离线安装验证](https://github.com/www1350/maple-vision-platform/actions/runs/46832616591/job/143293175546)覆盖保留数据与重装；[786c5a1 载体](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/job/143308867406)完成八个入口与数据库保护场景。随后在 hosted Windows 2022 上，[f28f4a6 安装器](https://github.com/www1350/maple-vision-platform/actions/runs/46839241811/job/143315306802)完成真实静默首装、冲突拒绝、5,582 个文件复核以及从已安装的开始菜单正常启动、退出和重开。该工作流使用带开发工具的托管主机。干净玩家 Windows 环境与正式用户验收仍待验证。 |
 | 工作台及用户验收 | Chromium 验证工作台可查看本计划的支持范围和模型评测，查阅后账本仍为空。[浏览器报告](https://github.com/www1350/maple-vision-platform/actions/runs/46829429736/artifacts/15580300307)。UA01–UA15 全部为 `not_run`，统一验收仍未开放。 |
 
 
@@ -133,7 +136,7 @@
 
 ### B. 数据底座与资产索引采取了精简存储
 
-通用 catalog 可保存版本化 payload，但不等同原章的 skills/skill_levels/monster_drops/map_connections/quest_requirements 等领域表及关系校验。当前三职业参数映射只消费明确核实的合成范围；不能把尚未映射的真实参考条目直接转为运行规则。素材索引目前也存为文件，尚未实现原计划的 SQLite 索引。
+v0.4 的通用 catalog 保存版本化 payload，当时尚缺原章的 skills/skill_levels/monster_drops/map_connections/quest_requirements 等领域表及关系校验。三职业参数映射只消费明确核实的合成范围，尚未映射的真实参考条目不能直接转为运行规则。当时素材索引存为文件。v0.6 已加入领域表和 SQLite 素材索引；上方工程记录补充了集成 wheel 的实际索引复验。
 
 后续应选择显式迁移或经审查的等价领域 schema，定义实体引用、技能等级、版本一致性和冲突处理，再接运行规则。该选择属于架构决策，不能静默删减原章要求。
 

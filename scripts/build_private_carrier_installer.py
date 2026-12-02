@@ -16,11 +16,11 @@ if __package__:
 else:
     import private_player_carrier as carrier
 
-# Approved inner ZIP from the passive build in run 46828635952, artifact 15579367868.
-ZIP_SHA256 = "b065c951dbd1c3034384f6e6dd515bdd68dc7f8e924a704048f174082b8fc255"
-MANIFEST_SHA256 = "ffa9e828b059bf839bf68294a5b9e3070dbe0ace5c36149ad24095f7577156b9"
+# Approved inner ZIP from the passive build in run 46837310639, artifact 15583875652.
+ZIP_SHA256 = "a133d2ea6c3a3d17af1d3724101166407ee425c9b8c41f18a88f0453ff5e2b7f"
+MANIFEST_SHA256 = "1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4"
 MEMBERS = 5582
-EXPANDED_BYTES = 163985643
+EXPANDED_BYTES = 164000432
 PREFIX = "MapleVision-Private-Preview/"
 EXE = "MapleVision-Offline-Setup.exe"
 TEMPLATE = Path(__file__).parent / "private_outer_installer" / "first-install.nsi"
