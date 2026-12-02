@@ -203,6 +203,28 @@ class DesktopWindowSession:
         self.events.append({"kind": "dispatch_authorized", **receipt})
         return receipt
 
+    def validate_observation(self, frame: DesktopFrame) -> dict[str, object]:
+        """Recheck a completed read-only inference without authorizing any input."""
+        identity = self._require_ready_identity()
+        self._validate_live_window(identity)
+        now = self.clock()
+        if self.latest_frame is not frame:
+            self._pause("frame_not_latest")
+            raise ValueError("observation requires the latest captured frame")
+        age = now - frame.captured_monotonic_ns
+        if age < 0 or age > self.max_frame_age_ns:
+            self._pause("frame_stale")
+            raise ValueError("observation frame is stale")
+        receipt: dict[str, object] = {
+            "observation_valid": True,
+            "frame_sequence": frame.sequence,
+            "frame_rgb_sha256": frame.rgb_sha256,
+            "checked_monotonic_ns": now,
+            "identity": identity.manifest(),
+        }
+        self.events.append({"kind": "observation_revalidated", **receipt})
+        return receipt
+
     def record_key_down(self, key: str, frame: DesktopFrame) -> None:
         self.authorize_dispatch(frame)
         self.keys.pressed(key)

@@ -129,7 +129,9 @@ class DesktopObservationSession:
         self.expected_size = expected_size
         self.now_ms = now_ms or (lambda: self.desktop.clock() // 1_000_000)
 
-    def observe(self) -> DesktopObservation:
+    def observe(
+        self, *, on_captured: Callable[[DesktopFrame], None] | None = None
+    ) -> DesktopObservation:
         desktop_frame = self.desktop.observe()
         size = desktop_frame.image.size
         if self.expected_size is not None and size != self.expected_size:
@@ -138,6 +140,8 @@ class DesktopObservationSession:
                 f"captured client size {size[0]}x{size[1]} does not match "
                 f"required {self.expected_size[0]}x{self.expected_size[1]}"
             )
+        if on_captured is not None:
+            on_captured(desktop_frame)
         timestamp_ms = desktop_frame.captured_monotonic_ns // 1_000_000
         image_frame = ImageFrame(
             desktop_frame.sequence,

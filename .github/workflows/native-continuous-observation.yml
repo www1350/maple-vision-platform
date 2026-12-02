@@ -1,0 +1,74 @@
+name: Windows continuous read-only observation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feature/continuous-readonly-*'
+permissions:
+  contents: read
+env:
+  ORT_DISABLE_TELEMETRY: '1'
+jobs:
+  continuous-observation:
+    name: Actual window capture and focus stop / Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Stage stable Tcl/Tk runtime
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:pythonLocation 'tcl'
+          $target = Join-Path $env:RUNNER_TEMP 'maple-tcl'
+          Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
+          $tclLibrary = Join-Path $target 'tcl8.6'
+          $tkLibrary = Join-Path $target 'tk8.6'
+          if (-not (Test-Path -LiteralPath (Join-Path $tclLibrary 'init.tcl'))) {
+            throw 'staged Tcl runtime is missing init.tcl'
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $tkLibrary 'tk.tcl'))) {
+            throw 'staged Tk runtime is missing tk.tcl'
+          }
+          "TCL_LIBRARY=$tclLibrary" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TK_LIBRARY=$tkLibrary" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Install the pinned observation runtime and test tools
+        run: python -m pip install -r requirements-dev.txt
+      - name: Install this exact application tree
+        run: python -m pip install --no-build-isolation --no-deps -e .
+      - name: Exercise real owned windows and preserve every frame
+        shell: pwsh
+        run: |
+          $modes = @('fixture', 'onnx')
+          $reasons = @('frame_limit', 'focus_lost')
+          foreach ($reason in $reasons) {
+            foreach ($mode in $modes) {
+              $case = "$reason-$mode"
+              python -m pytest -q `
+                "tests/test_owned_window_windows.py::test_native_continuous_readonly_observation_capture_and_focus_stop[$case]" `
+                "--junitxml=artifacts/pytest-continuous-$case.xml"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+      - name: Open the saved pages directly from disk in actual Edge
+        shell: pwsh
+        run: |
+          python -m pip install playwright==1.62.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/verify_continuous_observation_viewer.py `
+            --evidence-root artifacts/windows-continuous-observation `
+            --output artifacts/continuous-viewer-report.json `
+            --screenshots artifacts/continuous-viewer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve source frames, tracks, offline viewers and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-continuous-observation-attempt-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
