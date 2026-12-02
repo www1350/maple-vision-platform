@@ -18,7 +18,7 @@
 | `--runtime-source-lock` | 原 manifest 所绑定的明确 raw source-lock 输入；大小、SHA-256、Git blob 与原 producer 记录一致。 |
 | `--output` | 不存在的新目录，与所有输入分离；已存在或失败输出不复用、不续写、不删除。 |
 
-本次已批准组件依据仍是 B 0.16.0、应用源码 `8459c538baa924995b306179229d76f0f9f211e5` / tree `df82e86d3a98ba51d0bd3cebd000ff2ee39454ce`。原 B ZIP SHA-256 为 `473a4d24788e5eee8f95e8c53ca5a341309225c29728996463afb6d9bdc3c6f7`，原 B manifest 为 `311749e3521b916feee6d8e71b4681e7c9e1616c97e80a917951f926264be75e`；匹配 wheelhouse manifest 为 `fbf6b5f9a2968415b5fa8f55e4c7ebd607682887ed115b8fdf9b97ecf9e7b7f3`。运行时复用锁保留 producer `95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f` / run `46675718297`；原 manifest 为 `cd6d6d2c2497e0ea81496ac71efc516a21a7c3a85a4daa84f7f152635987e5f4`，完整 inventory 是 5,518 文件 / 95,211,402 B。构建器仍要求调用方实际传入这些批准身份，不因候选自报 `passed` 而接受其他字节。
+本次已批准组件为 B 0.16.0、应用源码 `fa101fb5c9273a55d850e0c0672cb2d2498b5f7d` / tree `63c6d7417f70e32a5e5e0867837be78335d79fd9`。原 B ZIP SHA-256 为 `de2201d5e78c5fb6ab045d3b19a65121b7c0a73764d6b8f91b893ee1dec94c60`，原 B manifest 为 `cab64a80f5c5d1ea79debc2696db8370275e69e3b3aaef1d24a2bcbf58b5f4a5`；匹配 wheelhouse manifest 为 `aefacc2352b407cc7392578bee8738e8509f8b4ea588e94dfe4c9b5f33adba56`。运行时复用锁保留 producer `95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f` / run `46675718297`；原 manifest 为 `cd6d6d2c2497e0ea81496ac71efc516a21a7c3a85a4daa84f7f152635987e5f4`，完整 inventory 是 5,518 文件 / 95,211,402 B。构建器仍要求调用方实际传入这些批准身份，不因候选自报 `passed` 而接受其他字节。
 
 原 raw source-lock 与工件 canonical `material-lock.json` 均保留。raw source-lock 的来源是本次 consumer 的明确 checkout 输入，其字节符合原 producer 身份；不能写成从原 producer artifact 找回了该 raw 文件。原工件并没有收录它。交接规则沿用 [PRIVATE_PLAYER_NATIVE_GATE.md](PRIVATE_PLAYER_NATIVE_GATE.md)。
 

@@ -16,11 +16,11 @@
 
 | 角色 | 固定原始工件 | 完整 ZIP 字节 | SHA256 | 完整成员/展开字节 |
 | --- | --- | ---: | --- | --- |
-| 原私有应用安装材料 | run `46788070899`，job `143143113351`，artifact `15561634383` | 55,961,684 | `b66247844a39c1478c0e67359c67731c4110760d9528dc80e4595bcdb2e2fd2b` | 4,098 / 68,274,275 |
+| 原私有应用安装材料 | run `46832616591`，job `143293175546`，artifact `15581281838` | 55,962,457 | `d6f7417b4e947cf165fe4f60b19a2e8bb307df52ebc991f62f7ebb95368f5778` | 4,100 / 68,287,412 |
 | 原私有 CPython 材料 | run `46675718297`，job `142742882596`，artifact `15502914063` | 38,778,546 | `67596f69dbc880909ffa45fa0dbaae80e8a46e8b6605fbc50a3d37681a9fba98` | 262 / 52,029,416 |
 
-前者固定源为 `8459c538baa924995b306179229d76f0f9f211e5` / tree
-`df82e86d3a98ba51d0bd3cebd000ff2ee39454ce`；后者为
+前者固定源为 `fa101fb5c9273a55d850e0c0672cb2d2498b5f7d` / tree
+`63c6d7417f70e32a5e5e0867837be78335d79fd9`；后者为
 `95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f` / tree
 `38363893b63e23ad7d0ba6c9ee028c0b4ada2049`。仓库及 head 仓库均为
 `www1350/maple-vision-platform`，repository ID `1469916625`，两次 run attempt 均为 1。
@@ -28,9 +28,15 @@
 
 私有原件里只选择 23 项输入：完整原 B ZIP、完整 20 项 wheelhouse、原始
 `runtime-source-lock.json`、对应 `runtime-reuse-lock.json`。选择路径、目标相对路径、
-长度和 SHA 均逐项写在锁中。其他 4,075 项仍完整读到 CRC EOF、核 size/SHA/Git blob，
+长度和 SHA 均逐项写在锁中。其他 4,077 项仍完整读到 CRC EOF、核 size/SHA/Git blob，
 保留清单但不展开至新载体输入目录。运行时原始工件的 262 项同样全部复核，既有组装器
 之后再从其中完整核验并展开 5,518 项、95,211,402 字节的原 Python 文件。
+
+### 集成应用来源复验
+
+原始 B ZIP 内的 manifest 与专用安装报告均记录干净 checkout `fa101fb` 及上表 tree，实际应用 wheel 的 SHA-256 为 `8d62b7a372f62c40d0ff3abaea50599f6fd5727754219a519523ad5171c8cf8a`。安装、移除、重装及读回数据均在同一专用 Windows run 完成。原始场景报告 SHA-256 为 `e3c1167f87f2298db30c79cd1f3be87e07d719d6c9861fccb7e4fafc03d2a50c`，持有进程退出报告为 `278b8b83a3c111f21112bfb885407918f541774005872b168b0268600df06852`。[Windows 安装记录](https://github.com/www1350/maple-vision-platform/actions/runs/46832616591/job/143293175546)
+
+与先前的 `8459c53` 比较，B 内的四个管理器源码与 wheel 内的九个变更文件已逐项核对 Git 原文，覆盖维护、验收记录和地图编辑界面。其中四项保持原始字节，另九项只有 Windows checkout 的 LF→CRLF 换行差异。锁使用打包后的实际字节摘要。上次批准的完整锁仍可从[先前的集成提交](https://github.com/www1350/maple-vision-platform/blob/fa101fb5c9273a55d850e0c0672cb2d2498b5f7d/engineering/private-carrier-materials-v1.json)复验。
 
 ### 原始换行与 source-lock 来源
 
@@ -123,9 +129,8 @@ output/
 
 ## 4. 专用原生入口 workflow
 
-`private-carrier-entry.yml` 只匹配字面分支
-`feature/private-carrier-entry-20261202-1ff`，不配置 `workflow_dispatch`、PR 或旧私有分支
-通配规则。主机 Windows 2022，build-host Python 3.12.10；权限只读 contents/actions。
+`private-carrier-entry.yml` 匹配分支
+`feature/private-carrier-entry-*` 的 push。主机 Windows 2022，build-host Python 3.12.10；权限只读 contents/actions。
 这份文件的存在不表示已执行 CI。
 
 准备和被动组装之后，载体已经处在本次固定目录。工作流只以已知
@@ -147,7 +152,7 @@ verify_private_carrier_entry.py --carrier ROOT --manifest-sha256 SHA
 ```
 
 scope 是 `private_carrier_actual_CMD_entry_engineering_candidate`，原报告为
-`private-carrier-entry-report.json`。首开、重复启动拒绝、正常关闭后重开三个实际案例必须
+`private-carrier-entry-report.json`。首开、重复启动拒绝、正常重开、四个损坏档案拒绝及还原后重新打开的全部八次入口必须
 由真实 Windows 执行和 held-Popen 自然退出证明。打印 true、作者 Linux fixture、准备器
 通过以及原私有安装组件成功都不能替代这个结果。
 
