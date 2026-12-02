@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -20,9 +19,6 @@ import (
 	"unsafe"
 )
 
-const zipSHA = "a133d2ea6c3a3d17af1d3724101166407ee425c9b8c41f18a88f0453ff5e2b7f"
-const manifestSHA = "1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4"
-const prefix = "MapleVision-Private-Preview/"
 const targetName = "MapleVision-Offline-Preview"
 const entryName = "打开 Maple Vision.cmd"
 
@@ -132,7 +128,7 @@ func stateFree(local string, p *pins) error {
 		}
 		p.keep(f, nil)
 	}
-	return absent(filepath.Join(path, manifestSHA))
+	return absent(filepath.Join(path, approved.ManifestHash))
 }
 
 func bytesAt(path string, limit int64) ([]byte, error) {
@@ -244,7 +240,7 @@ func checkTree(stage string, root *os.File, archive *zip.Reader, create bool, af
 			return err
 		}
 		total += member.UncompressedSize64
-		if total > 164000432 || member.UncompressedSize64 > 256<<20 {
+		if total > approved.Expanded || member.UncompressedSize64 > 256<<20 {
 			return errors.New("ZIP budget exceeded")
 		}
 		parent := filepath.Dir(native)
@@ -286,7 +282,7 @@ func checkTree(stage string, root *os.File, archive *zip.Reader, create bool, af
 		sealedFiles = append(sealedFiles, sealed{f, sum})
 		children[parent][filepath.Base(native)] = true
 	}
-	if len(sealedFiles) != 5582 || total != 164000432 {
+	if len(sealedFiles) != approved.Members || total != approved.Expanded {
 		return errors.New("incomplete ZIP manifest")
 	}
 	for _, row := range sealedFiles {
@@ -349,20 +345,13 @@ func install() error {
 	if err != nil {
 		return err
 	}
-	raw, err := bytesAt(filepath.Join(filepath.Dir(exe), "carrier.zip"), 101505776)
+	raw, err := bytesAt(filepath.Join(filepath.Dir(exe), "carrier.zip"), approved.ZIPBytes)
 	if err != nil {
 		return err
 	}
-	sum := sha256.Sum256(raw)
-	if hex.EncodeToString(sum[:]) != zipSHA {
-		return errors.New("unapproved offline ZIP")
-	}
-	archive, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	archive, err := approved.archive(raw)
 	if err != nil {
 		return err
-	}
-	if len(archive.File) != 5582 {
-		return errors.New("incorrect original ZIP member count")
 	}
 	shortcut, err := bytesAt(filepath.Join(filepath.Dir(exe), "entry.lnk"), 1<<20)
 	if err != nil {

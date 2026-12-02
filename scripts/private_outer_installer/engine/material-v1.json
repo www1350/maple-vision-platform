@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "artifact": {
+    "repository_id": 1469916625,
+    "run_id": 46837310639,
+    "id": 15583875652,
+    "name": "private-carrier-entry-windows-attempt-1",
+    "head_sha": "786c5a13b4a1d40e1e8219cb389645db0a906a19",
+    "bytes": 98479248,
+    "sha256": "17478bcf1e6a229c09da92edfb3cff2f2259a197c96fb7fb4670b0312318d3b6"
+  },
+  "carrier": {
+    "zip_sha256": "a133d2ea6c3a3d17af1d3724101166407ee425c9b8c41f18a88f0453ff5e2b7f",
+    "manifest_sha256": "1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4",
+    "zip_bytes": 101505776,
+    "members": 5582,
+    "expanded_bytes": 164000432
+  }
+}

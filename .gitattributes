@@ -18,6 +18,7 @@ engineering/actor-continuity-scoped-v1.json text eol=lf
 engineering/actor-text-evidence-v1.json text eol=lf
 engineering/actor-text-evidence-v1-amendment.json text eol=lf
 engineering/user-acceptance-v1.json text eol=lf
+scripts/private_outer_installer/engine/material-v1.json text eol=lf
 src/maple_vision/resources/acceptance/*.json text eol=lf
 src/maple_vision/resources/feedback-practice/*.json text eol=lf
 

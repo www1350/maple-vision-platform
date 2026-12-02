@@ -1,0 +1,60 @@
+name: Private Chinese installer wizard
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/private-outer-wizard-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  wizard:
+    name: Open the qualified installer and use its real Chinese wizard
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46839241811'
+          artifact-ids: '15584745110'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/approved-setup
+      - name: Observe the non-silent installer on a fresh hosted profile
+        shell: pwsh
+        env:
+          EXPECTED_EXE: '28e9c6fcf31c0107f0634ae6e0b018ec3866e026175339a8c4f4b5b9c6615ca6'
+          EXPECTED_MANIFEST: '1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $env:RUNNER_TEMP 'approved-setup/offline-installer-engineering-attempt-1'
+          $setup = Join-Path $src 'MapleVision-Offline-Setup.exe'
+          $native = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $src 'native-first-install.json') | ConvertFrom-Json
+          if ($native.passed -ne $true -or $native.same_closed_profile_reopened -ne $true -or
+              $native.installer_source -cne 'f28f4a6fbed5ffd5ca3162dab664d40392058edb' -or
+              $native.installer_sha256 -ine $env:EXPECTED_EXE -or $native.carrier_manifest_sha256 -ine $env:EXPECTED_MANIFEST) {
+              throw 'Downloaded historical native receipt does not bind the approved integrated EXE'
+          }
+          $target = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MapleVision-Offline-Preview'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Maple Vision 离线预览.lnk'
+          $state = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "MapleVision/private-carrier-v1/$env:EXPECTED_MANIFEST"
+          foreach ($path in @($target, $link, $state)) {
+              if (Test-Path -LiteralPath $path) { throw "Hosted wizard fixture requires a fresh private profile: $path" }
+          }
+          $output = Join-Path $env:RUNNER_TEMP 'normal-installer-wizard'
+          python -I -B -X utf8 scripts/private_outer_installer/verify_wizard.py "$setup" "$env:EXPECTED_EXE" "$output"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py "$link" "$target" "$env:EXPECTED_MANIFEST" "$output/installed-first-open"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain the original wizard controls, screenshots, and normal Shell launch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-chinese-setup-wizard-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/normal-installer-wizard/
+          if-no-files-found: warn
+          retention-days: 30
