@@ -14,7 +14,8 @@ import os
 import sqlite3
 import stat
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
+from functools import cache
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -85,6 +86,13 @@ class _Windows:
     """Wide-path handles; FileIdInfo uses the actual 128-bit native file identity."""
 
     def __init__(self) -> None:
+        self.api, self.info_type, self.id_type = self._bindings()
+
+    @staticmethod
+    @cache
+    def _bindings() -> tuple[Any, Any, Any]:
+        # These declarations carry no file or path state. Handles, identity
+        # queries and read buffers stay local to each operation.
         from ctypes import wintypes
 
         class Info(ctypes.Structure):
@@ -104,10 +112,8 @@ class _Windows:
         class FileId(ctypes.Structure):
             _fields_ = [("volume", ctypes.c_ulonglong), ("identifier", ctypes.c_ubyte * 16)]
 
-        self.info_type = Info
-        self.id_type = FileId
-        self.api = getattr(ctypes, "WinDLL")("kernel32", use_last_error=True)
-        self.api.CreateFileW.argtypes = [
+        api = getattr(ctypes, "WinDLL")("kernel32", use_last_error=True)
+        api.CreateFileW.argtypes = [
             wintypes.LPCWSTR,
             wintypes.DWORD,
             wintypes.DWORD,
@@ -116,33 +122,34 @@ class _Windows:
             wintypes.DWORD,
             wintypes.HANDLE,
         ]
-        self.api.CreateFileW.restype = wintypes.HANDLE
-        self.api.CloseHandle.argtypes = [wintypes.HANDLE]
-        self.api.CloseHandle.restype = wintypes.BOOL
-        self.api.GetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.POINTER(Info)]
-        self.api.GetFileInformationByHandle.restype = wintypes.BOOL
-        self.api.GetFileInformationByHandleEx.argtypes = [
+        api.CreateFileW.restype = wintypes.HANDLE
+        api.CloseHandle.argtypes = [wintypes.HANDLE]
+        api.CloseHandle.restype = wintypes.BOOL
+        api.GetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.POINTER(Info)]
+        api.GetFileInformationByHandle.restype = wintypes.BOOL
+        api.GetFileInformationByHandleEx.argtypes = [
             wintypes.HANDLE,
             ctypes.c_int,
             ctypes.c_void_p,
             wintypes.DWORD,
         ]
-        self.api.GetFileInformationByHandleEx.restype = wintypes.BOOL
-        self.api.ReadFile.argtypes = [
+        api.GetFileInformationByHandleEx.restype = wintypes.BOOL
+        api.ReadFile.argtypes = [
             wintypes.HANDLE,
             ctypes.c_void_p,
             wintypes.DWORD,
             ctypes.POINTER(wintypes.DWORD),
             ctypes.c_void_p,
         ]
-        self.api.ReadFile.restype = wintypes.BOOL
-        self.api.SetFileInformationByHandle.argtypes = [
+        api.ReadFile.restype = wintypes.BOOL
+        api.SetFileInformationByHandle.argtypes = [
             wintypes.HANDLE,
             ctypes.c_int,
             ctypes.c_void_p,
             wintypes.DWORD,
         ]
-        self.api.SetFileInformationByHandle.restype = wintypes.BOOL
+        api.SetFileInformationByHandle.restype = wintypes.BOOL
+        return api, Info, FileId
 
     @staticmethod
     def error() -> OSError:
@@ -216,7 +223,10 @@ class _Windows:
         from ctypes import wintypes
 
         digest, size = hashlib.sha256(), 0
-        buffer = ctypes.create_string_buffer(1024 * 1024)
+        if not 0 <= maximum <= MAX_PROGRAM_FILE_BYTES:
+            raise ValueError("Program file byte budget exceeded")
+        buffer = ctypes.create_string_buffer(min(maximum + 1, 1024 * 1024))
+        view = memoryview(buffer).cast("B")
         while True:
             count = wintypes.DWORD()
             if not self.api.ReadFile(handle, buffer, len(buffer), ctypes.byref(count), None):
@@ -226,7 +236,7 @@ class _Windows:
             size += count.value
             if size > maximum:
                 raise ValueError("Program file byte budget exceeded")
-            digest.update(buffer.raw[: count.value])
+            digest.update(view[: count.value])
         return digest.hexdigest(), size
 
     def dispose(self, handle: Any) -> None:
@@ -311,7 +321,7 @@ def _entry(path: Path, name: str, *, allow_alias: bool = False) -> dict[str, Any
             handle = api.open(path)
             try:
                 before = api.facts(handle, directory=False)
-                digest, size = api.digest(handle, MAX_PROGRAM_FILE_BYTES)
+                digest, size = api.digest(handle, before["bytes"])
                 after = api.facts(handle, directory=False)
             finally:
                 api.close(handle)
@@ -578,10 +588,10 @@ class _Store:
                 if write:
                     db.commit()
 
-    def read(self, name: str) -> dict[str, Any]:
+    def read(self, name: str, db: sqlite3.Connection | None = None) -> dict[str, Any]:
         relative_path(name)
-        with self.db() as db:
-            row = db.execute("SELECT raw,sha FROM records WHERE name=?", (name,)).fetchone()
+        with self.db() if db is None else nullcontext(db) as connection:
+            row = connection.execute("SELECT raw,sha FROM records WHERE name=?", (name,)).fetchone()
         if row is None:
             raise ProgramOwnershipConflict("Maintenance record is not registered")
         raw = bytes(row[0])
@@ -730,20 +740,17 @@ def complete_installation_ownership(
         return _json(_canonical(value))
 
 
-def _history(store: _Store, inventory: dict[str, Any]) -> dict[str, Any]:
+def _history(store: _Store, inventory: dict[str, Any], db: sqlite3.Connection) -> dict[str, Any]:
     rows = {row["path"]: row for row in inventory["entries"]}
     removed: set[str] = set()
     incomplete, anomaly, revision, chain, last_state = False, False, 0, "0" * 64, None
-    with store.db() as db:
-        operations = db.execute(
-            "SELECT id,plan_sha,state FROM operations ORDER BY rowid"
-        ).fetchall()
+    operations = db.execute("SELECT id,plan_sha,state FROM operations ORDER BY rowid").fetchall()
     if len(operations) > MAX_PROGRAM_OPERATIONS:
         raise ValueError("Program removal operation budget exceeded")
     for operation_id, plan_sha, state in operations:
         _identity(operation_id)
         root = f"{REMOVALS}/{operation_id}"
-        start = store.read(root + "/started.json")
+        start = store.read(root + "/started.json", db)
         if (
             start["operation_id"] != operation_id
             or start["plan_sha256"] != plan_sha
@@ -751,14 +758,12 @@ def _history(store: _Store, inventory: dict[str, Any]) -> dict[str, Any]:
             or start["removal_revision"] != revision
         ):
             raise ProgramOwnershipConflict("Program removal history identity changed")
-        with store.db() as db:
-            names = [
-                row[0]
-                for row in db.execute(
-                    "SELECT name FROM records WHERE name LIKE ? ORDER BY name",
-                    (root + "/events/%",),
-                )
-            ]
+        names = [
+            row[0]
+            for row in db.execute(
+                "SELECT name FROM records WHERE name LIKE ? ORDER BY name", (root + "/events/%",)
+            )
+        ]
         event_directory = store.bundle / root / "events"
         quarantine = store.bundle / root / "quarantine"
         _directory_identity(event_directory)
@@ -771,7 +776,7 @@ def _history(store: _Store, inventory: dict[str, Any]) -> dict[str, Any]:
         for sequence, name in enumerate(names, 1):
             if name != root + f"/events/{sequence:06d}.json":
                 raise ProgramOwnershipConflict("Program removal event sequence changed")
-            event = store.read(name)
+            event = store.read(name, db)
             path = event["entry"]["path"]
             if (
                 event["operation_id"] != operation_id
@@ -789,7 +794,7 @@ def _history(store: _Store, inventory: dict[str, Any]) -> dict[str, Any]:
                 raise ProgramOwnershipConflict("Unknown program removal event outcome")
             previous = event["receipt_sha256"]
         if state == "completed":
-            result = store.read(root + "/result.json")
+            result = store.read(root + "/result.json", db)
             if (
                 result["operation_id"] != operation_id
                 or result["events"] != len(names)
@@ -841,7 +846,16 @@ def _inspect(store: _Store, release: dict[str, Any]) -> tuple[dict[str, Any], di
     raw = _read(store.bundle / "installation.json")
     if _sha(raw) != inventory["installation_sha256"] or len(raw) != inventory["installation_bytes"]:
         raise ProgramOwnershipConflict("Original installation receipt changed")
-    history = _history(store, inventory)
+    # A history is one read-only SQLite snapshot. Each event still has to
+    # match its separately verified current file and the previous event hash.
+    with store.db() as db:
+        revision = db.execute("PRAGMA data_version").fetchone()
+        history = _history(store, inventory, db)
+        # WAL permits an external writer to commit during a read transaction.
+        # Leave the snapshot to observe that change on this same pinned connection.
+        db.rollback()
+        if db.execute("PRAGMA data_version").fetchone() != revision:
+            raise ProgramOwnershipConflict("Maintenance database changed during history replay")
     expected = {row["path"]: row for row in inventory["entries"]}
     current = {row["path"]: row for row in _scan(store.bundle)}
     removed = history["removed"]
@@ -980,7 +994,7 @@ def _remove_entry(bundle: Path, entry: dict[str, Any], quarantine: Path) -> None
             try:
                 actual = api.facts(handle, directory=directory)
                 if not directory:
-                    digest, size = api.digest(handle, MAX_PROGRAM_FILE_BYTES)
+                    digest, size = api.digest(handle, actual["bytes"])
                     actual["sha256"] = digest
                     if size != actual["bytes"]:
                         raise ProgramOwnershipConflict(
