@@ -1,0 +1,176 @@
+name: Private carrier actual Windows entry candidate
+on:
+  push:
+    branches:
+      - 'feature/private-carrier-entry-20261202-1ff'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: private-carrier-entry-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  entry:
+    name: Original offline materials and actual CMD entry / Windows
+    runs-on: windows-2022
+    # Material acquisition 10m + passive assembly 15m + native step 35m +
+    # source before/after 6m + always-upload 10m leave 14m for checkout/setup/post.
+    # Native observation retains 1800s total / 120s exit / 15s traceback.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+      - name: Bind the actual engineering checkout before material acquisition
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $head = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:GITHUB_SHA) { throw 'checkout HEAD differs from this run' }
+          $tree = (& git rev-parse 'HEAD^{tree}').Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --exit-code
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $source = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-source'
+          New-Item -ItemType Directory -Path $source -ErrorAction Stop | Out-Null
+          $names = @(
+            '.github/workflows/private-carrier-entry.yml',
+            'engineering/private-carrier-materials-v1.json',
+            'scripts/prepare_private_carrier_materials.py',
+            'scripts/prepare_private_player_runtime.py',
+            'scripts/build_private_player_carrier.py',
+            'scripts/private_player_carrier.py',
+            'scripts/observe_native_driver.py',
+            'scripts/verify_private_carrier_entry.py'
+          )
+          $files = foreach ($name in $names) {
+            $file = Get-Item -LiteralPath $name -ErrorAction Stop
+            $blob = (& git hash-object --no-filters -- $name).Trim()
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $sourceBlob = (& git rev-parse "HEAD:$name").Trim()
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            [ordered]@{ path = $name; bytes = $file.Length; sha256 = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLowerInvariant(); raw_git_blob = $blob; checkout_git_blob = $sourceBlob }
+          }
+          $receipt = [ordered]@{ head = $head; tree = $tree; files = @($files) }
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $source 'source-before.json') -Encoding utf8
+          Write-Host "Carrier engineering checkout: $head / tree $tree"
+      - name: Acquire and verify only the two approved original artifacts
+        timeout-minutes: 10
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $materials = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-materials'
+          python -I -B -X utf8 scripts/prepare_private_carrier_materials.py `
+            --lock engineering/private-carrier-materials-v1.json --output $materials
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Assemble the original application and offline private runtime passively
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $materials = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-materials'
+          $build = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-build'
+          $approval = Get-Content -LiteralPath 'engineering/private-carrier-materials-v1.json' -Raw | ConvertFrom-Json
+          $application = @($approval.selected_private_members | Where-Object { $_.target -ceq 'application.zip' })
+          $reuse = @($approval.selected_private_members | Where-Object { $_.target -ceq 'runtime-reuse-lock.json' })
+          if ($application.Count -ne 1 -or $reuse.Count -ne 1) { throw 'approval omitted unique application/reuse identities' }
+          python -I -B -X utf8 scripts/build_private_player_carrier.py `
+            --application-zip (Join-Path $materials 'inputs/application.zip') `
+            --application-sha256 $application[0].sha256 `
+            --application-manifest-sha256 $approval.expected_components.application_manifest_sha256 `
+            --wheelhouse (Join-Path $materials 'inputs/wheelhouse-source') `
+            --wheelhouse-manifest-sha256 $approval.expected_components.wheelhouse_manifest_sha256 `
+            --runtime-artifact (Join-Path $materials 'runtime-artifact.zip') `
+            --runtime-reuse-lock (Join-Path $materials 'inputs/runtime-reuse-lock.json') `
+            --runtime-reuse-lock-sha256 $reuse[0].sha256 `
+            --runtime-source-lock (Join-Path $materials 'inputs/runtime-source-lock.json') `
+            --output $build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Observe actual CMD first use, duplicate rejection and normal reopen
+        timeout-minutes: 35
+        shell: pwsh
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-build'
+          $carrier = Join-Path $build 'MapleVision-Private-Preview'
+          $manifest = Join-Path $carrier 'carrier-manifest.json'
+          $manifestSHA = (Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash.ToLowerInvariant()
+          $drivers = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-drivers'
+          New-Item -ItemType Directory -Path $drivers -ErrorAction Stop | Out-Null
+          foreach ($name in @('observe_native_driver.py', 'verify_private_carrier_entry.py')) {
+            $original = Join-Path 'scripts' $name
+            $copy = Join-Path $drivers $name
+            Copy-Item -LiteralPath $original -Destination $copy -ErrorAction Stop
+            if ((Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash -cne (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash) { throw 'external driver copy differs' }
+          }
+          $runtimePython = Join-Path $carrier 'runtime/python.exe'
+          $driver = Join-Path $drivers 'verify_private_carrier_entry.py'
+          $evidence = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-entry-evidence'
+          $observerEvidence = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-entry-exit'
+          & $runtimePython -I -B -X utf8 (Join-Path $drivers 'observe_native_driver.py') `
+            --driver $driver --report (Join-Path $evidence 'private-carrier-entry-report.json') `
+            --scope private_carrier_actual_CMD_entry_engineering_candidate `
+            --output $observerEvidence --timeout 1800 --exit-timeout 120 --trace-delay 15 `
+            -- $runtimePython -I -B -X utf8 $driver `
+            --carrier $carrier --manifest-sha256 $manifestSHA `
+            --forbid-checkout $env:GITHUB_WORKSPACE --output $evidence
+          $observerExit = $LASTEXITCODE
+          Write-Host "Actual carrier entry observer returned: $observerExit"
+          if ($observerExit -ne 0) { exit $observerExit }
+      - name: Preserve the actual engineering source identity after this attempt
+        if: always()
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'maple-private-carrier-source'
+          $before = Get-Content -LiteralPath (Join-Path $source 'source-before.json') -Raw | ConvertFrom-Json
+          $names = @(
+            '.github/workflows/private-carrier-entry.yml',
+            'engineering/private-carrier-materials-v1.json',
+            'scripts/prepare_private_carrier_materials.py',
+            'scripts/prepare_private_player_runtime.py',
+            'scripts/build_private_player_carrier.py',
+            'scripts/private_player_carrier.py',
+            'scripts/observe_native_driver.py',
+            'scripts/verify_private_carrier_entry.py'
+          )
+          if (($before.files.path -join "`n") -cne ($names -join "`n")) { throw 'source receipt changed its fixed path list' }
+          $files = foreach ($name in $names) {
+            $file = Get-Item -LiteralPath $name -ErrorAction Stop
+            $blob = (& git hash-object --no-filters -- $name).Trim()
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $sourceBlob = (& git rev-parse "HEAD:$name").Trim()
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            [ordered]@{ path = $name; bytes = $file.Length; sha256 = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLowerInvariant(); raw_git_blob = $blob; checkout_git_blob = $sourceBlob }
+          }
+          $head = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tree = (& git rev-parse 'HEAD^{tree}').Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $after = [ordered]@{ head = $head; tree = $tree; files = @($files) }
+          $after | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $source 'source-after.json') -Encoding utf8
+          if (($before | ConvertTo-Json -Depth 10 -Compress) -cne ($after | ConvertTo-Json -Depth 10 -Compress)) { throw 'engineering source changed during this attempt' }
+          if ($head -cne $env:GITHUB_SHA) { throw 'final checkout differs from this run' }
+          git diff --exit-code
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve carrier bytes and original success or failure evidence
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-carrier-entry-windows-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/maple-private-carrier-build/MapleVision-Private-Preview.zip
+            ${{ runner.temp }}/maple-private-carrier-build/build-report.json
+            ${{ runner.temp }}/maple-private-carrier-materials/approved-material-lock.json
+            ${{ runner.temp }}/maple-private-carrier-materials/preparation-report.json
+            ${{ runner.temp }}/maple-private-carrier-materials/preparation-failure.json
+            ${{ runner.temp }}/maple-private-carrier-materials/source-inventory/
+            ${{ runner.temp }}/maple-private-carrier-materials/official/
+            ${{ runner.temp }}/maple-private-carrier-source/
+            ${{ runner.temp }}/maple-private-carrier-entry-evidence/
+            ${{ runner.temp }}/maple-private-carrier-entry-exit/
+          if-no-files-found: error
+          retention-days: 30
