@@ -2,20 +2,20 @@
   "artifacts": {
     "private_installation": {
       "artifact": {
-        "bytes": 55957060,
-        "id": 15585769274,
+        "bytes": 56021465,
+        "id": 15606190744,
         "name": "private-player-installation-windows-attempt-1",
-        "sha256": "eea5ff654ccd3aa3ac113f4db3b21ce2af5e5bcf9776b8e10a95cb1147171289"
+        "sha256": "01136128e5ad6450d21e4b9ef03be488bdad64e3d4091882a94a429392656dbc"
       },
-      "head": "e9abe0a7e5b61f3c53415efbc09834aef2e99efe",
+      "head": "f2f42fa11ea6b9b26b406ea8568f0b921db11065",
       "inventory": {
-        "bytes": 68323810,
-        "files": 4100
+        "bytes": 68353961,
+        "files": 4110
       },
-      "job_id": 143330150560,
+      "job_id": 143463858136,
       "run_attempt": 1,
-      "run_id": 46841358523,
-      "tree": "bbe5f279cbf548db3f30e0dd82b51ceca5a0e201"
+      "run_id": 46882184935,
+      "tree": "e6a9dd7596ca99b1aa9201664e81b6fd44d2481d"
     },
     "runtime_component": {
       "artifact": {
@@ -36,9 +36,9 @@
     }
   },
   "expected_components": {
-    "application_manifest_sha256": "cedf35c7591cd034e0e0faec19c76711541865fd564d7b99edcbcd9c534d12b5",
+    "application_manifest_sha256": "5faf0eff985d1dea167c0ac2c060cdf74174bcf4fd5b2ab32907f67697bc8aa3",
     "runtime_manifest_sha256": "cd6d6d2c2497e0ea81496ac71efc516a21a7c3a85a4daa84f7f152635987e5f4",
-    "wheelhouse_manifest_sha256": "9e2557b59fee5deb0400666aede3440ba8a06c0a03d465cf04d7e99dca664ad2"
+    "wheelhouse_manifest_sha256": "8e876ce7177016ef23e762b8eb1a54ebddcc386b7c3beb709cb97702679114c3"
   },
   "producer_raw_artifact_recovered": false,
   "ready_for_user_acceptance": false,
@@ -76,9 +76,9 @@
   "scope": "explicit_private_carrier_material_reuse",
   "selected_private_members": [
     {
-      "bytes": 919921,
-      "sha256": "cd32fdcab6e94303204026ea1004e5807a4fcf4a20013f497012609d38ea7c4e",
-      "source": "maple-vision-platform/maple-vision-platform/dist/private-app-candidate/maple-vision-player-preview-0.16.0-e9abe0a7e5b6-windows.zip",
+      "bytes": 947154,
+      "sha256": "2a2acf7f722b5393a800c39a60ac0132d99b131445438565c86fa97263f01b9b",
+      "source": "maple-vision-platform/maple-vision-platform/dist/private-app-candidate/maple-vision-player-preview-0.16.0-f2f42fa11ea6-windows.zip",
       "target": "application.zip"
     },
     {
@@ -113,7 +113,7 @@
     },
     {
       "bytes": 41917,
-      "sha256": "9e2557b59fee5deb0400666aede3440ba8a06c0a03d465cf04d7e99dca664ad2",
+      "sha256": "8e876ce7177016ef23e762b8eb1a54ebddcc386b7c3beb709cb97702679114c3",
       "source": "_temp/maple-private-player-evidence/collection/verified-source/wheelhouse.json",
       "target": "wheelhouse-source/wheelhouse.json"
     },

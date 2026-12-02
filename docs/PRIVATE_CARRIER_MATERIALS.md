@@ -16,11 +16,11 @@
 
 | 角色 | 固定原始工件 | 完整 ZIP 字节 | SHA256 | 完整成员/展开字节 |
 | --- | --- | ---: | --- | --- |
-| 原私有应用安装材料 | run `46841358523`，job `143330150560`，artifact `15585769274` | 55,957,060 | `eea5ff654ccd3aa3ac113f4db3b21ce2af5e5bcf9776b8e10a95cb1147171289` | 4,100 / 68,323,810 |
+| 原私有应用安装材料 | run `46882184935`，job `143463858136`，artifact `15606190744` | 56,021,465 | `01136128e5ad6450d21e4b9ef03be488bdad64e3d4091882a94a429392656dbc` | 4,110 / 68,353,961 |
 | 原私有 CPython 材料 | run `46675718297`，job `142742882596`，artifact `15502914063` | 38,778,546 | `67596f69dbc880909ffa45fa0dbaae80e8a46e8b6605fbc50a3d37681a9fba98` | 262 / 52,029,416 |
 
-前者固定源为 `e9abe0a7e5b61f3c53415efbc09834aef2e99efe` / tree
-`bbe5f279cbf548db3f30e0dd82b51ceca5a0e201`；后者为
+前者固定源为 `f2f42fa11ea6b9b26b406ea8568f0b921db11065` / tree
+`e6a9dd7596ca99b1aa9201664e81b6fd44d2481d`；后者为
 `95b8707f44f0a3ef0751cbf5fc7719ae79f19a1f` / tree
 `38363893b63e23ad7d0ba6c9ee028c0b4ada2049`。仓库及 head 仓库均为
 `www1350/maple-vision-platform`，repository ID `1469916625`，两次 run attempt 均为 1。
@@ -28,15 +28,15 @@
 
 私有原件里只选择 23 项输入：完整原 B ZIP、完整 20 项 wheelhouse、原始
 `runtime-source-lock.json`、对应 `runtime-reuse-lock.json`。选择路径、目标相对路径、
-长度和 SHA 均逐项写在锁中。其他 4,077 项仍完整读到 CRC EOF、核 size/SHA/Git blob，
+长度和 SHA 均逐项写在锁中。其他 4,087 项仍完整读到 CRC EOF、核 size/SHA/Git blob，
 保留清单但不展开至新载体输入目录。运行时原始工件的 262 项同样全部复核，既有组装器
 之后再从其中完整核验并展开 5,518 项、95,211,402 字节的原 Python 文件。
 
 ### 集成应用来源复验
 
-原始应用 ZIP 内的 manifest 和专用安装报告均记录干净 checkout `e9abe0a` 与上表 tree。该次 Windows 工程验证完成实际离线安装、程序移除、重新安装及保留数据重开。安装报告 SHA-256 为 `0462816f4162295712cf22daecbbd7f988688242364d357cf9c393fa6702e3f1`，持有进程自然退出报告为 `9ed4595ce526e5d9f6bac36e40fd9f3f8ad00212c2dc998e28082900c13892d6`。[Windows 原生安装记录](https://github.com/www1350/maple-vision-platform/actions/runs/46841358523/job/143330150560)
+原始应用 ZIP 内的 manifest 和专用安装报告均记录干净 checkout `f2f42fa11ea6b9b26b406ea8568f0b921db11065` 与上表 tree。该次 Windows 工程验证完成实际离线安装、程序移除、重新安装及保留数据重开。安装报告 SHA-256 为 `dc1406fb03a93b8488dd77ff604ae99f4b2632b942201910e7500cb261ecfcf9`，持有进程自然退出报告为 `c8567e25e0244b13f15c081336957806b702a699b954e40b180217a1f05aeab2`。[Windows 原生安装记录](https://github.com/www1350/maple-vision-platform/actions/runs/46882184935/job/143463858136)
 
-实际 wheel SHA-256 为 `fbf9a70da859f995bfff0923cfa77bd9f3f0df249a772e3c7cf4b599f2b230e5`。和上一版应用 `fa101fb` 相比，逐项复验了可执行包内的两个管理器源码以及 wheel 内四个工作台/API/界面文件，覆盖版本检查和任务开始前的环境卡。其中 2 个与 Git 原文字节相同，另 4 个仅有 Windows checkout 的 LF→CRLF 差异；工程锁绑定实际 ZIP 与清单摘要。[上一版批准锁](https://github.com/www1350/maple-vision-platform/blob/e9abe0a7e5b61f3c53415efbc09834aef2e99efe/engineering/private-carrier-materials-v1.json)
+实际 wheel SHA-256 为 `fefd0cc2e0456abba4d3839d8c6b2c74096e04aae525db2aff5d72e6d51d2e8b`。与上一版批准应用 `e9abe0a7e5b61f3c53415efbc09834aef2e99efe` 相比，逐项核对了 wheel 与管理器 payload 内的 19 项新增或修改文件，并核对 0 项已删除源码没有继续打包。其中 11 项与 Git 原文字节相同，8 项仅有当前源码属性允许的 Windows LF→CRLF 差异。检查集合从两个明确提交的实际 Git diff 取得，没有固定变更文件数。六份实际工程 driver 的记录摘要也逐项匹配本次源码；工程锁绑定实际 ZIP 与清单摘要。[本次应用源码内的上一版批准锁](https://github.com/www1350/maple-vision-platform/blob/f2f42fa11ea6b9b26b406ea8568f0b921db11065/engineering/private-carrier-materials-v1.json)
 
 ### 原始换行与 source-lock 来源
 
