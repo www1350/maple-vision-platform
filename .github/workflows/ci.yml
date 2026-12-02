@@ -206,6 +206,7 @@ jobs:
           python -m pip install playwright==1.62.0
           python scripts/verify_workbench_browser.py --output artifacts/workbench-browser.json --screenshots artifacts/workbench-browser
           python scripts/verify_acceptance_workbench_browser.py --output artifacts/acceptance-workbench-browser.json --screenshots artifacts/acceptance-workbench-browser
+          python scripts/verify_workspace_maps_browser.py --output artifacts/workspace-maps-browser.json --screenshots artifacts/workspace-maps-browser
       - name: Test evidence
         if: always()
         timeout-minutes: 10

@@ -10,12 +10,16 @@
 <body>
   <main class="map-studio">
     <header class="page-title">
-      <div><h1>合成地图编辑器</h1><p class="subtitle">调整独立模拟器的地图坐标，校验后导出新地图包。</p></div>
+      <div><h1>合成地图编辑器</h1><p class="subtitle">调整独立模拟器的地图坐标，校验后保存到工作区或导出地图包。</p></div>
       <a href="/#routes">返回地图路线</a>
     </header>
     <div class="workspace-grid">
       <section class="panel setup-panel">
         <h2>地图包</h2>
+        <label for="saved-maps">工作区已保存地图</label>
+        <select id="saved-maps"><option value="">正在读取…</option></select>
+        <button id="load-saved" type="button" class="button subtle" disabled>打开已保存版本</button>
+        <p id="library-status" class="field-help"></p>
         <button id="example" type="button" class="button subtle">打开双图演练样例</button>
         <label for="import">导入本机地图包（JSON，最多 128 KiB）</label>
         <input id="import" type="file" accept=".json,application/json">
@@ -27,7 +31,10 @@
           <button id="validate" type="button" class="button primary">校验当前草稿</button>
           <button id="restore" type="button" class="button subtle" disabled>恢复全部坐标至上次校验</button>
         </fieldset>
+        <button id="save" type="button" class="button primary" disabled>保存合成地图到工作区</button>
+        <p><a id="open-saved" href="/#runs" hidden>在工作台选择此版本运行</a></p>
         <button id="export" type="button" class="button subtle" disabled>导出已校验 JSON</button>
+        <p class="field-help">最多保存 16 个完整地图版本，共 4 MiB；未完成的保存也占用容量。同一内容重复保存不会新增版本；修改后保存会保留旧版本。选择运行后还需点击工作台的运行按钮。</p>
       </section>
       <section class="panel">
         <h2>地图预览</h2>
@@ -35,7 +42,7 @@
         <p class="field-help">蓝色为出生点，红色为怪物，绿色为平台，橙色为梯子，紫色为传送门，棕色为 NPC。坐标单位为像素。</p>
         <p id="map-summary"></p>
         <p id="status" role="status">打开样例或选择本机地图包。</p>
-        <p id="hash" class="field-help"></p>
+        <details><summary>地图校验详情</summary><p id="hash" class="field-help"></p></details>
         <p class="field-help">校验检查地图结构、坐标与连接关系。路线可达性和任务完成情况需另行运行模拟验证。</p>
       </section>
     </div>

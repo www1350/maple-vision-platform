@@ -17,8 +17,13 @@ const names = {
   failed:"目标失败", verified:"校验完成", run:"视觉闭环", replay:"动作重放",
   reinfer:"感知重推理", export_bundle:"导出分层包", verify_bundle:"验证分层包"
 };
-const label = (key) => names[key] || key;
+const label = (key) => {
+  const saved = catalog?.workspace_maps?.entries.find(entry => entry.selection_id === key);
+  return names[key] || (saved ? saved.pack_id + " · v" + saved.version + " · " +
+    saved.content_sha256.slice(0, 12) : key);
+};
 let catalog = null, jobs = [], selected = "", detail = null, evidence = "summary";
+let initialMapSelection = new URLSearchParams(location.search).get("map");
 let traceOffset = 0, activeView = "runs", sim = null, simEvidence = "observation";
 let playTimer = null, selectionRevision = 0, refreshing = false, simBusy = false;
 let recordingSessions = [], recordingCoverages = [], selectedRecording = "", recordingDetail = null;
@@ -95,6 +100,16 @@ function displayContent() {
   }
   for (const id of ["class-select", "sim-class"]) options(id, Object.keys(catalog.classes).map(k=>[k,label(k)]));
   for (const id of ["map-select", "sim-map"]) options(id, Object.keys(catalog.maps).map(k=>[k,label(k)]));
+  if (initialMapSelection !== null) {
+    const select = el("map-select");
+    if (Object.hasOwn(catalog.maps, initialMapSelection)) select.value = initialMapSelection;
+    else {
+      select.value = "";
+      select.setCustomValidity("保存的地图版本不可用，请重新选择地图。");
+      fail(new Error("保存的地图版本不可用，请检查地图目录或重新选择地图。"));
+    }
+    initialMapSelection = null;
+  }
   options("model-select", catalog.models.map(k=>[k,label(k)]));
   displayMissions();
   const graphs = Object.keys(catalog.world_graphs);
@@ -105,10 +120,13 @@ function displayContent() {
   text("bootstrap-json", pretty(catalog));
 }
 function displayMissions() {
-  const ids = catalog.mission_options[el("map-select").value];
+  const ids = catalog.mission_options[el("map-select").value] || [];
   options("mission-select", ids.map(id => [id, label(id)]));
 }
-bind("map-select", "change", displayMissions);
+bind("map-select", "change", () => {
+  el("map-select").setCustomValidity("");
+  displayMissions();
+});
 let routeRevision = 0;
 function clearRoute() {
   routeRevision++;
