@@ -1,0 +1,33 @@
+name: Passive frozen map evidence audit
+on:
+  push:
+    branches: ['ci/audit-map-evidence-20261202']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    name: Inspect original successful Windows evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Passively verify the frozen original artifact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -I -B scripts/audit_map_evidence_20261202.py
+      - name: Preserve original bytes and passive inspection results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: passive-5ad-windows-evidence-attempt-${{ github.run_attempt }}
+          path: artifacts/passive-5ad-windows-audit/
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 90
