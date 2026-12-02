@@ -504,7 +504,7 @@ def _copy_tree(
 class ManagerStorage:
     """Single-manager CAS registry with independent release and data directories."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, allow_create: bool = True):
         self.root = _path(root)
         _mkdir(self.root)
         self._root_identity = _directory(self.root)
@@ -514,13 +514,20 @@ class ManagerStorage:
         if self.database.exists() or self.database.is_symlink():
             _regular(self.database, MAX_DATABASE_BYTES)
         _sidecars(self.database)
-        with closing(sqlite3.connect(self.database, timeout=10)) as db:
+        mode = "rwc" if allow_create else "rw"
+        with closing(
+            sqlite3.connect(f"{self.database.as_uri()}?mode={mode}", uri=True, timeout=10)
+        ) as db:
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             objects = db.execute(
                 "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
             ).fetchall()
             if version == 0 and not objects:
+                if not allow_create:
+                    raise ManagerStorageConflict(
+                        f"原管理数据库 {self.database.name} 缺少已登记的表。"
+                    )
                 db.execute(
                     "CREATE TABLE entries(kind TEXT NOT NULL,id TEXT NOT NULL,"
                     "raw TEXT NOT NULL,sha256 TEXT NOT NULL,PRIMARY KEY(kind,id))"

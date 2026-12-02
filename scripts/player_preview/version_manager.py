@@ -93,12 +93,13 @@ class VersionManager:
         self, root: Path, *, private_installation: PrivateInstallation | None = None
     ) -> None:
         self.root = Path(root).absolute()
+        bound_root = False
         if private_installation is not None:
             from manager_private_installation import PrivateInstallation
 
             if not isinstance(private_installation, PrivateInstallation):
                 raise ManagerConflict("private mode requires a verified installation binding")
-            private_installation.preflight_manager_root(self.root)
+            bound_root = private_installation.preflight_manager_root(self.root)
         else:
             marker = self.root / "runtime" / PRIVATE_RUNTIME_MARKER
             if marker.exists() or marker.is_symlink():
@@ -107,7 +108,7 @@ class VersionManager:
                 )
         self.private_installation = private_installation
         self.lock = threading.RLock()
-        self.storage = ManagerStorage(self.root)
+        self.storage = ManagerStorage(self.root, allow_create=not bound_root)
         self._closed = False
         self._owner: sqlite3.Connection | None = None
         self.database = self.root / "manager-runtime.sqlite"
@@ -120,12 +121,15 @@ class VersionManager:
             self._owner = sqlite3.connect(owner_path, timeout=0, check_same_thread=False)
             self._owner.execute("BEGIN EXCLUSIVE")
             _regular_database(self.database)
-            with closing(sqlite3.connect(self.database)) as db:
+            mode = "rw" if bound_root else "rwc"
+            with closing(sqlite3.connect(f"{self.database.as_uri()}?mode={mode}", uri=True)) as db:
                 schema = db.execute("PRAGMA user_version").fetchone()[0]
                 names = db.execute(
                     "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
                 ).fetchall()
                 if schema == 0 and not names:
+                    if bound_root:
+                        raise ManagerConflict(f"原管理数据库 {self.database.name} 缺少已登记的表。")
                     db.execute(
                         "CREATE TABLE events(revision INTEGER PRIMARY KEY,"
                         "raw BLOB NOT NULL,sha256 TEXT NOT NULL)"

@@ -3,9 +3,11 @@
 import hashlib
 import importlib
 import json
+import sqlite3
 import subprocess
 import sys
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -205,8 +207,9 @@ def test_private_manager_uses_new_root_and_reopens_only_with_same_explicit_mode(
 
 
 @pytest.mark.parametrize("name", ["manager.sqlite", "manager-runtime.sqlite"])
-@pytest.mark.parametrize("damage", ["missing", "empty"])
-def test_carrier_reopen_preserves_damaged_private_manager(private_mode, tmp_path, name, damage):
+@pytest.mark.parametrize("damage", ["missing", "empty", "schema_less"])
+@pytest.mark.parametrize("entry", ["carrier", "manager"])
+def test_reopen_preserves_damaged_private_manager(private_mode, tmp_path, name, damage, entry):
     root = tmp_path / "retained manager"
     source_zip = tmp_path / "offline-bundle.zip"
     with zipfile.ZipFile(source_zip, "w") as archive:
@@ -216,6 +219,8 @@ def test_carrier_reopen_preserves_damaged_private_manager(private_mode, tmp_path
     modules = {"manager_runtime": runtime, "version_manager": manager}
 
     def reopen():
+        if entry == "manager":
+            return manager.VersionManager(root, private_installation=private_mode["mode"])
         return carrier.open_manager_service(root, private_mode["mode"], modules)
 
     first = reopen()
@@ -228,10 +233,13 @@ def test_carrier_reopen_preserves_damaged_private_manager(private_mode, tmp_path
 
     path = root / name
     previous = path.read_bytes()
-    if damage == "missing":
-        path.unlink()
-    else:
-        path.write_bytes(b"")
+    path.unlink()
+    if damage == "empty":
+        path.touch()
+    elif damage == "schema_less":
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("VACUUM")
+        assert path.stat().st_size > 0
     before = {p.relative_to(root): sha(p.read_bytes()) for p in root.rglob("*") if p.is_file()}
     with pytest.raises(ValueError, match=name):
         reopen().close()
@@ -240,6 +248,38 @@ def test_carrier_reopen_preserves_damaged_private_manager(private_mode, tmp_path
 
     path.write_bytes(previous)
     restored = reopen()
+    try:
+        assert restored.status() == expected
+    finally:
+        restored.close()
+
+
+@pytest.mark.parametrize("name", ["manager.sqlite", "manager-runtime.sqlite"])
+def test_missing_database_after_preflight_is_not_recreated(
+    private_mode, tmp_path, monkeypatch, name
+):
+    root = tmp_path / "retained manager"
+    mode = private_mode["mode"]
+    first = manager.VersionManager(root, private_installation=mode)
+    expected = first.status()
+    first.close()
+    database = root / name
+    backup = tmp_path / "original.sqlite"
+    preflight = private.PrivateInstallation.preflight_manager_root
+
+    def move_after_check(self, path):
+        bound = preflight(self, path)
+        assert bound
+        database.rename(backup)
+        return bound
+
+    with monkeypatch.context() as scope:
+        scope.setattr(private.PrivateInstallation, "preflight_manager_root", move_after_check)
+        with pytest.raises((FileNotFoundError, sqlite3.OperationalError)):
+            manager.VersionManager(root, private_installation=mode).close()
+        assert not database.exists()
+    backup.rename(database)
+    restored = manager.VersionManager(root, private_installation=mode)
     try:
         assert restored.status() == expected
     finally:

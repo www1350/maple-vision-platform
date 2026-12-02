@@ -379,18 +379,29 @@ class PrivateInstallation:
                     raise ValueError("private manager parent is not a directory")
         return root
 
-    def preflight_manager_root(self, root: Path) -> None:
-        """Check before ManagerStorage can allocate any state."""
+    def preflight_manager_root(self, root: Path) -> bool:
+        """Validate the root before any writes and report whether it is already bound."""
         self.runtime.revalidate()
         root = self._separate_root(root)
         marker = root / "runtime" / _MARKER
         if marker.exists() or marker.is_symlink():
             if _canonical(_json(_read(marker, 64 * 1024))) != _canonical(self.runtime.binding):
                 raise ValueError("manager root belongs to another private runtime binding")
-        elif root.exists() and any(root.iterdir()):
+            for name in ("manager.sqlite", "manager-runtime.sqlite"):
+                path = root / name
+                try:
+                    _no_links(path)
+                    info = path.lstat()
+                except FileNotFoundError as exc:
+                    raise ValueError(f"原管理数据库 {name} 缺失，请从备份恢复。") from exc
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size == 0:
+                    raise ValueError(f"原管理数据库 {name} 不完整，请从备份恢复。")
+            return True
+        if root.exists() and any(root.iterdir()):
             raise ValueError(
                 "private mode requires a fresh manager root; legacy roots are not adopted"
             )
+        return False
 
     def preflight_controller_root(self, root: Path) -> None:
         """Reject source overlap before the controller creates its directory."""
