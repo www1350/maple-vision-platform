@@ -1,0 +1,80 @@
+name: Native Windows manager folder picker
+on:
+  workflow_dispatch:
+  push:
+    branches: ['fix/native-manager-picker-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  picker:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Select two distinct folders and an original ZIP through Tk
+        shell: pwsh
+        run: |
+          python -B -X utf8 scripts/verify_native_manager_picker.py --output "$env:RUNNER_TEMP/picker-evidence.json"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-manager-picker-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/picker-evidence.json
+          if-no-files-found: warn
+          retention-days: 30
+  lifecycle:
+    name: Replay the complete native lifecycle with the approved application
+    needs: picker
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-bundle-lifecycle]')
+    runs-on: windows-latest
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare the observation environment
+        run: python -m pip install -r requirements-runtime.txt
+      - name: Obtain the original approved application ZIP
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python -I -B -X utf8 scripts/prepare_private_carrier_materials.py `
+            --lock engineering/private-carrier-materials-v1.json --output "$env:RUNNER_TEMP/native-materials"
+          exit $LASTEXITCODE
+      - name: Exercise actual A and B, program maintenance, and legacy data import
+        timeout-minutes: 130
+        shell: pwsh
+        run: |
+          $python = (Get-Command python -ErrorAction Stop).Source
+          $native = "$env:RUNNER_TEMP/native-manager-evidence"
+          & $python scripts/observe_native_driver.py `
+            --driver scripts/verify_player_version_manager_native.py `
+            --report "$native/manager/native-version-manager.json" `
+            --scope actual_windows_packaged_tk_manager_and_owned_synthetic_versions `
+            --output "$native/observer" --timeout 7200 --exit-timeout 120 --trace-delay 15 `
+            -- $python scripts/verify_player_version_manager_native.py `
+            --previous-bundle tests/fixtures/releases/MapleVision-0.13.0-A.zip `
+            --candidate-dir "$env:RUNNER_TEMP/native-materials/inputs" `
+            --output "$native/manager" --forbid-checkout .
+          exit $LASTEXITCODE
+      - name: Preserve preparation, driver, and original manager observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-b-native-lifecycle-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/native-materials/preparation-report.json
+            ${{ runner.temp }}/native-manager-evidence/
+          if-no-files-found: warn
+          retention-days: 30

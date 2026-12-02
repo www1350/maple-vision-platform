@@ -281,6 +281,7 @@ def dialog_select_zip(
     *,
     dialog_title: str = "选择 Maple Vision 安装包",
     directory: bool = False,
+    owner_hwnd: int | None = None,
 ) -> None:
     """Fill only this process's real Windows file dialog; never type into another app."""
     from ctypes import wintypes
@@ -297,6 +298,9 @@ def dialog_select_zip(
     user32.GetDlgCtrlID.argtypes = [wintypes.HWND]
     user32.GetParent.argtypes = [wintypes.HWND]
     user32.GetParent.restype = wintypes.HWND
+    user32.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
+    user32.GetWindow.restype = wintypes.HWND
+    user32.IsChild.argtypes = [wintypes.HWND, wintypes.HWND]
     user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user32.IsWindow.argtypes = [wintypes.HWND]
@@ -304,18 +308,118 @@ def dialog_select_zip(
     user32.IsWindowEnabled.argtypes = [wintypes.HWND]
     dialog = None
     controls = []
+    folder_steps: dict[str, Any] = {"button_clicks": 0}
+
+    def window_class(hwnd):
+        name = ctypes.create_unicode_buffer(128)
+        user32.GetClassNameW(hwnd, name, len(name))
+        return name.value
+
+    def belongs(hwnd):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return pid.value == os.getpid()
+
+    def expected_dialog(hwnd):
+        if not belongs(hwnd):
+            return False
+        title = ctypes.create_unicode_buffer(512)
+        user32.GetWindowTextW(hwnd, title, len(title))
+        return (
+            title.value == dialog_title
+            and window_class(hwnd) == "#32770"
+            and (owner_hwnd is None or user32.GetWindow(hwnd, 4) == owner_hwnd)
+        )
+
+    def click_folder_button():
+        require(expected_dialog(dialog), "folder dialog ownership changed before confirmation")
+        button = user32.GetDlgItem(dialog, 1)
+        require(
+            button
+            and belongs(button)
+            and user32.GetParent(button) == dialog
+            and window_class(button) == "Button"
+            and user32.IsWindowVisible(button)
+            and user32.IsWindowEnabled(button),
+            "folder picker has no owned enabled confirmation button",
+        )
+        # Queue BM_CLICK on the button's GUI thread, which emits its own BN_CLICKED.
+        require(user32.PostMessageW(button, 0x00F5, 0, 0), "folder button click was not posted")
+        folder_steps["button_clicks"] += 1
+
+    def current_folder_is_target():
+        # Ask the shell for its current folder. Modern IFileDialog hosts can
+        # leave CDM_GETFOLDERPATH unsupported; its breadcrumb toolbar is scoped
+        # independently of the editable target field and of the search box.
+        if not expected_dialog(dialog):
+            require(
+                not user32.IsWindow(dialog), "folder dialog ownership changed during navigation"
+            )
+            return None
+        output = ctypes.create_unicode_buffer(32768)
+        pointer = ctypes.cast(output, ctypes.c_void_p).value
+        length = user32.SendMessageW(dialog, 0x0466, len(output), pointer)  # CDM_GETFOLDERPATH
+        folder_steps["last_shell_folder_query_result"] = length
+        if 0 < length < len(output) and Path(output.value) == path:
+            return "CDM_GETFOLDERPATH"
+        for row in controls:
+            if row["class"] != "ToolbarWindow32" or row["parent_class"] != "Breadcrumb Parent":
+                continue
+            toolbar = row["handle"]
+            parent = user32.GetParent(toolbar)
+            if not (
+                user32.IsChild(dialog, toolbar)
+                and belongs(toolbar)
+                and window_class(parent) == "Breadcrumb Parent"
+                and user32.IsWindowVisible(toolbar)
+            ):
+                continue
+            output.value = ""
+            user32.GetWindowTextW(toolbar, output, len(output))
+            folder_steps["last_shell_breadcrumb"] = output.value[:512]
+            # Accept a complete filesystem path, optionally preceded by the
+            # localized "Address:" label. A last-component match is ambiguous.
+            address = re.fullmatch(
+                r"(?:[^/\\:：]{1,40}[:：]\s*)?([A-Za-z]:[\\/].*|\\\\.+)", output.value
+            )
+            if address and Path(address[1]) == path:
+                return "shell_breadcrumb_absolute_path"
+        return None
+
+    def set_edit(value):
+        require(
+            expected_dialog(dialog)
+            and user32.IsChild(dialog, filename)
+            and belongs(filename)
+            and window_class(filename) == "Edit",
+            "picker path control ownership changed",
+        )
+        buffer = ctypes.create_unicode_buffer(value)
+        require(
+            user32.SendMessageW(filename, 0x000C, 0, ctypes.cast(buffer, ctypes.c_void_p).value),
+            "the Windows picker did not accept the selected path",
+        )
+        copied = ctypes.create_unicode_buffer(len(buffer) + 1)
+        user32.GetWindowTextW(filename, copied, len(copied))
+        require(copied.value == value, "the Windows picker path differs from the requested value")
+
     try:
+        if directory:
+            require(
+                path.is_absolute() and path.is_dir(),
+                "folder picker requires an existing absolute directory",
+            )
+        if owner_hwnd is not None:
+            require(
+                user32.IsWindow(owner_hwnd) and belongs(owner_hwnd), "invalid picker owner HWND"
+            )
         deadline = time.monotonic() + 20
         while dialog is None and time.monotonic() < deadline:
             found = []
 
             @callback_type
             def collect(hwnd, _parameter):
-                pid = wintypes.DWORD()
-                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                title = ctypes.create_unicode_buffer(512)
-                user32.GetWindowTextW(hwnd, title, len(title))
-                if pid.value == os.getpid() and title.value == dialog_title:
+                if expected_dialog(hwnd):
                     found.append(hwnd)
                 return True
 
@@ -368,20 +472,36 @@ def dialog_select_zip(
             "Windows picker did not expose one unambiguous path control: " + repr(controls),
         )
         filename = filename_controls[0]["handle"]
-        value = ctypes.create_unicode_buffer(str(path))
-        require(
-            user32.SendMessageW(filename, 0x000C, 0, ctypes.cast(value, ctypes.c_void_p).value),
-            "the Windows picker did not accept the selected path",
-        )
-        user32.PostMessageW(dialog, 0x0111, 1, 0)
+        if directory:
+            set_edit(str(path))
+            folder_steps["absolute_path_read_back"] = True
+            click_folder_button()
+        else:
+            value = ctypes.create_unicode_buffer(str(path))
+            require(
+                user32.SendMessageW(filename, 0x000C, 0, ctypes.cast(value, ctypes.c_void_p).value),
+                "the Windows picker did not accept the selected path",
+            )
+            user32.PostMessageW(dialog, 0x0111, 1, 0)
         deadline = time.monotonic() + 15
         while user32.IsWindow(dialog) and time.monotonic() < deadline:
             time.sleep(0.05)
+            if directory and folder_steps["button_clicks"] == 1 and user32.IsWindow(dialog):
+                proof = current_folder_is_target()
+                if proof:
+                    folder_steps["current_folder_proof"] = proof
+                    set_edit("")
+                    click_folder_button()
         require(not user32.IsWindow(dialog), "the Windows picker did not complete selection")
         evidence.append(
             {
                 "native_dialog": True,
                 "same_process_only": True,
+                **(
+                    {"owner_hwnd_matched": owner_hwnd is not None, **folder_steps}
+                    if directory
+                    else {}
+                ),
                 "dialog_title": dialog_title,
                 "selection_kind": "directory" if directory else "zip",
                 ("selected_directory" if directory else "selected_zip"): (
@@ -400,11 +520,19 @@ def dialog_select_zip(
                 "dialog_title": dialog_title,
                 "selection_kind": "directory" if directory else "zip",
                 "selection_completed": False,
+                **(
+                    {
+                        "owner_hwnd_matched": owner_hwnd is not None and dialog is not None,
+                        **folder_steps,
+                    }
+                    if directory
+                    else {}
+                ),
                 "controls": controls,
             }
         )
         errors.append(type(error).__name__ + ": " + str(error))
-        if dialog is not None and user32.IsWindow(dialog):
+        if dialog is not None and user32.IsWindow(dialog) and expected_dialog(dialog):
             user32.PostMessageW(dialog, 0x0010, 0, 0)
 
 
@@ -794,20 +922,53 @@ class NativeManager:
             and str(self.window.import_legacy_button.cget("state")) == "normal",
             "healthy installed target has no explicit legacy-directory import control",
         )
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        user32.GetAncestor.restype = wintypes.HWND
+        owner = user32.GetAncestor(self.root.winfo_id(), 2)  # GA_ROOT
+        require(owner, "Tk manager has no top-level picker owner")
         failures: list[str] = []
         chooser = threading.Thread(
             target=dialog_select_zip,
             args=(path, failures, self.dialog_evidence),
-            kwargs={"dialog_title": "选择旧工作台数据目录", "directory": True},
+            kwargs={"dialog_title": "选择旧工作台数据目录", "directory": True, "owner_hwnd": owner},
             daemon=True,
         )
-        chooser.start()
-        self.window.import_legacy_button.invoke()
+        # Observe Tcl's actual native return on the Tk owner thread. The original
+        # packaged chooser and controller still receive that result untouched.
+        native_returns: list[tuple[str, str]] = []
+
+        def observe_return(command: str, code: str, result: str, operation: str) -> str:
+            native_returns.append((code, result))
+            return ""
+
+        trace = self.root.register(observe_return)
+        try:
+            self.root.tk.call("trace", "add", "execution", "tk_chooseDirectory", "leave", trace)
+            try:
+                chooser.start()
+                self.window.import_legacy_button.invoke()
+            finally:
+                self.root.tk.call(
+                    "trace", "remove", "execution", "tk_chooseDirectory", "leave", trace
+                )
+        finally:
+            self.root.deletecommand(trace)
         chooser.join(timeout=1)
         require(
             not chooser.is_alive() and not failures,
             "native legacy-directory picker failed: " + repr(failures),
         )
+        require(
+            len(native_returns) == 1
+            and native_returns[0][0] == "0"
+            and Path(native_returns[0][1]) == path
+            and path.samefile(native_returns[0][1]),
+            "Tk did not return the exact selected legacy source directory",
+        )
+        self.dialog_evidence[-1]["tk_returned_exact_directory"] = True
         self.wait(error=error)
         if error:
             require(self.controller.plan is None, "refused legacy source retained confirmation")
@@ -2048,6 +2209,51 @@ def preserve_legacy_source(source: Path, output: Path) -> dict[str, Any]:
     return receipt
 
 
+LEGACY_CHANGE_MARKER = "explicit-source-change.txt"
+LEGACY_CHANGE_BYTES = b"test-owned change after native review, before confirmation\n"
+
+
+def create_legacy_change_marker(source: Path, programs: Any) -> dict[str, Any]:
+    marker = source / LEGACY_CHANGE_MARKER
+    with marker.open("xb") as stream:
+        stream.write(LEGACY_CHANGE_BYTES)
+        stream.flush()
+        created = os.fstat(stream.fileno())
+    claim = programs._entry(marker, marker.name)
+    require(
+        os.path.samestat(created, marker.lstat())
+        and claim["kind"] == "file"
+        and claim["sha256"] == sha(LEGACY_CHANGE_BYTES),
+        "authored source marker changed during creation",
+    )
+    return claim
+
+
+def retain_legacy_change_marker(source: Path, output: Path, claim: dict, programs: Any) -> None:
+    marker = source / LEGACY_CHANGE_MARKER
+    require(
+        claim["path"] == marker.name and programs._entry(marker, marker.name) == claim,
+        "authored source marker changed before retention",
+    )
+    with marker.open("rb") as original:
+        raw = original.read(len(LEGACY_CHANGE_BYTES) + 1)
+    require(raw == LEGACY_CHANGE_BYTES, "unexpected authored source marker bytes")
+    target = output / "retained-source-change-marker.txt"
+    with target.open("x+b") as evidence:
+        evidence.write(raw)
+        evidence.flush()
+        os.fsync(evidence.fileno())
+        evidence.seek(0)
+        require(
+            evidence.read(len(raw) + 1) == raw
+            and os.path.samestat(os.fstat(evidence.fileno()), target.lstat()),
+            "retained marker does not match the authored bytes",
+        )
+        # Remove just the captured object using the same-identity delete handle (Windows)
+        # or its verified same-volume quarantine (POSIX). Source and evidence may be on C:/D:.
+        programs._remove_entry(source, claim, source)
+
+
 def assert_legacy_preview_import(
     native: NativeManager, previous: Path, release_a: str, required_paths: list[str]
 ) -> dict[str, Any]:
@@ -2206,8 +2412,7 @@ def assert_legacy_preview_import(
             == {"tasks": 1, "completed_tasks": 1, "ledgers": 1},
             "native source review did not report the actual old task and v1 ledger",
         )
-        marker = source / "explicit-source-change.txt"
-        marker.write_bytes(b"test-owned change after native review, before confirmation\n")
+        marker_claim = create_legacy_change_marker(source, native.modules["manager_programs"])
         native.confirm("import_legacy_data", error=True)
         required_paths.extend(
             f"runtime/operations/{review['token']}/legacy-source/{name}"
@@ -2220,7 +2425,9 @@ def assert_legacy_preview_import(
             "changed source allocated a workspace, started a task or changed activation",
         )
         native.screenshot("legacy-source-changed-after-review-refused")
-        marker.rename(output / "retained-source-change-marker.txt")
+        retain_legacy_change_marker(
+            source, output, marker_claim, native.modules["manager_programs"]
+        )
         reopened = native.reopen_without_start()
         require(
             native.service.storage.state() == registry_before
