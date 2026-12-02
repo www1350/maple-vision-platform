@@ -1028,6 +1028,36 @@ def verify_feedback_practice(
 
 
 def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, Any]:
+    page.goto(url + "/#runs")
+    with page.expect_response(
+        lambda response: response.url == url + "/api/acceptance/current-environment"
+    ) as loaded:
+        page.locator("#player-environment summary").click()
+    require(loaded.value.request.method == "GET", "environment check performed a write")
+    card = loaded.value.json()
+    expect(page.locator("#player-environment-status")).to_contain_text("0 个支持组合")
+    expect(page.locator("#player-environment-runtime")).to_contain_text(
+        card["observed"]["os"]["version"]
+    )
+    expect(page.locator("#player-environment-runtime")).to_contain_text(
+        card["observed"]["os"]["machine"]
+    )
+    expect(page.locator("#player-environment-requirements li")).to_have_count(4)
+    expect(page.locator("#player-environment-requirements li").first).to_contain_text(
+        "发布计划尚未声明"
+    )
+    screenshot(page, screenshots, "current-host-before-task")
+    endpoint = "**/api/acceptance/current-environment"
+    page.route(
+        endpoint, lambda route: route.fulfill(status=503, json={"detail": "设备信息读取失败"})
+    )
+    try:
+        page.locator("#player-environment summary").click()
+        page.locator("#player-environment summary").click()
+        expect(page.locator("#player-environment-status")).to_contain_text("无法读取当前环境")
+        expect(page.locator("#player-environment-facts")).to_be_hidden()
+    finally:
+        page.unroute(endpoint)
     page.goto(url + "/#acceptance")
     expect(page.locator("#acceptance-create")).to_be_enabled()
     expect(page.locator("#acceptance-user-plan > details")).to_have_count(15)
@@ -1097,6 +1127,7 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     return {
         "user_cases": 15,
         "developer_items": 30,
+        "checked_current_host_from_task_page": True,
         "planned_support_and_recorded_model_result_viewed_without_ledger": True,
         "actual_user_cases_unexecuted": True,
         "unqualified_legacy_verdict_submission_disabled": True,

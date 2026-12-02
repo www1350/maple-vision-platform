@@ -103,6 +103,34 @@ def test_catalog_distinguishes_identical_plan_values_with_different_original_byt
         current.catalog()
 
 
+def test_environment_check_separates_plan_requirements_from_matching(service, monkeypatch):
+    plan = service.ledger.plan_snapshot()
+    plan["release_configuration"].update(
+        minimum_supported_windows_environment={"edition": "authored Windows requirement"},
+        minimum_free_storage="待定",
+        installation_permissions=[],
+        installation_network_requirement=False,
+    )
+    plan["support_matrix"]["supported_combinations"] = [{"combination_id": "authored-row"}]
+    target = service.root / "authored-plan.json"
+    target.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(
+        "maple_vision.acceptance_workbench.materialize_packaged_plan", lambda root: target
+    )
+    store = AcceptanceWorkbench(service.root, binding_provider=authored_binding)
+    card = store.current_environment()
+    assert card["declared_requirements"] == {
+        "minimum_supported_windows_environment": {"edition": "authored Windows requirement"},
+        "minimum_free_storage": None,
+        "installation_permissions": None,
+        "installation_network_requirement": False,
+    }
+    assert card["supported_combination_count"] == 1
+    assert card["live_compatibility_checked"] is False
+    assert card["manifest_source_commit"] is card["installed_wheel"] is None
+    assert store.ledger.list_summaries()["pagination"]["total"] == 0
+
+
 def test_restart_retains_full_plan_binding_and_failure_history(service):
     current = saved_fixture(service)
     identity = current["ledger"]["ledger_id"]

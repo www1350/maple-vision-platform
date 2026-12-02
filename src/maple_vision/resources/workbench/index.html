@@ -33,6 +33,14 @@
         <div id="global-error" class="notice error hidden" role="alert"></div>
         <section id="view-runs" class="view">
           <div class="page-title"><div><h1>任务与回放</h1><p class="subtitle">启动任务，查看实际结果，并回放观测、动作与状态。</p></div><span class="scope-pill">独立模拟器</span></div>
+          <details id="player-environment" class="panel acceptance-panel-body acceptance-technical">
+            <summary>开始前检查</summary>
+            <p id="player-environment-status" role="status"></p>
+            <div id="player-environment-facts" class="hidden">
+              <dl id="player-environment-runtime" class="acceptance-context"></dl>
+              <h3>发布环境要求</h3><ul id="player-environment-requirements" class="acceptance-list"></ul>
+            </div>
+          </details>
           <div class="workspace-grid">
             <section class="panel setup-panel" aria-labelledby="new-run-heading">
               <div class="panel-heading"><h2 id="new-run-heading">新建验证任务</h2></div>
