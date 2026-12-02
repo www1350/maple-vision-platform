@@ -38,3 +38,7 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 [此前安装候选的真实 Windows 启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154916) 和[历史原件的独立启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154393) 均通过。本次重新固定的是 [786c5a1 的 Windows 载体](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/job/143308867406)。该载体装入已通过 [Windows 专用离线验证的 fa101fb 应用 B](https://github.com/www1350/maple-vision-platform/actions/runs/46832616591/job/143293175546)，同时在已有位置的登记库或操作日志丢失、为空时保全现场。载体 ZIP 为 101,505,776 字节、5,582 个文件，展开 164,000,432 字节。安装器用该原 ZIP 重新构建。历史快捷方式观察仍保留各自的原始材料身份。
 
 首次正常关闭后，开发方保留已绑定位置、状态目录完整文件清单及两个实际数据库的 SHA-256、结构和初始记录。再次运行首次安装 EXE 应被拒绝。随后从同一开始菜单快捷方式再次打开并正常关闭，逐项比较第一次和第二次的已关闭状态，保留两次独立的窗口截图及进程退出记录。
+
+## 中文安装向导实测
+
+[独立的向导验证流程](../.github/workflows/private-outer-wizard.yml) 从[已通过静默首次安装及两次开始菜单启动的工件](https://github.com/www1350/maple-vision-platform/actions/runs/46839241811/artifacts/15584745110)中取同一个 EXE，SHA-256 为 `28e9c6fcf31c0107f0634ae6e0b018ec3866e026175339a8c4f4b5b9c6615ca6`。在另一台 hosted Windows 的空产品配置中正常打开 EXE，记录持有的安装进程、欢迎页和完成页上的中文文字、可操作按钮及原始窗口截图。验证程序只激活该进程所属对话框中的主按钮。安装器正常退出后，从新建的中文开始菜单项实际打开管理器，复核安装文件、窗口、位置、数据库及正常退出。开发方的向导实测与干净 Windows 实测、玩家现场操作各有独立记录。
