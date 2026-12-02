@@ -577,9 +577,17 @@ function renderAcceptanceContext() {
   el("acceptance-context").replaceChildren(...values.map(([name, value]) => {
     const item = document.createElement("div"); item.append(acceptanceNode("dt", name), acceptanceNode("dd", String(value))); return item;
   }));
-  text("acceptance-context-json", pretty({binding, plan_sha256:ledger?.plan_sha256,
+  const planDigest = ledger ? ledger.plan_sha256 : acceptanceCatalog?.plan_sha256;
+  text("acceptance-plan-origin", ledger ? "所选记录保存的计划原文 SHA-256" : "当前随包计划原文 SHA-256");
+  text("acceptance-plan-sha", typeof planDigest === "string" && /^[a-f0-9]{64}$/.test(planDigest) ? planDigest : "未记录");
+  const installation = environment.installation;
+  const fromLocalBundle = installation?.source_identity_origin === "local_manifest_claim_with_package_bytes_bound"
+    && installation.installed_files_match_wheel === true && installation.source_checkout?.commit === release.source_commit;
+  text("acceptance-code-origin", fromLocalBundle ? "本地安装清单声明的源码提交" : "环境记录中的源码提交");
+  text("acceptance-code-commit", typeof release.source_commit === "string" && /^[a-f0-9]{40}$/.test(release.source_commit) ? release.source_commit : "未记录");
+  text("acceptance-context-json", pretty({binding, plan_sha256:planDigest,
     context:ledger ? undefined : acceptanceCatalog?.context, readiness:ledger?.readiness}));
-  const plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
+  const plan = ledger ? ledger.plan_snapshot : acceptanceCatalog?.plan;
   const matrix = plan?.support_matrix;
   const supported = matrix?.supported_combinations;
   text("acceptance-support-status", Array.isArray(supported)
@@ -609,7 +617,7 @@ function renderAcceptanceContext() {
   text("acceptance-scope", "当前仍在研发，最终发布资格未确认。完整 v8 范围保持不变；查看或保存本地记录不会启动任务，也不会把开发检查写成用户确认。");
 }
 function renderAcceptanceDeveloperPlan() {
-  const ledger = acceptanceDetail?.ledger, plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
+  const ledger = acceptanceDetail?.ledger, plan = ledger ? ledger.plan_snapshot : acceptanceCatalog?.plan;
   const container = el("acceptance-developer-plan"); container.replaceChildren();
   const userPlan = el("acceptance-user-plan"); userPlan.replaceChildren(); show("acceptance-plan-only", Boolean(plan) && !ledger);
   show("acceptance-developer-section", Boolean(plan));

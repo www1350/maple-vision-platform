@@ -207,6 +207,36 @@ async function scopeFollowsOnlyTheSelectedPlanAndHidesOnFailedRead() {
   }
   assert.equal(h.requests.length, 1);
 }
+async function planAndCodeProvenanceStayWithTheirSelectedRecord() {
+  const h = harness(), old = detail("historical"), binding = old.ledger.binding;
+  const currentSha = "a".repeat(64), oldSha = "b".repeat(64), commit = "c".repeat(40);
+  h.assign("acceptanceCatalog", {plan_sha256:currentSha, plan:{governing_sources:["current.md"]}});
+  h.run("renderAcceptanceContext()");
+  assert.match(h.el("acceptance-plan-origin").textContent, /当前随包/);
+  assert.equal(h.el("acceptance-plan-sha").textContent, currentSha);
+  assert.equal(h.el("acceptance-code-commit").textContent, "未记录");
+  old.ledger.plan_sha256 = oldSha;
+  binding.release_configuration.source_commit = commit;
+  binding.environment.installation = {source_identity_origin:"local_manifest_claim_with_package_bytes_bound",
+    installed_files_match_wheel:true, source_checkout:{commit}};
+  h.assign("acceptanceDetail", old); h.run("renderAcceptanceContext()");
+  assert.match(h.el("acceptance-plan-origin").textContent, /所选记录/);
+  assert.equal(h.el("acceptance-plan-sha").textContent, oldSha);
+  assert.equal(h.el("acceptance-code-commit").textContent, commit);
+  assert.match(h.el("acceptance-code-origin").textContent, /本地安装清单声明/);
+  assert.doesNotMatch(h.el("acceptance-context-json").textContent, new RegExp(currentSha));
+  binding.environment.installation.source_checkout.commit = "d".repeat(40);
+  h.run("renderAcceptanceContext()");
+  assert.equal(h.el("acceptance-code-origin").textContent, "环境记录中的源码提交");
+  delete old.ledger.plan_sha256;
+  delete old.ledger.plan_snapshot;
+  binding.release_configuration.source_commit = null;
+  h.run("renderAcceptanceContext()");
+  assert.equal(h.el("acceptance-plan-sha").textContent, "未记录");
+  assert.equal(h.el("acceptance-plan-sources").textContent, "");
+  assert.equal(h.el("acceptance-code-commit").textContent, "未记录");
+  assert.equal(h.requests.length, 0);
+}
 async function revisionConflictNeedsExplicitReread() {
   const h = harness(); installDetail(h); h.el("acceptance-confirm").checked = true;
   const pending = h.run("submitAcceptanceResult()"); h.requests[0].reject(Object.assign(new Error("authored conflict"), {status:409})); await pending;
@@ -760,7 +790,7 @@ async function caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode() {
 
 const tests = [readOnlyOrMismatchedContextNeverWritesObservations, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
-  scopeFollowsOnlyTheSelectedPlanAndHidesOnFailedRead,
+  scopeFollowsOnlyTheSelectedPlanAndHidesOnFailedRead, planAndCodeProvenanceStayWithTheirSelectedRecord,
   revisionConflictNeedsExplicitReread, navigationCannotCompleteOldRecordDownload,
   previewNeedsEveryFileAndNewConfirmationAfterEdits, stalePreviewFileCannotCountAsReviewed, editedDraftRejectsPendingPreview,
   sourceConflictInvalidatesPreviewAndExport, navigationCannotCompleteOldFeedbackDownload, masksUseNaturalPixelCoordinates,

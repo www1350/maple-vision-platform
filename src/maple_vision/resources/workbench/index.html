@@ -160,7 +160,15 @@
               <details id="acceptance-blockers-details"><summary>查看尚未满足的交付条件</summary><ul id="acceptance-blockers" class="acceptance-list"></ul></details>
               <details><summary>支持范围</summary><p id="acceptance-support-status"></p><ul id="acceptance-support-rows" class="acceptance-list"></ul></details>
               <details><summary>开发验证摘要</summary><p id="acceptance-model-measurement"></p><p id="acceptance-model-admission"></p></details>
-              <details><summary>版本与资料</summary><ul id="acceptance-plan-sources" class="acceptance-list"></ul><pre id="acceptance-context-json" class="json-view" tabindex="0"></pre></details>
+              <details><summary>版本与资料</summary>
+                <dl class="acceptance-context">
+                  <div><dt id="acceptance-plan-origin">计划原文 SHA-256</dt><dd id="acceptance-plan-sha"></dd></div>
+                  <div><dt id="acceptance-code-origin">源码提交</dt><dd id="acceptance-code-commit"></dd></div>
+                </dl>
+                <p class="field-help">这份计划引用的资料路径</p>
+                <ul id="acceptance-plan-sources" class="acceptance-list"></ul>
+                <pre id="acceptance-context-json" class="json-view" tabindex="0"></pre>
+              </details>
               <details class="acceptance-technical"><summary>导入已封存的项目自有路线证据</summary><p class="field-help">填写 OwnedLiveRouteExecution 已封存目录。这里只被动复制并核对原 manifest 和字节，不会执行路线、重放、重推理、调用模型或发送游戏输入。</p><div class="field-row"><label for="owned-route-evidence-path">本机路线目录<input id="owned-route-evidence-path" type="text" maxlength="4096" autocomplete="off" placeholder="例如 C:\MapleVision\routes\20261201-..." /></label></div><div class="button-row"><button id="owned-route-evidence-import" class="button subtle" type="button">导入固定证据</button><span id="owned-route-evidence-status" class="field-help" role="status" aria-live="polite"></span></div></details>
             </div>
           </section>
