@@ -1,0 +1,30 @@
+name: Native Windows manager folder picker
+on:
+  workflow_dispatch:
+  push:
+    branches: ['fix/native-manager-picker-*']
+permissions:
+  contents: read
+jobs:
+  picker:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Select two distinct folders and an original ZIP through Tk
+        shell: pwsh
+        run: |
+          python -B -X utf8 scripts/verify_native_manager_picker.py --output "$env:RUNNER_TEMP/picker-evidence.json"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-manager-picker-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/picker-evidence.json
+          if-no-files-found: warn
+          retention-days: 30
