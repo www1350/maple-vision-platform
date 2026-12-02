@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 
-def verify(link: Path, target: Path, manifest: str, output: Path) -> None:
+def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: Path | None) -> None:
     # -I keeps the working directory and user-site code out of execution. The
     # engineering checkout is the explicit source of both independent observers.
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -22,7 +22,9 @@ def verify(link: Path, target: Path, manifest: str, output: Path) -> None:
 
     output.mkdir()
     report = {
-        "scope": "actual_installed_shortcut_first_open",
+        "scope": "actual_installed_shortcut_reopen"
+        if reopen_from
+        else "actual_installed_shortcut_first_open",
         "passed": False,
         "clean_machine_verified": False,
         "ready_for_user_acceptance": False,
@@ -49,9 +51,22 @@ def verify(link: Path, target: Path, manifest: str, output: Path) -> None:
     entry = Observer()
     entry.native, entry.child, entry.carrier, entry.record = native, None, target, report
     try:
-        package.verify_carrier(target, manifest)
         state = Path(os.environ["LOCALAPPDATA"]) / "MapleVision/private-carrier-v1" / manifest
-        gate.require(not state.exists(), "hosted shortcut launch requires fresh carrier state")
+        previous = None
+        if reopen_from is None:
+            package.verify_carrier(target, manifest)
+            gate.require(not state.exists(), "hosted shortcut launch requires fresh carrier state")
+        else:
+            previous = gate.strict_json(gate.read(reopen_from, 4 * 1024 * 1024))
+            gate.require(
+                previous["passed"] is True
+                and previous["scope"] == "actual_installed_shortcut_first_open"
+                and previous["location"] == gate.verify_location(target, state, manifest)
+                and previous["closed_profile"] == gate.inventory(state)
+                and previous["closed_databases"] == gate.closed_initial_state(state),
+                "reopen did not retain the original, normally closed profile",
+            )
+            package.verify_carrier(target, manifest, state=state)
         raw = gate.read(link)
         fields = read_link(link)
         gate.require(
@@ -113,6 +128,11 @@ def verify(link: Path, target: Path, manifest: str, output: Path) -> None:
         report["passed"] = False  # Location and persistent entry binding are independent checks.
         report["location"] = gate.verify_location(target, state, manifest)
         gate.require(gate.read(link) == raw, "saved shortcut changed across actual launch")
+        report["closed_profile"] = gate.inventory(state)
+        report["closed_databases"] = gate.closed_initial_state(state)
+        if previous is not None:
+            for key in ("source_link_sha256", "location", "closed_profile", "closed_databases"):
+                gate.require(previous[key] == report[key], f"reopen changed retained {key}")
         report["passed"] = True
     except BaseException as error:
         report.update(passed=False, error=type(error).__name__ + ": " + str(error))
@@ -151,5 +171,6 @@ if __name__ == "__main__":
     parser.add_argument("target", type=Path)
     parser.add_argument("manifest")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--reopen-from", type=Path)
     args = parser.parse_args()
-    verify(args.link, args.target, args.manifest, args.output)
+    verify(args.link, args.target, args.manifest, args.output, args.reopen_from)

@@ -4,7 +4,7 @@ D01 的首次安装程序是中文、当前用户权限的 `MapleVision-Offline-
 
 | 项目 | 此候选的合同 |
 | --- | --- |
-| 安装材料 | [Windows 入口验证 run 46828635952 的工件 15579367868](https://github.com/www1350/maple-vision-platform/actions/runs/46828635952/artifacts/15579367868) 中的完整载体 ZIP，SHA-256 `b065c951dbd1c3034384f6e6dd515bdd68dc7f8e924a704048f174082b8fc255`。内层 manifest 的 SHA-256 为 `ffa9e828b059bf839bf68294a5b9e3070dbe0ace5c36149ad24095f7577156b9`。 |
+| 安装材料 | [Windows 入口验证 run 46837310639 的工件 15583875652](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/artifacts/15583875652) 中的完整载体 ZIP，SHA-256 `a133d2ea6c3a3d17af1d3724101166407ee425c9b8c41f18a88f0453ff5e2b7f`。内层 manifest 的 SHA-256 为 `1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4`。 |
 | 程序固定位置 | 当前用户本地应用目录下的 `MapleVision-Offline-Preview`。开始菜单目录和本地应用目录须位于同一本地固定盘，祖先目录必须是普通目录。 |
 | 数据 | 沿用载体在首次显式启动时建立的位置和所有权合同。安装器发现此 manifest 已有数据目录时拒绝首次安装。业务数据不写入安装器暂存目录。 |
 | 已有程序或快捷方式 | 停止，保留原内容。重复运行此首次安装包得到中文提示和非零退出码。 |
@@ -17,7 +17,7 @@ D01 的首次安装程序是中文、当前用户权限的 `MapleVision-Offline-
 python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVision-Private-Preview.zip --output /path/to/new-build
 ```
 
-构建器先核对原 ZIP 身份与界限，再从独占文件还原 5,582 项、163,985,643 字节，并调用原载体验证器核对材料清单和完整 B 包。Go 只用标准库编译 x64 Windows 安装辅助程序。NSIS 把辅助程序和原 ZIP 纳入中文向导，再次核对原 ZIP 和材料。目标机无需 Go。输出有 EXE、构建清单、编译日志及独立构建目录。构建器只接受新的输出目录。
+构建器先核对原 ZIP 身份与界限，再从独占文件还原 5,582 项、164,000,432 字节，并调用原载体验证器核对材料清单和完整 B 包。Go 只用标准库编译 x64 Windows 安装辅助程序。NSIS 把辅助程序和原 ZIP 纳入中文向导，再次核对原 ZIP 和材料。目标机无需 Go。输出有 EXE、构建清单、编译日志及独立构建目录。构建器只接受新的输出目录。
 
 [原生开发方流程](../.github/workflows/private-outer-installer.yml) 在 hosted Windows 2022 中以当前账号实际执行 EXE，先运行 Win32 目录句柄与禁止替换的回归，再为已有程序、已有快捷方式、已有数据以及数据父目录被文件占用各建立一个专用反例。首次成功后逐文件复核完整载体，读取真实 Windows Shell 快捷方式目标、工作目录及参数，再次运行安装器并重新核对全部文件。流程逐次写出实际退出码、耗时、最终材料 SHA 和所验证范围。失败时保留已有日志和构建物。该 runner 预装开发工具；当前候选未经 Authenticode 签名。此安装器固定当前批准的载体，后续合并的程序维护或资料页面功能需要取得相应的新包验证后才能重新固定版本。
 
@@ -32,3 +32,9 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 [独立历史复验](https://github.com/www1350/maple-vision-platform/actions/runs/46833060721/artifacts/15581371188) 中 WScript 的目标和工作目录均为空。原始 1,258 字节链接自身包含 Unicode 工作目录和 CMD 路径，在新的真实文件上生成链接后，WScript 专项也返回了空字段。两种读数分别保存。后继验证使用 Windows Shell 的宽字符接口读取原位置的真正文件：`IPersistFile.Load`、`IShellLinkW.GetPath`、`GetWorkingDirectory`、`GetArguments`。要求目标和工作目录分别绑定正确的现有对象，参数为空。另用同一份原始字节比较 WScript 在中文路径与纯 ASCII 临时路径的读数，并在独立的自制 CMD 上实际打开快捷方式，核对正常退出和在预期工作目录生成的标记。
 
 [原 EXE 的 Unicode Shell 实测](https://github.com/www1350/maple-vision-platform/actions/runs/46833739572/artifacts/15581706009) 正确读出了真实的中文 CMD、工作目录和空参数，两个现有对象均核对通过。同一份链接移到全 ASCII 临时文件名后，WScript 可读工作目录，但目标显示为 `?? Maple Vision.cmd`。故工程候选沿用原 NSIS 产生快捷方式的方法，移除针对错误读数引入的自写序列化代码。最终工作流另以 ShellExecuteExW 从开始菜单的真实文件启动，要求返回的系统 CMD 进程、其私有 Python 子进程和中文管理窗口逐级核对。仅向该窗口请求正常关闭，复核两个程序的实际退出码、位置绑定收据以及首次打开前后的链接原字节。
+
+## 集成应用与载体更新
+
+[此前安装候选的真实 Windows 启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154916) 和[历史原件的独立启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154393) 均通过。本次重新固定的是 [786c5a1 的 Windows 载体](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/job/143308867406)。该载体装入已通过 [Windows 专用离线验证的 fa101fb 应用 B](https://github.com/www1350/maple-vision-platform/actions/runs/46832616591/job/143293175546)，同时在已有位置的登记库或操作日志丢失、为空时保全现场。载体 ZIP 为 101,505,776 字节、5,582 个文件，展开 164,000,432 字节。安装器用该原 ZIP 重新构建。历史快捷方式观察仍保留各自的原始材料身份。
+
+首次正常关闭后，开发方保留已绑定位置、状态目录完整文件清单及两个实际数据库的 SHA-256、结构和初始记录。再次运行首次安装 EXE 应被拒绝。随后从同一开始菜单快捷方式再次打开并正常关闭，逐项比较第一次和第二次的已关闭状态，保留两次独立的窗口截图及进程退出记录。

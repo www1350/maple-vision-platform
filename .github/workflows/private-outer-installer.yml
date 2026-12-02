@@ -30,8 +30,8 @@ jobs:
       - name: Receive the fixed original carrier archive
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: '15579367868'
-          run-id: '46828635952'
+          artifact-ids: '15583875652'
+          run-id: '46837310639'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/approved-carrier
       - name: Compile the complete offline EXE
@@ -58,6 +58,7 @@ jobs:
             ${{ runner.temp }}/outer-installer/compile.log
             ${{ runner.temp }}/outer-installer/native-first-install.json*
             ${{ runner.temp }}/outer-installer/native-first-install-shell/
+            ${{ runner.temp }}/outer-installer/native-first-install-shell-reopen/
           if-no-files-found: warn
           retention-days: 30
   original-shortcut:

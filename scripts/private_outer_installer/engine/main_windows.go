@@ -20,8 +20,8 @@ import (
 	"unsafe"
 )
 
-const zipSHA = "b065c951dbd1c3034384f6e6dd515bdd68dc7f8e924a704048f174082b8fc255"
-const manifestSHA = "ffa9e828b059bf839bf68294a5b9e3070dbe0ace5c36149ad24095f7577156b9"
+const zipSHA = "a133d2ea6c3a3d17af1d3724101166407ee425c9b8c41f18a88f0453ff5e2b7f"
+const manifestSHA = "1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4"
 const prefix = "MapleVision-Private-Preview/"
 const targetName = "MapleVision-Offline-Preview"
 const entryName = "打开 Maple Vision.cmd"
@@ -244,7 +244,7 @@ func checkTree(stage string, root *os.File, archive *zip.Reader, create bool, af
 			return err
 		}
 		total += member.UncompressedSize64
-		if total > 163985643 || member.UncompressedSize64 > 256<<20 {
+		if total > 164000432 || member.UncompressedSize64 > 256<<20 {
 			return errors.New("ZIP budget exceeded")
 		}
 		parent := filepath.Dir(native)
@@ -286,7 +286,7 @@ func checkTree(stage string, root *os.File, archive *zip.Reader, create bool, af
 		sealedFiles = append(sealedFiles, sealed{f, sum})
 		children[parent][filepath.Base(native)] = true
 	}
-	if len(sealedFiles) != 5582 || total != 163985643 {
+	if len(sealedFiles) != 5582 || total != 164000432 {
 		return errors.New("incomplete ZIP manifest")
 	}
 	for _, row := range sealedFiles {
@@ -349,7 +349,7 @@ func install() error {
 	if err != nil {
 		return err
 	}
-	raw, err := bytesAt(filepath.Join(filepath.Dir(exe), "carrier.zip"), 101493174)
+	raw, err := bytesAt(filepath.Join(filepath.Dir(exe), "carrier.zip"), 101505776)
 	if err != nil {
 		return err
 	}
