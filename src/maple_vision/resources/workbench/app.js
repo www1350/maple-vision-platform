@@ -565,7 +565,7 @@ function acceptanceCurrent(request, id = acceptanceLedgerId) {
 }
 function renderAcceptanceContext() {
   const ledger = acceptanceDetail?.ledger;
-  const binding = ledger?.binding || acceptanceCatalog?.context?.binding || {};
+  const binding = (ledger ? ledger.binding : acceptanceCatalog?.context?.binding) || {};
   const release = binding.release_configuration || {}, environment = binding.environment || {};
   const system = environment.os?.system || environment.system || environment.platform?.system;
   const python = environment.python?.version || environment.python_version;
@@ -578,18 +578,41 @@ function renderAcceptanceContext() {
     const item = document.createElement("div"); item.append(acceptanceNode("dt", name), acceptanceNode("dd", String(value))); return item;
   }));
   text("acceptance-context-json", pretty({binding, plan_sha256:ledger?.plan_sha256,
-    context:acceptanceCatalog?.context, readiness:ledger?.readiness}));
+    context:ledger ? undefined : acceptanceCatalog?.context, readiness:ledger?.readiness}));
   const plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
+  const matrix = plan?.support_matrix;
+  const supported = matrix?.supported_combinations;
+  text("acceptance-support-status", Array.isArray(supported)
+    ? "本计划登记了 " + supported.length + " 个支持组合"
+    : "本计划缺少支持组合清单");
+  const supportRows = Array.isArray(supported) ? supported.map(row => "支持清单登记 · " + (row?.combination_id || "组合编号未记录")) : [];
+  for (const row of Array.isArray(matrix?.planned_combinations) ? matrix.planned_combinations : []) {
+    const maps = Array.isArray(row?.maps) && row.maps.length ? row.maps.join("、") : "地图待确定";
+    supportRows.push("规划 · " + (row?.title || row?.id || "组合名称未记录") + " · " + maps);
+  }
+  acceptanceList("acceptance-support-rows", supportRows);
+  const model = plan?.current_evidence_boundary, matches = model?.v6_strict_post_anchor_actor_matches;
+  const validCount = value => Number.isSafeInteger(value) && value >= 0;
+  const ratio = validCount(matches?.numerator) && validCount(matches?.denominator) && matches.denominator > 0 && matches.numerator <= matches.denominator
+    ? matches.numerator + "/" + matches.denominator : "未记录有效计数";
+  const uncertain = validCount(model?.v6_uncertain_reference_frames)
+    ? "判定不确定的参考帧有 " + model.v6_uncertain_reference_frames + " 帧。"
+    : "不确定参考帧数未记录。";
+  text("acceptance-model-measurement", "计划引用的 v6 真实录像评测中，锚点后主角匹配 " + ratio + "。" + uncertain);
+  text("acceptance-model-admission", model?.v6_candidate_promoted === false ? "该录像评测候选尚未获准启用。" : "候选启用情况请核对对应版本的准入记录。");
+  acceptanceList("acceptance-plan-sources", Array.isArray(plan?.governing_sources) ? plan.governing_sources : []);
   const blockers = ledger?.readiness?.blockers?.map(key => acceptanceBlockerNames[key] || key) || [];
   const planned = (plan?.current_blockers || []).filter(item => item.resolved !== true).map(item => item.description);
   acceptanceList("acceptance-blockers", [...new Set([...blockers, ...planned])]);
   text("acceptance-readiness", "统一验收尚未开放");
+  show("acceptance-overview", true);
   text("acceptance-scope", "当前仍在研发，最终发布资格未确认。完整 v8 范围保持不变；查看或保存本地记录不会启动任务，也不会把开发检查写成用户确认。");
 }
 function renderAcceptanceDeveloperPlan() {
   const ledger = acceptanceDetail?.ledger, plan = ledger?.plan_snapshot || acceptanceCatalog?.plan;
   const container = el("acceptance-developer-plan"); container.replaceChildren();
   const userPlan = el("acceptance-user-plan"); userPlan.replaceChildren(); show("acceptance-plan-only", Boolean(plan) && !ledger);
+  show("acceptance-developer-section", Boolean(plan));
   if (!plan) return;
   if (!ledger) {
     for (const item of plan.user_cases) {
@@ -833,16 +856,19 @@ function updateAcceptanceControls() {
   el("acceptance-next-page").disabled = acceptanceBusy || !page || page.offset + page.limit >= page.total;
 }
 function acceptanceDraftEdited() { el("acceptance-confirm").checked = false; updateAcceptanceControls(); }
+function clearAcceptanceDisplay() {
+  acceptanceDetail = null;
+  for (const id of ["acceptance-detail", "acceptance-overview", "acceptance-developer-section", "acceptance-plan-only"]) show(id, false);
+}
 async function readAcceptanceDetail(id, request) {
-  acceptanceLedgerId = id; acceptanceDetail = null;
-  show("acceptance-detail", false); updateAcceptanceControls();
+  acceptanceLedgerId = id; clearAcceptanceDisplay(); updateAcceptanceControls();
   const data = await api("acceptance/ledgers/" + encodeURIComponent(id));
   if (!acceptanceCurrent(request, id)) return;
   renderAcceptanceDetail(data);
 }
 async function loadAcceptance(preferredId = acceptanceLedgerId) {
   const request = ++acceptanceRequestRevision; acceptanceBusy = true; acceptanceNeedsRefresh = false;
-  acceptanceDetail = null; show("acceptance-detail", false); el("acceptance-confirm").checked = false;
+  clearAcceptanceDisplay(); el("acceptance-confirm").checked = false;
   updateAcceptanceControls(); text("acceptance-status", "正在读取本地计划、记录和证据状态…");
   el("acceptance-status").classList.remove("error");
   try {
