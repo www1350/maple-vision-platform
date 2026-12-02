@@ -2209,6 +2209,51 @@ def preserve_legacy_source(source: Path, output: Path) -> dict[str, Any]:
     return receipt
 
 
+LEGACY_CHANGE_MARKER = "explicit-source-change.txt"
+LEGACY_CHANGE_BYTES = b"test-owned change after native review, before confirmation\n"
+
+
+def create_legacy_change_marker(source: Path, programs: Any) -> dict[str, Any]:
+    marker = source / LEGACY_CHANGE_MARKER
+    with marker.open("xb") as stream:
+        stream.write(LEGACY_CHANGE_BYTES)
+        stream.flush()
+        created = os.fstat(stream.fileno())
+    claim = programs._entry(marker, marker.name)
+    require(
+        os.path.samestat(created, marker.lstat())
+        and claim["kind"] == "file"
+        and claim["sha256"] == sha(LEGACY_CHANGE_BYTES),
+        "authored source marker changed during creation",
+    )
+    return claim
+
+
+def retain_legacy_change_marker(source: Path, output: Path, claim: dict, programs: Any) -> None:
+    marker = source / LEGACY_CHANGE_MARKER
+    require(
+        claim["path"] == marker.name and programs._entry(marker, marker.name) == claim,
+        "authored source marker changed before retention",
+    )
+    with marker.open("rb") as original:
+        raw = original.read(len(LEGACY_CHANGE_BYTES) + 1)
+    require(raw == LEGACY_CHANGE_BYTES, "unexpected authored source marker bytes")
+    target = output / "retained-source-change-marker.txt"
+    with target.open("x+b") as evidence:
+        evidence.write(raw)
+        evidence.flush()
+        os.fsync(evidence.fileno())
+        evidence.seek(0)
+        require(
+            evidence.read(len(raw) + 1) == raw
+            and os.path.samestat(os.fstat(evidence.fileno()), target.lstat()),
+            "retained marker does not match the authored bytes",
+        )
+        # Remove just the captured object using the same-identity delete handle (Windows)
+        # or its verified same-volume quarantine (POSIX). Source and evidence may be on C:/D:.
+        programs._remove_entry(source, claim, source)
+
+
 def assert_legacy_preview_import(
     native: NativeManager, previous: Path, release_a: str, required_paths: list[str]
 ) -> dict[str, Any]:
@@ -2367,8 +2412,7 @@ def assert_legacy_preview_import(
             == {"tasks": 1, "completed_tasks": 1, "ledgers": 1},
             "native source review did not report the actual old task and v1 ledger",
         )
-        marker = source / "explicit-source-change.txt"
-        marker.write_bytes(b"test-owned change after native review, before confirmation\n")
+        marker_claim = create_legacy_change_marker(source, native.modules["manager_programs"])
         native.confirm("import_legacy_data", error=True)
         required_paths.extend(
             f"runtime/operations/{review['token']}/legacy-source/{name}"
@@ -2381,7 +2425,9 @@ def assert_legacy_preview_import(
             "changed source allocated a workspace, started a task or changed activation",
         )
         native.screenshot("legacy-source-changed-after-review-refused")
-        marker.rename(output / "retained-source-change-marker.txt")
+        retain_legacy_change_marker(
+            source, output, marker_claim, native.modules["manager_programs"]
+        )
         reopened = native.reopen_without_start()
         require(
             native.service.storage.state() == registry_before
