@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -48,6 +49,7 @@ from .recordings import _load_frame, _validated_manifest
 from .sim_types import SimAction
 from .trial_evidence import verify_trial_evidence
 from .workbench import Conflict, Workbench
+from .workspace_maps import WorkspaceMapConflict
 
 Identifier = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 RecordingIdentifier = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -707,7 +709,7 @@ def create_app(
             size = int(length)
             if size > 4096:
                 path = request.url.path
-                if path == "/api/map-studio/validate":
+                if path in {"/api/map-studio/validate", "/api/map-studio/maps"}:
                     limit = MAX_MAP_PACK_BYTES
                 elif path == "/api/input-profile":
                     limit = MAX_INPUT_BINDINGS_BYTES
@@ -769,6 +771,7 @@ def create_app(
                     FeedbackConflict,
                     RecordingFeedbackConflict,
                     FeedbackPracticeConflict,
+                    WorkspaceMapConflict,
                 ),
             )
             else 422,
@@ -791,20 +794,44 @@ def create_app(
         )
         return parse_map_pack(sample.read_bytes()).manifest()
 
-    @api.post("/api/map-studio/validate")
-    async def map_studio_validate(request: Request) -> dict[str, object]:
+    async def map_studio_bytes(request: Request) -> bytes:
         data = bytearray()
         async for chunk in request.stream():
             if len(chunk) > MAX_MAP_PACK_BYTES - len(data):
                 raise HTTPException(413, "地图包超过 128 KiB")
             data.extend(chunk)
+        return bytes(data)
+
+    @api.post("/api/map-studio/validate")
+    async def map_studio_validate(request: Request) -> dict[str, object]:
+        data = await map_studio_bytes(request)
         try:
-            return parse_map_pack(bytes(data)).manifest()
+            return parse_map_pack(data).manifest()
         except ValueError as exc:
             # A duplicate key can contain JSON-escaped lone surrogates. Keep
             # the diagnostic displayable as UTF-8 and bounded like its input.
             detail = str(exc)[:512].encode("utf-8", "backslashreplace").decode("utf-8")
             raise HTTPException(422, detail) from exc
+
+    @api.post("/api/map-studio/maps")
+    async def map_studio_save(request: Request) -> JSONResponse:
+        data = await map_studio_bytes(request)
+        try:
+            result = await run_in_threadpool(manager().save_map, data)
+        except WorkspaceMapConflict:
+            raise
+        except ValueError as exc:
+            detail = str(exc)[:512].encode("utf-8", "backslashreplace").decode("utf-8")
+            raise HTTPException(422, detail) from exc
+        return JSONResponse(result, status_code=201 if result["created"] else 200)
+
+    @api.get("/api/map-studio/maps")
+    def map_studio_catalog() -> dict[str, Any]:
+        return manager().workspace_maps.snapshot().public
+
+    @api.get("/api/map-studio/maps/{selection}")
+    def map_studio_saved(selection: Name) -> dict[str, object]:
+        return manager().workspace_maps.get(selection).manifest()
 
     @api.get("/static/{name}")
     def asset(name: str) -> Response:
@@ -822,6 +849,7 @@ def create_app(
     @api.get("/api/content")
     def content() -> dict[str, Any]:
         m = manager()
+        maps, workspace_maps = m.map_catalog()
         return {
             "classes": {
                 name: {
@@ -832,13 +860,14 @@ def create_app(
             },
             "maps": {
                 name: ["meadow", "cavern"] if pack is None else list(pack.map_ids)
-                for name, pack in m.maps.items()
+                for name, pack in maps.items()
             },
+            "workspace_maps": workspace_maps,
             "world_graphs": {
                 key: {"nodes": graph.nodes, "scope": graph.provenance.scope}
                 for key, graph in m.world_graphs.items()
             },
-            "mission_options": {name: m.compatible_missions(pack) for name, pack in m.maps.items()},
+            "mission_options": {name: m.compatible_missions(pack) for name, pack in maps.items()},
             "models": list(m.models),
             "missions": {k: None if v is None else v.to_dict() for k, v in m.missions.items()},
             "faults": list(FAULTS),

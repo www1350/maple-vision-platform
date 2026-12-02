@@ -8,10 +8,21 @@ let draft = null;
 let verified = null;
 let lastValidated = null;
 let revision = 0;
+let saving = false;
+let savedHash = null;
+let catalogRevision = 0;
+
+function saveControls() {
+  byId("save").disabled = !verified || saving || savedHash === verified.content_sha256;
+}
 
 function invalidate() {
   revision += 1;
   verified = null;
+  savedHash = null;
+  byId("open-saved").hidden = true;
+  byId("open-saved").href = "/#runs";
+  saveControls();
   byId("export").disabled = true;
   byId("hash").textContent = "";
   return revision;
@@ -98,14 +109,43 @@ function enableExport(manifest) {
   byId("restore").disabled = true;
   byId("export").disabled = false;
   byId("hash").textContent = "地图内容 SHA-256 " + manifest.content_sha256;
+  saveControls();
 }
 
-async function verify(body, replace) {
+function savedVersion(selection, hash) {
+  savedHash = hash;
+  byId("open-saved").href = "/?" + new URLSearchParams({map:selection}) + "#runs";
+  byId("open-saved").hidden = false;
+  saveControls();
+}
+
+async function loadCatalog() {
+  const token = ++catalogRevision;
+  try {
+    const response = await fetch("/api/map-studio/maps");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    if (token !== catalogRevision) return;
+    const select = byId("saved-maps"), previous = select.value;
+    select.replaceChildren(new Option(data.entries.length ? "选择保存的地图版本" : "尚无已保存地图", ""),
+      ...data.entries.map(entry => new Option(entry.pack_id + " · v" + entry.version + " · " +
+        entry.content_sha256.slice(0, 12), entry.selection_id)));
+    if (data.entries.some(entry => entry.selection_id === previous)) select.value = previous;
+    byId("load-saved").disabled = !select.value;
+    byId("library-status").textContent = data.problem || (data.unavailable.length
+      ? data.unavailable.length + " 个版本未通过校验，无法选择；原文件已保留。"
+      : "已保存 " + data.entries.length + " 个合成地图版本。");
+  } catch (error) {
+    if (token === catalogRevision) byId("library-status").textContent = "无法读取地图目录：" + error.message;
+  }
+}
+
+async function verify(body, replace, savedSelection = null) {
   const token = invalidate();
   message("正在校验地图包…");
   try {
     const response = body === null
-      ? await fetch("/api/map-studio/example")
+      ? await fetch(savedSelection ? "/api/map-studio/maps/" + encodeURIComponent(savedSelection) : "/api/map-studio/example")
       : await fetch("/api/map-studio/validate", {
           method:"POST", headers:{"Content-Type":"application/json"}, body
         });
@@ -123,15 +163,53 @@ async function verify(body, replace) {
     }
     lastValidated = manifest;
     enableExport(manifest);
-    message("结构校验通过，可导出 " + manifest.content.maps.length + " 张合成地图。");
+    if (savedSelection) savedVersion(savedSelection, manifest.content_sha256);
+    message(savedSelection ? "已打开保存的合成地图版本，可选择运行或修改后另存。"
+      : "结构校验通过，可保存或导出 " + manifest.content.maps.length + " 张合成地图。");
   } catch (error) {
     if (token === revision) message("校验失败：" + error.message);
+  }
+}
+
+async function saveMap() {
+  if (!verified || saving) return;
+  const token = revision, manifest = verified;
+  const body = JSON.stringify(manifest.content);
+  saving = true;
+  saveControls();
+  message("正在保存当前已校验的合成地图版本…");
+  try {
+    const response = await fetch("/api/map-studio/maps", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "HTTP " + response.status);
+    if (data.manifest.content_sha256 !== manifest.content_sha256) throw new Error("保存结果与提交版本不一致。");
+    await loadCatalog();
+    if (token !== revision || verified?.content_sha256 !== manifest.content_sha256) return;
+    savedVersion(data.selection_id, manifest.content_sha256);
+    byId("saved-maps").value = data.selection_id;
+    byId("load-saved").disabled = false;
+    message(data.created ? "合成地图已保存。可返回工作台选择此版本，再点击运行。"
+      : "此合成地图版本已在工作区中。可返回工作台选择运行。");
+  } catch (error) {
+    if (token === revision) message("保存失败：" + error.message);
+  } finally {
+    saving = false;
+    saveControls();
   }
 }
 
 mapSelect.addEventListener("change", showMap);
 objectSelect.addEventListener("change", showFields);
 byId("example").addEventListener("click", () => verify(null, true));
+byId("saved-maps").addEventListener("change", () => {
+  byId("load-saved").disabled = !byId("saved-maps").value;
+});
+byId("load-saved").addEventListener("click", () => {
+  if (byId("saved-maps").value) verify(null, true, byId("saved-maps").value);
+});
+byId("save").addEventListener("click", saveMap);
 byId("import").addEventListener("change", (event) => {
   const file = event.target.files[0];
   event.target.value = "";
@@ -152,7 +230,7 @@ byId("restore").addEventListener("click", () => {
   enableExport(lastValidated);
   showFields();
   paint();
-  message("已恢复上次校验通过的全部地图坐标，可导出。");
+  message("已恢复上次校验通过的全部地图坐标，可保存或导出。");
 });
 byId("export").addEventListener("click", () => {
   if (!verified) return;
@@ -165,3 +243,4 @@ byId("export").addEventListener("click", () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+loadCatalog();

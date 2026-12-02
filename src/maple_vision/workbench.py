@@ -48,6 +48,7 @@ from .scene import SceneRenderer
 from .sim_types import CLASS_SPECS, SimAction
 from .simulation import Simulator
 from .vision import PixelPerception
+from .workspace_maps import MAP_SELECTION_PREFIX, WorkspaceMaps
 
 
 class Conflict(ValueError):
@@ -60,7 +61,7 @@ class Workbench:
         self.root.mkdir(parents=True, exist_ok=True)
         self.database = self.root / "sessions.sqlite"
         self.classes: dict[str, ClassPackage | None] = dict.fromkeys(CLASS_SPECS)
-        self.maps: dict[str, MapPack | None] = {"builtin": None}
+        self._fixed_maps: dict[str, MapPack | None] = {"builtin": None}
         self.world_graphs: dict[str, WorldMapGraph] = {}
         self.models: dict[str, Path | None] = {"pixel": None}
         self.missions: dict[str, MissionProgram | None] = {"standard": None}
@@ -73,9 +74,9 @@ class Workbench:
                     raise ValueError("duplicate class ID")
                 self.classes[package.class_id] = package
             for file in sorted((examples / "maps").glob("*.json")):
-                if file.stem in self.maps:
+                if file.stem in self._fixed_maps or file.stem.startswith(MAP_SELECTION_PREFIX):
                     raise ValueError("duplicate map selection")
-                self.maps[file.stem] = load_map_pack(file)
+                self._fixed_maps[file.stem] = load_map_pack(file)
             for file in sorted((examples / "missions").glob("*.json")):
                 if file.stem in self.missions:
                     raise ValueError("duplicate mission selection")
@@ -133,6 +134,7 @@ class Workbench:
                     "WHERE state='registering'",
                     (datetime.now(UTC).isoformat(),),
                 )
+            self.workspace_maps = WorkspaceMaps(self.root)
         except BaseException:
             self.guard.close()
             raise
@@ -150,9 +152,25 @@ class Workbench:
         self.executor.shutdown(wait=True)
         self.guard.close()
 
-    def check_selection(self, job: str, map_id: str, model: str) -> None:
-        if job not in self.classes or map_id not in self.maps or model not in self.models:
+    @property
+    def maps(self) -> dict[str, MapPack | None]:
+        return self.map_catalog()[0]
+
+    def map_catalog(self) -> tuple[dict[str, MapPack | None], dict[str, Any]]:
+        snapshot = self.workspace_maps.snapshot()
+        return {**self._fixed_maps, **snapshot.packs}, snapshot.public
+
+    def save_map(self, data: bytes) -> dict[str, Any]:
+        return self.workspace_maps.save(data)
+
+    def check_selection(self, job: str, map_id: str, model: str) -> MapPack | None:
+        if job not in self.classes or model not in self.models:
             raise ValueError("unknown class, map or perception selection")
+        if map_id.startswith(MAP_SELECTION_PREFIX):
+            return self.workspace_maps.get(map_id)
+        if map_id not in self._fixed_maps:
+            raise ValueError("unknown class, map or perception selection")
+        return self._fixed_maps[map_id]
 
     def compatible_missions(self, pack: MapPack | None) -> list[str]:
         names = []
@@ -183,7 +201,10 @@ class Workbench:
         config = dict(config)
         created = datetime.now(UTC).isoformat()
         if kind == "run":
-            self.check_selection(config["job"], config["map_id"], config["model"])
+            pack = self.check_selection(config["job"], config["map_id"], config["model"])
+            # Rebuild from the server-selected immutable bytes. Callers cannot
+            # inject a different map snapshot into an otherwise valid selection.
+            config["_map_pack"] = None if pack is None else pack.manifest()
             if config.get("input_profile") is not None:
                 InputBindingProfile.from_manifest(config["input_profile"])
             if config.get("input_confirmation") is not None:
@@ -203,7 +224,6 @@ class Workbench:
                 raise ValueError("unknown mission selection")
             mission = self.missions[mission_id]
             if mission is not None:
-                pack = self.maps[config["map_id"]]
                 mission.bind_map_pack(pack)
             config["mission_program"] = None if mission is None else mission.to_dict()
             config_type = RunConfig if self.classes[config["job"]] is None else CapabilityRunConfig
@@ -285,11 +305,20 @@ class Workbench:
             if kind == "run":
                 package = self.classes[config["job"]]
                 factory = RunConfig if package is None else CapabilityRunConfig
+                # New submissions bind the map at queue time. The fallback keeps
+                # historical task records readable without inventing a snapshot.
+                pack = (
+                    self.maps[config["map_id"]]
+                    if "_map_pack" not in config
+                    else None
+                    if config["_map_pack"] is None
+                    else MapPack.from_manifest(config["_map_pack"])
+                )
                 result = run_episode(
                     location / "run",
                     factory(config["seed"], config["job"], config["max_steps"], config["fault"], 8),
                     self.detector(config["model"]),
-                    map_pack=self.maps[config["map_id"]],
+                    map_pack=pack,
                     class_package=package,
                     runtime=RuntimeConfig(
                         mission=MissionProgram.from_dict(config["mission_program"])
@@ -752,8 +781,7 @@ class Workbench:
             return [json.loads(line) for line in islice(f, offset, offset + 4)]
 
     def create_sim(self, job: str, map_id: str, seed: int) -> dict[str, Any]:
-        self.check_selection(job, map_id, "pixel")
-        pack = self.maps[map_id]
+        pack = self.check_selection(job, map_id, "pixel")
         sim = Simulator(
             seed,
             job,
