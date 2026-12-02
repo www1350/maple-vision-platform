@@ -38,3 +38,9 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 [此前安装候选的真实 Windows 启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154916) 和[历史原件的独立启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154393) 均通过。本次重新固定的是 [786c5a1 的 Windows 载体](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/job/143308867406)。该载体装入已通过 [Windows 专用离线验证的 fa101fb 应用 B](https://github.com/www1350/maple-vision-platform/actions/runs/46832616591/job/143293175546)，同时在已有位置的登记库或操作日志丢失、为空时保全现场。载体 ZIP 为 101,505,776 字节、5,582 个文件，展开 164,000,432 字节。安装器用该原 ZIP 重新构建。历史快捷方式观察仍保留各自的原始材料身份。
 
 首次正常关闭后，开发方保留已绑定位置、状态目录完整文件清单及两个实际数据库的 SHA-256、结构和初始记录。再次运行首次安装 EXE 应被拒绝。随后从同一开始菜单快捷方式再次打开并正常关闭，逐项比较第一次和第二次的已关闭状态，保留两次独立的窗口截图及进程退出记录。
+
+## 重新固定经验证的安装材料
+
+外层安装器的现行材料记录在 [material-v1.json](../scripts/private_outer_installer/engine/material-v1.json)。应用 B 或载体变化后，先取得对应提交的 Windows 载体工件和入口验证记录。从该工件确认原 ZIP、内层 manifest 的 SHA-256、ZIP 字节数、文件数与展开字节数，并核对 GitHub 的仓库、工作流 run、源提交、工件 ID、名称、大小和归档摘要。将对应的来源及载体身份一起更新到该 JSON。上述历史结果仍指向当时执行的原件。
+
+工作流按锁中的 ID 读取 GitHub 工件元数据，核对后下载该工件，将材料锁的 SHA-256 交给构建器。构建器验证原 ZIP、展开内容及 manifest，再将同一份锁的原字节嵌入安装辅助程序。最终 EXE 携带原 ZIP 和已编译的辅助程序，安装机无需另行提供材料锁。构建记录保留批准来源、材料锁和生成物的 SHA-256；Windows 工作流另存实际取得的工件元数据和原生安装结果。

@@ -25,24 +25,42 @@ jobs:
       - name: Verify Windows object ownership and no-replace publication
         shell: pwsh
         run: |
-          go test -v scripts/private_outer_installer/engine/main_windows.go scripts/private_outer_installer/engine/main_windows_test.go
+          go test -v scripts/private_outer_installer/engine/material.go scripts/private_outer_installer/engine/main_windows.go scripts/private_outer_installer/engine/material_test.go scripts/private_outer_installer/engine/main_windows_test.go
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Read and verify the approved carrier source
+        id: material
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $lines = @(python -B scripts/private_installer_material.py)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $values = ConvertFrom-StringData ($lines -join [Environment]::NewLine)
+          $metadata = Join-Path $env:RUNNER_TEMP 'outer-installer-carrier-artifact.json'
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($values.artifact_id)" | Set-Content -Encoding utf8NoBOM -LiteralPath $metadata
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B scripts/private_installer_material.py --verify-artifact $metadata
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lines | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
       - name: Receive the fixed original carrier archive
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: '15583875652'
-          run-id: '46837310639'
+          artifact-ids: ${{ steps.material.outputs.artifact_id }}
+          run-id: ${{ steps.material.outputs.run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/approved-carrier
       - name: Compile the complete offline EXE
+        env:
+          EXPECTED_MATERIAL_LOCK: ${{ steps.material.outputs.lock_sha256 }}
         timeout-minutes: 12
         shell: pwsh
         run: |
           $files = @(Get-ChildItem -LiteralPath "$env:RUNNER_TEMP/approved-carrier" -Recurse -File -Filter 'MapleVision-Private-Preview.zip')
           if ($files.Count -ne 1) { throw 'Carrier artifact lacks one original ZIP' }
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
-          python -B -X utf8 scripts/build_private_carrier_installer.py --compiler "$compiler" --carrier-zip $files[0].FullName --output "$env:RUNNER_TEMP/outer-installer"
+          python -B -X utf8 scripts/build_private_carrier_installer.py --compiler "$compiler" --carrier-zip $files[0].FullName --expected-lock-sha256 $env:EXPECTED_MATERIAL_LOCK --output "$env:RUNNER_TEMP/outer-installer"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath "$env:RUNNER_TEMP/outer-installer-carrier-artifact.json" -Destination "$env:RUNNER_TEMP/outer-installer/source-artifact.json"
       - name: Install and check collisions, all installed bytes and Start Menu target
         timeout-minutes: 15
         shell: pwsh
@@ -56,6 +74,7 @@ jobs:
             ${{ runner.temp }}/outer-installer/MapleVision-Offline-Setup.exe
             ${{ runner.temp }}/outer-installer/installer-build.json
             ${{ runner.temp }}/outer-installer/compile.log
+            ${{ runner.temp }}/outer-installer/source-artifact.json
             ${{ runner.temp }}/outer-installer/native-first-install.json*
             ${{ runner.temp }}/outer-installer/native-first-install-shell/
             ${{ runner.temp }}/outer-installer/native-first-install-shell-reopen/
