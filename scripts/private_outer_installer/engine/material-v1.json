@@ -2,18 +2,18 @@
   "schema_version": 1,
   "artifact": {
     "repository_id": 1469916625,
-    "run_id": 46847064548,
-    "id": 15585714465,
+    "run_id": 46868763578,
+    "id": 15597826883,
     "name": "private-carrier-entry-windows-attempt-1",
-    "head_sha": "252ff74e0cf9fa5a39203946ec03cb45cc5308ed",
-    "bytes": 98408091,
-    "sha256": "ee0840b1fbffb566c093e5f1f66b0963ab4720c435191676360f59183b32ecec"
+    "head_sha": "480b1b2d7c38951e3e994f695d2dae1bda48c420",
+    "bytes": 98433841,
+    "sha256": "3c39468d3633e72c295d3399d7f5fd99e70d9167ff5e0f506e927ac891917618"
   },
   "carrier": {
-    "zip_sha256": "0780e490fea1a19f0ad39ff39bff826ce0e1cca031ad98875437fd0645341b65",
-    "manifest_sha256": "462c2bef4b43b33d2e5214a807494b5b0bd532eee4cd3833ff3f0641eb7380ff",
-    "zip_bytes": 101509176,
+    "zip_sha256": "5a06353c23fb701b10b59f2ef00ca21413e58ea05aec97e51bf94d44f73baf1f",
+    "manifest_sha256": "e80e9f3c44d9c5dec95f3c9d905435205c783a4ed99d411a0c7e9b28c2630526",
+    "zip_bytes": 101528664,
     "members": 5582,
-    "expanded_bytes": 164004149
+    "expanded_bytes": 164023950
   }
 }
