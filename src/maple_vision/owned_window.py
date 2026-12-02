@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, ttk
 from typing import Any
+from uuid import uuid4
 
 from PIL import Image, ImageDraw, ImageTk
 
@@ -153,7 +154,8 @@ class OwnedWindow:
         parent = filedialog.askdirectory(parent=self.root, title="选择双图离线路线输出位置")
         if not parent:
             return
-        output = Path(parent) / datetime.now().strftime("maple-layered-route-%Y%m%d-%H%M%S")
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        output = Path(parent) / f"maple-layered-route-{stamp}-{uuid4().hex}"
         try:
             execution = self.session.start_live_layered_route(output)
         except (OSError, ValueError) as exc:
@@ -405,7 +407,7 @@ class OwnedWindow:
             self.session.takeover(reason)
             self._feedback(
                 f"{'练习窗口已失焦' if reason == 'focus_lost' else '玩家已接管'}，"
-                "请重新确认后再开始。"
+                "本次路线已停止。自行处理完毕后，请重新确认键位，再开始新任务。"
             )
             return
         self._cancel_timer()

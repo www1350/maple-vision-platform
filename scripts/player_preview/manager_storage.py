@@ -56,6 +56,8 @@ _TABLES = {
     "key_steps": """sim_id TEXT NOT NULL, revision INTEGER NOT NULL, sequence INTEGER NOT NULL,
         key_name TEXT NOT NULL, skill TEXT, accepted INTEGER NOT NULL, reason TEXT NOT NULL,
         events TEXT NOT NULL, profile_id TEXT, PRIMARY KEY(sim_id, revision)""",
+    "boss_timer_records": """id TEXT PRIMARY KEY, boss TEXT NOT NULL, channel INTEGER NOT NULL,
+        recorded_at INTEGER NOT NULL, interval_seconds INTEGER""",
     "sims": """id TEXT PRIMARY KEY, version INTEGER NOT NULL, initial TEXT NOT NULL,
         current TEXT NOT NULL, saved TEXT""",
     "run_evidence_registrations": """job_id TEXT PRIMARY KEY, state TEXT NOT NULL,
@@ -331,6 +333,7 @@ def _schema(connection: sqlite3.Connection, name: str) -> tuple[int, list[str], 
             "sims",
             "run_evidence_registrations",
             "owned_route_evidence_registrations",
+            "boss_timer_records",
         }
     elif name == "feedback-practice/practice.sqlite3":
         valid = version == 0 and tables in (
