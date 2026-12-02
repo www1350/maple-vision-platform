@@ -354,6 +354,28 @@ def test_opened_map_directory_replacement_is_rejected_without_touching_either_co
         )
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX flags; Windows pins native directory handles")
+@pytest.mark.parametrize(
+    ("flag", "operation"),
+    [("O_DIRECTORY", "directory"), ("O_NOFOLLOW", "directory"), ("O_NOFOLLOW", "stage")],
+)
+def test_missing_posix_protection_flags_cannot_create_a_directory_or_stage(
+    tmp_path, monkeypatch, flag, operation
+):
+    store = workspace_maps.WorkspaceMaps(tmp_path)
+    if operation == "stage":
+        with store._publication_directory() as directory:
+            monkeypatch.delattr(workspace_maps.os, flag)
+            with pytest.raises(AttributeError, match=flag):
+                directory.create_stage()
+        assert list(store.directory.iterdir()) == []
+    else:
+        monkeypatch.delattr(workspace_maps.os, flag)
+        with pytest.raises(AttributeError, match=flag):
+            store.save(SAMPLE.read_bytes())
+        assert list(tmp_path.iterdir()) == []
+
+
 @pytest.mark.skipif(
     os.name == "nt",
     reason="POSIX directory replacement race; Windows denies rename through pinned handles",
