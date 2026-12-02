@@ -1,5 +1,6 @@
 """Passive boundary checks; these never stand in for the real Windows gate."""
 
+import io
 import json
 import os
 import sqlite3
@@ -7,7 +8,7 @@ import subprocess
 import sys
 import tracemalloc
 from contextlib import closing
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
 
 import pytest
@@ -148,6 +149,304 @@ def test_material_reader_rejects_hard_link(tmp_path):
     with pytest.raises(AssertionError):
         gate.read(alias)
     assert original.read_bytes() == b"owned"
+
+
+def test_system_CMD_file_boundary_accepts_real_hardlink_but_private_reads_stay_strict(tmp_path):
+    # This exercises the file layer using inert bytes, not the Win32 API or CMD.
+    command, alias = tmp_path / "cmd.exe", tmp_path / "component-copy"
+    command.write_bytes(b"AUTHORED NONEXECUTABLE SYSTEM FILE FIXTURE")
+    os.link(command, alias)
+    assert command.stat().st_nlink == alias.stat().st_nlink == 2
+    record = {}
+    with gate.held_system_command(command, record):
+        assert record["before"]["nlink"] == record["held_before"]["nlink"] == 2
+        assert record["unchanged"] is False
+    assert record["before"] == record["after"]
+    assert record["held_before"] == record["held_after"]
+    assert record["unchanged"] is True
+    for path in (command, alias):
+        with pytest.raises(AssertionError, match="private"):
+            gate.plain(path)
+        with pytest.raises(AssertionError, match="private"):
+            gate.read(path)
+    with pytest.raises(AssertionError, match="fixed absolute cmd.exe"):
+        with gate.held_system_command(alias, {}):
+            pytest.fail("a different hardlinked leaf cannot use the CMD file exception")
+
+
+def test_system_command_is_anchored_to_API_directory_with_Windows_case_semantics():
+    environment = {"SystemRoot": r"C:\WINDOWS", "COMSPEC": r"C:\WINDOWS\SYSTEM32\CMD.EXE"}
+    assert gate.system_command_path(r"C:\Windows\System32", environment) == PureWindowsPath(
+        r"C:\Windows\System32\cmd.exe"
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "cmd.exe",
+        r"C:Windows\System32\cmd.exe",
+        r"\Windows\System32\cmd.exe",
+        r"C:\Windows\System32\..\cmd.exe",
+        r"C:\Windows\.\System32\cmd.exe",
+        r"C:\Windows\\System32\cmd.exe",
+        r"C:\Windows\System32\cmd.exe ",
+        r"C:\Windows\System32\cmd.exe:stream",
+        r"\\server\share\cmd.exe",
+        r"\\?\C:\Windows\System32\cmd.exe",
+        "C:\\Windows\\System32\\cmd.exe\0extra",
+        r"C:\elsewhere\cmd.exe",
+        r"C:\Windows\System32\other.exe",
+    ],
+)
+def test_system_command_rejects_non_system_or_ambiguous_COMSPEC(value):
+    with pytest.raises(AssertionError):
+        gate.system_command_path(
+            r"C:\Windows\System32", {"SYSTEMROOT": r"C:\Windows", "COMSPEC": value}
+        )
+
+
+@pytest.mark.parametrize(
+    "environment",
+    [
+        {"SYSTEMROOT": r"C:\elsewhere", "COMSPEC": r"C:\Windows\System32\cmd.exe"},
+        {"SYSTEMROOT": r"C:\Windows"},
+        {
+            "SYSTEMROOT": r"C:\Windows",
+            "COMSPEC": r"C:\Windows\System32\cmd.exe",
+            "ComSpec": r"C:\elsewhere\cmd.exe",
+        },
+    ],
+)
+def test_system_command_rejects_missing_ambiguous_or_unanchored_environment(environment):
+    with pytest.raises(AssertionError):
+        gate.system_command_path(r"C:\Windows\System32", environment)
+
+
+@pytest.mark.parametrize("kind", ["directory", "empty", "missing", "file_parent"])
+def test_system_command_file_layer_rejects_invalid_actual_files(tmp_path, kind):
+    parent = tmp_path / "system"
+    if kind == "file_parent":
+        parent.write_bytes(b"not a directory")
+    else:
+        parent.mkdir()
+    command = parent / "cmd.exe"
+    if kind == "directory":
+        command.mkdir()
+    elif kind == "empty":
+        command.touch()
+    with pytest.raises((AssertionError, FileNotFoundError, NotADirectoryError)):
+        with gate.held_system_command(command, {}):
+            pytest.fail("invalid system command reached process creation")
+
+
+@pytest.mark.parametrize("linked_parent", [False, True])
+def test_system_command_rejects_real_leaf_and_ancestor_symlinks(tmp_path, linked_parent):
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "cmd.exe").write_bytes(b"AUTHORED INERT BYTES")
+    link = tmp_path / ("linked-system" if linked_parent else "cmd.exe")
+    try:
+        link.symlink_to(
+            real if linked_parent else real / "cmd.exe", target_is_directory=linked_parent
+        )
+    except OSError as error:
+        pytest.skip("test filesystem cannot create a symlink: " + str(error))
+    with pytest.raises(AssertionError, match="link/reparse"):
+        with gate.held_system_command(link / "cmd.exe" if linked_parent else link, {}):
+            pytest.fail("linked system command reached process creation")
+
+
+@pytest.mark.parametrize("reparse_parent", [False, True])
+def test_system_command_rejects_authored_reparse_attribute(tmp_path, monkeypatch, reparse_parent):
+    command = tmp_path / "cmd.exe"
+    command.write_bytes(b"AUTHORED INERT BYTES")
+    selected = tmp_path if reparse_parent else command
+    original = Path.lstat
+
+    def reparse(self):
+        actual = original(self)
+        if self != selected:
+            return actual
+        values = {name: getattr(actual, name) for name in dir(actual) if name.startswith("st_")}
+        values["st_file_attributes"] = getattr(actual, "st_file_attributes", 0) | 0x400
+        return SimpleNamespace(**values)
+
+    monkeypatch.setattr(Path, "lstat", reparse)
+    with pytest.raises(AssertionError, match="link/reparse"):
+        with gate.held_system_command(command, {}):
+            pytest.fail("authored reparse metadata reached process creation")
+
+
+def test_system_command_rejects_real_replacement_between_stat_and_open(tmp_path, monkeypatch):
+    command, replacement = tmp_path / "cmd.exe", tmp_path / "replacement"
+    command.write_bytes(b"SAME INERT BYTES")
+    replacement.write_bytes(command.read_bytes())
+    before = command.stat()
+    os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+    original = Path.open
+
+    def replace_before_open(self, mode="r", *args, **kwargs):
+        if self == command and mode == "rb":
+            os.replace(replacement, command)
+        return original(self, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", replace_before_open)
+    record = {}
+    with pytest.raises(AssertionError, match="opened system command changed"):
+        with gate.held_system_command(command, record):
+            pytest.fail("replaced command reached process creation")
+    assert record["before"]["inode"] != record["held_before"]["inode"]
+    assert record["unchanged"] is False
+
+
+@pytest.mark.parametrize("change", ["bytes", "new_hardlink"])
+def test_system_command_rejects_actual_change_while_held(tmp_path, change):
+    command = tmp_path / "cmd.exe"
+    command.write_bytes(b"AUTHORED INERT BYTES")
+    record = {}
+    with pytest.raises(AssertionError, match="changed during process creation"):
+        with gate.held_system_command(command, record):
+            if change == "bytes":
+                command.write_bytes(b"ACTUALLY DIFFERENT INERT BYTES")
+            else:
+                os.link(command, tmp_path / "new-component-link")
+    assert record["unchanged"] is False
+    assert record["before"] != record["after"]
+    if change == "new_hardlink":
+        assert record["before"]["nlink"] == 1 and record["after"]["nlink"] == 2
+
+
+def test_system_command_post_check_failure_preserves_original_launch_error(tmp_path):
+    command = tmp_path / "cmd.exe"
+    command.write_bytes(b"AUTHORED INERT BYTES")
+    original = OSError("authored Popen failure; no process was started")
+    record = {}
+    with pytest.raises(OSError) as observed:
+        with gate.held_system_command(command, record):
+            command.write_bytes(b"changed bytes")
+            raise original
+    assert observed.value is original
+    assert "changed during process creation" in record["verification_error"]
+    assert any("post-launch verification" in note for note in original.__notes__)
+    assert record["unchanged"] is False
+
+
+def test_system_command_close_error_preserves_original_launch_error(tmp_path, monkeypatch):
+    command = tmp_path / "cmd.exe"
+    command.write_bytes(b"AUTHORED INERT BYTES")
+    original_open = Path.open
+    opened = []
+
+    class FailingClose:
+        def __init__(self, held):
+            self.held = held
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+        def fileno(self):
+            return self.held.fileno()
+
+        def close(self):
+            self.held.close()
+            raise OSError("authored file close failure after actual close")
+
+    def open_command(self, mode="r", *args, **kwargs):
+        held = original_open(self, mode, *args, **kwargs)
+        if self == command and mode == "rb":
+            opened.append(held)
+            return FailingClose(held)
+        return held
+
+    monkeypatch.setattr(Path, "open", open_command)
+    original = OSError("authored Popen failure; no process was started")
+    record = {}
+    with pytest.raises(OSError) as observed:
+        with gate.held_system_command(command, record):
+            raise original
+    assert observed.value is original
+    assert opened[0].closed
+    assert "authored file close failure" in record["close_error"]
+    assert any("file close" in note for note in original.__notes__)
+
+
+@pytest.mark.parametrize("change_during_constructor", [False, True])
+def test_start_retains_constructor_result_and_records_CMD_file_boundary(
+    tmp_path, monkeypatch, change_during_constructor
+):
+    # An inert Popen stand-in checks ordering/retention only, never native success.
+    command = tmp_path / "cmd.exe"
+    command.write_bytes(b"AUTHORED INERT BYTES")
+    pure_binding = gate.system_command_path
+    environment = {"SYSTEMROOT": r"C:\Windows", "COMSPEC": r"C:\Windows\System32\cmd.exe"}
+
+    def fixture_binding(directory, selected):
+        assert pure_binding(directory, selected) == PureWindowsPath(environment["COMSPEC"])
+        return command
+
+    monkeypatch.setattr(gate, "system_command_path", fixture_binding)
+    monkeypatch.setattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 512, raising=False)
+    held = SimpleNamespace(pid=123, _handle=456, stdin=io.BytesIO())
+    native = SimpleNamespace(
+        system_directory=lambda: r"C:\Windows\System32",
+        identity=lambda handle: {"pid": 123, "executable": str(command), "created_filetime": 789},
+    )
+    entry = gate.EntryProcess(native, tmp_path, tmp_path, "authored")
+
+    def constructor(*args, **kwargs):
+        assert entry.record["system_command_file"]["unchanged"] is False
+        assert kwargs["executable"] == str(command) and kwargs["shell"] is False
+        assert kwargs["env"] is environment and kwargs["cwd"] == tmp_path
+        if change_during_constructor:
+            command.write_bytes(b"changed during authored constructor")
+        return held
+
+    monkeypatch.setattr(subprocess, "Popen", constructor)
+    try:
+        if change_during_constructor:
+            with pytest.raises(AssertionError, match="changed during process creation"):
+                entry.start(environment)
+            assert held.stdin.getvalue() == b""
+        else:
+            entry.start(environment)
+            assert held.stdin.getvalue() == b"\r\n"
+        assert entry.process is held
+        assert entry.record["system_command_file"]["unchanged"] is not change_during_constructor
+        assert entry.record["passed"] is False
+    finally:
+        entry.stdout.close()
+        entry.stderr.close()
+
+
+@pytest.mark.parametrize("result", ["valid", "zero", "capacity", "oversize", "short", "relative"])
+def test_system_directory_API_response_is_bounded_without_running_Win32(result):
+    native = object.__new__(gate.Windows)
+
+    def check(success, label):
+        if not success:
+            raise OSError("authored Win32 failure: " + label)
+
+    def query(buffer, capacity):
+        assert capacity == len(buffer) == 32768
+        buffer.value = "relative" if result == "relative" else r"C:\Windows\System32"
+        return {
+            "zero": 0,
+            "capacity": capacity,
+            "oversize": capacity + 1,
+            "short": 2,
+        }.get(result, len(buffer.value))
+
+    native.check = check
+    native.kernel = SimpleNamespace(GetSystemDirectoryW=query)
+    if result == "valid":
+        assert native.system_directory() == r"C:\Windows\System32"
+    else:
+        with pytest.raises((AssertionError, OSError)):
+            native.system_directory()
 
 
 def test_inventory_does_not_follow_linked_parent(tmp_path):

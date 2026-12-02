@@ -14,7 +14,8 @@ driver、observer、载体和证据目录位于源码 checkout 之外；工作�
 这不能证明整台电脑始终断网，也不能证明没有预装开发环境的电脑已通过。
 
 启动前对完整载体做 SHA/大小/文件清单校验，并按固定合同逐字节核对 CMD。
-随后启动实际 `%SystemRoot%\System32\cmd.exe /d /v:off /s /c`，让中文 CMD 文件执行
+随后以 `GetSystemDirectoryW` 返回的系统目录为锚，固定启动其中的
+`cmd.exe /d /v:off /s /c`，让中文 CMD 文件执行
 同一载体里的 `runtime\python.exe -I -B -X utf8 launch.py`。
 driver 不导入或修改产品模块，不加入产品测试后门，也不向产品界面自动提交安装或任务。
 
@@ -31,6 +32,7 @@ Windows API 合同依据 Microsoft 官方文档：
 - [QueryFullProcessImageNameW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryfullprocessimagenamew)
 - [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes)
 - [WaitForSingleObject](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitforsingleobject)
+- [GetSystemDirectoryW](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getsystemdirectoryw)
 
 ## 三个场景
 
@@ -79,3 +81,37 @@ v1 原源码、测试输出和独立反例全部保留，v2 仅修正以下判�
   和 `active` 表。VIEW、trigger、未知表和异常初态字段均拒绝，不能仅凭查询得到零行判为空。
 
 独立反例使用自有微型文件和 SQLite 数据库；没有打开 Windows 设备、运行载体或改写真实业务数据。
+
+## 系统 CMD 与私有材料的不同文件边界
+
+真实入口 run `46804521126` / job `143199063366` 在 `EntryProcess.start` 中调用
+`plain(COMSPEC)` 时失败；`Popen` 尚未执行。该原报告没有记录系统 CMD 的实际 mode 或 nlink，
+因此不能把硬链接数量写成这次失败的实测根因。Microsoft 的
+[System Writer 说明](https://learn.microsoft.com/en-gb/windows/win32/vss/in-box-vss-writers)
+指出 System32 的许多系统文件与 WinSxS 文件存在硬链接；系统文件不能直接套用自有材料的
+单链接所有权规则。这是本次窄修正的依据，原失败报告保持失败。
+
+现有 `restricted_environment` 仍从白名单中的 `SYSTEMROOT` 构造 `COMSPEC`；它没有继承
+宿主任意原始 `COMSPEC`。driver 现在还要求这个受限环境中的 `SYSTEMROOT\System32` 和
+`COMSPEC` 分别与 Windows API 返回的目录及该目录下固定的 `cmd.exe` 相等。
+比较仅采用 Windows 的路径大小写语义；不展开变量、不调用 resolve、不接受相对路径、
+`.`/`..`、重复分隔符、NUL、UNC、扩展命名空间、备用数据流或尾部空格/句点别名。
+API 使用明确的 `LPWSTR, UINT → UINT` 签名和 32768 字符缓冲区；返回零、返回值达到或
+超过容量、字符串长度与返回值不一致时均拒绝，不使用截断内容继续启动。
+
+只有上述固定系统命令的文件检查允许 `nlink >= 1`。命令必须是非空普通文件，文件和每级
+祖先都不能是 symlink/reparse，祖先必须是目录。原 `plain`、`read`、私有载体/runtime/
+证据材料的单链接限制和受限环境内容不变；没有通用“允许硬链接”开关。
+
+每个场景的原始 process record 新增 `system_command_file`，记录 API 锚、命令路径及
+`Popen` 前后的路径状态和实际持有文件描述符状态，包括设备、inode、mode、nlink、大小、
+mtime、ctime、可用的创建时间、文件属性与 reparse tag。同 API 前后必须完整相等；
+路径与描述符初次交叉比较只复用已有的 Windows mode/ctime 差异规则。持有文件在进程
+创建后才关闭，发生替换、写入或链接数变化会失败；已返回的 Popen 对象仍保留给现有
+自有进程失败清理，不会丢弃或改为按 PID 接管。后核验异常记录在原件中；若 Popen 等步骤
+已经抛错，保留原异常并追加后核验说明，不用第二个异常遮盖它。文件句柄关闭失败也单独
+记录；已有异常继续作为主异常，不能被关闭错误替换。
+
+Linux 回归使用实际自有硬链接、替换及写入，另以明确的 API 返回值替身检查长度和路径
+拒绝。这些仅证明窄文件边界和错误保存行为；不执行 Windows 命令，不表示真实入口已通过，
+也不改变 300/120/1800 秒时限、私有解释器隔离或任何最终用户验收状态。

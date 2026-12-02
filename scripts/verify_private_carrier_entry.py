@@ -22,8 +22,8 @@ import sys
 import time
 import traceback
 import zlib
-from contextlib import closing
-from pathlib import Path, PurePosixPath
+from contextlib import closing, contextmanager
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 ENTRY = "打开 Maple Vision.cmd"
 TITLE = "Maple Vision · 离线工程预览"
@@ -219,6 +219,129 @@ def restricted_environment(profile, temporary):
     return result
 
 
+def system_directory_path(value):
+    """Accept only an ordinary, explicit DOS path, without resolving aliases."""
+    require(type(value) is str and value, "system path is unavailable")
+    require(
+        not any(ord(char) < 32 or char in '"<>|?*' for char in value),
+        "system path contains an invalid character",
+    )
+    path = PureWindowsPath(value)
+    require(
+        path.is_absolute()
+        and re.fullmatch(r"[A-Za-z]:", path.drive)
+        and str(path) == value
+        and all(
+            part not in {".", ".."} and not part.endswith((".", " ")) and ":" not in part
+            for part in path.parts[1:]
+        ),
+        "system path is not a literal absolute DOS path",
+    )
+    return path
+
+
+def system_command_path(system_directory, environment):
+    directory = system_directory_path(system_directory)
+
+    def value(name):
+        matches = [item for key, item in environment.items() if key.upper() == name]
+        require(len(matches) == 1, "restricted environment has ambiguous " + name)
+        return system_directory_path(matches[0])
+
+    require(
+        value("SYSTEMROOT") / "System32" == directory,
+        "restricted SystemRoot differs from the Windows system directory",
+    )
+    command = directory / "cmd.exe"
+    require(value("COMSPEC") == command, "restricted COMSPEC differs from system cmd.exe")
+    return command
+
+
+def system_command_file_info(command):
+    # This file layer is used only after system_command_path binds the API result.
+    # It is deliberately separate from the single-link private-material reader.
+    require(
+        command.is_absolute() and ".." not in command.parts and command.name == "cmd.exe",
+        "system command must be the fixed absolute cmd.exe",
+    )
+    for item in reversed((command, *command.parents)):
+        info = item.lstat()
+        require(
+            not stat.S_ISLNK(info.st_mode) and not getattr(info, "st_file_attributes", 0) & 0x400,
+            "system command crosses a link/reparse point",
+        )
+        require(
+            stat.S_ISDIR(info.st_mode)
+            if item != command
+            else stat.S_ISREG(info.st_mode) and info.st_nlink >= 1 and info.st_size > 0,
+            "system command is not a nonempty regular file with directory ancestors",
+        )
+    return info
+
+
+def system_command_file_record(info):
+    return {
+        "device": info.st_dev,
+        "inode": info.st_ino,
+        "mode": info.st_mode,
+        "nlink": info.st_nlink,
+        "bytes": info.st_size,
+        "mtime_ns": info.st_mtime_ns,
+        "ctime_ns": info.st_ctime_ns,
+        "birthtime_ns": getattr(info, "st_birthtime_ns", None),
+        "birthtime": getattr(info, "st_birthtime", None),
+        "file_attributes": getattr(info, "st_file_attributes", None),
+        "reparse_tag": getattr(info, "st_reparse_tag", None),
+    }
+
+
+@contextmanager
+def held_system_command(command, record):
+    """Keep the API-bound CMD file open across Popen without reading its bytes."""
+    before = system_command_file_info(command)
+    record.update(before=system_command_file_record(before), unchanged=False)
+    held = command.open("rb")
+    active_error = None
+    try:
+        held_before = os.fstat(held.fileno())
+        record["held_before"] = system_command_file_record(held_before)
+        require(same_opened_file(command, before, held_before), "opened system command changed")
+        original_error = None
+        try:
+            yield
+        except BaseException as error:
+            original_error = error
+            raise
+        finally:
+            try:
+                record["held_after"] = system_command_file_record(os.fstat(held.fileno()))
+                record["after"] = system_command_file_record(system_command_file_info(command))
+                require(
+                    record["held_before"] == record["held_after"]
+                    and record["before"] == record["after"],
+                    "system command changed during process creation",
+                )
+                record["unchanged"] = True
+            except BaseException as error:
+                detail = type(error).__name__ + ": " + str(error)
+                record["verification_error"] = detail
+                if original_error is None:
+                    raise
+                original_error.add_note("system command post-launch verification: " + detail)
+    except BaseException as error:
+        active_error = error
+        raise
+    finally:
+        try:
+            held.close()
+        except BaseException as error:
+            detail = type(error).__name__ + ": " + str(error)
+            record["close_error"] = detail
+            if active_error is None:
+                raise
+            active_error.add_note("system command file close: " + detail)
+
+
 class Windows:
     """Small Win32 observer; no global input, process-name kill or foreign window action.
 
@@ -257,6 +380,7 @@ class Windows:
             "CloseHandle": ([w.HANDLE], w.BOOL),
             "OpenProcess": ([w.DWORD, w.BOOL, w.DWORD], w.HANDLE),
             "GetProcessId": ([w.HANDLE], w.DWORD),
+            "GetSystemDirectoryW": ([w.LPWSTR, w.UINT], w.UINT),
             "GetProcessTimes": ([w.HANDLE] + [ctypes.POINTER(w.FILETIME)] * 4, w.BOOL),
             "QueryFullProcessImageNameW": (
                 [w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)],
@@ -285,6 +409,19 @@ class Windows:
     def check(self, success, label):
         if not success:
             raise ctypes.WinError(ctypes.get_last_error(), label)
+
+    def system_directory(self):
+        buffer = ctypes.create_unicode_buffer(32768)
+        length = self.kernel.GetSystemDirectoryW(buffer, len(buffer))
+        self.check(length, "read Windows system directory")
+        require(0 < length < len(buffer), "Windows system directory exceeds its buffer")
+        value = buffer.value
+        require(
+            buffer[length] == "\0" and len(value.encode("utf-16-le")) // 2 == length,
+            "Windows system directory length differs from its result",
+        )
+        system_directory_path(value)
+        return value
 
     def children(self, parent_pid):
         snapshot = self.kernel.CreateToolhelp32Snapshot(2, 0)
@@ -513,29 +650,37 @@ class EntryProcess:
         self.cleaned = False
 
     def start(self, environment):
-        command = plain(Path(environment["COMSPEC"]))
+        system_directory = self.native.system_directory()
+        command = Path(str(system_command_path(system_directory, environment)))
         actual = command_line(command, self.carrier / ENTRY)
-        self.process = subprocess.Popen(
-            actual,
-            executable=str(command),
-            cwd=self.output,
-            env=environment,
-            stdin=subprocess.PIPE,
-            stdout=self.stdout,
-            stderr=self.stderr,
-            shell=False,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-        )
-        self.record.update(
-            command_line=actual,
-            started_monotonic=time.monotonic(),
-            cmd_identity=self.native.identity(int(self.process._handle)),
-        )
-        require(
-            self.record["cmd_identity"]["pid"] == self.process.pid
-            and Path(self.record["cmd_identity"]["executable"]) == command,
-            "held CMD process identity differs",
-        )
+        system_file = {
+            "source": "GetSystemDirectoryW",
+            "system_directory": system_directory,
+            "command": str(command),
+        }
+        self.record["system_command_file"] = system_file
+        with held_system_command(command, system_file):
+            self.process = subprocess.Popen(
+                actual,
+                executable=str(command),
+                cwd=self.output,
+                env=environment,
+                stdin=subprocess.PIPE,
+                stdout=self.stdout,
+                stderr=self.stderr,
+                shell=False,
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+            )
+            self.record.update(
+                command_line=actual,
+                started_monotonic=time.monotonic(),
+                cmd_identity=self.native.identity(int(self.process._handle)),
+            )
+            require(
+                self.record["cmd_identity"]["pid"] == self.process.pid
+                and Path(self.record["cmd_identity"]["executable"]) == command,
+                "held CMD process identity differs",
+            )
         # Only the entry's documented error pause consumes this. The product
         # receives no automated command, install action or acceptance result.
         self.process.stdin.write(b"\r\n")
