@@ -53,6 +53,7 @@ def saved_fixture(service):
 def test_catalog_uses_complete_installed_plan_and_does_not_create_a_user_attempt(tmp_path):
     store = AcceptanceWorkbench(tmp_path / "acceptance")
     catalog = store.catalog()
+    assert catalog["plan_sha256"] == hashlib.sha256(store.ledger.plan_path.read_bytes()).hexdigest()
     assert catalog["ledgers"] == [] and catalog["pagination"]["total"] == 0
     assert len(catalog["plan"]["user_cases"]) == 15
     assert (
@@ -80,6 +81,26 @@ def test_catalog_uses_complete_installed_plan_and_does_not_create_a_user_attempt
             note="unqualified",
         )
     assert store.get(draft["ledger"]["ledger_id"])["ledger"]["revision"] == 0
+
+
+def test_catalog_distinguishes_identical_plan_values_with_different_original_bytes(
+    service, monkeypatch
+):
+    original = service.catalog()
+    alternate = service.root / "plan-with-whitespace.json"
+    alternate.write_bytes(service.ledger.plan_path.read_bytes() + b"  \n")
+    monkeypatch.setattr(
+        "maple_vision.acceptance_workbench.materialize_packaged_plan", lambda root: alternate
+    )
+    current = AcceptanceWorkbench(service.root, binding_provider=authored_binding)
+    updated = current.catalog()
+    assert updated["plan"] == original["plan"]
+    assert updated["plan_sha256"] == hashlib.sha256(alternate.read_bytes()).hexdigest()
+    assert updated["plan_sha256"] != original["plan_sha256"]
+    assert updated["pagination"]["total"] == 0
+    alternate.write_bytes(alternate.read_bytes() + b"  ")
+    with pytest.raises(ValueError, match="plan changed"):
+        current.catalog()
 
 
 def test_restart_retains_full_plan_binding_and_failure_history(service):
@@ -197,6 +218,12 @@ def test_historical_plan_stays_readable_exportable_and_cannot_receive_new_result
     assert any("历史验收计划" in reason for reason in resumed["submission"]["reasons"])
     assert original_plan_path.read_bytes() == original["ledger"]["plan_raw_json"].encode("utf-8")
     catalog = newer.catalog()
+    assert catalog["plan_sha256"] == hashlib.sha256(newer.ledger.plan_path.read_bytes()).hexdigest()
+    assert (
+        resumed["ledger"]["plan_sha256"]
+        == hashlib.sha256(original_plan_path.read_bytes()).hexdigest()
+    )
+    assert catalog["plan_sha256"] != resumed["ledger"]["plan_sha256"]
     assert catalog["ledgers"][0]["plan_matches_current"] is False
     assert (
         catalog["plan"]["user_cases"][0]["expected_and_pass"] == "Authored future plan expectation."

@@ -411,7 +411,11 @@ def load_map_pack(path: Path) -> MapPack:
     if path.is_symlink() or not path.is_file():
         raise ValueError("map pack source must be a regular file, not a symlink")
     with path.open("rb") as stream:
-        data = stream.read(MAX_MAP_PACK_BYTES + 1)
+        return parse_map_pack(stream.read(MAX_MAP_PACK_BYTES + 1))
+
+
+def parse_map_pack(data: bytes) -> MapPack:
+    """Decode raw map bytes with the same format and budget for files and local uploads."""
     if len(data) > MAX_MAP_PACK_BYTES:
         raise ValueError("map pack exceeds 128 KiB")
     try:

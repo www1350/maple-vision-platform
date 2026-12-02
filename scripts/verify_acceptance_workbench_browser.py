@@ -1033,6 +1033,29 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-user-plan > details")).to_have_count(15)
     expect(page.locator("#acceptance-developer-plan .acceptance-plan-item")).to_have_count(30)
     expect(page.locator("#acceptance-readiness")).to_have_text("统一验收尚未开放")
+    open_details_for(page, "#acceptance-support-status")
+    expect(page.locator("#acceptance-support-status")).to_have_text("本计划登记了 0 个支持组合")
+    planned = page.locator("#acceptance-support-rows li")
+    expect(planned).to_have_count(4)
+    expect(planned.first).to_contain_text("规划 · 无影人规划组合 · 死亡之林Ⅰ、死亡之林Ⅱ")
+    open_details_for(page, "#acceptance-model-measurement")
+    expect(page.locator("#acceptance-model-measurement")).to_contain_text("锚点后主角匹配 0/48")
+    expect(page.locator("#acceptance-model-measurement")).to_contain_text("25 帧")
+    expect(page.locator("#acceptance-model-admission")).to_contain_text("尚未获准启用")
+    open_details_for(page, "#acceptance-plan-sources")
+    expect(page.locator("#acceptance-plan-sources")).to_contain_text("MASTER_SPEC.md")
+    catalog = page.request.get(url + "/api/acceptance").json()
+    require(catalog["pagination"]["total"] == 0, "reading the plan created a ledger")
+    packaged_plan = (
+        resource_files("maple_vision")
+        .joinpath("resources", "acceptance", "user-acceptance-v1.json")
+        .read_bytes()
+    )
+    plan_digest = hashlib.sha256(packaged_plan).hexdigest()
+    require(catalog["plan_sha256"] == plan_digest, "catalog plan differs from packaged bytes")
+    expect(page.locator("#acceptance-plan-sha")).to_have_text(plan_digest)
+    expect(page.locator("#acceptance-plan-origin")).to_contain_text("当前随包")
+    expect(page.locator("#acceptance-code-commit")).to_have_text("未记录")
     expect(page.locator("#owned-route-evidence-import")).to_be_disabled()
     open_details_for(page, "#owned-route-evidence-path")
     page.fill("#owned-route-evidence-path", "/not/imported/by-this-browser-check")
@@ -1044,6 +1067,8 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     expect(page.locator("#acceptance-choice")).to_be_enabled()
     expect(page.locator("#acceptance-submit")).to_be_disabled()
     expect(page.locator("#acceptance-history-count")).to_have_text("0")
+    expect(page.locator("#acceptance-plan-origin")).to_contain_text("所选记录")
+    expect(page.locator("#acceptance-plan-sha")).to_have_text(plan_digest)
     detail_json = page.locator("#acceptance-detail-json")
     open_details_for(page, "#acceptance-detail-json")
     detail = json.loads(detail_json.inner_text())
@@ -1072,6 +1097,7 @@ def verify_default(page: Page, url: str, screenshots: Path | None) -> dict[str, 
     return {
         "user_cases": 15,
         "developer_items": 30,
+        "planned_support_and_recorded_model_result_viewed_without_ledger": True,
         "actual_user_cases_unexecuted": True,
         "unqualified_legacy_verdict_submission_disabled": True,
         "explicit_user_observation_available_without_release_claim": True,

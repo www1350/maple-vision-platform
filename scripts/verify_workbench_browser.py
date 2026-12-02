@@ -19,6 +19,7 @@ from playwright.sync_api import APIResponse, Download, Page, Route, expect, sync
 
 from maple_vision.catalog import canonical_json
 from maple_vision.input_bindings import load_input_profile
+from maple_vision.map_pack import load_map_pack
 from maple_vision.recording_evaluation import review_events, summarize_recording_windows
 from maple_vision.scene import ImageFrame
 
@@ -471,6 +472,58 @@ def verify_saved_recording_results(page: Page, url: str, screenshots: Path | Non
     expect(canvas).to_be_visible()
 
 
+def verify_map_studio(page: Page, screenshots: Path | None = None) -> dict[str, object]:
+    page.get_by_role("link", name="编辑合成地图包").click()
+    page.locator("#example").click()
+    expect(page.locator("#export")).to_be_enabled()
+    original_hash = page.locator("#hash").inner_text()
+    page.select_option("#map", "drill_forest_2")
+    coordinate = page.get_by_label("横坐标 X", exact=True)
+    # Keep a valid response in flight, then edit the same draft again.
+    held: list[Route] = []
+    pattern = "**/api/map-studio/validate"
+    page.route(pattern, lambda route: held.append(route))
+    coordinate.fill("22")
+    with page.expect_request(pattern):
+        page.locator("#validate").click()
+    coordinate.fill("999")
+    assert len(held) == 1
+    with page.expect_response(pattern) as response:
+        held[0].continue_()
+    assert response.value.json()["content"]["maps"][1]["spawn_x"] == 22
+    page.unroute(pattern)
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(page.locator("#status")).to_contain_text("等待校验")
+    expect(page.locator("#export")).to_be_disabled()
+    page.locator("#validate").click()
+    expect(page.locator("#status")).to_contain_text("spawn_x")
+    expect(page.locator("#export")).to_be_disabled()
+    coordinate.fill("21")
+    page.locator("#validate").click()
+    expect(page.locator("#export")).to_be_enabled()
+    assert original_hash != page.locator("#hash").inner_text()
+    if screenshots is not None:
+        page.screenshot(path=str(screenshots / "map-studio-validated.png"), full_page=True)
+    with page.expect_download() as pending:
+        page.locator("#export").click()
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "map-pack.json"
+        pending.value.save_as(path)
+        pack = load_map_pack(path)
+        assert pack.get("drill_forest_2").spawn_x == 21
+        expect(page.locator("#hash")).to_contain_text(pack.content_sha256)
+        page.locator("#import").set_input_files(path)
+        expect(page.locator("#map")).to_have_value("drill_forest_1")
+        expect(page.locator("#hash")).to_contain_text(pack.content_sha256)
+    page.locator("#import").set_input_files(
+        {"name": "duplicate.json", "mimeType": "application/json", "buffer": b'{"x":1,"x":2}'}
+    )
+    expect(page.locator("#status")).to_contain_text("duplicate JSON key")
+    expect(page.locator("#export")).to_be_disabled()
+    page.get_by_role("link", name="返回地图路线").click()
+    return {"edited_map": "drill_forest_2", "spawn_x": 21, "content_sha256": pack.content_sha256}
+
+
 def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[str, object]:
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -587,6 +640,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         page.locator("#route-form button").click()
         expect(page.locator("#route-steps li")).to_have_count(4)
         expect(page.locator("#route-steps li").last).to_contain_text("青蘑菇树林")
+        map_studio_result = verify_map_studio(page, screenshots)
         page.click('[data-view="keys"]')
         page.fill("#keys-character", "示例区 / 一号")
         row_image = Image.new("RGB", (200, 32), "white")
@@ -746,6 +800,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             "run_outcome": "stopped",
             "custom_mission_outcome": "completed",
             "evidence_operations": ["replay", "reinfer", "export_bundle", "verify_bundle"],
+            "map_studio_download_reimport": map_studio_result,
             "single_step_restore_after_reload": True,
             "keyed_two_map_task": "completed_and_evidenced",
             "confirmed_profile_export_loaded": True,

@@ -76,7 +76,6 @@ class AcceptanceWorkbench:
         plan_path = materialize_packaged_plan(root)
         self.ledger = AcceptanceLedger(root, plan_path)
         self.root = self.ledger.root
-        self._plan_sha256 = _sha(read_regular(plan_path, MAX_PLAN_BYTES, "acceptance plan"))
         self._binding_provider = binding_provider or (
             lambda plan: observed_binding(plan, bundle_root=installed_bundle)
         )
@@ -140,7 +139,7 @@ class AcceptanceWorkbench:
         """Open an old record against its own captured plan, for read/export only."""
         raw = self.ledger.saved_plan_bytes(ledger_id)
         digest = _sha(raw)
-        if digest == self._plan_sha256:
+        if digest == self.ledger.plan_sha256:
             return self.ledger
         parent = self.root / "plans"
         if self.root.resolve() != self.root or parent.resolve() != parent or not parent.is_dir():
@@ -162,6 +161,7 @@ class AcceptanceWorkbench:
         return {
             "schema_version": 1,
             "plan": self.ledger.plan_snapshot(),
+            "plan_sha256": self.ledger.plan_sha256,
             "context": {
                 "binding": self._context_binding(),
                 "mode": "development",
@@ -462,7 +462,7 @@ class AcceptanceWorkbench:
         binding = snapshot["binding"]
         unresolved = set(snapshot["readiness"]["unresolved_binding_fields"])
         reasons = []
-        plan_matches = snapshot["plan_sha256"] == self._plan_sha256
+        plan_matches = snapshot["plan_sha256"] == self.ledger.plan_sha256
         observation_reasons = []
         if snapshot["storage_schema_version"] != 2:
             observation_reasons.append("该工作目录为旧版只读格式；请先迁移到新的 v2 工作副本。")
@@ -572,7 +572,7 @@ class AcceptanceWorkbench:
     ) -> tuple[
         FeedbackStore, dict[str, dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]]
     ]:
-        if snapshot["plan_sha256"] != self._plan_sha256:
+        if snapshot["plan_sha256"] != self.ledger.plan_sha256:
             raise FeedbackConflict(
                 "该记录属于历史验收计划，可查看与导出原记录；新反馈需使用当前计划。"
             )
@@ -794,7 +794,7 @@ class AcceptanceWorkbench:
         with self.ledger.locked_snapshot(
             ledger_id, expected_revision=expected_revision
         ) as snapshot:
-            if snapshot["plan_sha256"] != self._plan_sha256:
+            if snapshot["plan_sha256"] != self.ledger.plan_sha256:
                 raise FeedbackConflict("历史验收计划不能创建新的任务投影。")
             projection, saved_assets = self._saved_run_projection_assets_provider(
                 attempt_id,
@@ -942,7 +942,7 @@ class AcceptanceWorkbench:
         with self.ledger.locked_snapshot(
             ledger_id, expected_revision=expected_revision
         ) as snapshot:
-            if snapshot["plan_sha256"] != self._plan_sha256:
+            if snapshot["plan_sha256"] != self.ledger.plan_sha256:
                 raise FeedbackConflict("历史验收计划不能创建新的录像投影。")
             captured = self._recording_projection_provider(
                 session_id=session_id, start_sequence=start_sequence, frame_count=frame_count

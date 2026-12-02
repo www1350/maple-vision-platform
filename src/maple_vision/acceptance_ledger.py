@@ -859,6 +859,11 @@ class AcceptanceLedger:
             header, history = self._load(db, ledger_id)
         return self._view(header, history)
 
+    @property
+    def plan_sha256(self) -> str:
+        """Identify the original UTF-8 bytes captured by this ledger."""
+        return self._plan_sha
+
     def plan_snapshot(self) -> dict[str, Any]:
         """Return the complete captured plan without creating a ledger or result."""
         self._check_plan()
