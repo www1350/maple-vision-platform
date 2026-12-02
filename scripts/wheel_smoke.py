@@ -152,6 +152,11 @@ def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> 
                     "onnx-detector",
                     "--model",
                     "--manifest",
+                    "--continuous",
+                    "--frames",
+                    "--max-duration-ms",
+                    "--interval-ms",
+                    "--max-bytes",
                 )
             ),
             "desktop observation help does not expose its explicit perception scopes",

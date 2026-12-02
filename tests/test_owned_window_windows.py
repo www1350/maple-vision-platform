@@ -216,6 +216,154 @@ def test_native_external_window_pixels_feed_player_visible_observation(tmp_path)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="native Windows desktop acceptance")
+@pytest.mark.parametrize("perception_mode", ["fixture", "onnx"])
+@pytest.mark.parametrize("terminal_reason", ["frame_limit", "focus_lost"])
+def test_native_continuous_readonly_observation_capture_and_focus_stop(
+    tmp_path, perception_mode, terminal_reason
+):
+    """Actual owned-window pixels feed tracking; real foreground loss stops capture."""
+    import tkinter as tk
+
+    from PIL import Image, ImageDraw, ImageTk
+
+    from maple_vision.desktop_observation_series import (
+        ObservationSeriesConfig,
+        capture_observation_series,
+        readonly_series_session,
+        verify_observation_series,
+    )
+    from maple_vision.desktop_window import DesktopWindowSession, NativeWindowsBackend
+    from maple_vision.onnx_detector import OnnxDetector
+    from maple_vision.scene import PALETTE
+
+    detector = None
+    if perception_mode == "onnx":
+        model = Path(__file__).resolve().parents[1] / "examples" / "lifecycle-model"
+        detector = OnnxDetector(model / "model.onnx", model / "manifest.json")
+    title = f"Maple Vision Read Only Series {os.getpid()} {perception_mode} {terminal_reason}"
+    root = tk.Tk()
+    handoff = None
+    desktop = None
+    photo = None
+    released: list[str] = []
+    waits = 0
+    try:
+        root.title(title)
+        root.geometry("320x192+80+80")
+        canvas = tk.Canvas(root, width=320, height=192, borderwidth=0, highlightthickness=0)
+        canvas.pack(fill="both", expand=True)
+        canvas_image = canvas.create_image(0, 0, anchor="nw")
+
+        def paint(step):
+            nonlocal photo
+            pixels = Image.new("RGB", (320, 192), "#1e394c")
+            draw = ImageDraw.Draw(pixels)
+            draw.rectangle((50 + step * 2, 70, 61 + step * 2, 93), fill=PALETTE["player"])
+            draw.rectangle((180 - step * 2, 70, 191 - step * 2, 93), fill=PALETTE["player"])
+            draw.rectangle((240, 110, 255, 129), fill=PALETTE["monster"])
+            photo = ImageTk.PhotoImage(pixels)
+            canvas.itemconfigure(canvas_image, image=photo)
+            root.update_idletasks()
+            root.update()
+
+        def wait(seconds):
+            nonlocal waits, handoff
+            waits += 1
+            paint(waits)
+            if terminal_reason == "focus_lost" and waits == 3:
+                handoff = tk.Toplevel(root)
+                handoff.title("Maple Vision Read Only Human Handoff")
+                handoff.geometry("240x100+500+80")
+                handoff.update_idletasks()
+                handoff.lift()
+                handoff.focus_force()
+                handoff.update()
+            time.sleep(seconds)
+            root.update()
+
+        paint(0)
+        root.deiconify()
+        root.lift()
+        root.focus_force()
+        root.update()
+        time.sleep(0.15)
+        backend = NativeWindowsBackend()
+        identity = next(item for item in backend.list_windows() if item.title == title)
+        assert (
+            identity.client_bounds[2] - identity.client_bounds[0],
+            identity.client_bounds[3] - identity.client_bounds[1],
+        ) == (320, 192)
+        desktop = DesktopWindowSession(backend, release_key=released.append)
+        desktop.select(identity.handle)
+        receipt = desktop.confirm()
+        output = (
+            Path("artifacts/windows-continuous-observation")
+            if os.environ.get("GITHUB_ACTIONS")
+            else tmp_path / "windows-continuous-observation"
+        ) / f"{perception_mode}-{terminal_reason}"
+        report = capture_observation_series(
+            readonly_series_session(desktop, detector),
+            output,
+            receipt=receipt,
+            config=ObservationSeriesConfig(max_frames=6, max_duration_ms=10_000, interval_ms=100),
+            wait=wait,
+        )
+        expected_frames = 3 if terminal_reason == "focus_lost" else 6
+        assert report["terminal"]["reason"] == terminal_reason
+        assert report["terminal"]["completed_frames"] == expected_frames
+        assert report["terminal"]["incomplete_frame"] is None
+        assert desktop.state == "closed"
+        assert released == []
+        assert not any(
+            "dispatch" in event["kind"] or "key_down" in event["kind"] for event in report["events"]
+        )
+        rows = [
+            json.loads((output / "frames" / f"{index:06d}" / "observation.json").read_bytes())
+            for index in range(expected_frames)
+        ]
+        assert [row["frame"]["sequence"] for row in rows] == list(range(expected_frames))
+        assert len({row["frame"]["rgb_sha256"] for row in rows}) == expected_frames
+        timestamps = [row["frame"]["captured_monotonic_ns"] for row in rows]
+        assert all(later > earlier for earlier, later in zip(timestamps, timestamps[1:]))
+        for row in rows:
+            belief = row["belief"]
+            assert belief["actionable"] is False
+            assert belief["last_accepted_sequence"] is None
+            assert belief["observation"]["map_id"] is None
+            assert belief["observation"]["hp_ratio"] is None
+            assert belief["observation"]["mp_ratio"] is None
+            assert row["owner_identity"] == "unconfirmed"
+            assert row["input_enabled"] is False
+            assert any(track["class_id"] == "player" for track in belief["tracks"])
+        if perception_mode == "fixture":
+            players = [
+                [track for track in row["belief"]["tracks"] if track["class_id"] == "player"]
+                for row in rows
+            ]
+            assert all(len(frame_players) == 2 for frame_players in players)
+            assert all(track["observed_this_frame"] for tracks in players for track in tracks)
+            assert {track["track_id"] for track in players[0]} == {
+                track["track_id"] for track in players[-1]
+            }
+            assert {tuple(track["bbox"]) for track in players[0]} != {
+                tuple(track["bbox"]) for track in players[-1]
+            }
+        checked = verify_observation_series(output)
+        assert checked["verified"] is True
+        assert checked["completed_frames"] == expected_frames
+        assert checked["terminal_reason"] == terminal_reason
+        assert checked["model_calls"] == 0
+        assert checked["input_enabled"] is False
+        assert (output / "index.html").is_file()
+    finally:
+        if desktop is not None:
+            desktop.close()
+        if handoff is not None:
+            handoff.destroy()
+        root.destroy()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="native Windows desktop acceptance")
 def test_windows_first_use_replay(tmp_path):
     root = Path(__file__).resolve().parents[1]
     parent = root / "artifacts" if os.environ.get("GITHUB_ACTIONS") == "true" else tmp_path

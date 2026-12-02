@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'feature/private-player-installation-*'
+      - 'feature/continuous-readonly-*'
   workflow_dispatch:
 permissions:
   contents: read
