@@ -480,6 +480,58 @@ def test_ambiguous_or_nonfinite_receipt_is_rejected(raw):
         gate.strict_json(raw)
 
 
+@pytest.mark.parametrize("altered", [False, True])
+def test_damage_exercise_keeps_original_and_checks_state_before_repair(tmp_path, altered):
+    profile = tmp_path / "generated profile"
+    state = profile / "bound"
+    manager = state / "manager"
+    manager.mkdir(parents=True)
+    (manager / "empty-directory").mkdir()
+    for name in ("manager.sqlite", "manager-runtime.sqlite"):
+        with closing(sqlite3.connect(manager / name)) as db, db:
+            db.execute("CREATE TABLE saved(value TEXT)")
+            db.execute("INSERT INTO saved VALUES (?)", (name,))
+    baseline = gate.inventory(profile)
+    original_registry = (manager / "manager.sqlite").stat()
+    evidence = tmp_path / "gate evidence"
+    evidence.mkdir()
+    seen = []
+
+    def inspect(label, name):
+        seen.append(label)
+        assert gate.inventory(evidence / "profile-files") == baseline
+        if name is None:
+            assert gate.inventory(profile) == baseline
+            return
+        path = manager / name
+        if label.startswith("missing"):
+            assert not path.exists()
+        else:
+            assert path.is_file() and path.read_bytes() == b""
+        if altered:
+            (manager / "other.txt").write_bytes(b"unexpected state")
+
+    if altered:
+        with pytest.raises(AssertionError, match="rejected entry modified"):
+            gate.exercise_damaged_profile_copy(profile, state, evidence, baseline, inspect)
+        assert seen == ["missing-manager.sqlite"]
+        assert not (manager / "manager.sqlite").exists()
+        assert (manager / "other.txt").read_bytes() == b"unexpected state"
+    else:
+        gate.exercise_damaged_profile_copy(profile, state, evidence, baseline, inspect)
+        assert seen == [
+            "missing-manager.sqlite",
+            "empty-manager.sqlite",
+            "missing-manager-runtime.sqlite",
+            "empty-manager-runtime.sqlite",
+            "restored-profile",
+        ]
+        assert gate.inventory(profile) == baseline
+    assert gate.inventory(evidence / "profile-files") == baseline
+    retained = evidence / "profile-files/bound/manager/manager.sqlite"
+    assert os.path.samestat(retained.stat(), original_registry)
+
+
 @pytest.mark.parametrize("event_count", [0, 1])
 def test_closed_state_checks_actual_SQLite_without_writing_it(tmp_path, event_count):
     state = tmp_path / "state"
