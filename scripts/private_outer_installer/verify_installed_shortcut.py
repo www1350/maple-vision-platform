@@ -18,6 +18,7 @@ def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: P
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     import private_player_carrier as package
     import verify_private_carrier_entry as gate
+    from private_outer_installer import manager_frame
     from private_outer_installer.read_shortcut import read_link, same_bound_path
 
     output.mkdir()
@@ -123,7 +124,23 @@ def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: P
         entry.process.pid = identity["pid"]
         entry.record["cmd_identity"] = identity
         window = entry.window(gate.TITLE)
-        report["screenshot"] = native.screenshot(entry.child, window, output / "manager.png")
+        try:
+            window = manager_frame.capture(gate, native, entry.child, window, output, report)
+        except Exception:
+            # The visual gate can fail while the manager is healthy. Still ask its
+            # originally held window to close normally, using its current geometry.
+            try:
+                owned = [
+                    seen
+                    for seen in native.windows(entry.child)
+                    if (seen["hwnd"], seen["title"], seen["class"])
+                    == (window["hwnd"], gate.TITLE, "TkTopLevel")
+                ]
+                if len(owned) == 1:
+                    entry.normal_close(owned[0], 0)
+            except Exception as close_error:
+                report["close_after_visual_failure"] = str(close_error)
+            raise
         entry.normal_close(window, 0)
         report["passed"] = False  # Location and persistent entry binding are independent checks.
         report["location"] = gate.verify_location(target, state, manifest)
