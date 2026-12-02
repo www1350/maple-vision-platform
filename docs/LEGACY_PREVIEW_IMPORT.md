@@ -35,3 +35,9 @@ Windows 必须实际覆盖中文/空格目录、原生目录选择与确认、�
 管理器继承维护版的 owner 线程 Tk 关闭协议、17 项早期进程／句柄门禁和独立 7 项 Tk 子进程检查。旧数据导入的后台准备操作另行预绑定具体 service 方法，继续冻结所选目标和绝对来源路径，保留原有方案类型、动作、目标及来源严格核对。作者回归先复现了原异常 traceback 会保留 controller 的旧行为，再验证保留同一异常与输入时 controller 可释放；该回归不执行实际数据导入，也不替代本版 Windows 结果。
 
 本增量不关闭无需预装 Python 的 D01，不完成产品级卸载、真实客户端功能、视觉准确率或全 v8 验收。原用户计划和全部真实用户用例保持原样，`ready_for_user_acceptance=false`。
+
+### 2026-12-02 Windows 实测进度
+
+真实旧 A 与冻结 B 已走完 A→B→A→B、占用文件时部分卸载、明确确认后继续卸载，以及从保留的工作数据重装和重开。随后驱动在打开旧预览目录的原生选择器时失败。[维护与导入运行](https://github.com/www1350/maple-vision-platform/actions/runs/46832674499/job/143293372304) · [原始证据](https://github.com/www1350/maple-vision-platform/actions/runs/46832674499/artifacts/15584692212)
+
+修复选择器后，Windows 专项通过两个同名中文目录和原 ZIP 的实际选择。下一次完整运行验证了旧 A 正在使用、目录联接和确认后来源变化的拒绝路径。在保留测试标记时，Windows 拒绝从 C 盘直接改名到 D 盘，驱动自然退出。修复后的验证器跨卷独占写入并复读证据，核对原对象后才移除测试创建的标记。[选择器专项](https://github.com/www1350/maple-vision-platform/actions/runs/46843249928/job/143328953941) · [跨卷失败原件](https://github.com/www1350/maple-vision-platform/actions/runs/46843599196/artifacts/15586258346) · [完整复验](https://github.com/www1350/maple-vision-platform/actions/runs/46849202320/job/143349421042)

@@ -2209,6 +2209,51 @@ def preserve_legacy_source(source: Path, output: Path) -> dict[str, Any]:
     return receipt
 
 
+LEGACY_CHANGE_MARKER = "explicit-source-change.txt"
+LEGACY_CHANGE_BYTES = b"test-owned change after native review, before confirmation\n"
+
+
+def create_legacy_change_marker(source: Path, programs: Any) -> dict[str, Any]:
+    marker = source / LEGACY_CHANGE_MARKER
+    with marker.open("xb") as stream:
+        stream.write(LEGACY_CHANGE_BYTES)
+        stream.flush()
+        created = os.fstat(stream.fileno())
+    claim = programs._entry(marker, marker.name)
+    require(
+        os.path.samestat(created, marker.lstat())
+        and claim["kind"] == "file"
+        and claim["sha256"] == sha(LEGACY_CHANGE_BYTES),
+        "authored source marker changed during creation",
+    )
+    return claim
+
+
+def retain_legacy_change_marker(source: Path, output: Path, claim: dict, programs: Any) -> None:
+    marker = source / LEGACY_CHANGE_MARKER
+    require(
+        claim["path"] == marker.name and programs._entry(marker, marker.name) == claim,
+        "authored source marker changed before retention",
+    )
+    with marker.open("rb") as original:
+        raw = original.read(len(LEGACY_CHANGE_BYTES) + 1)
+    require(raw == LEGACY_CHANGE_BYTES, "unexpected authored source marker bytes")
+    target = output / "retained-source-change-marker.txt"
+    with target.open("x+b") as evidence:
+        evidence.write(raw)
+        evidence.flush()
+        os.fsync(evidence.fileno())
+        evidence.seek(0)
+        require(
+            evidence.read(len(raw) + 1) == raw
+            and os.path.samestat(os.fstat(evidence.fileno()), target.lstat()),
+            "retained marker does not match the authored bytes",
+        )
+        # Remove just the captured object using the same-identity delete handle (Windows)
+        # or its verified same-volume quarantine (POSIX). Source and evidence may be on C:/D:.
+        programs._remove_entry(source, claim, source)
+
+
 def assert_legacy_preview_import(
     native: NativeManager, previous: Path, release_a: str, required_paths: list[str]
 ) -> dict[str, Any]:
@@ -2367,8 +2412,7 @@ def assert_legacy_preview_import(
             == {"tasks": 1, "completed_tasks": 1, "ledgers": 1},
             "native source review did not report the actual old task and v1 ledger",
         )
-        marker = source / "explicit-source-change.txt"
-        marker.write_bytes(b"test-owned change after native review, before confirmation\n")
+        marker_claim = create_legacy_change_marker(source, native.modules["manager_programs"])
         native.confirm("import_legacy_data", error=True)
         required_paths.extend(
             f"runtime/operations/{review['token']}/legacy-source/{name}"
@@ -2381,7 +2425,9 @@ def assert_legacy_preview_import(
             "changed source allocated a workspace, started a task or changed activation",
         )
         native.screenshot("legacy-source-changed-after-review-refused")
-        marker.rename(output / "retained-source-change-marker.txt")
+        retain_legacy_change_marker(
+            source, output, marker_claim, native.modules["manager_programs"]
+        )
         reopened = native.reopen_without_start()
         require(
             native.service.storage.state() == registry_before
@@ -2611,6 +2657,20 @@ def preserve_manager_evidence(
     """
     capture = output / "manager-evidence" / uuid4().hex
     capture.mkdir(parents=True)
+    with tempfile.TemporaryDirectory(dir=capture, prefix=".staging-") as temporary:
+        return _collect_manager_evidence(
+            manager_root, output, capture, Path(temporary), required_paths, capture_state
+        )
+
+
+def _collect_manager_evidence(
+    manager_root: Path,
+    output: Path,
+    capture: Path,
+    staging: Path,
+    required_paths: tuple[str, ...],
+    capture_state: str,
+) -> dict[str, Any]:
     required = {"manager.sqlite", "manager-runtime.sqlite", *required_paths}
     candidates: dict[str, str] = {
         "manager.sqlite": "sqlite_consistent_backup",
@@ -2707,9 +2767,10 @@ def preserve_manager_evidence(
             if before.st_size > EVIDENCE_FILE_BYTES:
                 raise ValueError("manager evidence file exceeds its byte budget")
             target.parent.mkdir(parents=True, exist_ok=True)
+            staged = staging / uuid4().hex
             if method == "sqlite_consistent_backup":
-                backup(source, target)
-                raw = target.read_bytes()
+                backup(source, staged)
+                raw = staged.read_bytes()
             else:
                 with source.open("rb") as stream:
                     raw = stream.read(EVIDENCE_FILE_BYTES + 1)
@@ -2720,10 +2781,25 @@ def preserve_manager_evidence(
                     and len(raw) == before.st_size,
                     "manager evidence file changed during capture",
                 )
-                with target.open("xb") as stream:
-                    stream.write(raw)
             if total + len(raw) > EVIDENCE_TOTAL_BYTES:
                 raise ValueError("manager evidence exceeds its total byte budget")
+            if method == "sqlite_consistent_backup":
+                for suffix in ("-wal", "-shm", "-journal"):
+                    sidecar = target.with_name(target.name + suffix)
+                    if os.path.lexists(sidecar):
+                        raise FileExistsError(
+                            f"database evidence sidecar already exists: {sidecar}"
+                        )
+            else:
+                with staged.open("xb") as stream:
+                    stream.write(raw)
+            # Only publish complete files. Staging is on the destination volume; both
+            # operations refuse an existing target. SQLite only writes inside staging.
+            if os.name == "nt":
+                staged.rename(target)
+            else:
+                os.link(staged, target)
+                staged.unlink()
             total += len(raw)
             files.append(
                 {
@@ -2740,13 +2816,6 @@ def preserve_manager_evidence(
             )
         except Exception as error:
             artifact_error(name, method, error)
-            # Do not leave a partial backup looking like a verified artifact.
-            try:
-                target.unlink(missing_ok=True)
-                for suffix in ("-wal", "-shm", "-journal"):
-                    Path(str(target) + suffix).unlink(missing_ok=True)
-            except OSError as cleanup_error:
-                artifact_error(name, "remove_partial_copy", cleanup_error)
 
     for name in ("manager.sqlite", "manager-runtime.sqlite"):
         retain(name, candidates[name])
@@ -2755,10 +2824,10 @@ def preserve_manager_evidence(
     # accidentally removed. Discovering only present files would miss that loss.
     saved_registry = capture / "manager.sqlite"
     evidence_directories = [manager_root / "runtime/operations", manager_root / "runtime/instances"]
-    if saved_registry.is_file():
+    if any(row["source_path"] == "manager.sqlite" for row in files):
         try:
             with closing(
-                sqlite3.connect(saved_registry.as_uri() + "?mode=ro", uri=True)
+                sqlite3.connect(saved_registry.as_uri() + "?mode=ro&immutable=1", uri=True)
             ) as database:
                 rows = database.execute(
                     "SELECT kind,id FROM entries ORDER BY kind,id LIMIT ?",
@@ -2834,7 +2903,8 @@ def preserve_manager_evidence(
     }
     raw = canonical(index) + b"\n"
     index_path = capture / "index.json"
-    index_path.write_bytes(raw)
+    with index_path.open("xb") as index_file:
+        index_file.write(raw)
     return {
         "index_path": index_path.relative_to(output).as_posix(),
         "index_sha256": sha(raw),

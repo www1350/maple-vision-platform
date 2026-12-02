@@ -4,7 +4,7 @@ D01 的首次安装程序是中文、当前用户权限的 `MapleVision-Offline-
 
 | 项目 | 此候选的合同 |
 | --- | --- |
-| 安装材料 | [Windows 入口验证 run 46837310639 的工件 15583875652](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/artifacts/15583875652) 中的完整载体 ZIP，SHA-256 `a133d2ea6c3a3d17af1d3724101166407ee425c9b8c41f18a88f0453ff5e2b7f`。内层 manifest 的 SHA-256 为 `1198d51b643a11fa46caee4f8a3fa19d98fc99c8323d9bdc05649f0ce9690ad4`。 |
+| 安装材料 | [Windows 入口 run 46847064548 的原始工件 15585714465](https://github.com/www1350/maple-vision-platform/actions/runs/46847064548/artifacts/15585714465)含完整载体 ZIP，SHA-256 为 `0780e490fea1a19f0ad39ff39bff826ce0e1cca031ad98875437fd0645341b65`；内层 manifest SHA-256 为 `462c2bef4b43b33d2e5214a807494b5b0bd532eee4cd3833ff3f0641eb7380ff`。应用 B 对应 e9abe0a。 |
 | 程序固定位置 | 当前用户本地应用目录下的 `MapleVision-Offline-Preview`。开始菜单目录和本地应用目录须位于同一本地固定盘，祖先目录必须是普通目录。 |
 | 数据 | 沿用载体在首次显式启动时建立的位置和所有权合同。安装器发现此 manifest 已有数据目录时拒绝首次安装。业务数据不写入安装器暂存目录。 |
 | 已有程序或快捷方式 | 停止，保留原内容。重复运行此首次安装包得到中文提示和非零退出码。 |
@@ -17,7 +17,7 @@ D01 的首次安装程序是中文、当前用户权限的 `MapleVision-Offline-
 python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVision-Private-Preview.zip --output /path/to/new-build
 ```
 
-构建器先核对原 ZIP 身份与界限，再从独占文件还原 5,582 项、164,000,432 字节，并调用原载体验证器核对材料清单和完整 B 包。Go 只用标准库编译 x64 Windows 安装辅助程序。NSIS 把辅助程序和原 ZIP 纳入中文向导，再次核对原 ZIP 和材料。目标机无需 Go。输出有 EXE、构建清单、编译日志及独立构建目录。构建器只接受新的输出目录。
+构建器先核对原 ZIP 身份与界限，再从独占文件还原 5,582 项、164,004,149 字节，并调用原载体验证器核对材料清单和完整 B 包。Go 只用标准库编译 x64 Windows 安装辅助程序。NSIS 把辅助程序和原 ZIP 纳入中文向导，再次核对原 ZIP 和材料。目标机无需 Go。输出有 EXE、构建清单、编译日志及独立构建目录。构建器只接受新的输出目录。
 
 [原生开发方流程](../.github/workflows/private-outer-installer.yml) 在 hosted Windows 2022 中以当前账号实际执行 EXE，先运行 Win32 目录句柄与禁止替换的回归，再为已有程序、已有快捷方式、已有数据以及数据父目录被文件占用各建立一个专用反例。首次成功后逐文件复核完整载体，读取真实 Windows Shell 快捷方式目标、工作目录及参数，再次运行安装器并重新核对全部文件。流程逐次写出实际退出码、耗时、最终材料 SHA 和所验证范围。失败时保留已有日志和构建物。该 runner 预装开发工具；当前候选未经 Authenticode 签名。此安装器固定当前批准的载体，后续合并的程序维护或资料页面功能需要取得相应的新包验证后才能重新固定版本。
 
@@ -35,13 +35,13 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 
 ## 集成应用与载体更新
 
-[此前安装候选的真实 Windows 启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154916) 和[历史原件的独立启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154393) 均通过。本次重新固定的是 [786c5a1 的 Windows 载体](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/job/143308867406)。该载体装入已通过 [Windows 专用离线验证的 fa101fb 应用 B](https://github.com/www1350/maple-vision-platform/actions/runs/46832616591/job/143293175546)，同时在已有位置的登记库或操作日志丢失、为空时保全现场。载体 ZIP 为 101,505,776 字节、5,582 个文件，展开 164,000,432 字节。安装器用该原 ZIP 重新构建。历史快捷方式观察仍保留各自的原始材料身份。
+[此前安装候选的真实 Windows 启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154916) 和[历史原件的独立启动](https://github.com/www1350/maple-vision-platform/actions/runs/46834403329/job/143299154393) 均通过。f28f4a6 当时固定的是 [786c5a1 的 Windows 载体](https://github.com/www1350/maple-vision-platform/actions/runs/46837310639/job/143308867406)。该载体装入已通过 [Windows 专用离线验证的 fa101fb 应用 B](https://github.com/www1350/maple-vision-platform/actions/runs/46832616591/job/143293175546)，同时在已有位置的登记库或操作日志丢失、为空时保全现场。载体 ZIP 为 101,505,776 字节、5,582 个文件，展开 164,000,432 字节。安装器用该原 ZIP 重新构建。历史快捷方式观察仍保留各自的原始材料身份。
 
 首次正常关闭后，开发方保留已绑定位置、状态目录完整文件清单及两个实际数据库的 SHA-256、结构和初始记录。再次运行首次安装 EXE 应被拒绝。随后从同一开始菜单快捷方式再次打开并正常关闭，逐项比较第一次和第二次的已关闭状态，保留两次独立的窗口截图及进程退出记录。
 
 ## 中文安装向导实测
 
-[独立的向导验证流程](../.github/workflows/private-outer-wizard.yml) 从[已通过静默首次安装及两次开始菜单启动的工件](https://github.com/www1350/maple-vision-platform/actions/runs/46839241811/artifacts/15584745110)中取同一个 EXE，SHA-256 为 `28e9c6fcf31c0107f0634ae6e0b018ec3866e026175339a8c4f4b5b9c6615ca6`。在另一台 hosted Windows 的空产品配置中正常打开 EXE，记录持有的安装进程、欢迎页和完成页上的中文文字、可操作按钮及原始窗口截图。验证程序只激活该进程所属对话框中的主按钮。安装器正常退出后，从新建的中文开始菜单项实际打开管理器，复核安装文件、窗口、位置、数据库及正常退出。开发方的向导实测与干净 Windows 实测、玩家现场操作各有独立记录。
+首版[独立向导验证流程](../.github/workflows/private-outer-wizard.yml)从[当时已通过静默首次安装及两次开始菜单启动的工件](https://github.com/www1350/maple-vision-platform/actions/runs/46839241811/artifacts/15584745110)中取同一个 EXE，SHA-256 为 `28e9c6fcf31c0107f0634ae6e0b018ec3866e026175339a8c4f4b5b9c6615ca6`。在另一台 hosted Windows 的空产品配置中正常打开 EXE，记录持有的安装进程、欢迎页和完成页上的中文文字、可操作按钮及原始窗口截图。验证程序只激活该进程所属对话框中的主按钮。安装器正常退出后，从新建的中文开始菜单项实际打开管理器，复核安装文件、窗口、位置、数据库及正常退出。开发方的向导实测与干净 Windows 实测、玩家现场操作各有独立记录。
 
 [首轮真实向导的 Windows 记录](https://github.com/www1350/maple-vision-platform/actions/runs/46841122375/job/143321704674) 显示，安装器在 13.297 秒内正常退出，随后从开始菜单打开的管理器和 CMD 也均正常退出。欢迎页控件文字已读到，但首张截图的标题和正文仍是白底。后续观测逐次保存真实桌面截图，要求欢迎页和完成页的实际标题、正文字框在截图中都已有深色字形，再激活该页主按钮。前一轮原始截图和控件读数继续保留。[原始向导工件](https://github.com/www1350/maple-vision-platform/actions/runs/46841122375/artifacts/15585001431)
 
@@ -52,3 +52,11 @@ python scripts/build_private_carrier_installer.py --carrier-zip /path/to/MapleVi
 外层安装器的现行材料记录在 [material-v1.json](../scripts/private_outer_installer/engine/material-v1.json)。应用 B 或载体变化后，先取得对应提交的 Windows 载体工件和入口验证记录。从该工件确认原 ZIP、内层 manifest 的 SHA-256、ZIP 字节数、文件数与展开字节数，并核对 GitHub 的仓库、工作流 run、源提交、工件 ID、名称、大小和归档摘要。将对应的来源及载体身份一起更新到该 JSON。上述历史结果仍指向当时执行的原件。
 
 工作流按锁中的 ID 读取 GitHub 工件元数据，核对后下载该工件，将材料锁的 SHA-256 交给构建器。构建器验证原 ZIP、展开内容及 manifest，再将同一份锁的原字节嵌入安装辅助程序。最终 EXE 携带原 ZIP 和已编译的辅助程序，安装机无需另行提供材料锁。构建记录保留批准来源、材料锁和生成物的 SHA-256；Windows 工作流另存实际取得的工件元数据和原生安装结果。
+
+### e9abe0a 载体的正常向导复验
+
+本轮向导只接收提交 `1fb5b5b` 的原安装器。其 Windows 静默安装用时 15.976 秒，两次开始菜单启动均正常退出。两次早期截图均未画出所测文字，随后各有连续两帧完整显示八个中文字形，窗口范围内的遮挡数为零。该机保留的五个数据文件共 26,277 字节，两次正常关闭后的收据一致。[Windows 作业](https://github.com/www1350/maple-vision-platform/actions/runs/46848308369/job/143346165611)
+
+向导工作流先核对 GitHub 的仓库、成功作业所属运行、提交、工件编号和原压缩包摘要，再读取其中出自同一固定载体的 EXE 和静默复开收据。工件 15586514966 为 99,865,838 字节，SHA-256 为 `019110a3f4d74d1ac453554faa1ac0fea87058e3341691f2fa09fb08e47805af`。EXE 为 99,566,983 字节，SHA-256 为 `26acc40fbcad522df4926b69d2ad2b70b02c03e7ac739a769352acaa8f973688`。正常向导的欢迎页、完成页、实际按钮和安装后开始菜单打开结果由该次独立 Windows 作业记录。[固定安装器及静默验证原件](https://github.com/www1350/maple-vision-platform/actions/runs/46848308369/artifacts/15586514966)
+
+上述 EXE 在独立 Windows 作业中打开了中文向导。欢迎页首帧尚未绘出文字，随后核对了欢迎和完成两页的标题与正文，实际点击「安装」和「完成」。安装器在 17.297 秒后正常退出。通过开始菜单打开管理器后，两张连续截图都显示八个预期中文字形，CMD 和私有 Python 进程均正常退出。该 EXE 内的应用是 `e9abe0a`。后来加入的节拍器与 BOSS 分线计时有各自的应用候选和测试记录。[中文向导作业](https://github.com/www1350/maple-vision-platform/actions/runs/46850083968/job/143352235495) · [截图、进程收据与输入来源](https://github.com/www1350/maple-vision-platform/actions/runs/46850083968/artifacts/15589310275) · [玩家工具](https://github.com/www1350/maple-vision-platform/pull/133)

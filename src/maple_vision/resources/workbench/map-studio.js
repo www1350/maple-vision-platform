@@ -6,6 +6,7 @@ const objectSelect = byId("object");
 const message = (value) => { byId("status").textContent = value; };
 let draft = null;
 let verified = null;
+let lastValidated = null;
 let revision = 0;
 
 function invalidate() {
@@ -76,6 +77,7 @@ function showFields() {
       object.data[key] = value;
       if (object.anchored && key === "y") object.data.h = value === null ? null : draft.ground - value;
       invalidate();
+      byId("restore").disabled = false;
       message("坐标已修改，等待校验。");
       paint();
     });
@@ -89,6 +91,13 @@ function showMap() {
   byId("map-summary").textContent = draft.id + " · v" + draft.version + " · " + draft.route.join(" → ");
   showFields();
   paint();
+}
+
+function enableExport(manifest) {
+  verified = manifest;
+  byId("restore").disabled = true;
+  byId("export").disabled = false;
+  byId("hash").textContent = "地图内容 SHA-256 " + manifest.content_sha256;
 }
 
 async function verify(body, replace) {
@@ -112,9 +121,8 @@ async function verify(body, replace) {
       byId("controls").disabled = false;
       showMap();
     }
-    verified = manifest;
-    byId("export").disabled = false;
-    byId("hash").textContent = "地图内容 SHA-256 " + manifest.content_sha256;
+    lastValidated = manifest;
+    enableExport(manifest);
     message("结构校验通过，可导出 " + manifest.content.maps.length + " 张合成地图。");
   } catch (error) {
     if (token === revision) message("校验失败：" + error.message);
@@ -137,6 +145,15 @@ byId("import").addEventListener("change", (event) => {
   verify(file, true);
 });
 byId("validate").addEventListener("click", () => verify(JSON.stringify(draft), false));
+byId("restore").addEventListener("click", () => {
+  if (!lastValidated) return;
+  invalidate();
+  draft = structuredClone(lastValidated.content);
+  enableExport(lastValidated);
+  showFields();
+  paint();
+  message("已恢复上次校验通过的全部地图坐标，可导出。");
+});
 byId("export").addEventListener("click", () => {
   if (!verified) return;
   const content = verified.content;
