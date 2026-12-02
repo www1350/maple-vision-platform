@@ -7,6 +7,7 @@
   <title>Maple · 离线验证工作台</title>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
+  <script src="/static/desktop-observation.js" defer></script>
   <script src="/static/metronome.js" defer></script>
   <script src="/static/boss-timer.js" defer></script>
 </head>
@@ -17,6 +18,7 @@
       
       <nav>
         <button class="nav-item active" data-view="runs" type="button"><span aria-hidden="true">▤</span> 任务与回放</button>
+        <button class="nav-item" data-view="desktop-observation" type="button"><span aria-hidden="true">▣</span> 窗口观察</button>
         <button class="nav-item" data-view="recordings" type="button"><span aria-hidden="true">▶</span> 真实录像复核</button>
         <button class="nav-item" data-view="acceptance" type="button"><span aria-hidden="true">☑</span> 本次验收</button>
         <button class="nav-item" data-view="feedback" type="button"><span aria-hidden="true">▧</span> 本地反馈</button>
@@ -76,6 +78,44 @@
             <div class="detail-grid">
               <div class="replay-area"><div class="frame-stage"><img id="replay-frame" alt="所选运行的实际记录帧" class="hidden"><div id="frame-empty" class="frame-placeholder">选择一帧查看实际画面</div><span id="frame-caption" class="frame-caption"></span></div><div class="timeline-controls"><button id="frame-prev" class="icon-button" type="button" aria-label="上一帧">‹</button><button id="frame-play" class="icon-button" type="button" aria-label="播放记录帧">▷</button><input id="frame-range" type="range" min="0" max="0" value="0" aria-label="记录帧时间轴"><button id="frame-next" class="icon-button" type="button" aria-label="下一帧">›</button></div><p id="frame-note" class="field-help">原始运行包保留采样帧；分层回放包保留全部 N+1 帧。</p></div>
               <div class="result-area"><dl id="result-metrics" class="result-metrics"></dl><div class="evidence-tabs" role="tablist" aria-label="证据类型"><button class="tab active" data-evidence="summary" role="tab" aria-selected="true" type="button">结果摘要</button><button class="tab" data-evidence="trace" role="tab" aria-selected="false" type="button">动作与观测</button><button class="tab" data-evidence="config" role="tab" aria-selected="false" type="button">运行配置</button></div><pre id="evidence-json" class="json-view" tabindex="0"></pre><div class="trace-controls hidden" id="trace-controls"><button id="trace-prev" class="button subtle" type="button">上一页</button><span id="trace-page"></span><button id="trace-next" class="button subtle" type="button">下一页</button></div></div>
+            </div>
+          </section>
+        </section>
+        <section id="view-desktop-observation" class="view hidden">
+          <div class="page-title"><div><h1>窗口观察</h1><p class="subtitle">选择一个本机窗口，短时保存连续画面，结束后查看记录。</p></div><span class="scope-pill">只读 · 无输入</span></div>
+          <ul class="observation-scope" aria-label="本次观察范围"><li>仅保存窗口画面</li><li>不运行识别模型</li><li>本人未确认</li><li>输入始终关闭</li></ul>
+          <p id="desktop-observation-availability" class="notice hidden" role="status"></p>
+          <p id="desktop-observation-error" class="notice error hidden" role="alert"></p>
+          <div class="observation-grid">
+            <section class="panel observation-setup" aria-labelledby="desktop-observation-window-heading">
+              <div class="panel-heading"><h2 id="desktop-observation-window-heading">选择观察窗口</h2><button id="desktop-observation-windows-refresh" class="button subtle" type="button" disabled>刷新窗口清单</button></div>
+              <form id="desktop-observation-form" class="observation-body">
+                <label for="desktop-observation-window">本机窗口</label>
+                <select id="desktop-observation-window" required disabled aria-describedby="desktop-observation-window-note"><option value="">请先刷新窗口清单</option></select>
+                <p id="desktop-observation-window-note" class="field-help" role="status">点击刷新后，再明确选择要观察的窗口。</p>
+                <div class="observation-instruction"><strong>开始后请自行切回目标窗口</strong><p>点击开始后有 3 秒准备时间。请保持目标窗口在前台；失去前台时，本次观察会结束并保存已有画面。</p></div>
+                <button id="desktop-observation-start" class="button primary full-width" type="submit" disabled>开始只读观察</button>
+                <p id="desktop-observation-limits" class="field-help">正在读取本次观察限额…</p>
+              </form>
+            </section>
+            <section class="panel observation-current" aria-labelledby="desktop-observation-current-heading">
+              <div class="panel-heading"><h2 id="desktop-observation-current-heading">当前状态</h2><span id="desktop-observation-state" class="badge" role="status">正在读取</span></div>
+              <div class="observation-body">
+                <p id="desktop-observation-target" class="observation-target">尚未开始观察。</p>
+                <dl class="observation-metrics"><div><dt id="desktop-observation-frames-label">已保存帧数</dt><dd id="desktop-observation-frames">0</dd></div></dl>
+                <p id="desktop-observation-countdown" class="observation-countdown hidden" role="status"></p>
+                <p id="desktop-observation-status" class="observation-status" role="status">进入本页只会读取状态，不会开始采集。</p>
+                <div class="observation-actions"><button id="desktop-observation-stop" class="button subtle" type="button" disabled>请求停止</button><button id="desktop-observation-refresh" class="button subtle" type="button">重新读取状态</button></div>
+                <p class="field-help">刷新页面不会再次开始观察。请求停止后，请等待保存完成，再查看最终结果。</p>
+              </div>
+            </section>
+          </div>
+          <section class="panel observation-history" aria-labelledby="desktop-observation-history-heading">
+            <div class="panel-heading"><h2 id="desktop-observation-history-heading">已结束的观察</h2><span id="desktop-observation-history-count" class="count">0</span></div>
+            <div class="observation-body">
+              <p id="desktop-observation-history-empty" class="observation-empty">正在读取已有记录…</p>
+              <div id="desktop-observation-history" class="observation-history-list"></div>
+              <p class="field-help">回看只打开已保存的画面，不会重新采集、识别或发送输入。</p>
             </div>
           </section>
         </section>

@@ -109,10 +109,13 @@ jobs:
         with:
           node-version: '22'
       - name: Saved-result JavaScript syntax and playback races
+        shell: bash
         run: |
           node --check src/maple_vision/resources/workbench/app.js
+          node --check src/maple_vision/resources/workbench/desktop-observation.js
           node scripts/verify_recording_result_playback.mjs
           node scripts/verify_acceptance_workbench_state.mjs
+          node scripts/verify_desktop_observation_state.mjs
       - name: Native Windows desktop acceptance in isolated processes
         if: runner.os == 'Windows'
         shell: pwsh
@@ -121,6 +124,7 @@ jobs:
             'test_native_external_window_capture_focus_and_resume',
             'test_native_external_window_pixels_feed_player_visible_observation',
             'test_native_continuous_readonly_observation_capture_and_focus_stop',
+            'test_native_workbench_readonly_observation_lifecycle',
             'test_windows_first_use_replay',
             'test_player_can_export_their_own_trial'
           )

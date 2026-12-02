@@ -18,6 +18,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
+from .contracts import Detection
 from .desktop_observation import (
     DesktopObservation,
     DesktopObservationSession,
@@ -27,6 +28,7 @@ from .desktop_observation import (
 from .desktop_window import DesktopFrame, DesktopWindowSession
 from .local_files import publish_new, read_regular
 from .onnx_detector import OnnxDetector
+from .scene import ImageFrame
 from .state_estimation import TemporalStateEstimator
 from .vision import PixelPerception
 
@@ -40,6 +42,7 @@ MAX_METADATA_BYTES = 512 * 1024
 MAX_WINDOW_IDENTITY_BYTES = 1024
 RESERVED_FINAL_BYTES = 4 * 1024 * 1024
 SCOPE = "read_only_desktop_observation_series"
+RAW_WINDOW_MODE = "raw_window_read_only_series_v1"
 FRAME_FILES = {"capture.png", "capture.json", "observation.json", "tracks.png"}
 LIMITATIONS = (
     "候选轨迹不认证本人；地图、HP、MP 和动作授权保持未知。",
@@ -157,6 +160,32 @@ def readonly_series_session(
     )
 
 
+class _RawWindowDetector:
+    """An explicit empty adapter: no model or fixture recognition is performed."""
+
+    def detect(self, frame: ImageFrame) -> tuple[Detection, ...]:
+        return ()
+
+
+def raw_window_series_session(desktop: DesktopWindowSession) -> DesktopObservationSession:
+    """Save guarded pixels using the same unknown, non-actionable state contract."""
+    return DesktopObservationSession(
+        desktop,
+        DetectorOnlyPerception(_RawWindowDetector()),
+        estimator=TemporalStateEstimator(
+            retain_detection_hypotheses=True, retain_multiple_player_hypotheses=True
+        ),
+        perception_mode=RAW_WINDOW_MODE,
+        perception_identity={
+            "implementation": "raw_window_empty_detections_v1",
+            "model_manifest": None,
+            "model_calls": 0,
+            "recognition_enabled": False,
+        },
+        limitations=("只保存窗口画面，不运行模型、人物或文字识别。", *LIMITATIONS),
+    )
+
+
 class _StopSeries(Exception):
     pass
 
@@ -187,11 +216,18 @@ def _tracks_image(result: DesktopObservation) -> Image.Image:
         label = f"{track.track_id} {'seen' if track.observed_this_frame else 'retained'}"
         draw.text((track.bbox[0] + 2, max(0, track.bbox[1] - 12)), label, fill=color)
     draw.rectangle((0, 0, image.width, 18), fill="#102030")
-    draw.text((4, 3), "READ ONLY | tracks are hypotheses, not owner identity", fill="#ffffff")
+    label = (
+        "RAW WINDOW | no model, recognition or input"
+        if result.perception_mode == RAW_WINDOW_MODE
+        else "READ ONLY | tracks are hypotheses, not owner identity"
+    )
+    draw.text((4, 3), label, fill="#ffffff")
     return image
 
 
-def _viewer(rows: list[dict[str, object]], reason: str, incomplete: bool) -> bytes:
+def _viewer(
+    rows: list[dict[str, object]], reason: str, incomplete: bool, *, raw_window: bool = False
+) -> bytes:
     # Only bounded display projections are embedded. The complete saved record
     # remains linked next to the source frame. No fetch, model, input or RPC API.
     data = json.dumps(rows, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
@@ -213,6 +249,12 @@ def _viewer(rows: list[dict[str, object]], reason: str, incomplete: bool) -> byt
     }
     message = html.escape(reason_labels.get(reason, f"观察已停止（{reason}）"))
     missing = "另有未完成帧，保留在 frames/incomplete-*，不计入下方观察。" if incomplete else ""
+    scope = (
+        "本次只保存窗口画面，没有运行模型、人物或文字识别；本人身份未确认，输入关闭。"
+        if raw_window
+        else "候选轨迹不代表本人。地图、资源和动作授权保持未知。"
+    )
+    overlay_label = "只读标记画面（未运行识别）" if raw_window else "当前测量与保留的候选轨迹"
     return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy"
@@ -225,14 +267,14 @@ figure{{margin:12px 0}}.images{{display:grid;grid-template-columns:1fr 1fr;gap:1
 pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:#182632;padding:16px}}a{{color:#6bdcf1}}
 @media(max-width:700px){{.images{{grid-template-columns:1fr}}}}
 </style><main><h1>连续只读观察回看</h1>
-<p>停止原因：{message}。{missing}</p><p>候选轨迹不代表本人。地图、资源和动作授权保持未知。</p>
+<p>停止原因：{message}。{missing}</p><p>{scope}</p>
 <p>这是已保存的观察，打开本页不会采集画面、运行模型或操作游戏。</p>
 <button id="prev">上一帧</button>
 <input id="frame" type="range" min="0" value="0" aria-label="帧序号">
 <button id="next">下一帧</button><span id="position"></span>
 <div class="images"><figure><figcaption>原始画面</figcaption>
 <img id="source" alt="已保存原始画面"></figure>
-<figure><figcaption>当前测量与保留的候选轨迹</figcaption>
+<figure><figcaption>{overlay_label}</figcaption>
 <img id="tracks" alt="已保存候选轨迹"></figure></div>
 <pre id="detail"></pre><a id="record">查看这一帧的完整记录</a>
 <script>"use strict";const rows={data};const slider=document.getElementById('frame');
@@ -259,6 +301,7 @@ def capture_observation_series(
     config: ObservationSeriesConfig | None = None,
     should_stop: Callable[[], bool] = lambda: False,
     wait: Callable[[float], None] = time.sleep,
+    on_progress: Callable[[int], None] | None = None,
 ) -> dict[str, Any]:
     """Save a bounded complete prefix, preserving the final incomplete attempt.
 
@@ -394,6 +437,8 @@ def capture_observation_series(
             active.rename(frames / f"{index:06d}")
             active = None
             failure_stage = None
+            if on_progress is not None:
+                on_progress(index + 1)
             if index + 1 < limits.max_frames:
                 check_budget()
                 remaining = max(0, deadline - desktop.clock()) / 1_000_000_000
@@ -447,7 +492,12 @@ def capture_observation_series(
             }
         )
     incomplete = active.name if active is not None and active.exists() else None
-    viewer = _viewer(display, reason, incomplete is not None)
+    viewer = _viewer(
+        display,
+        reason,
+        incomplete is not None,
+        raw_window=session.perception_mode == RAW_WINDOW_MODE,
+    )
     publish_new(output / "index.html", viewer, RESERVED_FINAL_BYTES // 2, "series viewer")
     files: dict[str, dict[str, object]] = {}
     for path in _members(output):
@@ -558,6 +608,17 @@ def _verify_observation_series(output: Path) -> dict[str, object]:
         or header.get("owner_identity") != "unconfirmed"
     ):
         raise ValueError("series exceeds bounds or claims input/owner identity")
+    if header["perception_mode"] == RAW_WINDOW_MODE and _encoded(
+        header.get("perception_identity")
+    ) != _encoded(
+        {
+            "implementation": "raw_window_empty_detections_v1",
+            "model_manifest": None,
+            "model_calls": 0,
+            "recognition_enabled": False,
+        }
+    ):
+        raise ValueError("raw-window evidence cannot claim recognition or model calls")
     terminal = report["terminal"]
     count = _integer(
         terminal.get("completed_frames"), "completed series frames", 0, limits.max_frames
@@ -632,6 +693,10 @@ def _verify_observation_series(output: Path) -> dict[str, object]:
             or row.get("input_enabled") is not False
         ):
             raise ValueError("series frame has invalid source, freshness or read-only state")
+        if header["perception_mode"] == RAW_WINDOW_MODE and (
+            observation.get("detections") != [] or belief.get("tracks") != []
+        ):
+            raise ValueError("raw-window evidence cannot claim recognition or model calls")
         for filename in ("capture.png", "tracks.png"):
             raw = bound(f"{prefix}/{filename}", MAX_IMAGE_BYTES)
             with Image.open(io.BytesIO(raw)) as image:

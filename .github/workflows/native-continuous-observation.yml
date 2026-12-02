@@ -54,6 +54,15 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
+      - name: Exercise explicit workbench controls against actual owned windows
+        shell: pwsh
+        run: |
+          foreach ($reason in @('frame_limit', 'manual_stop', 'focus_lost')) {
+            python -m pytest -q `
+              "tests/test_owned_window_windows.py::test_native_workbench_readonly_observation_lifecycle[$reason]" `
+              "--junitxml=artifacts/pytest-workbench-observation-$reason.xml"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Open the saved pages directly from disk in actual Edge
         shell: pwsh
         run: |
@@ -64,6 +73,12 @@ jobs:
             --output artifacts/continuous-viewer-report.json `
             --screenshots artifacts/continuous-viewer
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Use the real workbench browser with actual Windows capture
+        shell: pwsh
+        run: |
+          python scripts/verify_desktop_observation_workbench_browser.py `
+            --output artifacts/native-observation-workbench-browser
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Preserve source frames, tracks, offline viewers and failures
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,3 +87,4 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
+          include-hidden-files: true

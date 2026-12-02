@@ -179,6 +179,116 @@ def test_live_old_owner_is_rejected_without_wait_or_source_changes(source, manag
     assert manager.list_workspaces() == []
 
 
+@pytest.mark.parametrize("active", [False, True])
+def test_old_import_rejects_new_observation_layout_before_allocation(
+    source, manager, monkeypatch, active
+):
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+
+    observation_owner = source / "desktop-observations/owner.sqlite"
+    observation_owner.parent.mkdir()
+    observation_owner.touch()
+    before = tree_bytes(source)
+    observer = DesktopObservationWorkbench(source)
+    if not active:
+        assert observer.close()["closed"]
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("unsupported new layout reached old source lease or target allocation")
+
+    monkeypatch.setattr(legacy, "_review_stage", forbidden)
+    monkeypatch.setattr(legacy, "_source_lease", forbidden)
+    try:
+        with pytest.raises(legacy.LegacySourceConflict, match="尚不支持含窗口观察记录"):
+            review(source, manager)
+        with pytest.raises(legacy.LegacySourceConflict, match="尚不支持含窗口观察记录"):
+            with capture(source, manager, {"source_sha256": "a" * 64}):
+                pytest.fail("unsupported new layout was imported")
+        assert not (manager.root / "runtime").exists()
+        if active:
+            assert try_exclusive(observation_owner) == "blocked"
+    finally:
+        assert observer.close()["closed"]
+    assert tree_bytes(source) == before
+    assert manager.list_workspaces() == manager.list_snapshots() == []
+
+
+@pytest.mark.parametrize("appears", ["before_inventory", "after_inventory"])
+def test_late_normalized_observation_owner_is_never_read_or_unlocked(
+    source, manager, monkeypatch, appears
+):
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+
+    owner = source / "desktop-observations/owner.sqlite"
+    original_inventory = legacy._inventory
+    original_read = legacy._read
+    observer = None
+    owner_bytes = None
+    before = tree_bytes(source)
+
+    def create_observer():
+        nonlocal observer, owner_bytes
+        owner.parent.mkdir()
+        with closing(sqlite3.connect(owner)) as db:
+            db.execute("VACUUM")
+        owner_bytes = owner.read_bytes()
+        assert len(owner_bytes) >= 4096
+        observer = DesktopObservationWorkbench(source)
+        assert try_exclusive(owner) == "blocked"
+
+    def inventory(path):
+        if path == source and observer is None:
+            if appears == "before_inventory":
+                create_observer()
+                return original_inventory(path)
+            captured = original_inventory(path)
+            create_observer()
+            return captured
+        return original_inventory(path)
+
+    def read(path, maximum):
+        if path == owner:
+            pytest.fail("legacy capture ordinary-opened the independent observation owner")
+        return original_read(path, maximum)
+
+    monkeypatch.setattr(legacy, "_inventory", inventory)
+    monkeypatch.setattr(legacy, "_read", read)
+    try:
+        with pytest.raises(legacy.LegacySourceConflict, match="窗口观察记录|文件清单.*变化"):
+            review(source, manager)
+        assert observer is not None and observer._lease is not None
+        assert try_exclusive(owner) == "blocked"
+    finally:
+        if observer is not None:
+            assert observer.close()["closed"]
+    assert try_exclusive(owner) == "acquired"
+    assert owner.read_bytes() == owner_bytes
+    assert all((source / name).read_bytes() == raw for name, raw in before.items())
+    assert manager.list_workspaces() == manager.list_snapshots() == []
+
+
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
+def test_observation_owner_sidecars_are_rejected_before_ordinary_read(
+    source, manager, monkeypatch, suffix
+):
+    sidecar = source / ("desktop-observations/owner.sqlite" + suffix)
+    sidecar.parent.mkdir()
+    sidecar.write_bytes(b"authored independent runtime coordination bytes")
+    before = tree_bytes(source)
+    original_read = legacy._read
+
+    def read(path, maximum):
+        if path == sidecar:
+            pytest.fail("unsupported observation coordination file was ordinary-read")
+        return original_read(path, maximum)
+
+    monkeypatch.setattr(legacy, "_read", read)
+    with pytest.raises(legacy.LegacySourceConflict, match="窗口观察记录"):
+        review(source, manager)
+    assert tree_bytes(source) == before
+    assert manager.list_workspaces() == manager.list_snapshots() == []
+
+
 def test_second_in_process_review_cannot_release_first_capture_lock(source, manager):
     expected = review(source, manager)
     with capture(source, manager, expected):

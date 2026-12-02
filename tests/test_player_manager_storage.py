@@ -417,12 +417,14 @@ def test_actual_current_workbench_schema_is_copyable_without_running_tasks(
     storage_module, tmp_path
 ):
     from maple_vision.acceptance_workbench import AcceptanceWorkbench
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
     from maple_vision.feedback_practice_workbench import FeedbackPracticeWorkbench
     from maple_vision.workbench import Workbench
 
     source = tmp_path / "source"
     workbench = Workbench(source)
     workbench.close()
+    assert DesktopObservationWorkbench(source).close()["closed"]
     AcceptanceWorkbench(source / "acceptance")
     FeedbackPracticeWorkbench(source / "feedback-practice")
     service = storage_module.ManagerStorage(tmp_path / "manager")
@@ -430,6 +432,7 @@ def test_actual_current_workbench_schema_is_copyable_without_running_tasks(
     assert {row["path"] for row in result["sqlite"]} == {
         "sessions.sqlite",
         "owner.sqlite",
+        "desktop-observations/owner.sqlite",
         "acceptance/acceptance.sqlite",
         "feedback-practice/practice.sqlite3",
     }
@@ -439,6 +442,79 @@ def test_actual_current_workbench_schema_is_copyable_without_running_tasks(
         ]
         == 2
     )
+
+
+def test_observation_owner_lease_blocks_copy_then_closed_copy_snapshot_restore_succeed(
+    storage_module, tmp_path
+):
+    from maple_vision.desktop_observation_workbench import (
+        DesktopObservationConflict,
+        DesktopObservationWorkbench,
+    )
+
+    source = tmp_path / "source"
+    observer = DesktopObservationWorkbench(source)
+    owner_name = "desktop-observations/owner.sqlite"
+    try:
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            storage_module._copy_tree(source, tmp_path / "held-copy")
+        # A failed copy must not release the actual running observer's lease.
+        with pytest.raises(DesktopObservationConflict, match="已有只读观察服务占用"):
+            DesktopObservationWorkbench(source)
+    finally:
+        assert observer.close()["closed"]
+    original_owner = (source / owner_name).read_bytes()
+    sentinel = source / "desktop-observations" / ("a" * 32) / "request.json"
+    sentinel.parent.mkdir()
+    sentinel.write_bytes(b'{"authored":"preserved interrupted observation"}\n')
+    expected = sentinel.read_bytes()
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    copied = service.create_workspace(source)
+    database = next(row for row in copied["sqlite"] if row["path"] == owner_name)
+    assert database["user_version"] == 0 and database["rows"] == 0
+    assert (source / owner_name).read_bytes() == original_owner
+    snapshot = service.snapshot_workspace(copied["workspace_id"])
+    restored = service.restore_snapshot(snapshot["snapshot_id"])
+    frozen = service.snapshot_path(snapshot["snapshot_id"])
+    destination = service.workspace_path(restored["workspace_id"])
+    assert (destination / owner_name).read_bytes() == (frozen / owner_name).read_bytes()
+    assert (destination / owner_name).stat().st_ino != (frozen / owner_name).stat().st_ino
+    assert (destination / sentinel.relative_to(source)).read_bytes() == expected
+    with closing(sqlite3.connect(destination / owner_name)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (0,)
+        assert db.execute("SELECT name FROM sqlite_master").fetchall() == []
+    reopened = DesktopObservationWorkbench(destination)
+    assert reopened.catalog()["sessions"][0]["state"] == "interrupted"
+    assert reopened.close()["closed"]
+
+
+@pytest.mark.parametrize("mutation", ["version", "table", "view", "different_owner_path"])
+def test_observation_owner_allowlist_rejects_unknown_schema_or_other_paths(
+    storage_module, tmp_path, mutation
+):
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+
+    source = tmp_path / "source"
+    assert DesktopObservationWorkbench(source).close()["closed"]
+    owner = source / "desktop-observations/owner.sqlite"
+    with closing(sqlite3.connect(owner)) as db:
+        if mutation == "version":
+            db.execute("PRAGMA user_version=1")
+        elif mutation == "table":
+            db.execute("CREATE TABLE unexpected(id TEXT)")
+        elif mutation == "view":
+            db.execute("CREATE VIEW unexpected AS SELECT 1 AS id")
+        db.commit()
+    if mutation == "different_owner_path":
+        other = source / "elsewhere" / "owner.sqlite"
+        other.parent.mkdir()
+        owner = owner.rename(other)
+    before = owner.read_bytes()
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    with pytest.raises(ValueError, match="Unknown"):
+        service.create_workspace(source)
+    assert service.list_workspaces() == [] and service.list_snapshots() == []
+    assert owner.read_bytes() == before
 
 
 def test_snapshot_replacement_and_source_byte_race_are_not_silently_rebound(

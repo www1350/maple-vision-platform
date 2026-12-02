@@ -172,9 +172,64 @@ class AdmissionGate:
             rows = db.execute(
                 "SELECT id,state FROM jobs WHERE state IN ('queued','running') ORDER BY id LIMIT 65"
             ).fetchall()
-        if len(rows) > 64:
+        busy = [{"id": row[0], "state": row[1]} for row in rows]
+        observations = getattr(self.application.state, "desktop_observations", None)
+        if observations is not None:
+            observation_jobs = observations.busy_jobs()
+            if (
+                not isinstance(observation_jobs, list)
+                or len(observation_jobs) > 1
+                or any(
+                    not isinstance(row, dict)
+                    or set(row) != {"id", "state"}
+                    or not isinstance(row["id"], str)
+                    or not row["id"]
+                    or not isinstance(row["state"], str)
+                    or not row["state"]
+                    for row in observation_jobs
+                )
+            ):
+                raise ValueError("invalid observation worker inventory for managed shutdown")
+            busy.extend(observation_jobs)
+        if len(busy) > 64:
             raise ValueError("busy job inventory exceeds the managed shutdown budget")
-        return [{"id": row[0], "state": row[1]} for row in rows]
+        return busy
+
+    def close_observations(self) -> dict[str, Any]:
+        """Confirm actual worker exit after lifespan; unknown state is not graceful."""
+        observations = getattr(self.application.state, "desktop_observations", None)
+        if observations is None:
+            # The unchanged historical A package predates this service.
+            return {"present": False, "closed": True, "worker_alive": False}
+        try:
+            result = observations.close()
+            if (
+                not isinstance(result, dict)
+                or type(result.get("closed")) is not bool
+                or type(result.get("worker_alive")) is not bool
+            ):
+                raise ValueError("observation close did not return an actual worker state")
+            return {"present": True, **result}
+        except Exception as exc:
+            return {
+                "present": True,
+                "closed": False,
+                "worker_alive": None,
+                "error_type": type(exc).__name__,
+            }
+
+    def exit_status(self, parent_disconnected: bool) -> dict[str, Any]:
+        observation_close = self.close_observations()
+        observation_ended = (
+            observation_close["closed"] is True and observation_close["worker_alive"] is False
+        )
+        return {
+            "event": "stopped",
+            "graceful": self.draining and not parent_disconnected and observation_ended,
+            "parent_disconnected": parent_disconnected,
+            "jobs_automatically_started": False,
+            "observation_service_close": observation_close,
+        }
 
     async def control(self, action: str, server: Any) -> dict[str, Any]:
         async with self.lock:
@@ -303,15 +358,11 @@ async def serve(configuration: dict[str, Any], identity: dict[str, Any], send: A
                 }
             )
             await serving
-            ended = {
-                "event": "stopped",
-                "graceful": gate.draining and not disconnected.is_set(),
-                "parent_disconnected": disconnected.is_set(),
-                "jobs_automatically_started": False,
-            }
+            ended = gate.exit_status(disconnected.is_set())
             # This local receipt allows a later manager to observe a completed
             # child lifetime without adopting a PID or probing an HTTP port.
-            # It is written after the application lifespan and its workers ended.
+            # It is written after application lifespan. A still-active or unknown
+            # observation worker explicitly prevents a graceful-exit receipt.
             receipt = {
                 **ended,
                 "schema_version": 1,

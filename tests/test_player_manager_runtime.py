@@ -8,6 +8,8 @@ import queue
 import sqlite3
 import subprocess
 import sys
+import threading
+import time
 import zipfile
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -144,6 +146,123 @@ def test_parent_pipe_loss_closes_new_admission_but_waits_for_existing_job(tmp_pa
 
     asyncio.run(scenario())
     assert server.should_exit is True
+
+
+@contextmanager
+def blocked_observation(root):
+    from PIL import Image
+
+    from maple_vision.desktop_observation_series import ObservationSeriesConfig
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+    from maple_vision.desktop_window import WindowIdentity
+
+    now = [1_000_000_000]
+    entered, release = threading.Event(), threading.Event()
+    identity = WindowIdentity(51, 52, 53, 54, "Authored", "Lifecycle fixture", (0, 0, 64, 48), 96)
+
+    def wait(seconds):
+        now[0] += round(seconds * 1_000_000_000)
+        time.sleep(0)
+
+    def capture(selected):
+        assert selected == identity
+        entered.set()
+        assert release.wait(5), "test did not release its bounded capture stand-in"
+        wait(0.001)
+        return Image.new("RGB", (64, 48), "#123456")
+
+    backend = SimpleNamespace(
+        list_windows=lambda: (identity,),
+        describe=lambda handle: identity if handle == identity.handle else None,
+        foreground_handle=lambda: identity.handle,
+        capture=capture,
+    )
+    service = DesktopObservationWorkbench(
+        root,
+        backend_factory=lambda: backend,
+        clock=lambda: now[0],
+        wait=wait,
+        config=ObservationSeriesConfig(
+            max_frames=1, max_duration_ms=1000, interval_ms=10, max_bytes=5 * 1024 * 1024
+        ),
+    )
+    try:
+        token = service.list_windows()["windows"][0]["selection_token"]
+        job = service.start(token)
+        assert entered.wait(2)
+        yield service, job["id"], release
+    finally:
+        release.set()
+        service.close()
+        service._worker.join(5)
+        assert not service._worker.is_alive()
+        if service._reaper is not None:
+            service._reaper.join(5)
+
+
+def test_actual_observation_worker_blocks_managed_shutdown_and_early_graceful_receipt(tmp_path):
+    app, _ = fake_application(tmp_path)
+    with blocked_observation(tmp_path / "observation") as (service, identity, release):
+        app.state.desktop_observations = service
+        gate = managed.AdmissionGate(app)
+        gate.active = True
+        server = SimpleNamespace(should_exit=False)
+        status = asyncio.run(gate.control("status", server))
+        assert status["busy_jobs"] == [{"id": identity, "state": "running"}]
+        answer = asyncio.run(gate.control("shutdown", server))
+        assert answer["state"] == "busy" and answer["shutdown_requested"] is False
+        assert gate.active is True and not server.should_exit
+        assert service.detail(identity)["terminal"] is False
+        # Even if HTTP serving ended after admission closed, the original held
+        # worker must prevent a normal-exit receipt while capture is unresolved.
+        gate.draining = True
+        incomplete_exit = gate.exit_status(parent_disconnected=False)
+        assert incomplete_exit["graceful"] is False
+        assert incomplete_exit["observation_service_close"]["closed"] is False
+        assert incomplete_exit["observation_service_close"]["worker_alive"] is True
+        release.set()
+        service._worker.join(5)
+        assert not service._worker.is_alive()
+        if service._reaper is not None:
+            service._reaper.join(5)
+        assert gate.busy_jobs() == []
+        complete_exit = gate.exit_status(parent_disconnected=False)
+        assert complete_exit["graceful"] is True
+        assert complete_exit["observation_service_close"]["closed"] is True
+        assert complete_exit["observation_service_close"]["worker_alive"] is False
+
+
+def test_parent_pipe_loss_waits_for_actual_observation_worker_without_replaying_it(tmp_path):
+    app, _ = fake_application(tmp_path)
+    with blocked_observation(tmp_path / "observation") as (service, _identity, release):
+        app.state.desktop_observations = service
+        gate = managed.AdmissionGate(app)
+        gate.active = True
+        server = SimpleNamespace(should_exit=False)
+
+        async def scenario():
+            waiting = asyncio.create_task(gate.parent_disconnected(server))
+            await asyncio.sleep(0.02)
+            assert not gate.active and gate.draining and not server.should_exit
+            release.set()
+            await asyncio.wait_for(waiting, timeout=2)
+
+        asyncio.run(scenario())
+        assert server.should_exit and not service._worker.is_alive()
+        assert gate.exit_status(parent_disconnected=True)["graceful"] is False
+
+
+def test_unknown_observation_close_cannot_qualify_a_graceful_exit(tmp_path):
+    app, _ = fake_application(tmp_path)
+    app.state.desktop_observations = SimpleNamespace(
+        busy_jobs=lambda: [], close=lambda: {"closed": "yes", "worker_alive": False}
+    )
+    gate = managed.AdmissionGate(app)
+    gate.draining = True
+    result = gate.exit_status(parent_disconnected=False)
+    assert result["graceful"] is False
+    assert result["observation_service_close"]["closed"] is False
+    assert result["observation_service_close"]["worker_alive"] is None
 
 
 def test_constructor_send_failure_cleans_the_actual_created_handle(tmp_path, monkeypatch):

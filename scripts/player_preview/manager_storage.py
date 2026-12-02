@@ -44,6 +44,7 @@ _SIDECARS = ("-wal", "-shm", "-journal")
 _DATABASE_PATHS = {
     "sessions.sqlite",
     "owner.sqlite",
+    "desktop-observations/owner.sqlite",
     "acceptance/acceptance.sqlite",
     "feedback-practice/practice.sqlite3",
 }
@@ -324,7 +325,7 @@ def _schema(connection: sqlite3.Connection, name: str) -> tuple[int, list[str], 
     if any(row[0] != "table" for row in objects):
         raise ValueError("Unknown workspace database objects")
     tables = {row[1] for row in objects}
-    if name == "owner.sqlite":
+    if name in {"owner.sqlite", "desktop-observations/owner.sqlite"}:
         valid = version == 0 and not tables
     elif name == "sessions.sqlite":
         valid = version == 0 and {"jobs", "key_steps", "sims"} <= tables <= {
