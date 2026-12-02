@@ -142,10 +142,11 @@ def _hold_windows_directory(path: Path) -> Iterator[None]:
     create.restype = ctypes.c_void_p
     close = kernel.CloseHandle
     close.argtypes, close.restype = [ctypes.c_void_p], ctypes.c_int
-    # Zero desired access permits metadata-only opening; share read/write but
-    # not DELETE, which also forbids rename. OPEN_REPARSE_POINT prevents following
-    # a component replaced before the open. Recheck its identity after the hold.
-    handle = create(str(path), 0, 0x3, None, 3, 0x02000000 | 0x00200000, None)
+    # FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES participates in delete-sharing
+    # checks; metadata-only access does not (Microsoft MS-FSA 2.1.5.1.2.1).
+    # Share read/write but not DELETE to forbid rename. OPEN_REPARSE_POINT avoids
+    # following a replaced component; recheck its identity after the hold.
+    handle = create(str(path), 0x81, 0x3, None, 3, 0x02000000 | 0x00200000, None)
     if handle == ctypes.c_void_p(-1).value or handle is None:
         raise WorkspaceMapConflict("无法保持工作区目录身份，地图未保存。")
     try:
@@ -200,7 +201,9 @@ class WorkspaceMaps:
             for entry in entries:
                 if len(result) >= MAX_WORKSPACE_MAP_FILES:
                     raise WorkspaceMapConflict("工作区地图目录超过 32 个文件的容量。")
-                info = entry.stat(follow_symlinks=False)
+                # Windows DirEntry.stat caches zero inode/device/link counts.
+                # Read the actual entry without following a substituted link.
+                info = (self.directory / entry.name).lstat()
                 if not _regular(info):
                     raise WorkspaceMapConflict("地图目录包含链接、共享硬链接或非普通文件。")
                 if info.st_size > MAX_MAP_PACK_BYTES:
