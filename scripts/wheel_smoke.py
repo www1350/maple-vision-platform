@@ -45,7 +45,8 @@ with patch.object(subprocess, 'Popen', forbidden), \
      patch.object(Simulator, '__init__', forbidden), \
      patch.object(SceneRenderer, 'render', forbidden):
     names = ('owned_desktop_protocol', 'owned_desktop_child',
-             'owned_desktop_loop', 'owned_desktop_evidence', 'owned_desktop_review')
+             'owned_desktop_loop', 'owned_desktop_evidence', 'owned_desktop_review',
+             'owned_desktop_feedback', 'owned_desktop_feedback_workbench')
     modules = [importlib.import_module('maple_vision.' + name) for name in names]
     files = {}
     for name, module in zip(names, modules, strict=True):
@@ -53,7 +54,7 @@ with patch.object(subprocess, 'Popen', forbidden), \
         if not path.is_relative_to(Path(sys.prefix).resolve()):
             raise ValueError('owned desktop module came from outside the installed environment')
         files[name] = {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
-    protocol, child, loop, evidence, review = modules
+    protocol, child, loop, evidence, review, feedback, feedback_workbench = modules
     configuration = protocol.make_configuration('1' * 32, '2' * 64)
     resources = Path(protocol.__file__).parent / 'resources/practice'
     ground_path = resources / 'owned-desktop/throwing_star_ground.json'

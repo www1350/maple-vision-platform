@@ -40,6 +40,7 @@
   let review = null, reviewRevision = 0, reviewReader = null, reviewAttemptId = "", reviewMessage = "";
   let frameRevision = 0, stepIndex = 0;
   let startAttempt = null, stopAttempt = null;
+  let feedbackAttempt = null, feedbackMessage = "";
   const stopAcknowledged = new Set();
 
   const inView = () => location.hash === "#owned-desktop-practice";
@@ -189,6 +190,8 @@
   function renderSelected() {
     const item = selected();
     visible("detail", Boolean(item));
+    control("feedback").disabled = !inView() || !known || !item?.review_available || !review || Boolean(feedbackAttempt);
+    setText("feedback-status", feedbackMessage);
     if (!item) return;
     setText("detail-state", stateNames[item.state]); setText("created", "创建于 " + dateLabel(item.created_at));
     setText("result", item.terminal ? reasonLabel(item) : "本次练习尚未确认结束，最终计数和回看将在实际退出与保存后提供。");
@@ -212,7 +215,7 @@
   }
   function selectSession(id) {
     if (!isId(id) || !catalog?.sessions.some(item => item.id === id) || !inView()) return;
-    selectionRevision++; selectedId = id; clearReview(); render(); ensureReview();
+    selectionRevision++; selectedId = id; feedbackMessage = ""; clearReview(); render(); ensureReview();
   }
   function schedulePoll(delay) {
     clearTimeout(pollTimer);
@@ -354,6 +357,32 @@
     if (!inView()) return;
     readError = ""; actionError = ""; clearReview(); cancelCatalog(); render(); readCatalog();
   }
+  control("feedback").addEventListener("click", async () => {
+    const item = selected(), captured = review;
+    if (control("feedback").disabled || !item || !captured || feedbackAttempt) return;
+    const attempt = {id:item.id, runId:captured.run_id, selection:selectionRevision};
+    feedbackAttempt = attempt; feedbackMessage = "正在核对这次已结束练习的原帧与记录…"; render();
+    const current = () => inView() && selectedId === attempt.id && selectionRevision === attempt.selection && review === captured;
+    try {
+      const response = await request(sessionPath(attempt.id) + "/feedback/prepare", {
+        expected_run_id:attempt.runId, confirmed:true
+      });
+      if (!current()) return;
+      if (response?.id !== attempt.id || response.owned_desktop?.run_id !== attempt.runId ||
+          response.owned_desktop?.scope !== scope || !/^[0-9a-f]{64}$/.test(response.owned_desktop?.projection_sha256 || "") ||
+          response.real_client_result !== false || response.ready_for_user_acceptance !== false ||
+          !Array.isArray(response.default_selections) || response.default_selections.length) {
+        throw new Error("feedback identity mismatch");
+      }
+      location.hash = "feedback/owned-desktop/" + attempt.id;
+    } catch (error) {
+      if (current()) feedbackMessage = error.status === 409 ? "所选原记录或反馈保存空间暂不满足要求，已有材料保留。请重新读取记录；本次请求不会自动重试。" :
+        "反馈素材准备结果尚未确认，未重发请求。原记录仍保留；可再次明确打开并核对已保存素材。";
+    } finally {
+      if (feedbackAttempt === attempt) feedbackAttempt = null;
+      if (inView()) render();
+    }
+  });
   control("refresh").addEventListener("click", manualRefresh);
   document.getElementById("refresh")?.addEventListener("click", manualRefresh);
   control("step").addEventListener("change", () => {

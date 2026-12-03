@@ -362,6 +362,47 @@ await check("withdrawing an invalidated saved review clears old frames", async (
   assert.equal(h.el("frames").textContent, "待确认"); assert.equal(h.posts().length, 0);
 });
 
+await check("saved feedback is explicit and never blocks another actual active stop", async () => {
+  const h=harness();await h.ready(catalog([finished(),detail({id:otherId})]));
+  await h.select(id);await h.reply(h.last("/sessions/"+id+"/review"),review());
+  assert.equal(h.el("feedback").disabled,false);assert.equal(h.posts().length,0);
+  const pending=h.fire("feedback"), preparation=h.last("/sessions/"+id+"/feedback/prepare","POST");
+  assert.deepEqual(JSON.parse(preparation.options.body),{expected_run_id:"c".repeat(32),confirmed:true});
+  assert.equal(h.el("stop").disabled,false);
+  const stopping=h.fire("stop"),stop=h.last("/sessions/"+otherId+"/stop","POST");
+  assert.ok(stop);await h.reply(stop,detail({id:otherId,state:"stop_requested",stop_requested:true}));await stopping;
+  await h.reply(preparation,{id,owned_desktop:{run_id:"c".repeat(32),scope,projection_sha256:"d".repeat(64)},default_selections:[],real_client_result:false,ready_for_user_acceptance:false});
+  await pending;assert.equal(h.location.hash,"feedback/owned-desktop/"+id);assert.equal(h.posts().length,2);
+});
+
+await check("late feedback preparation cannot navigate away from another selected history", async () => {
+  const h=harness();await h.ready(catalog([finished(),finished({id:otherId})]));
+  await h.select(id);await h.reply(h.last("/sessions/"+id+"/review"),review());
+  const pending=h.fire("feedback"),preparation=h.last("/sessions/"+id+"/feedback/prepare","POST");
+  await h.select(otherId);await h.reply(h.last("/sessions/"+otherId+"/review"),review({id:otherId}));
+  await h.reply(preparation,{id,owned_desktop:{run_id:"c".repeat(32),scope,projection_sha256:"d".repeat(64)},default_selections:[],real_client_result:false,ready_for_user_acceptance:false});
+  await pending;assert.equal(h.location.hash,"#owned-desktop-practice");assert.equal(h.posts().length,1);
+  assert.equal(h.el("feedback").disabled,false);
+});
+
+await check("lost feedback response never causes an automatic retry or execution request", async () => {
+  const h=harness();await h.ready(catalog([finished()]));await h.reply(h.last("/sessions/"+id+"/review"),review());
+  const pending=h.fire("feedback"),preparation=h.last("/sessions/"+id+"/feedback/prepare","POST");
+  preparation.reject(new Error("PRIVATE oracle /token"));await pending;await h.advance(2000);
+  assert.equal(h.posts().length,1);assert.match(h.el("feedback-status").textContent,/未重发请求/);
+  assert.doesNotMatch(h.el("feedback-status").textContent,/PRIVATE|oracle|token/);
+  assert.equal(h.location.hash,"#owned-desktop-practice");
+});
+
+await check("unfinished or invalid feedback never becomes an available export route", async () => {
+  const h=harness();await h.ready(catalog([detail()]));assert.equal(h.el("feedback").disabled,true);
+  await h.fire("feedback");assert.equal(h.posts().length,0);
+  await h.advance(500);await h.reply(h.last(),catalog([finished()]));await h.reply(h.last("/sessions/"+id+"/review"),review());
+  const pending=h.fire("feedback"),preparation=h.last("/sessions/"+id+"/feedback/prepare","POST");
+  await h.reply(preparation,{id,owned_desktop:{run_id:"f".repeat(32),scope,projection_sha256:"d".repeat(64)},default_selections:[],real_client_result:false,ready_for_user_acceptance:false});
+  await pending;assert.equal(h.location.hash,"#owned-desktop-practice");assert.match(h.el("feedback-status").textContent,/尚未确认/);
+});
+
 console.log(JSON.stringify({scope:"authored DOM and API fixtures; not real browser or native qualification",
   real_client_result:false, ready_for_user_acceptance:false, native_execution:false,
   script_sha256:createHash("sha256").update(source).digest("hex"), markup_sha256:createHash("sha256").update(markup).digest("hex"),

@@ -176,6 +176,7 @@ class AdmissionGate:
         for attribute, label in (
             ("desktop_observations", "observation"),
             ("owned_desktop_practice", "owned desktop practice"),
+            ("owned_desktop_feedback", "owned desktop feedback"),
         ):
             service = getattr(self.application.state, attribute, None)
             if service is None:
@@ -247,9 +248,36 @@ class AdmissionGate:
                 "error_type": type(exc).__name__,
             }
 
+    def close_owned_desktop_feedback(self) -> dict[str, Any]:
+        """Close write admission without blocking the HTTP event loop."""
+        feedback = getattr(self.application.state, "owned_desktop_feedback", None)
+        if feedback is None:
+            return {"present": False, "closed": True, "job_running": False}
+        try:
+            result = feedback.close(wait=False)
+            if (
+                not isinstance(result, dict)
+                or set(result) != {"closed", "job_running"}
+                or type(result["closed"]) is not bool
+                or type(result["job_running"]) is not bool
+            ):
+                raise ValueError(
+                    "owned desktop feedback close did not return its actual work state"
+                )
+            return {"present": True, **result}
+        except Exception as exc:
+            return {
+                "present": True,
+                "closed": False,
+                "job_running": None,
+                "error_type": type(exc).__name__,
+            }
+
     def exit_status(self, parent_disconnected: bool) -> dict[str, Any]:
         practice_close = self.close_owned_desktop_practice()
         practice_ended = practice_close["closed"] is True and practice_close["job_running"] is False
+        feedback_close = self.close_owned_desktop_feedback()
+        feedback_ended = feedback_close["closed"] is True and feedback_close["job_running"] is False
         observation_close = self.close_observations()
         observation_ended = (
             observation_close["closed"] is True and observation_close["worker_alive"] is False
@@ -257,12 +285,17 @@ class AdmissionGate:
         return {
             "event": "stopped",
             "graceful": (
-                self.draining and not parent_disconnected and practice_ended and observation_ended
+                self.draining
+                and not parent_disconnected
+                and practice_ended
+                and feedback_ended
+                and observation_ended
             ),
             "parent_disconnected": parent_disconnected,
             "jobs_automatically_started": False,
             "observation_service_close": observation_close,
             "owned_desktop_practice_close": practice_close,
+            "owned_desktop_feedback_close": feedback_close,
         }
 
     async def control(self, action: str, server: Any) -> dict[str, Any]:
@@ -300,6 +333,7 @@ class AdmissionGate:
         async with self.lock:
             self.draining, self.active = True, False
         self.close_owned_desktop_practice()
+        self.close_owned_desktop_feedback()
         while self.inflight or self.busy_jobs():
             await asyncio.sleep(0.05)
         server.should_exit = True
