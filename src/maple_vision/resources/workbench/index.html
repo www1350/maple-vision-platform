@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
   <script src="/static/desktop-observation.js" defer></script>
+  <script src="/static/owned-desktop-practice.js" defer></script>
   <script src="/static/metronome.js" defer></script>
   <script src="/static/boss-timer.js" defer></script>
 </head>
@@ -19,6 +20,7 @@
       <nav>
         <button class="nav-item active" data-view="runs" type="button"><span aria-hidden="true">▤</span> 任务与回放</button>
         <button class="nav-item" data-view="desktop-observation" type="button"><span aria-hidden="true">▣</span> 窗口观察</button>
+        <button class="nav-item" data-view="owned-desktop-practice" type="button"><span aria-hidden="true">▷</span> 自有窗口练习</button>
         <button class="nav-item" data-view="recordings" type="button"><span aria-hidden="true">▶</span> 真实录像复核</button>
         <button class="nav-item" data-view="acceptance" type="button"><span aria-hidden="true">☑</span> 本次验收</button>
         <button class="nav-item" data-view="feedback" type="button"><span aria-hidden="true">▧</span> 本地反馈</button>
@@ -118,6 +120,57 @@
               <p class="field-help">回看只打开已保存的画面，不会重新采集、识别或发送输入。</p>
             </div>
           </section>
+        </section>
+        <section id="view-owned-desktop-practice" class="view hidden">
+          <div class="page-title"><div><h1>自有窗口练习</h1><p class="subtitle">在软件自己的练习窗口中，观察画面、移动，并尝试一次施放。</p></div><span class="scope-pill">项目自有练习场景</span></div>
+          <p id="owned-desktop-practice-availability" class="notice hidden" role="status"></p>
+          <p id="owned-desktop-practice-error" class="notice error hidden" role="alert"></p>
+          <div class="observation-grid">
+            <section class="panel" aria-labelledby="owned-desktop-practice-start-heading">
+              <div class="panel-heading"><h2 id="owned-desktop-practice-start-heading">开始一次练习</h2></div>
+              <div class="observation-body">
+                <p class="owned-practice-intro">点击开始后，将打开并聚焦软件自己的练习窗口。请让练习窗口保持在前台。</p>
+                <div class="observation-instruction"><strong>随时可以停止</strong><p>切走练习窗口、按 Esc、关闭窗口，或点击本页的“请求停止当前练习”，都会停止本次练习。停止后请等待实际退出与保存完成。</p></div>
+                <button id="owned-desktop-practice-start" class="button primary full-width" type="button" disabled>开始自有窗口练习</button>
+                <p class="field-help">每次最多移动 40 次、施放 1 次，执行限时 10 秒；退出与保存可能稍晚完成。这是固定的自有练习场景，结果不代表真实游戏或用户验收。</p>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="owned-desktop-practice-current-heading">
+              <div class="panel-heading"><h2 id="owned-desktop-practice-current-heading">当前练习</h2><span id="owned-desktop-practice-state" class="badge" role="status">状态未确认</span></div>
+              <div class="observation-body">
+                <p id="owned-desktop-practice-status" class="observation-status" role="status">进入本页只会读取状态。</p>
+                <div class="observation-actions"><button id="owned-desktop-practice-stop" class="button subtle" type="button" disabled>请求停止当前练习</button><button id="owned-desktop-practice-refresh" class="button subtle" type="button">重新读取状态</button></div>
+                <p class="field-help">刷新、切换记录和回看画面只读取已有内容，不会自动开始、恢复或重放练习。</p>
+              </div>
+            </section>
+          </div>
+          <div class="owned-practice-results">
+            <section class="panel owned-practice-history" aria-labelledby="owned-desktop-practice-history-heading">
+              <div class="panel-heading"><h2 id="owned-desktop-practice-history-heading">练习记录</h2><span id="owned-desktop-practice-history-count" class="count">0</span></div>
+              <div class="observation-body"><p id="owned-desktop-practice-history-empty" class="observation-empty">正在读取已有记录…</p><div id="owned-desktop-practice-history" class="owned-practice-history-list"></div></div>
+            </section>
+            <section id="owned-desktop-practice-detail" class="panel hidden" aria-labelledby="owned-desktop-practice-detail-heading">
+              <div class="panel-heading"><h2 id="owned-desktop-practice-detail-heading">所选练习</h2><span id="owned-desktop-practice-detail-state" class="badge"></span></div>
+              <div class="observation-body">
+                <p id="owned-desktop-practice-created" class="field-help"></p>
+                <p id="owned-desktop-practice-result" class="owned-practice-result" role="status"></p>
+                <h3 class="owned-practice-subheading">结束后确认的计数</h3>
+                <dl class="owned-practice-metrics"><div><dt>移动</dt><dd id="owned-desktop-practice-move">待确认</dd></div><div><dt>施放</dt><dd id="owned-desktop-practice-cast">待确认</dd></div><div><dt>保存画面</dt><dd id="owned-desktop-practice-frames">待确认</dd></div><div><dt>执行未确认</dt><dd id="owned-desktop-practice-unconfirmed">待确认</dd></div><div><dt>采集尝试</dt><dd id="owned-desktop-practice-capture-attempts">待确认</dd></div></dl>
+                <p id="owned-desktop-practice-review-status" class="field-help" role="status"></p>
+                <div id="owned-desktop-practice-review" class="hidden">
+                  <p id="owned-desktop-practice-cast-effect" class="owned-practice-effect" role="status"></p>
+                  <div class="owned-practice-step-controls"><label for="owned-desktop-practice-step">逐动作回看</label><div><button id="owned-desktop-practice-step-prev" class="icon-button" type="button" aria-label="上一个已保存动作" disabled>‹</button><select id="owned-desktop-practice-step" aria-label="选择已保存动作" disabled></select><button id="owned-desktop-practice-step-next" class="icon-button" type="button" aria-label="下一个已保存动作" disabled>›</button></div></div>
+                  <p id="owned-desktop-practice-steps-empty" class="field-help hidden">本次没有已保存的动作步骤。</p>
+                  <div id="owned-desktop-practice-step-detail" class="hidden">
+                    <dl class="owned-practice-action"><div><dt>动作请求</dt><dd id="owned-desktop-practice-intent"></dd></div><div><dt>执行确认</dt><dd id="owned-desktop-practice-execution"></dd></div><div><dt>画面效果</dt><dd id="owned-desktop-practice-effect"></dd></div></dl>
+                    <p id="owned-desktop-practice-step-reason" class="field-help"></p>
+                    <div class="owned-practice-frame-pair"><figure><figcaption>动作前 · <span id="owned-desktop-practice-before-caption"></span></figcaption><div id="owned-desktop-practice-before-frame" class="owned-practice-frame"></div></figure><figure><figcaption>动作后 · <span id="owned-desktop-practice-after-caption"></span></figcaption><div id="owned-desktop-practice-after-frame" class="owned-practice-frame"></div></figure></div>
+                  </div>
+                </div>
+                <p class="field-help">这里展示保存的实际窗口帧。执行确认与画面效果分别记录；看不到足够变化时，效果仍为“尚未确认”。</p>
+              </div>
+            </section>
+          </div>
         </section>
         <section id="view-recordings" class="view hidden">
           <div class="page-title"><div><h1>真实录像复核</h1><p class="subtitle">逐帧查看已校验的本地录像、跨窗口连续覆盖和人工可见事件。</p></div><span class="scope-pill">只读真实像素</span></div>

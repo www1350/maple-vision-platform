@@ -33,6 +33,8 @@ from .input_bindings import (
 )
 from .lab import FAULTS
 from .map_pack import MAX_MAP_PACK_BYTES, parse_map_pack
+from .owned_desktop_api import register_owned_desktop_practice
+from .owned_desktop_workbench import OwnedDesktopWorkbench
 from .recording_evaluation import (
     _event_report,
     _recording_window_report,
@@ -581,6 +583,9 @@ def create_app(
     acceptance_service: AcceptanceWorkbench | None = None,
     feedback_practice_service: FeedbackPracticeWorkbench | None = None,
     desktop_observation_service: DesktopObservationWorkbench | None = None,
+    owned_desktop_service_factory: Callable[
+        [Workbench], OwnedDesktopWorkbench
+    ] = OwnedDesktopWorkbench,
     installed_bundle: Path | None = None,
 ) -> FastAPI:
     if (trial_evidence_root is None) != (trial_evidence_ledger is None):
@@ -590,12 +595,15 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         manager = Workbench(root, examples)
         desktop_observations: DesktopObservationWorkbench | None = None
+        owned_desktop_practice: OwnedDesktopWorkbench | None = None
         try:
             app.state.manager = manager
             desktop_observations = desktop_observation_service or DesktopObservationWorkbench(
                 Path(root)
             )
             app.state.desktop_observations = desktop_observations
+            owned_desktop_practice = owned_desktop_service_factory(manager)
+            app.state.owned_desktop_practice = owned_desktop_practice
             app.state.recordings = _recording_catalog(recordings, recording_events)
             app.state.recording_results = RecordingResults(Path(root) / "recording-results")
             app.state.feedback_practice = feedback_practice_service or FeedbackPracticeWorkbench(
@@ -656,10 +664,16 @@ def create_app(
             yield
         finally:
             try:
-                if desktop_observations is not None:
-                    desktop_observations.close()
+                if owned_desktop_practice is not None:
+                    owned_desktop_practice.close()
             finally:
-                manager.close()
+                try:
+                    if desktop_observations is not None:
+                        desktop_observations.close()
+                finally:
+                    # Owned practice runs on this exact executor. The root
+                    # workspace lease is held until its actual work returns.
+                    manager.close()
 
     api = FastAPI(
         title="Maple Vision Workbench",
@@ -680,6 +694,12 @@ def create_app(
         return service
 
     register_desktop_observation(api, desktop_observations)
+
+    def owned_desktop_practice() -> OwnedDesktopWorkbench:
+        service: OwnedDesktopWorkbench = api.state.owned_desktop_practice
+        return service
+
+    register_owned_desktop_practice(api, owned_desktop_practice)
 
     def recording_results() -> RecordingResults:
         service: RecordingResults = api.state.recording_results
