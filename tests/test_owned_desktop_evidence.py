@@ -627,3 +627,31 @@ def test_applied_receipt_cannot_claim_a_rejection_reason(
     write_lines(output / "responses.jsonl", [ready, *(s["receipt"] for s in summary["steps"])])
     with pytest.raises(ValueError, match="disposition and machine reason"):
         evidence.seal_owned_desktop_loop(output, summary)
+
+
+def test_consecutive_captures_can_share_one_monotonic_clock_tick(
+    completed_fixture: tuple[Path, dict[str, Any]],
+) -> None:
+    output, summary = completed_fixture
+    # The prior post-action capture and the next decision's capture may have
+    # equal clocks while retaining distinct sequence IDs and exact pixels.
+    tick = summary["frames"][2]["capture_started_ns"]
+    summary["frames"][1]["captured_monotonic_ns"] = tick
+    summary["steps"][0]["effect"]["timestamp_ms"] = tick // 1_000_000
+    write_lines(output / "trace.jsonl", summary["steps"])
+    evidence.seal_owned_desktop_loop(output, summary)
+    result = evidence.verify_owned_desktop_loop(output)
+    assert result["execution_prefix_verified"]
+    assert result["move_count"] == result["cast_count"] == 1
+    assert result["capture_count"] == 4
+    assert result["cast_effect_statuses"] == ["UNKNOWN"]
+
+
+def test_capture_clock_before_previous_completion_is_still_rejected(
+    completed_fixture: tuple[Path, dict[str, Any]],
+) -> None:
+    output, summary = completed_fixture
+    summary["frames"][2]["capture_started_ns"] = summary["frames"][1]["captured_monotonic_ns"] - 1
+    with pytest.raises(ValueError, match="capture start"):
+        evidence.seal_owned_desktop_loop(output, summary)
+    assert not (output / "summary.json").exists()

@@ -318,7 +318,10 @@ def _child(configuration: dict[str, Any], oracle_path: Path) -> int:
     root = tk.Tk()
     root.title(title)
     root.geometry("320x192+80+80")
-    root.resizable(False, False)
+    # Permit a real native resize so the irreversible geometry guard can
+    # observe and reject it. Accepted geometry remains exactly 320x192; a
+    # toolkit-level clamp must not turn the resize qualification into a no-op.
+    root.resizable(True, True)
     surface = tk.Canvas(root, width=320, height=192, highlightthickness=0, borderwidth=0)
     surface.pack(fill="both", expand=True)
     scene_item = surface.create_image(0, 0, anchor="nw")

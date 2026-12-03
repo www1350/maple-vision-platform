@@ -684,7 +684,10 @@ def _frames(
         sequence = _integer(row["sequence"], "saved frame sequence", 0, MAX_FRAMES - 1)
         if sequence != len(frames) or row["path"] != f"frames/{sequence:06d}.png":
             raise ValueError("saved frames are not an exact ordered prefix")
-        started = _integer(row["capture_started_ns"], "capture start", last_finished + 1)
+        # Consecutive observations can share a monotonic clock tick on
+        # Windows. Sequence IDs order captures; their clock may stay equal,
+        # but must never move backwards.
+        started = _integer(row["capture_started_ns"], "capture start", max(0, last_finished))
         finished = _integer(row["captured_monotonic_ns"], "capture completion", started)
         last_finished = finished
         _integer(row["width"], "frame width", 320, 320)
