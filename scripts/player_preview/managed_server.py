@@ -173,12 +173,17 @@ class AdmissionGate:
                 "SELECT id,state FROM jobs WHERE state IN ('queued','running') ORDER BY id LIMIT 65"
             ).fetchall()
         busy = [{"id": row[0], "state": row[1]} for row in rows]
-        observations = getattr(self.application.state, "desktop_observations", None)
-        if observations is not None:
-            observation_jobs = observations.busy_jobs()
+        for attribute, label in (
+            ("desktop_observations", "observation"),
+            ("owned_desktop_practice", "owned desktop practice"),
+        ):
+            service = getattr(self.application.state, attribute, None)
+            if service is None:
+                continue
+            service_jobs = service.busy_jobs()
             if (
-                not isinstance(observation_jobs, list)
-                or len(observation_jobs) > 1
+                not isinstance(service_jobs, list)
+                or len(service_jobs) > 1
                 or any(
                     not isinstance(row, dict)
                     or set(row) != {"id", "state"}
@@ -186,11 +191,11 @@ class AdmissionGate:
                     or not row["id"]
                     or not isinstance(row["state"], str)
                     or not row["state"]
-                    for row in observation_jobs
+                    for row in service_jobs
                 )
             ):
-                raise ValueError("invalid observation worker inventory for managed shutdown")
-            busy.extend(observation_jobs)
+                raise ValueError(f"invalid {label} worker inventory for managed shutdown")
+            busy.extend(service_jobs)
         if len(busy) > 64:
             raise ValueError("busy job inventory exceeds the managed shutdown budget")
         return busy
@@ -218,17 +223,46 @@ class AdmissionGate:
                 "error_type": type(exc).__name__,
             }
 
+    def close_owned_desktop_practice(self) -> dict[str, Any]:
+        """Request stop; only the actual job returning may qualify its close."""
+        practice = getattr(self.application.state, "owned_desktop_practice", None)
+        if practice is None:
+            # The unchanged historical A package predates this service.
+            return {"present": False, "closed": True, "job_running": False}
+        try:
+            result = practice.close()
+            if (
+                not isinstance(result, dict)
+                or set(result) != {"closed", "job_running"}
+                or type(result["closed"]) is not bool
+                or type(result["job_running"]) is not bool
+            ):
+                raise ValueError("owned desktop practice close did not return an actual job state")
+            return {"present": True, **result}
+        except Exception as exc:
+            return {
+                "present": True,
+                "closed": False,
+                "job_running": None,
+                "error_type": type(exc).__name__,
+            }
+
     def exit_status(self, parent_disconnected: bool) -> dict[str, Any]:
+        practice_close = self.close_owned_desktop_practice()
+        practice_ended = practice_close["closed"] is True and practice_close["job_running"] is False
         observation_close = self.close_observations()
         observation_ended = (
             observation_close["closed"] is True and observation_close["worker_alive"] is False
         )
         return {
             "event": "stopped",
-            "graceful": self.draining and not parent_disconnected and observation_ended,
+            "graceful": (
+                self.draining and not parent_disconnected and practice_ended and observation_ended
+            ),
             "parent_disconnected": parent_disconnected,
             "jobs_automatically_started": False,
             "observation_service_close": observation_close,
+            "owned_desktop_practice_close": practice_close,
         }
 
     async def control(self, action: str, server: Any) -> dict[str, Any]:
@@ -261,8 +295,11 @@ class AdmissionGate:
 
     async def parent_disconnected(self, server: Any) -> None:
         # Losing the owning pipe is not a successful normal-exit receipt. Deny
-        # new HTTP work and let already-admitted jobs finish without any replay.
-        self.draining, self.active = True, False
+        # new HTTP work, request irreversible stop of the owned practice, and
+        # wait for already-admitted jobs to actually return without any replay.
+        async with self.lock:
+            self.draining, self.active = True, False
+        self.close_owned_desktop_practice()
         while self.inflight or self.busy_jobs():
             await asyncio.sleep(0.05)
         server.should_exit = True
@@ -362,7 +399,8 @@ async def serve(configuration: dict[str, Any], identity: dict[str, Any], send: A
             # This local receipt allows a later manager to observe a completed
             # child lifetime without adopting a PID or probing an HTTP port.
             # It is written after application lifespan. A still-active or unknown
-            # observation worker explicitly prevents a graceful-exit receipt.
+            # observation worker or owned practice job explicitly prevents a
+            # graceful-exit receipt.
             receipt = {
                 **ended,
                 "schema_version": 1,

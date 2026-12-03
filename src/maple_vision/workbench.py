@@ -141,6 +141,7 @@ class Workbench:
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="maple-lab")
         self.lock = threading.Lock()
         self.registration_lock = threading.Lock()
+        self._owned_desktop_practice_owner: object | None = None
 
     @contextmanager
     def db(self) -> Iterator[sqlite3.Connection]:

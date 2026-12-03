@@ -1,0 +1,98 @@
+name: Windows owned desktop workbench HTTP
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'feature/owned-desktop-workbench-*'
+    paths:
+      - 'src/maple_vision/owned_desktop_*.py'
+      - 'src/maple_vision/workbench_api.py'
+      - 'src/maple_vision/workbench.py'
+      - 'scripts/player_preview/managed_server.py'
+      - 'src/maple_vision/desktop_window.py'
+      - 'src/maple_vision/task_runtime.py'
+      - 'src/maple_vision/state_estimation.py'
+      - 'src/maple_vision/vision.py'
+      - 'src/maple_vision/class_package.py'
+      - 'src/maple_vision/input_bindings.py'
+      - 'src/maple_vision/simulation.py'
+      - 'src/maple_vision/scene.py'
+      - 'src/maple_vision/map_pack.py'
+      - 'src/maple_vision/resources/**'
+      - 'tests/test_owned_desktop_*.py'
+      - 'scripts/verify_owned_desktop_workbench.py'
+      - '.github/workflows/native-owned-desktop-workbench.yml'
+      - 'requirements*.txt'
+      - 'pyproject.toml'
+  pull_request:
+    paths:
+      - 'src/maple_vision/owned_desktop_*.py'
+      - 'src/maple_vision/workbench_api.py'
+      - 'src/maple_vision/workbench.py'
+      - 'scripts/player_preview/managed_server.py'
+      - 'src/maple_vision/desktop_window.py'
+      - 'src/maple_vision/task_runtime.py'
+      - 'src/maple_vision/state_estimation.py'
+      - 'src/maple_vision/vision.py'
+      - 'src/maple_vision/class_package.py'
+      - 'src/maple_vision/input_bindings.py'
+      - 'src/maple_vision/simulation.py'
+      - 'src/maple_vision/scene.py'
+      - 'src/maple_vision/map_pack.py'
+      - 'src/maple_vision/resources/**'
+      - 'tests/test_owned_desktop_*.py'
+      - 'scripts/verify_owned_desktop_workbench.py'
+      - '.github/workflows/native-owned-desktop-workbench.yml'
+      - 'requirements*.txt'
+      - 'pyproject.toml'
+permissions:
+  contents: read
+env:
+  ORT_DISABLE_TELEMETRY: '1'
+jobs:
+  owned-desktop-workbench:
+    name: Actual HTTP, native practice and workspace shutdown / Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Stage stable Tcl/Tk runtime
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:pythonLocation 'tcl'
+          $target = Join-Path $env:RUNNER_TEMP 'maple-tcl'
+          Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
+          $tclLibrary = Join-Path $target 'tcl8.6'
+          $tkLibrary = Join-Path $target 'tk8.6'
+          if (-not (Test-Path -LiteralPath (Join-Path $tclLibrary 'init.tcl'))) {
+            throw 'staged Tcl runtime is missing init.tcl'
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $tkLibrary 'tk.tcl'))) {
+            throw 'staged Tk runtime is missing tk.tcl'
+          }
+          "TCL_LIBRARY=$tclLibrary" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TK_LIBRARY=$tkLibrary" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Install pinned runtime and development tools
+        run: python -m pip install -r requirements-dev.txt
+      - name: Install this exact application tree
+        run: python -m pip install --no-build-isolation --no-deps -e .
+      - name: Qualify native HTTP practice and blocked-capture shutdown
+        shell: pwsh
+        run: |
+          python scripts/verify_owned_desktop_workbench.py --output artifacts/owned-desktop-workbench
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve exact source, actual frames, receipts and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-owned-desktop-workbench-attempt-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true

@@ -858,6 +858,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "/static/app.js",
                 "/static/app.css",
                 "/static/desktop-observation.js",
+                "/static/owned-desktop-practice.js",
             ):
                 with urlopen(origin + path, timeout=5) as reply:
                     raw = reply.read()
@@ -870,6 +871,10 @@ def verify_workbench(executable, workspace, output, environment):
                         b'id="view-desktop-observation"' in raw,
                         "read-only window observation UI is missing",
                     )
+                    require(
+                        b'id="view-owned-desktop-practice"' in raw,
+                        "explicit owned-window practice UI is missing",
+                    )
                 assets[path] = hashlib.sha256(raw).hexdigest()
             observation_catalog = request_json(origin, "/api/desktop-observation")
             require(
@@ -877,6 +882,16 @@ def verify_workbench(executable, workspace, output, environment):
                 and observation_catalog.get("active_id") is None
                 and type(observation_catalog.get("available")) is bool,
                 "opening the installed observation entry must not start a window job",
+            )
+            owned_practice_catalog = request_json(origin, "/api/owned-desktop-practice")
+            require(
+                owned_practice_catalog.get("scope") == "project_owned_native_desktop_visual_loop"
+                and owned_practice_catalog.get("sessions") == []
+                and owned_practice_catalog.get("active_id") is None
+                and type(owned_practice_catalog.get("available")) is bool
+                and owned_practice_catalog.get("real_client_result") is False
+                and owned_practice_catalog.get("ready_for_user_acceptance") is False,
+                "opening the installed practice entry must not create a child or attempt",
             )
             practice_feedback = verify_installed_feedback_practice(origin)
             case_observations = verify_installed_case_observations(origin)
@@ -1051,6 +1066,14 @@ def verify_workbench(executable, workspace, output, environment):
                     "initial_active_id": None,
                     "catalog_read_only": True,
                     "native_capture_exercised": False,
+                },
+                "owned_desktop_practice_entry": {
+                    "available": owned_practice_catalog["available"],
+                    "initial_sessions": 0,
+                    "initial_active_id": None,
+                    "catalog_read_only": True,
+                    "native_execution": False,
+                    "ready_for_user_acceptance": False,
                 },
                 "saved_recording_result_viewer_available": True,
                 "acceptance_and_feedback": acceptance,

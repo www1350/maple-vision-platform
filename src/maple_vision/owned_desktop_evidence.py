@@ -1351,13 +1351,21 @@ def seal_owned_desktop_loop(output: Path, summary: dict[str, Any]) -> dict[str, 
     return result_summary
 
 
-def verify_owned_desktop_loop(output: Path) -> dict[str, Any]:
-    """Check exact saved members and causal prefix without executing the producer."""
+def read_verified_owned_desktop_loop(
+    output: Path,
+) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """Return the receipt and the same captured bytes that it actually verified.
+
+    The byte inventory includes the manifest. It is private evidence, not a
+    public UI projection; callers must select the fields they expose. No file
+    is reopened after validation to supply this snapshot.
+    """
     files = _capture(_root(output), sealed=True)
     if "manifest.json" not in files:
         raise ValueError("owned desktop evidence has no completed seal")
+    manifest_raw = files.pop("manifest.json")
     manifest = _object(
-        _json(files.pop("manifest.json"), "manifest"),
+        _json(manifest_raw, "manifest"),
         {"schema_version", "producer", "run_id", "files", "file_count", "total_bytes"},
         "manifest",
     )
@@ -1385,6 +1393,12 @@ def verify_owned_desktop_loop(output: Path) -> dict[str, Any]:
     result = _validate(files)
     if manifest["producer"] != result["producer"] or manifest["run_id"] != result["run_id"]:
         raise ValueError("manifest producer identity mismatch")
+    return result, {**files, "manifest.json": manifest_raw}
+
+
+def verify_owned_desktop_loop(output: Path) -> dict[str, Any]:
+    """Check exact saved members and causal prefix without executing the producer."""
+    result, _ = read_verified_owned_desktop_loop(output)
     return result
 
 

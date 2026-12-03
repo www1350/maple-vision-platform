@@ -113,9 +113,11 @@ jobs:
         run: |
           node --check src/maple_vision/resources/workbench/app.js
           node --check src/maple_vision/resources/workbench/desktop-observation.js
+          node --check src/maple_vision/resources/workbench/owned-desktop-practice.js
           node scripts/verify_recording_result_playback.mjs
           node scripts/verify_acceptance_workbench_state.mjs
           node scripts/verify_desktop_observation_state.mjs
+          node scripts/verify_owned_desktop_practice_state.mjs
       - name: Native Windows desktop acceptance in isolated processes
         if: runner.os == 'Windows'
         shell: pwsh
@@ -211,6 +213,7 @@ jobs:
           python scripts/verify_workbench_browser.py --output artifacts/workbench-browser.json --screenshots artifacts/workbench-browser
           python scripts/verify_acceptance_workbench_browser.py --output artifacts/acceptance-workbench-browser.json --screenshots artifacts/acceptance-workbench-browser
           python scripts/verify_workspace_maps_browser.py --output artifacts/workspace-maps-browser.json --screenshots artifacts/workspace-maps-browser
+          python scripts/verify_owned_desktop_practice_browser.py --output artifacts/owned-desktop-practice-browser.json --screenshots artifacts/owned-desktop-practice-browser
       - name: Test evidence
         if: always()
         timeout-minutes: 10

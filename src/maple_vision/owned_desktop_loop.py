@@ -159,6 +159,20 @@ class OwnedDesktopLoop:
     def summary(self) -> dict[str, Any] | None:
         return None if self._summary is None else _detached(self._summary)
 
+    @property
+    def owned_work_active(self) -> bool:
+        """Inspect only this attempt's held work; never adopt a process by PID.
+
+        A hosting executor must retain its workspace lease if close cannot
+        prove that the actual child, pipe reader, or admitted step has ended.
+        Inspecting this property does not retry a command or seal evidence.
+        """
+        return (
+            self._step_lock.locked()
+            or (self._process is not None and self._process.poll() is None)
+            or (self._reader is not None and self._reader.is_alive())
+        )
+
     def _message_identity(self, value: dict[str, Any]) -> None:
         if (
             value.get("protocol") != PROTOCOL
