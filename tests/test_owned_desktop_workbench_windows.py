@@ -24,6 +24,7 @@ import httpx
 import pytest
 import uvicorn
 from PIL import Image, ImageDraw
+from test_player_manager_storage import storage_module as storage_module
 
 from maple_vision.desktop_window import NativeWindowsBackend, WindowIdentity
 
@@ -534,7 +535,9 @@ class NativeHTTPCase:
             self.write()
 
 
-def test_native_owned_desktop_workbench_http_prefix_and_exact_png(tmp_path, monkeypatch):
+def test_native_owned_desktop_workbench_http_prefix_and_exact_png(
+    tmp_path, monkeypatch, storage_module
+):
     case = NativeHTTPCase(tmp_path, monkeypatch)
     try:
         case.start_server()
@@ -556,6 +559,48 @@ def test_native_owned_desktop_workbench_http_prefix_and_exact_png(tmp_path, monk
         case.report["passive_feedback"]["same_zip_after_real_server_reopen"] = True
         case.finish_server()
         case.lock_probe(expected_locked=False)
+        original_workspace = case.workspace
+
+        def original_hashes():
+            return {
+                path.relative_to(original_workspace).as_posix(): hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
+                for path in original_workspace.rglob("*")
+                if path.is_file()
+            }
+
+        before = original_hashes()
+        storage = storage_module.ManagerStorage(case.output / "verified-feedback-backup")
+        copied = storage.create_workspace(original_workspace)
+        snapshot = storage.snapshot_workspace(copied["workspace_id"])
+        restored = storage.restore_snapshot(snapshot["snapshot_id"])
+        case.workspace = storage.workspace_path(restored["workspace_id"])
+        assert case.workspace != original_workspace
+        assert original_hashes() == before
+        case.report["feedback_snapshot_restore"] = {
+            "copied": copied,
+            "snapshot": snapshot,
+            "restored": restored,
+            "original_workspace_sha256": before,
+            "original_workspace_bytes_unchanged": True,
+            "application_activation_or_installation_claimed": False,
+        }
+        case.start_server()
+        case.lock_probe(expected_locked=True)
+        base = f"/api/owned-desktop-practice/sessions/{identity}"
+        assert case.request("GET", base + "/review").json() == review
+        assert (
+            case.request("GET", base + "/feedback").json()
+            == case.report["passive_feedback"]["inventory"]
+        )
+        assert case.request("GET", download_url).content == feedback_zip
+        assert len(case.loops) == 1
+        case.report["passive_feedback"]["same_zip_after_verified_snapshot_restore"] = True
+        case.finish_server()
+        case.lock_probe(expected_locked=False)
+        assert original_hashes() == before
+        storage.snapshot(snapshot["snapshot_id"])
         case.report["passed"] = True
     finally:
         case.cleanup()

@@ -74,6 +74,8 @@ ASGI lifespan 先请求 native 练习停止，再等待反馈关闭，之后关�
 
 直接调用公开 `Workbench.close()` 也会先等待同一宿主的反馈服务，随后关闭既有执行器和工作区租约。整个等待过程不持有 native 控制锁或 manager 锁。
 
+版本管理器对 `owned-desktop-feedback/feedback.sqlite3` 使用独立、精确的保存合同：`user_version=0`，仅有 `feedback_sessions(id TEXT PRIMARY KEY, receipt TEXT NOT NULL, receipt_sha256 TEXT NOT NULL)` 一张表。它与其他已知数据库一样通过真实 SQLite backup 固化已提交记录，核对 schema、约束、完整性及行摘要；原帧、公开投影、预览和已完成 ZIP 随同工作区原字节保存。此合同不添加应用迁移，不扩大已有全工作区路径、文件或空间上限，也不接纳其他路径的同名数据库、未知表、列、触发器或版本。正常退出和同代码恢复条件保持原样，各数据库的独立快照不冒称跨库原子事务。
+
 ## HTTP 合同
 
 固定前缀：`/api/owned-desktop-practice/sessions/{id}/feedback`。所有路径使用服务器已保存身份，不接收任意目录、窗口、动作或回放参数。
@@ -98,8 +100,12 @@ ASGI lifespan 先请求 native 练习停止，再等待反馈关闭，之后关�
 
 整合审查另以生产 JavaScript 和隔离 Node harness 实际复现四个 UI 反例：接受不匹配的公开 review SHA、将重复输出来源静默折叠、两份数组同时缺少输出 SHA 仍通过，以及同作业旧导出响应触发下载。前端新增上述严格关联检查，并修正正向 authored fixture 的合同字段；四份原反例及当时源码保持不变，修复复验与正向流程分别保存。这些反例不代表后端已经接受伪造封存。
 
+首次完整远端回归的源码 `ab43eda` 在 Ubuntu 得到 6,090 通过、1 失败、88 跳过，实际用时 526.99 秒。原有 `test_managed_workspace_copy_preserves_timer_records_and_independent_new_writes` 在普通服务正常关闭后复制工作区，因新反馈数据库尚未登记到严格存储合同而被拒绝；其后安装和 Chromium 步骤没有执行，浏览器截图为 0。修复仅为上述固定路径补充精确数据库声明，原失败测试和未知数据库拒绝不变，并增加实际反馈保存／恢复与 schema／WAL 边界检查。旧源码的原始日志、JUnit、包和通过的 native／HTTP 分项分别保留；修复后的完整源码须重新取得自己的资格。
+
+同一 `ab43eda` 的独立私有离线安装随后在 `install_and_switch / activation` 实际失败，原错误为 `Unknown workspace database cannot be activated`。应用健康检查子进程已正常退出，但版本和工作区没有激活，工程 driver 以 1 退出。原安装证据不包含工作区 payload，因此它直接证明的是未知数据库激活被拒绝；具体新数据库路径的归因来自同源代码、上述完整回归和本地复现。修复后的实际安装仍需自己的独立门禁，存储测试中的安装夹具不能替代该验证。
+
 本地 HTTP 检查覆盖实际路由、精确原 PNG、实际遮挡像素、明确 JSON 字段、preview/ZIP 字节相等、跨源/同源限制以及真实 Future 对托管关闭的阻断。Node 检查使用生产 JavaScript 与明确构造的 DOM/API；真实 Chromium 单独验证普通与 390 像素界面，但其数据仍是明确构造的 mock API/PNG，不能冒充原生执行。
 
-既有两例 Windows TCP/native 资格在自己的最终源码上追加实际反馈检查：正向原生运行后的首末原帧、遮挡及 UNKNOWN 字段进入实际 HTTP 预览和 ZIP，并在服务器真实关闭重开后核对同一 ZIP；停止用例继续验证实际工作未返回时反馈 prepare 被拒绝。原两例数量、120 秒进程时限、native 动作/采集/10 秒/250 毫秒预算都不改变。
+既有两例 Windows TCP/native 资格在自己的最终源码上追加实际反馈检查：正向原生运行后的首末原帧、遮挡及 UNKNOWN 字段进入实际 HTTP 预览和 ZIP，并在服务器真实关闭重开后核对同一 ZIP。保存合同修复再让同一正向例对已正常关闭的真实工作区执行独立复制、固定快照及恢复，在恢复位置重新启动实际 HTTP 服务，核对原 review、候选清单和相同 ZIP，并重新验证原工作区未变化和快照仍有效；这个存储检查不冒称应用安装或激活。停止用例继续验证实际工作未返回时反馈 prepare 被拒绝。原两例数量、120 秒进程时限、native 动作/采集/10 秒/250 毫秒预算都不改变。
 
 新增两模块进入严格玩家包清单和隔离 wheel 静态导入检查；installed smoke 核实实际页面入口及未知反馈 GET 不会制造练习。安装静态检查不算 native 执行。准确最终 head 的全部 CI、原件审查与合并身份只记录在本增量 PR，不将父版本结果借给新源码。
