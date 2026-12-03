@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import io
 import json
+import re
 import shutil
 import sys
 import threading
@@ -15,17 +16,20 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 from PIL import Image, ImageDraw
-from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Browser, Page, Route
 
 BASE = "/api/owned-desktop-practice"
 SCOPE = "project_owned_native_desktop_visual_loop"
 FIRST, SECOND = "a" * 32, "b" * 32
 COUNTS = {"move": 1, "cast": 1, "frames": 4, "unconfirmed": 0, "capture_attempts": 4}
 ZERO = dict.fromkeys(COUNTS, 0)
+DOWNLOAD_FILENAME = "authored-owned-feedback.zip"
 SOURCE_FILES = (
     "src/maple_vision/resources/workbench/owned-desktop-practice.js",
     "src/maple_vision/resources/workbench/index.html",
@@ -34,6 +38,94 @@ SOURCE_FILES = (
     "scripts/verify_owned_desktop_practice_state.mjs",
     "scripts/verify_owned_desktop_practice_browser.py",
 )
+
+
+class AuthoredDownloads:
+    """Serve only immutable attachments explicitly registered by the current case."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._next_case = 0
+        self._active: tuple[int, str] | None = None
+        self._files: dict[str, bytes] = {}
+        self._requests: list[dict[str, Any]] = []
+
+    def begin_case(self, name: str) -> int:
+        with self._lock:
+            if self._active is not None:
+                raise ValueError("The prior authored download case is still active")
+            self._next_case += 1
+            self._active = self._next_case, name
+            return self._next_case
+
+    def register(self, case_id: int, path: str, raw: bytes) -> None:
+        if (
+            re.fullmatch(BASE + r"/sessions/[0-9a-f]{32}/feedback/exports/[0-9a-f]{32}", path)
+            is None
+            or type(raw) is not bytes
+            or not raw
+        ):
+            raise ValueError("Invalid authored attachment registration")
+        with self._lock:
+            if self._active is None or self._active[0] != case_id:
+                raise ValueError("The authored attachment belongs to an inactive case")
+            if path in self._files:
+                raise ValueError("An authored attachment cannot be replaced")
+            self._files[path] = raw
+
+    def case_requests(self, case_id: int) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(row) for row in self._requests if row["case_id"] == case_id]
+
+    def finish_case(self, case_id: int) -> list[dict[str, Any]]:
+        with self._lock:
+            if self._active is None or self._active[0] != case_id:
+                raise ValueError("Cannot close another authored download case")
+            rows = [dict(row) for row in self._requests if row["case_id"] == case_id]
+            self._files.clear()
+            self._active = None
+            return rows
+
+    def serve(self, handler: BaseHTTPRequestHandler) -> None:
+        # Serializing the small authored response with case teardown ensures the
+        # recorded bytes have actually been written before that case is closed.
+        with self._lock:
+            raw = self._files.get(handler.path) if self._active is not None else None
+            body = raw if raw is not None else b"Unknown authored attachment\n"
+            status = 200 if raw is not None else 404
+            row: dict[str, Any] = {
+                "case_id": self._active[0] if self._active else None,
+                "case": self._active[1] if self._active else None,
+                "method": handler.command,
+                "path": handler.path,
+                "status": status,
+                "filename": DOWNLOAD_FILENAME if raw is not None else None,
+                "bytes": None,
+                "sha256": None,
+                "write_completed": False,
+                "failure": None,
+            }
+            try:
+                handler.send_response(status)
+                handler.send_header(
+                    "Content-Type", "application/zip" if raw is not None else "text/plain"
+                )
+                handler.send_header("Content-Length", str(len(body)))
+                handler.send_header("Cache-Control", "no-store")
+                handler.send_header("X-Content-Type-Options", "nosniff")
+                if raw is not None:
+                    handler.send_header(
+                        "Content-Disposition", f'attachment; filename="{DOWNLOAD_FILENAME}"'
+                    )
+                handler.end_headers()
+                handler.wfile.write(body)
+                row.update(bytes=len(body), sha256=hashlib.sha256(body).hexdigest())
+                row["write_completed"] = True
+            except OSError as error:
+                row["failure"] = f"{type(error).__name__}: {error}"
+                raise
+            finally:
+                self._requests.append(row)
 
 
 def detail(identity: str = FIRST, **changes: Any) -> dict[str, Any]:
@@ -85,7 +177,9 @@ def authored_png(identity: str, sequence: int) -> tuple[bytes, str]:
 class Fixture:
     """Owns only authored HTTP responses. It cannot create an OwnedDesktopLoop."""
 
-    def __init__(self) -> None:
+    def __init__(self, downloads: AuthoredDownloads) -> None:
+        self.downloads = downloads
+        self.download_case: int | None = None
         self.sessions: dict[str, dict[str, Any]] = {}
         self.available = True
         self.closing = False
@@ -333,6 +427,9 @@ class Fixture:
                 "expected_preview_sha256": self.feedback_preview["preview_sha256"],
                 "confirmed": True,
             }
+            download_path = BASE + f"/sessions/{identity}/feedback/exports/" + "d" * 32
+            assert self.download_case is not None
+            self.downloads.register(self.download_case, download_path, self.feedback_zip)
             self.respond(
                 route,
                 {
@@ -344,20 +441,16 @@ class Fixture:
                     "scope": "selected_saved_evidence_projection_not_complete_original",
                     "external_upload": False,
                     "ready_for_user_acceptance": False,
-                    "download_url": BASE + f"/sessions/{identity}/feedback/exports/" + "d" * 32,
-                    "filename": "authored-owned-feedback.zip",
+                    "download_url": download_path,
+                    "filename": DOWNLOAD_FILENAME,
                 },
                 201,
             )
         elif tail == ["exports", "d" * 32]:
             assert self.feedback_zip is not None
-            route.fulfill(
-                content_type="application/zip",
-                headers={
-                    "Content-Disposition": 'attachment; filename="authored-owned-feedback.zip"'
-                },
-                body=self.feedback_zip,
-            )
+            # Chromium attachment downloads may not pass through routing. Both
+            # paths must receive the same registered bytes from the HTTP server.
+            route.continue_()
         else:
             raise AssertionError("Unexpected authored feedback path " + "/".join(tail))
 
@@ -434,7 +527,7 @@ class Fixture:
 
 
 @contextmanager
-def static_server(repository: Path) -> Iterator[str]:
+def static_server(repository: Path, downloads: AuthoredDownloads) -> Iterator[str]:
     resources = repository / "src/maple_vision/resources/workbench"
     static = {
         "/" + name: (resources / name).read_bytes()
@@ -452,6 +545,9 @@ def static_server(repository: Path) -> Iterator[str]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             path = urlparse(self.path).path
+            if path.startswith("/api/"):
+                downloads.serve(self)
+                return
             name = "/index.html" if path == "/" else path.removeprefix("/static")
             if path == "/favicon.ico":
                 self.send_response(204)
@@ -502,6 +598,8 @@ def browser_case(
     *,
     mobile: bool = False,
 ) -> Iterator[Page]:
+    from playwright.sync_api import expect
+
     context = browser.new_context(
         viewport={"width": 390, "height": 844} if mobile else {"width": 1440, "height": 1100},
         reduced_motion="reduce",
@@ -530,6 +628,7 @@ def browser_case(
     context.route("**/*", route_request)
     case: dict[str, Any] = {"name": name, "status": "running"}
     report["cases"].append(case)
+    fixture.download_case = fixture.downloads.begin_case(name)
     try:
         page.goto(origin + "/#owned-desktop-practice", wait_until="domcontentloaded")
         expect(page.locator("#view-owned-desktop-practice")).to_be_visible()
@@ -555,16 +654,23 @@ def browser_case(
             unexpected_external_requests=external,
             dialogs=dialogs,
         )
-        context.close()
+        try:
+            context.close()
+        finally:
+            case["download_http_requests"] = fixture.downloads.finish_case(fixture.download_case)
 
 
 def refresh(page: Page) -> None:
+    from playwright.sync_api import expect
+
     button = page.locator("#owned-desktop-practice-refresh")
     expect(button).to_be_enabled()
     button.click()
 
 
 def check_pixels(page: Page, fixture: Fixture, identity: str, side: str, sequence: int) -> None:
+    from playwright.sync_api import expect
+
     image = page.locator("#owned-desktop-practice-" + side + "-frame img")
     expect(image).to_be_visible()
     expect(image).to_have_attribute("src", BASE + f"/sessions/{identity}/frames/{sequence}")
@@ -579,8 +685,16 @@ def check_pixels(page: Page, fixture: Fixture, identity: str, side: str, sequenc
     assert hashlib.sha256(rgb).hexdigest() == fixture.frames[identity, sequence][1]
 
 
-def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots: Path) -> None:
-    fixture = Fixture()
+def exercise(
+    browser: Browser,
+    origin: str,
+    report: dict[str, Any],
+    screenshots: Path,
+    downloads: AuthoredDownloads,
+) -> None:
+    from playwright.sync_api import expect
+
+    fixture = Fixture(downloads)
     fixture.start_mode = "pending"
     with browser_case(
         browser, origin, fixture, report, "pending-start-independent-stop", screenshots
@@ -622,7 +736,7 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         expect(page.locator("#owned-desktop-practice-detail-state")).to_have_text("已结束")
         assert len(fixture.posts()) == 2
 
-    fixture = Fixture()
+    fixture = Fixture(downloads)
     fixture.sessions = {FIRST: finished(), SECOND: finished(SECOND)}
     fixture.delayed_reviews.add(FIRST)
     with browser_case(
@@ -645,7 +759,7 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         assert page.locator("#owned-desktop-practice-after-frame img").count() == 0
         assert fixture.posts() == []
 
-    fixture = Fixture()
+    fixture = Fixture(downloads)
     fixture.start_mode = "lost"
     with browser_case(
         browser, origin, fixture, report, "lost-start-catalog-reconciliation", screenshots
@@ -661,7 +775,7 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         expect(page.locator("#owned-desktop-practice-stop")).to_be_enabled()
         assert len(fixture.posts()) == 1
 
-    fixture = Fixture()
+    fixture = Fixture(downloads)
     fixture.sessions = {FIRST: detail(), SECOND: finished(SECOND)}
     fixture.stop_mode = "lost"
     with browser_case(
@@ -684,7 +798,7 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         )
         assert len(fixture.posts()) == 1
 
-    fixture = Fixture()
+    fixture = Fixture(downloads)
     fixture.available = False
     fixture.sessions = {
         FIRST: detail(
@@ -707,7 +821,7 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         assert page.locator("#owned-desktop-practice-before-frame img").count() == 0
         assert fixture.posts() == []
 
-    fixture = Fixture()
+    fixture = Fixture(downloads)
     fixture.sessions[FIRST] = finished()
     invalid = fixture.review(FIRST)
     invalid["steps"][0]["visual_effect_status"] = "FAILURE"
@@ -722,7 +836,7 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         assert page.locator("#owned-desktop-practice-before-frame img").count() == 0
         assert fixture.posts() == []
 
-    fixture = Fixture()
+    fixture = Fixture(downloads)
     fixture.sessions[FIRST] = finished()
     with browser_case(
         browser, origin, fixture, report, "mobile-read-only-history", screenshots, mobile=True
@@ -739,7 +853,7 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         assert fixture.posts() == []
 
     for mobile in (False, True):
-        fixture = Fixture()
+        fixture = Fixture(downloads)
         fixture.sessions[FIRST] = finished()
         name = "owned-feedback-explicit-preview-download" + ("-mobile" if mobile else "")
         with browser_case(
@@ -775,8 +889,35 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
             page.locator("#feedback-confirm").check()
             with page.expect_download() as download:
                 page.locator("#feedback-export").click()
-            raw = Path(download.value.path()).read_bytes()
+            download_record = {
+                "url": download.value.url,
+                "suggested_filename": download.value.suggested_filename,
+                "failure": None,
+            }
+            report["cases"][-1]["download"] = download_record
+            try:
+                raw = Path(download.value.path()).read_bytes()
+            finally:
+                download_record["failure"] = download.value.failure()
             assert raw == fixture.feedback_zip
+            download_path = BASE + f"/sessions/{FIRST}/feedback/exports/" + "d" * 32
+            assert download_record == {
+                "url": origin + download_path,
+                "suggested_filename": DOWNLOAD_FILENAME,
+                "failure": None,
+            }
+            assert fixture.download_case is not None
+            served = downloads.case_requests(fixture.download_case)
+            assert served and all(
+                row["path"] == download_path
+                and row["status"] == 200
+                and row["bytes"] == len(raw)
+                and row["sha256"] == hashlib.sha256(raw).hexdigest()
+                and row["filename"] == DOWNLOAD_FILENAME
+                and row["write_completed"] is True
+                and row["failure"] is None
+                for row in served
+            )
             report["cases"][-1]["authored_download_sha256"] = hashlib.sha256(raw).hexdigest()
             assert len(fixture.posts()) == 3
             assert all(
@@ -824,7 +965,10 @@ def main() -> None:
     }
     exit_code = 1
     try:
-        with static_server(repository) as origin, sync_playwright() as driver:
+        from playwright.sync_api import sync_playwright
+
+        downloads = AuthoredDownloads()
+        with static_server(repository, downloads) as origin, sync_playwright() as driver:
             browser = driver.chromium.launch(
                 headless=True,
                 executable_path=args.browser,
@@ -832,7 +976,7 @@ def main() -> None:
             )
             report["browser_version"] = browser.version
             try:
-                exercise(browser, origin, report, args.screenshots)
+                exercise(browser, origin, report, args.screenshots, downloads)
             finally:
                 browser.close()
                 report["browser_disconnected_after_close"] = not browser.is_connected()

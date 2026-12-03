@@ -104,6 +104,10 @@ ASGI lifespan 先请求 native 练习停止，再等待反馈关闭，之后关�
 
 同一 `ab43eda` 的独立私有离线安装随后在 `install_and_switch / activation` 实际失败，原错误为 `Unknown workspace database cannot be activated`。应用健康检查子进程已正常退出，但版本和工作区没有激活，工程 driver 以 1 退出。原安装证据不包含工作区 payload，因此它直接证明的是未知数据库激活被拒绝；具体新数据库路径的归因来自同源代码、上述完整回归和本地复现。修复后的实际安装仍需自己的独立门禁，存储测试中的安装夹具不能替代该验证。
 
+保存合同修复源码 `3e5fbf2` 的原 Ubuntu 完整回归为 6,101 通过、88 跳过、0 失败，用时 900.40 秒；原复制失败和新增十项存储合同均通过，隔离安装包自检通过。随后 Chromium `158.0.8127.88` 的自有窗口 UI 资格为七项通过、一项失败，最后一项移动端反馈尚未运行。桌面反馈已完成 prepare、preview、export 三个请求，但 `Download.path()` 抛出 `Download.path: canceled`；原报告没有下载 ZIP 摘要，保留七张成功场景截图和一张失败截图，不能记成九项或十一张截图通过。旧 acceptance 浏览器脚本的两条 `Task exception was never retrieved / Target closed` 也保留，不能用它们代替本次下载失败的具体归因。
+
+对原 authored 静态服务直接请求该精确导出 URL，实际复现 HTTP 404。这证明原测试服务没有附件入口；Chromium 下载是否绕过 routing 仍是结合原请求记录的推断。窄修复只让 browser fixture 为当前场景明确登记精确 URL 和已生成的不可变 ZIP，真实 loopback 服务返回这些字节，并记录实际 GET 的状态、完成写入的字节数及摘要。若下载进入 Playwright routing，明确继续到同一服务；场景结束清空登记，旧场景和相邻 URL 均不提供附件。原九个场景、实际 `Download.path()` 读盘与 ZIP 逐字节相等、三次 POST、无 native 动作及原期限保持不变，并补记浏览器下载 URL、文件名与 failure。独立纯 HTTP 回归不需要启动 Chromium；它不代表修复源码已经通过真实浏览器资格，最终源码仍须取得自己的远端原件。
+
 本地 HTTP 检查覆盖实际路由、精确原 PNG、实际遮挡像素、明确 JSON 字段、preview/ZIP 字节相等、跨源/同源限制以及真实 Future 对托管关闭的阻断。Node 检查使用生产 JavaScript 与明确构造的 DOM/API；真实 Chromium 单独验证普通与 390 像素界面，但其数据仍是明确构造的 mock API/PNG，不能冒充原生执行。
 
 既有两例 Windows TCP/native 资格在自己的最终源码上追加实际反馈检查：正向原生运行后的首末原帧、遮挡及 UNKNOWN 字段进入实际 HTTP 预览和 ZIP，并在服务器真实关闭重开后核对同一 ZIP。保存合同修复再让同一正向例对已正常关闭的真实工作区执行独立复制、固定快照及恢复，在恢复位置重新启动实际 HTTP 服务，核对原 review、候选清单和相同 ZIP，并重新验证原工作区未变化和快照仍有效；这个存储检查不冒称应用安装或激活。停止用例继续验证实际工作未返回时反馈 prepare 被拒绝。原两例数量、120 秒进程时限、native 动作/采集/10 秒/250 毫秒预算都不改变。
