@@ -55,9 +55,9 @@ with patch.object(subprocess, 'Popen', forbidden), \
         files[name] = {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
     protocol, child, loop, evidence = modules
     configuration = protocol.make_configuration('1' * 32, '2' * 64)
-    resources = Path(protocol.__file__).parent / 'resources/practice/classes'
-    ground_path = resources / 'throwing_star_ground.json'
-    original_path = ground_path.with_name('throwing_star.json')
+    resources = Path(protocol.__file__).parent / 'resources/practice'
+    ground_path = resources / 'owned-desktop/throwing_star_ground.json'
+    original_path = resources / 'classes/throwing_star.json'
     ground = load_class_package(ground_path)
     original = load_class_package(original_path)
     compiled = compile_class_package(ground)
@@ -284,10 +284,10 @@ def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> 
             "installed owned desktop static probe returned an invalid scope",
         )
         for resource, reported in (
-            ("throwing_star_ground.json", "ground_class_sha256"),
-            ("throwing_star.json", "original_class_sha256"),
+            ("owned-desktop/throwing_star_ground.json", "ground_class_sha256"),
+            ("classes/throwing_star.json", "original_class_sha256"),
         ):
-            expected = checkout / "src/maple_vision/resources/practice/classes" / resource
+            expected = checkout / "src/maple_vision/resources/practice" / resource
             require(
                 owned_desktop[reported] == hashlib.sha256(expected.read_bytes()).hexdigest(),
                 "installed owned desktop resource differs from the actual source bytes",

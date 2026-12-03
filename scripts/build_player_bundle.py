@@ -234,7 +234,7 @@ def _package_files(checkout: Path) -> dict[str, bytes]:
         "maple_vision/resources/acceptance/user-acceptance-v1.json",
         "maple_vision/resources/feedback-practice/target-wait-v1.json",
         "maple_vision/resources/practice/classes/throwing_star.json",
-        "maple_vision/resources/practice/classes/throwing_star_ground.json",
+        "maple_vision/resources/practice/owned-desktop/throwing_star_ground.json",
         "maple_vision/resources/practice/maps/dead-forest-drill.json",
         "maple_vision/resources/practice/missions/dead-forest-layered-hunt.json",
     }

@@ -94,7 +94,7 @@ def make_configuration(run_id: str, nonce: str) -> dict[str, Any]:
             "generation": 1,
             "map_pack": load_map_pack(_RESOURCES / "maps/dead-forest-drill.json").manifest(),
             "class_package": load_class_package(
-                _RESOURCES / "classes/throwing_star_ground.json"
+                _RESOURCES / "owned-desktop/throwing_star_ground.json"
             ).manifest(),
             "input_confirmation": fixture_confirmation(),
         }
@@ -122,7 +122,7 @@ def validate_configuration(value: object) -> dict[str, Any]:
     package = ClassPackage.from_manifest(raw["class_package"])
     maps = MapPack.from_manifest(raw["map_pack"])
     compiled = compile_class_package(package)
-    expected_package = load_class_package(_RESOURCES / "classes/throwing_star_ground.json")
+    expected_package = load_class_package(_RESOURCES / "owned-desktop/throwing_star_ground.json")
     expected_maps = load_map_pack(_RESOURCES / "maps/dead-forest-drill.json")
     if (
         canonical(package.manifest()) != canonical(expected_package.manifest())

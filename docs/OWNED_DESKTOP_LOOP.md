@@ -20,6 +20,8 @@
 
 固定协议见 [工程合同](../engineering/owned-desktop-loop-v1.json)。预算不是实测性能或成功率，失败后不能修改预算来迁就一次成绩。
 
+地面变体位于 `resources/practice/owned-desktop/throwing_star_ground.json`，由本入口显式读取。它与普通职业包具有相同的游戏职业 ID，因此不能放进工作台自动扫描的 `classes` 目录；原目录继续只提供原 `jump_throw` 职业配置。初次完整 CI 实际发现的重复职业 ID 启动失败及修复资格保留在本增量 PR。
+
 ## 2. 真值隔离与动作链
 
 父进程只持有静态内容、原生桌面后端、视觉感知、时序状态、Supervisor、TaskRuntime 和动作回执。`Simulator`、`SceneRenderer`、动态位置、怪物状态和命中真值全部属于独立子进程。父进程不构造 `OwnedSession`，不预走 16 步，也不读取其命中／弹药返回值。

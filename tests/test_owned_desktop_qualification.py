@@ -8,6 +8,29 @@ from pathlib import Path
 import pytest
 
 
+def test_explicit_ground_fixture_does_not_collide_with_the_normal_player_catalog(tmp_path):
+    from maple_vision.class_package import ClassPackage, load_class_package
+    from maple_vision.owned_desktop_protocol import make_configuration
+    from maple_vision.workbench import Workbench
+
+    resources = Path(__file__).resolve().parents[1] / "src/maple_vision/resources/practice"
+    ground = ClassPackage.from_manifest(make_configuration("1" * 32, "2" * 64)["class_package"])
+    original = load_class_package(resources / "classes/throwing_star.json")
+    assert ground.bindings.combat == "standing_throw" and ground.bindings.airborne is None
+    assert original.bindings.airborne == "jump_throw"
+    # The native-only variant deliberately shares the game's class_id. It
+    # must be explicit content, outside the normal automatic class directory.
+    assert ground.class_id == original.class_id == "throwing_star"
+    assert not (resources / "classes/throwing_star_ground.json").exists()
+    manager = Workbench(tmp_path / "normal-player", resources)
+    try:
+        assert manager.classes["throwing_star"].manifest() == original.manifest()
+        assert set(manager.classes) == {"assassin", "dragon_knight", "cleric", "throwing_star"}
+        assert "dead-forest-layered-hunt" in manager.missions
+    finally:
+        manager.close()
+
+
 @pytest.mark.parametrize(
     ("fixture_source", "passed", "cases", "skips", "failures"),
     [

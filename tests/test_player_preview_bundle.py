@@ -192,7 +192,7 @@ maple-vision-practice = "maple_vision.owned_window:main"
     )
     for name in (
         "classes/throwing_star.json",
-        "classes/throwing_star_ground.json",
+        "owned-desktop/throwing_star_ground.json",
         "maps/dead-forest-drill.json",
         "missions/dead-forest-layered-hunt.json",
     ):
@@ -480,7 +480,7 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
                 "owned_desktop_child.py",
                 "owned_desktop_loop.py",
                 "owned_desktop_evidence.py",
-                "resources/practice/classes/throwing_star_ground.json",
+                "resources/practice/owned-desktop/throwing_star_ground.json",
             ):
                 packaged = "maple_vision/" + name
                 assert wheel.read(packaged) == (inputs["checkout"] / "src" / packaged).read_bytes()
@@ -506,7 +506,7 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
         "owned_desktop_child.py",
         "owned_desktop_loop.py",
         "owned_desktop_evidence.py",
-        "resources/practice/classes/throwing_star_ground.json",
+        "resources/practice/owned-desktop/throwing_star_ground.json",
     ],
 )
 def test_owned_desktop_source_and_ground_class_are_required_in_bundle(inputs, member):
