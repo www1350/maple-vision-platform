@@ -331,10 +331,12 @@ def test_review_reads_each_member_once_and_performs_no_active_or_write_operation
         return original_read(path, limit)
 
     monkeypatch.setattr(evidence, "_read", observe_read)
+    # Exercise the constant's absence on Windows on every test host.
+    monkeypatch.delattr(os, "O_ACCMODE", raising=False)
     original_open = os.open
 
     def readonly_open(path: Any, flags: int, *args: Any, **kwargs: Any) -> int:
-        assert flags & os.O_ACCMODE == os.O_RDONLY
+        assert flags & (os.O_WRONLY | os.O_RDWR) == os.O_RDONLY
         assert not flags & (os.O_CREAT | os.O_TRUNC | os.O_APPEND)
         return original_open(path, flags, *args, **kwargs)
 
