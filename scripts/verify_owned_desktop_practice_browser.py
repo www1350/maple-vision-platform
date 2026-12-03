@@ -22,6 +22,9 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 BASE = "/api/owned-desktop-practice"
+# Browser downloads must use a real HTTP response; intercepted navigation
+# downloads can be cancelled by Chromium despite emitting a download event.
+DOWNLOAD_FIXTURES: dict[str, bytes] = {}
 SCOPE = "project_owned_native_desktop_visual_loop"
 FIRST, SECOND = "a" * 32, "b" * 32
 COUNTS = {"move": 1, "cast": 1, "frames": 4, "unconfirmed": 0, "capture_attempts": 4}
@@ -333,6 +336,7 @@ class Fixture:
                 "expected_preview_sha256": self.feedback_preview["preview_sha256"],
                 "confirmed": True,
             }
+            DOWNLOAD_FIXTURES[BASE + f"/sessions/{identity}/feedback/exports/" + "d" * 32] = self.feedback_zip
             self.respond(
                 route,
                 {
@@ -453,6 +457,16 @@ def static_server(repository: Path) -> Iterator[str]:
         def do_GET(self) -> None:
             path = urlparse(self.path).path
             name = "/index.html" if path == "/" else path.removeprefix("/static")
+            if path in DOWNLOAD_FIXTURES:
+                raw = DOWNLOAD_FIXTURES[path]
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", 'attachment; filename="authored-owned-feedback.zip"')
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path == "/favicon.ico":
                 self.send_response(204)
                 self.end_headers()
@@ -521,6 +535,9 @@ def browser_case(
         if not route.request.url.startswith(origin + "/"):
             external.append(route.request.url)
             route.abort()
+        elif urlparse(route.request.url).path in DOWNLOAD_FIXTURES and route.request.method == "GET":
+            # Real TCP navigation response is required to verify disk bytes.
+            route.continue_()
         elif urlparse(route.request.url).path.startswith("/api/"):
             fixture.handle(route)
         else:
