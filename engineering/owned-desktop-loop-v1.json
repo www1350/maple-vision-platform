@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "owned-desktop-loop-v1-20261203",
+  "scope": "project_owned_native_desktop_visual_loop",
+  "producer": "project_owned_native_desktop_visual_loop",
+  "protocol": "owned-desktop-fixture-v1",
+  "real_client_result": false,
+  "ready_for_user_acceptance": false,
+  "real_user_confirmation": false,
+  "window": {"width": 320, "height": 192, "source": "NativeWindowsBackend"},
+  "fixture": {
+    "map_id": "drill_forest_1",
+    "class_package_id": "synthetic-throwing-star-ground",
+    "class_id": "throwing_star",
+    "skill": "lucky_seven",
+    "seed": 17,
+    "step_ms": 50,
+    "hidden_setup_steps": 0,
+    "execution_transport": "held_new_child_inherited_private_pipe",
+    "system_keyboard_injection": false
+  },
+  "budgets": {
+    "moves": 40,
+    "casts": 1,
+    "capture_attempts": 60,
+    "run_ns": 10000000000,
+    "capture_start_to_execution_ns_exclusive": 250000000,
+    "in_flight_commands": 1,
+    "command_retries": 0
+  },
+  "normal_prefix": {
+    "status": "prefix_saved",
+    "reason": "cast_budget_reached",
+    "minimum_moves": 1,
+    "casts": 1,
+    "cast_visual_effect": "UNKNOWN",
+    "fresh_following_desktop_frame": true,
+    "natural_held_process_exit": true,
+    "response_reader_exited": true,
+    "source_unchanged": true,
+    "task_completed_claim": false
+  },
+  "native_scenarios": [
+    "moves_and_casts_from_pixels",
+    "zero_action_stop",
+    "focus_loss_stops",
+    "resize_stops",
+    "slow_capture_is_stale",
+    "stop_during_capture"
+  ],
+  "gates": {
+    "parent_cannot_read_dynamic_truth": true,
+    "child_rechecks_identity_focus_stop_and_deadline": true,
+    "stop_independent_of_pending_rpc": true,
+    "lost_ack_remains_unconfirmed": true,
+    "passive_verifier_no_runtime_calls": true,
+    "original_failure_evidence_preserved": true,
+    "exact_source_native_and_full_ci_required": true
+  }
+}

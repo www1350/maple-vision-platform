@@ -23,6 +23,73 @@ import venv
 from pathlib import Path
 from typing import Any
 
+OWNED_DESKTOP_STATIC_PROBE = r"""
+import hashlib
+import importlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+from maple_vision.class_package import compile_class_package, load_class_package
+from maple_vision.desktop_window import NativeWindowsBackend
+from maple_vision.scene import SceneRenderer
+from maple_vision.simulation import Simulator
+
+def forbidden(*args, **kwargs):
+    raise AssertionError('installed static probe attempted a capture, child or simulator')
+
+with patch.object(subprocess, 'Popen', forbidden), \
+     patch.object(NativeWindowsBackend, '__init__', forbidden), \
+     patch.object(Simulator, '__init__', forbidden), \
+     patch.object(SceneRenderer, 'render', forbidden):
+    names = ('owned_desktop_protocol', 'owned_desktop_child',
+             'owned_desktop_loop', 'owned_desktop_evidence')
+    modules = [importlib.import_module('maple_vision.' + name) for name in names]
+    files = {}
+    for name, module in zip(names, modules, strict=True):
+        path = Path(module.__file__).resolve()
+        if not path.is_relative_to(Path(sys.prefix).resolve()):
+            raise ValueError('owned desktop module came from outside the installed environment')
+        files[name] = {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+    protocol, child, loop, evidence = modules
+    configuration = protocol.make_configuration('1' * 32, '2' * 64)
+    resources = Path(protocol.__file__).parent / 'resources/practice'
+    ground_path = resources / 'owned-desktop/throwing_star_ground.json'
+    original_path = resources / 'classes/throwing_star.json'
+    ground = load_class_package(ground_path)
+    original = load_class_package(original_path)
+    compiled = compile_class_package(ground)
+    if (compiled.class_id != 'throwing_star' or ground.bindings.airborne is not None
+            or ground.bindings.combat != 'standing_throw'
+            or original.bindings.airborne != 'jump_throw'):
+        raise ValueError('installed ground fixture changed its explicit/default class contract')
+    output = Path(sys.argv[1])
+    attempt = loop.OwnedDesktopLoop(output)
+    if (output.exists() or attempt.process is not None or attempt.active
+            or attempt.summary is not None):
+        raise ValueError('constructing the installed loop started execution or wrote output')
+    result = {
+        'scope': 'installed_static_configuration_and_module_import_only',
+        'passed': True,
+        'native_execution': False,
+        'real_client_result': False,
+        'ready_for_user_acceptance': False,
+        'child_launches': 0,
+        'captures': 0,
+        'parent_simulator_constructions': 0,
+        'constructor_created_no_process_or_output': True,
+        'modules': files,
+        'ground_class_sha256': hashlib.sha256(ground_path.read_bytes()).hexdigest(),
+        'original_class_sha256': hashlib.sha256(original_path.read_bytes()).hexdigest(),
+        'configuration_sha256': protocol.configuration_sha256(configuration),
+        'ground_airborne': ground.bindings.airborne,
+        'original_airborne': original.bindings.airborne,
+    }
+print(json.dumps(result, sort_keys=True, allow_nan=False))
+"""
+
 
 def require(condition: object, message: str) -> None:
     if not condition:
@@ -200,6 +267,47 @@ def smoke(wheel: Path, checkout: Path, *, evidence_root: Path | None = None) -> 
         require(installed["training_not_installed"], "isolated smoke unexpectedly contains torch")
         require(installed["inference_not_installed"], "isolated smoke unexpectedly contains ORT")
         checks["installed_package"] = installed
+        owned_desktop = strict_json(
+            execute(
+                [
+                    str(python),
+                    "-c",
+                    OWNED_DESKTOP_STATIC_PROBE,
+                    str(scratch / "unstarted-owned-desktop-loop"),
+                ]
+            )
+        )
+        require(
+            owned_desktop["passed"] is True
+            and owned_desktop["native_execution"] is False
+            and owned_desktop["ready_for_user_acceptance"] is False,
+            "installed owned desktop static probe returned an invalid scope",
+        )
+        for resource, reported in (
+            ("owned-desktop/throwing_star_ground.json", "ground_class_sha256"),
+            ("classes/throwing_star.json", "original_class_sha256"),
+        ):
+            expected = checkout / "src/maple_vision/resources/practice" / resource
+            require(
+                owned_desktop[reported] == hashlib.sha256(expected.read_bytes()).hexdigest(),
+                "installed owned desktop resource differs from the actual source bytes",
+            )
+        for name, entry in owned_desktop["modules"].items():
+            require(
+                entry["sha256"]
+                == hashlib.sha256(
+                    (checkout / "src/maple_vision" / (name + ".py")).read_bytes()
+                ).hexdigest(),
+                "installed owned desktop module differs from the actual source bytes",
+            )
+        loop_help = execute([str(python), "-m", "maple_vision.owned_desktop_loop", "--help"])
+        child_help = execute([str(python), "-m", "maple_vision.owned_desktop_child", "--help"])
+        require(
+            "--output" in loop_help and "--config" in child_help and "--oracle" in child_help,
+            "installed owned desktop module entrypoints are incomplete",
+        )
+        owned_desktop["module_help_passed"] = True
+        checks["owned_desktop_static_entrypoints"] = owned_desktop
         acceptance_root = scratch / "acceptance"
         packaged_plan = strict_json(
             execute(

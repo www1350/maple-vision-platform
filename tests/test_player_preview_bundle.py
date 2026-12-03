@@ -169,7 +169,15 @@ maple-vision-practice = "maple_vision.owned_window:main"
 ''')
     package = checkout / "src/maple_vision"
     package.mkdir(parents=True)
-    for name in ("__init__.py", "cli.py", "owned_window.py"):
+    for name in (
+        "__init__.py",
+        "cli.py",
+        "owned_window.py",
+        "owned_desktop_protocol.py",
+        "owned_desktop_child.py",
+        "owned_desktop_loop.py",
+        "owned_desktop_evidence.py",
+    ):
         (package / name).write_text("# Self-authored packaging fixture; never executed.\n")
     observation_ui = package / "resources/workbench/desktop-observation.js"
     observation_ui.parent.mkdir(parents=True)
@@ -184,6 +192,7 @@ maple-vision-practice = "maple_vision.owned_window:main"
     )
     for name in (
         "classes/throwing_star.json",
+        "owned-desktop/throwing_star_ground.json",
         "maps/dead-forest-drill.json",
         "missions/dead-forest-layered-hunt.json",
     ):
@@ -466,6 +475,15 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
         resource = "maple_vision/resources/feedback-practice/target-wait-v1.json"
         with zipfile.ZipFile(io.BytesIO(archive.read(manifest["package"]["wheel"]))) as wheel:
             assert wheel.read(resource) == (ROOT / "src" / resource).read_bytes()
+            for name in (
+                "owned_desktop_protocol.py",
+                "owned_desktop_child.py",
+                "owned_desktop_loop.py",
+                "owned_desktop_evidence.py",
+                "resources/practice/owned-desktop/throwing_star_ground.json",
+            ):
+                packaged = "maple_vision/" + name
+                assert wheel.read(packaged) == (inputs["checkout"] / "src" / packaged).read_bytes()
         assert (
             manifest["verification"]["native_media_validation"]
             == "encoded_hashes_bound_to_prior_decoded_verification"
@@ -479,6 +497,34 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
     assert common.verify_bundle(root) == manifest
     second = {**inputs, "output": tmp_path / "second.zip"}
     assert build(second)["bundle_sha256"] == receipt["bundle_sha256"]
+
+
+@pytest.mark.parametrize(
+    "member",
+    [
+        "owned_desktop_protocol.py",
+        "owned_desktop_child.py",
+        "owned_desktop_loop.py",
+        "owned_desktop_evidence.py",
+        "resources/practice/owned-desktop/throwing_star_ground.json",
+    ],
+)
+def test_owned_desktop_source_and_ground_class_are_required_in_bundle(inputs, member):
+    checkout = inputs["checkout"]
+    git(checkout, "rm", "src/maple_vision/" + member)
+    git(
+        checkout,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "-qm",
+        "self-authored incomplete package fixture",
+    )
+    with pytest.raises(ValueError, match="missing required entrypoints or practice resources"):
+        build(inputs)
+    assert not inputs["output"].exists()
 
 
 @pytest.mark.parametrize(
