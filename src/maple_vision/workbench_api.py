@@ -882,6 +882,7 @@ def create_app(
             "metronome.js": "text/javascript",
             "boss-timer.js": "text/javascript",
             "desktop-observation.js": "text/javascript",
+            "owned-desktop-practice.js": "text/javascript",
             "map-studio.js": "text/javascript",
         }
         if name not in types:

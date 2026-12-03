@@ -1,12 +1,52 @@
 """Real localhost HTTP controls around an authored, blocked executor attempt."""
 
 import threading
+from html.parser import HTMLParser
+from importlib.resources import files
 
 from fastapi.testclient import TestClient
 
 from maple_vision.owned_desktop_workbench import OwnedDesktopWorkbench
 from maple_vision.workbench_api import create_app
 from tests.test_owned_desktop_workbench import ControlledLoop, saved_specimen
+
+
+def test_ordinary_page_serves_its_advertised_assets_without_starting_practice(tmp_path):
+    class PageAssets(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.items = []
+
+        def handle_starttag(self, tag, attrs):
+            attributes = dict(attrs)
+            if tag == "script" and "src" in attributes:
+                self.items.append((attributes["src"], "text/javascript"))
+            if tag == "link" and attributes.get("rel") == "stylesheet":
+                self.items.append((attributes["href"], "text/css"))
+
+    def forbidden_loop(path):
+        raise AssertionError("ordinary page reads must not construct a native loop")
+
+    app = create_app(
+        tmp_path / "workspace",
+        owned_desktop_service_factory=lambda manager: OwnedDesktopWorkbench(
+            manager, loop_factory=forbidden_loop
+        ),
+    )
+    with TestClient(app, base_url="http://localhost") as http:
+        page = http.get("/")
+        assert page.status_code == 200
+        assets = PageAssets()
+        assets.feed(page.text)
+        assert ("/static/owned-desktop-practice.js", "text/javascript") in assets.items
+        resource_root = files("maple_vision").joinpath("resources/workbench")
+        for path, media_type in assets.items:
+            response = http.get(path)
+            assert response.status_code == 200, path
+            assert response.headers["content-type"].startswith(media_type), path
+            assert response.content == resource_root.joinpath(path.rsplit("/", 1)[1]).read_bytes()
+        assert http.get("/static/owned_desktop_loop.py").status_code == 404
+        assert http.get("/api/owned-desktop-practice").json()["sessions"] == []
 
 
 def test_http_admission_stop_and_exact_passive_frame_reads(tmp_path):
