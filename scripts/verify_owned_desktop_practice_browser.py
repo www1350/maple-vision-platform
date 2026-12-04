@@ -336,7 +336,9 @@ class Fixture:
                 "expected_preview_sha256": self.feedback_preview["preview_sha256"],
                 "confirmed": True,
             }
-            DOWNLOAD_FIXTURES[BASE + f"/sessions/{identity}/feedback/exports/" + "d" * 32] = self.feedback_zip
+            DOWNLOAD_FIXTURES[BASE + f"/sessions/{identity}/feedback/exports/" + "d" * 32] = (
+                self.feedback_zip
+            )
             self.respond(
                 route,
                 {
@@ -461,7 +463,9 @@ def static_server(repository: Path) -> Iterator[str]:
                 raw = DOWNLOAD_FIXTURES[path]
                 self.send_response(200)
                 self.send_header("Content-Type", "application/zip")
-                self.send_header("Content-Disposition", 'attachment; filename="authored-owned-feedback.zip"')
+                self.send_header(
+                    "Content-Disposition", 'attachment; filename="authored-owned-feedback.zip"'
+                )
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
@@ -535,7 +539,9 @@ def browser_case(
         if not route.request.url.startswith(origin + "/"):
             external.append(route.request.url)
             route.abort()
-        elif urlparse(route.request.url).path in DOWNLOAD_FIXTURES and route.request.method == "GET":
+        elif (
+            urlparse(route.request.url).path in DOWNLOAD_FIXTURES and route.request.method == "GET"
+        ):
             # Real TCP navigation response is required to verify disk bytes.
             route.continue_()
         elif urlparse(route.request.url).path.startswith("/api/"):
