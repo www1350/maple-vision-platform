@@ -180,6 +180,8 @@ maple-vision-practice = "maple_vision.owned_window:main"
         "owned_desktop_review.py",
         "owned_desktop_workbench.py",
         "owned_desktop_api.py",
+        "owned_desktop_feedback.py",
+        "owned_desktop_feedback_workbench.py",
     ):
         (package / name).write_text("# Self-authored packaging fixture; never executed.\n")
     observation_ui = package / "resources/workbench/desktop-observation.js"
@@ -489,6 +491,8 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
                 "owned_desktop_review.py",
                 "owned_desktop_workbench.py",
                 "owned_desktop_api.py",
+                "owned_desktop_feedback.py",
+                "owned_desktop_feedback_workbench.py",
                 "resources/workbench/owned-desktop-practice.js",
                 "resources/practice/owned-desktop/throwing_star_ground.json",
             ):
@@ -519,6 +523,8 @@ def test_bundle_exact_inventory_hashes_source_and_requirements_without_network(
         "owned_desktop_review.py",
         "owned_desktop_workbench.py",
         "owned_desktop_api.py",
+        "owned_desktop_feedback.py",
+        "owned_desktop_feedback_workbench.py",
         "resources/workbench/owned-desktop-practice.js",
         "resources/practice/owned-desktop/throwing_star_ground.json",
     ],

@@ -141,13 +141,13 @@ jobs:
         if: runner.os != 'Windows'
         env:
           MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR: artifacts/native-driver-cases
-        run: python -m pytest -q --junitxml=artifacts/pytest.xml
+        run: python -m pytest -q --durations=20 -o faulthandler_timeout=120 --junitxml=artifacts/pytest.xml
       - name: Tests excluding separately accepted native Windows desktop cases
         if: runner.os == 'Windows'
         env:
           MAPLE_DRIVER_TOTAL_DEADLINE_ARTIFACT_DIR: artifacts/native-driver-cases
         run: >-
-          python -m pytest -q
+          python -m pytest -q --durations=20 -o faulthandler_timeout=120
           --ignore=tests/test_owned_window_windows.py
           --junitxml=artifacts/pytest.xml
       - name: Build wheel

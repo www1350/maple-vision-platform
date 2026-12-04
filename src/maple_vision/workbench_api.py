@@ -34,6 +34,7 @@ from .input_bindings import (
 from .lab import FAULTS
 from .map_pack import MAX_MAP_PACK_BYTES, parse_map_pack
 from .owned_desktop_api import register_owned_desktop_practice
+from .owned_desktop_feedback_workbench import OwnedDesktopFeedbackWorkbench
 from .owned_desktop_workbench import OwnedDesktopWorkbench
 from .recording_evaluation import (
     _event_report,
@@ -156,6 +157,16 @@ class FeedbackPracticeCreateInput(StrictModel):
 
 class FeedbackPracticePreviewInput(StrictModel):
     selections: Annotated[list[FeedbackSelectionInput], Field(min_length=1, max_length=32)]
+
+
+class OwnedDesktopFeedbackPrepareInput(StrictModel):
+    expected_run_id: Identifier
+    confirmed: bool
+
+
+class OwnedDesktopFeedbackPreviewInput(StrictModel):
+    expected_projection_sha256: RecordingIdentifier
+    selections: Annotated[list[FeedbackSelectionInput], Field(min_length=1, max_length=16)]
 
 
 class AcceptanceCasePracticeInput(AcceptanceCaseOperationInput):
@@ -596,6 +607,7 @@ def create_app(
         manager = Workbench(root, examples)
         desktop_observations: DesktopObservationWorkbench | None = None
         owned_desktop_practice: OwnedDesktopWorkbench | None = None
+        owned_desktop_feedback: OwnedDesktopFeedbackWorkbench | None = None
         try:
             app.state.manager = manager
             desktop_observations = desktop_observation_service or DesktopObservationWorkbench(
@@ -604,6 +616,8 @@ def create_app(
             app.state.desktop_observations = desktop_observations
             owned_desktop_practice = owned_desktop_service_factory(manager)
             app.state.owned_desktop_practice = owned_desktop_practice
+            owned_desktop_feedback = OwnedDesktopFeedbackWorkbench(manager, owned_desktop_practice)
+            app.state.owned_desktop_feedback = owned_desktop_feedback
             app.state.recordings = _recording_catalog(recordings, recording_events)
             app.state.recording_results = RecordingResults(Path(root) / "recording-results")
             app.state.feedback_practice = feedback_practice_service or FeedbackPracticeWorkbench(
@@ -668,12 +682,19 @@ def create_app(
                     owned_desktop_practice.close()
             finally:
                 try:
-                    if desktop_observations is not None:
-                        desktop_observations.close()
+                    if owned_desktop_feedback is not None:
+                        # Keep the workspace lease until already-admitted
+                        # feedback writes really return; leave the event loop
+                        # free while the synchronous worker completes.
+                        await run_in_threadpool(owned_desktop_feedback.close)
                 finally:
-                    # Owned practice runs on this exact executor. The root
-                    # workspace lease is held until its actual work returns.
-                    manager.close()
+                    try:
+                        if desktop_observations is not None:
+                            desktop_observations.close()
+                    finally:
+                        # Owned practice runs on this exact executor. The root
+                        # workspace lease is held until its actual work returns.
+                        manager.close()
 
     api = FastAPI(
         title="Maple Vision Workbench",
@@ -700,6 +721,79 @@ def create_app(
         return service
 
     register_owned_desktop_practice(api, owned_desktop_practice)
+
+    def owned_feedback() -> OwnedDesktopFeedbackWorkbench:
+        service: OwnedDesktopFeedbackWorkbench = api.state.owned_desktop_feedback
+        return service
+
+    @api.post("/api/owned-desktop-practice/sessions/{identity}/feedback/prepare")
+    def prepare_owned_feedback(
+        identity: Identifier, config: OwnedDesktopFeedbackPrepareInput
+    ) -> dict[str, Any]:
+        return owned_feedback().prepare(identity, **config.model_dump())
+
+    @api.get("/api/owned-desktop-practice/sessions/{identity}/feedback")
+    def owned_feedback_inventory(identity: Identifier) -> dict[str, Any]:
+        return owned_feedback().get(identity)
+
+    @api.get("/api/owned-desktop-practice/sessions/{identity}/feedback/sources/{source_id}")
+    def owned_feedback_source(
+        identity: Identifier, source_id: RecordingIdentifier, expected_sha256: RecordingIdentifier
+    ) -> dict[str, Any]:
+        return owned_feedback().source_detail(identity, source_id, expected_sha256)
+
+    @api.get("/api/owned-desktop-practice/sessions/{identity}/feedback/sources/{source_id}/content")
+    def owned_feedback_source_content(
+        identity: Identifier, source_id: RecordingIdentifier, expected_sha256: RecordingIdentifier
+    ) -> Response:
+        raw, media_type = owned_feedback().read_source(identity, source_id, expected_sha256)
+        return Response(raw, media_type=media_type)
+
+    @api.post("/api/owned-desktop-practice/sessions/{identity}/feedback/previews", status_code=201)
+    def create_owned_feedback_preview(
+        identity: Identifier, config: OwnedDesktopFeedbackPreviewInput
+    ) -> dict[str, Any]:
+        return owned_feedback().preview(
+            identity,
+            [selection.model_dump() for selection in config.selections],
+            expected_projection_sha256=config.expected_projection_sha256,
+        )
+
+    @api.get("/api/owned-desktop-practice/sessions/{identity}/feedback/previews/{preview_id}")
+    def saved_owned_feedback_preview(
+        identity: Identifier, preview_id: Identifier
+    ) -> dict[str, Any]:
+        return owned_feedback().get_preview(identity, preview_id)
+
+    @api.get(
+        "/api/owned-desktop-practice/sessions/{identity}/feedback/previews/{preview_id}/files/{file_id}"
+    )
+    def owned_feedback_preview_content(
+        identity: Identifier,
+        preview_id: Identifier,
+        file_id: Annotated[str, Field(pattern=r"^file-[0-9]{4}$")],
+    ) -> Response:
+        raw, media_type = owned_feedback().read_preview_asset(identity, preview_id, file_id)
+        return Response(raw, media_type=media_type)
+
+    @api.post("/api/owned-desktop-practice/sessions/{identity}/feedback/exports", status_code=201)
+    def export_owned_feedback_preview(
+        identity: Identifier, config: FeedbackExportInput
+    ) -> dict[str, Any]:
+        return owned_feedback().export(identity, **config.model_dump())
+
+    @api.get("/api/owned-desktop-practice/sessions/{identity}/feedback/exports/{export_id}")
+    def download_owned_feedback_export(identity: Identifier, export_id: Identifier) -> Response:
+        raw, media_type = owned_feedback().read_export(identity, export_id)
+        return Response(
+            raw,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": 'attachment; filename="maple-vision-owned-feedback-'
+                + export_id
+                + '.zip"'
+            },
+        )
 
     def recording_results() -> RecordingResults:
         service: RecordingResults = api.state.recording_results

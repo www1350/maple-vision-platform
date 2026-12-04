@@ -1,5 +1,11 @@
 # 原始 v8 总纲与当前实现对照
 
+## 2026-12-03 自有窗口练习与反馈增量
+
+第 16、19、20、22 章在已有离线及 owned-route 来源之外，增加了[原生桌面视觉有限执行](OWNED_DESKTOP_LOOP.md)、[普通工作台的明确开始／停止和原帧回看](OWNED_DESKTOP_WORKBENCH.md)，以及[同源本地反馈](OWNED_DESKTOP_FEEDBACK.md)。这些工程入口推动 D04／D05／D06／D08／D09 的自有窗口范围；原生、HTTP、浏览器、安装与完整维护分别以其准确源码的运行和原件判断，不能互借资格。前两项的发布和资格记录分别见 [PR144](https://github.com/www1350/maple-vision-platform/pull/144) 和 [PR145](https://github.com/www1350/maple-vision-platform/pull/145)，实际通过及合并状态以各自准确源码收据为准。
+
+反馈使用原 job/run/seal 身份、精确保存 PNG 与公开 review，不制造 ledger、attempt 或用户成绩；`UNKNOWN` 与未封存现场保留。原生动作和时间预算保持不变；关闭须等真实工作返回后才能释放工作区。原 MASTER_SPEC、统一用户计划、旧 A 原包和关闭的模型／OCR／身份研究不变。真实感知、独立会话数据、实际客户端支持、完整职业／地图／任务范围和最终统一交付仍有未完成项；全部正式用户用例继续 `not_run`，不据这些增量推算新的完成百分比或邀请用户验收。
+
 ## 2026-12-02 工程验证记录
 
 ### 接续 PR #134 的当前候选
