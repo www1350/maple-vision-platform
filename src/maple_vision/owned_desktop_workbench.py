@@ -17,15 +17,18 @@ from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import uuid4
 
 from .owned_desktop_evidence import MAX_PNG_BYTES
 from .owned_desktop_evidence import MAX_TOTAL_BYTES as EVIDENCE_BYTES
 from .owned_desktop_loop import OwnedDesktopLoop
 from .owned_desktop_protocol import SCOPE, canonical, strict_json
-from .owned_desktop_review import build_owned_desktop_review
+from .owned_desktop_review import build_owned_desktop_review, capture_owned_desktop_review
 from .workbench import Workbench
+
+if TYPE_CHECKING:
+    from .owned_desktop_feedback import CapturedOwnedDesktopFeedback
 
 MAX_JOBS = 8
 MAX_TOTAL_BYTES = 512 * 1024 * 1024
@@ -663,7 +666,9 @@ class OwnedDesktopWorkbench:
         running = bool(self.busy_jobs())
         return {"closed": not running, "job_running": running}
 
-    def _saved(self, identity: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    def _capture_saved(
+        self, identity: str, *, include_frames: bool = False
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, bytes]]:
         with self._lock:
             job = self._jobs.get(identity)
             if job is not None and job.pending:
@@ -693,7 +698,10 @@ class OwnedDesktopWorkbench:
         # capture. This also checks the source summary, trace and PNGs;
         # normal catalog polling intentionally does not perform this work.
         try:
-            captured = build_owned_desktop_review(directory / "evidence")
+            if include_frames:
+                captured, frames = capture_owned_desktop_review(directory / "evidence")
+            else:
+                captured, frames = build_owned_desktop_review(directory / "evidence"), {}
         except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
             raise OwnedDesktopConflict("原练习证据无法完整核对，拒绝回看。") from exc
         expected_review = {**captured["review"], "id": identity}
@@ -703,7 +711,22 @@ class OwnedDesktopWorkbench:
             or canonical(result["frame_members"]) != canonical(captured["frame_members"])
         ):
             raise OwnedDesktopConflict("回看投影或图片清单与原始封存不一致。")
+        return result, review, frames
+
+    def _saved(self, identity: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        result, review, _ = self._capture_saved(identity)
         return result, review
+
+    def capture_feedback(self, identity: str) -> CapturedOwnedDesktopFeedback:
+        """Capture a closed, registered run without holding the control mutex.
+
+        This trusted service seam accepts only an existing job identifier. It
+        never starts a loop and returns no private evidence or filesystem path.
+        """
+        from .owned_desktop_feedback import build_owned_desktop_feedback
+
+        result, review, frames = self._capture_saved(identity, include_frames=True)
+        return build_owned_desktop_feedback(identity, result, review, frames)
 
     def review(self, identity: str) -> dict[str, Any]:
         return self._saved(identity)[1]

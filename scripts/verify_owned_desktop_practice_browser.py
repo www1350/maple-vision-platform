@@ -10,6 +10,7 @@ import shutil
 import sys
 import threading
 import traceback
+import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,6 +22,9 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 BASE = "/api/owned-desktop-practice"
+# Browser downloads must use a real HTTP response; intercepted navigation
+# downloads can be cancelled by Chromium despite emitting a download event.
+DOWNLOAD_FIXTURES: dict[str, bytes] = {}
 SCOPE = "project_owned_native_desktop_visual_loop"
 FIRST, SECOND = "a" * 32, "b" * 32
 COUNTS = {"move": 1, "cast": 1, "frames": 4, "unconfirmed": 0, "capture_attempts": 4}
@@ -101,6 +105,10 @@ class Fixture:
             for identity in (FIRST, SECOND)
             for sequence in range(4)
         }
+        self.feedback_prepared: set[str] = set()
+        self.feedback_outputs: dict[str, bytes] = {}
+        self.feedback_preview: dict[str, Any] | None = None
+        self.feedback_zip: bytes | None = None
 
     def catalog(self) -> dict[str, Any]:
         return {
@@ -179,6 +187,186 @@ class Fixture:
             body=json.dumps(value),
         )
 
+    def feedback_inventory(self, identity: str) -> dict[str, Any]:
+        sources = []
+        for sequence in range(4):
+            raw = self.frames[identity, sequence][0]
+            sources.append(
+                {
+                    "source_id": hashlib.sha256(
+                        f"authored-{identity}-{sequence}".encode()
+                    ).hexdigest(),
+                    "kind": "png",
+                    "local_label": f"已保存画面 {sequence}",
+                    "bytes": len(raw),
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "width": 320,
+                    "height": 192,
+                    "frame_sequence": sequence,
+                    "capture_started_ns": str(2**53 + 1 + sequence),
+                    "captured_monotonic_ns": str(2**53 + 1 + sequence),
+                }
+            )
+        sources.append(
+            {
+                "source_id": "4" * 64,
+                "kind": "json",
+                "local_label": "公开动作记录",
+                "bytes": 42,
+                "sha256": "2" * 64,
+            }
+        )
+        return {
+            "id": identity,
+            "scope": SCOPE,
+            "owned_desktop": {
+                "id": identity,
+                "run_id": "c" * 32,
+                "scope": SCOPE,
+                "manifest_sha256": "1" * 64,
+                "review_sha256": "2" * 64,
+                "projection_sha256": "3" * 64,
+                "result_status": "prefix_saved",
+                "counts": dict(COUNTS),
+                "cast_effect_statuses": ["UNKNOWN"],
+            },
+            "sources": sources,
+            "limits": {"selected_sources": 16},
+            "default_selections": [],
+            "is_execution_attempt": False,
+            "attempt_denominator_contribution": 0,
+            "real_client_result": False,
+            "ready_for_user_acceptance": False,
+        }
+
+    def handle_feedback(self, route: Route, identity: str, tail: list[str], body: Any) -> None:
+        """Authored backend responses qualify browser behavior only."""
+        inventory = self.feedback_inventory(identity)
+        if tail == ["prepare"]:
+            assert body == {"expected_run_id": "c" * 32, "confirmed": True}
+            self.feedback_prepared.add(identity)
+            self.respond(route, inventory)
+            return
+        assert identity in self.feedback_prepared
+        if not tail:
+            assert body is None
+            self.respond(route, inventory)
+        elif tail[0] == "sources":
+            source = next(row for row in inventory["sources"] if row["source_id"] == tail[1])
+            assert source["kind"] == "png"
+            if tail[2:] == ["content"]:
+                route.fulfill(
+                    content_type="image/png",
+                    body=self.frames[identity, source["frame_sequence"]][0],
+                )
+            else:
+                assert len(tail) == 2
+                self.respond(route, source)
+        elif tail == ["previews"]:
+            assert body["expected_projection_sha256"] == "3" * 64
+            assert len(body["selections"]) == 1
+            chosen = body["selections"][0]
+            source = next(
+                row for row in inventory["sources"] if row["source_id"] == chosen["source_id"]
+            )
+            assert source["frame_sequence"] == 0 and chosen["expected_sha256"] == source["sha256"]
+            assert chosen["rectangles"] == [{"x": 0, "y": 0, "width": 8, "height": 6}]
+            with Image.open(io.BytesIO(self.frames[identity, 0][0])) as image:
+                masked = image.convert("RGB")
+            ImageDraw.Draw(masked).rectangle((0, 0, 7, 5), fill=(0, 0, 0))
+            stream = io.BytesIO()
+            masked.save(stream, format="PNG")
+            raw = stream.getvalue()
+            item = {
+                "file_id": "file-0001",
+                "archive_path": "evidence/file-0001.png",
+                "source_id": source["source_id"],
+                "source_sha256": source["sha256"],
+                "source_bytes": source["bytes"],
+                "kind": "png",
+                "media_type": "image/png",
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+            }
+            context = {
+                "context_scope": "owned_desktop_feedback_only",
+                "owned_desktop": {
+                    **inventory["owned_desktop"],
+                    "selected_assets": [
+                        {
+                            "source_id": source["source_id"],
+                            "kind": "png",
+                            "frame_sequence": 0,
+                            "capture_started_ns": source["capture_started_ns"],
+                            "captured_monotonic_ns": source["captured_monotonic_ns"],
+                        }
+                    ],
+                    "omitted_frame_sequences": [1, 2, 3],
+                    "review_selected": False,
+                },
+                "is_execution_attempt": False,
+                "attempt_denominator_contribution": 0,
+                "real_client_result": False,
+                "ready_for_user_acceptance": False,
+            }
+            manifest = {"scope": "authored_mock_ui_output", "files": [item], "context": context}
+            manifest_raw = json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode()
+            self.feedback_outputs = {item["file_id"]: raw}
+            self.feedback_preview = {
+                "preview_id": "d" * 32,
+                "preview_sha256": hashlib.sha256(manifest_raw).hexdigest(),
+                "manifest": manifest,
+                "files": [item],
+                "ready_for_user_acceptance": False,
+            }
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, "w") as archive:
+                archive.writestr("manifest.json", manifest_raw)
+                archive.writestr(item["archive_path"], raw)
+            self.feedback_zip = stream.getvalue()
+            self.respond(route, self.feedback_preview, 201)
+        elif len(tail) == 4 and tail[0] == "previews" and tail[2] == "files":
+            assert tail[1] == "d" * 32
+            route.fulfill(content_type="image/png", body=self.feedback_outputs[tail[3]])
+        elif tail == ["exports"]:
+            assert self.feedback_preview is not None
+            assert self.feedback_zip is not None
+            assert body == {
+                "preview_id": "d" * 32,
+                "expected_preview_sha256": self.feedback_preview["preview_sha256"],
+                "confirmed": True,
+            }
+            DOWNLOAD_FIXTURES[BASE + f"/sessions/{identity}/feedback/exports/" + "d" * 32] = (
+                self.feedback_zip
+            )
+            self.respond(
+                route,
+                {
+                    "export_id": self.feedback_preview["preview_id"],
+                    "preview_id": self.feedback_preview["preview_id"],
+                    "manifest_sha256": self.feedback_preview["preview_sha256"],
+                    "sha256": hashlib.sha256(self.feedback_zip).hexdigest(),
+                    "bytes": len(self.feedback_zip),
+                    "scope": "selected_saved_evidence_projection_not_complete_original",
+                    "external_upload": False,
+                    "ready_for_user_acceptance": False,
+                    "download_url": BASE + f"/sessions/{identity}/feedback/exports/" + "d" * 32,
+                    "filename": "authored-owned-feedback.zip",
+                },
+                201,
+            )
+        elif tail == ["exports", "d" * 32]:
+            assert self.feedback_zip is not None
+            route.fulfill(
+                content_type="application/zip",
+                headers={
+                    "Content-Disposition": 'attachment; filename="authored-owned-feedback.zip"'
+                },
+                body=self.feedback_zip,
+            )
+        else:
+            raise AssertionError("Unexpected authored feedback path " + "/".join(tail))
+
     def handle(self, route: Route) -> None:
         request = route.request
         path = urlparse(request.url).path
@@ -214,7 +402,9 @@ class Fixture:
             tail = path[len(BASE + "/sessions/") :].split("/")
             identity = tail[0]
             assert identity in self.sessions
-            if tail[1:] == ["stop"] and request.method == "POST":
+            if tail[1:2] == ["feedback"]:
+                self.handle_feedback(route, identity, tail[2:], body)
+            elif tail[1:] == ["stop"] and request.method == "POST":
                 assert body == {}, "The UI sent unauthorized stop parameters"
                 if self.stop_mode == "lost":
                     route.abort("failed")
@@ -269,6 +459,18 @@ def static_server(repository: Path) -> Iterator[str]:
         def do_GET(self) -> None:
             path = urlparse(self.path).path
             name = "/index.html" if path == "/" else path.removeprefix("/static")
+            if path in DOWNLOAD_FIXTURES:
+                raw = DOWNLOAD_FIXTURES[path]
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header(
+                    "Content-Disposition", 'attachment; filename="authored-owned-feedback.zip"'
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path == "/favicon.ico":
                 self.send_response(204)
                 self.end_headers()
@@ -337,6 +539,11 @@ def browser_case(
         if not route.request.url.startswith(origin + "/"):
             external.append(route.request.url)
             route.abort()
+        elif (
+            urlparse(route.request.url).path in DOWNLOAD_FIXTURES and route.request.method == "GET"
+        ):
+            # Real TCP navigation response is required to verify disk bytes.
+            route.continue_()
         elif urlparse(route.request.url).path.startswith("/api/"):
             fixture.handle(route)
         else:
@@ -553,6 +760,59 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         expect(page.locator("#view-owned-desktop-practice")).to_be_visible()
         expect(page.locator("#owned-desktop-practice-detail-state")).to_have_text("已结束")
         assert fixture.posts() == []
+
+    for mobile in (False, True):
+        fixture = Fixture()
+        fixture.sessions[FIRST] = finished()
+        name = "owned-feedback-explicit-preview-download" + ("-mobile" if mobile else "")
+        with browser_case(
+            browser, origin, fixture, report, name, screenshots, mobile=mobile
+        ) as page:
+            expect(page.locator("#owned-desktop-practice-feedback")).to_be_enabled()
+            assert fixture.posts() == []
+            page.locator("#owned-desktop-practice-feedback").click()
+            expect(page.locator("#feedback-owned-panel")).to_be_visible()
+            expect(page.locator("#feedback-owned-scope")).to_contain_text("尚未确认")
+            expect(page.locator("#feedback-practice-panel")).to_be_hidden()
+            expect(page.locator("#feedback-generate")).to_be_disabled()
+            assert len(fixture.posts()) == 1
+            source = fixture.feedback_inventory(FIRST)["sources"][0]
+            row = page.locator(f'#feedback-sources [data-source-id="{source["source_id"]}"]')
+            row.locator("button").click()
+            expect(page.locator("#feedback-image-editor")).to_be_visible()
+            page.locator("#feedback-include").check()
+            for field, value in (("x", "0"), ("y", "0"), ("width", "8"), ("height", "6")):
+                page.locator("#feedback-mask-" + field).fill(value)
+            page.locator("#feedback-mask-add").click()
+            page.locator("#feedback-generate").click()
+            expect(page.locator("#feedback-preview-owned-scope")).to_contain_text("UNKNOWN")
+            expect(page.locator("#feedback-preview-owned-omitted")).to_contain_text("1、2、3")
+            expect(page.locator("#feedback-review-progress")).to_have_text("1 / 1 已打开")
+            pixels = page.locator("#feedback-preview-image").evaluate(
+                "image => { const c=document.createElement('canvas');"
+                "c.width=image.naturalWidth;c.height=image.naturalHeight;"
+                "const g=c.getContext('2d');g.drawImage(image,0,0);"
+                "return Array.from(g.getImageData(0,0,8,6).data); }"
+            )
+            assert pixels == [0, 0, 0, 255] * 48
+            page.locator("#feedback-confirm").check()
+            with page.expect_download() as download:
+                page.locator("#feedback-export").click()
+            raw = Path(download.value.path()).read_bytes()
+            assert raw == fixture.feedback_zip
+            report["cases"][-1]["authored_download_sha256"] = hashlib.sha256(raw).hexdigest()
+            assert len(fixture.posts()) == 3
+            assert all(
+                row["path"] not in (BASE + "/start", BASE + f"/sessions/{FIRST}/stop")
+                for row in fixture.posts()
+            )
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            page.screenshot(path=str(screenshots / (name + "-preview.png")), full_page=True)
+            report["cases"][-1]["preview_screenshot"] = name + "-preview.png"
+            page.reload(wait_until="domcontentloaded")
+            expect(page.locator("#feedback-owned-panel")).to_be_visible()
+            expect(page.locator("#feedback-generate")).to_be_disabled()
+            assert len(fixture.posts()) == 3
 
 
 def main() -> None:

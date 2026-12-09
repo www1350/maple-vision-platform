@@ -16,13 +16,15 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 import uvicorn
-from PIL import Image
+from PIL import Image, ImageDraw
+from test_player_manager_storage import storage_module as storage_module
 
 from maple_vision.desktop_window import NativeWindowsBackend, WindowIdentity
 
@@ -188,9 +190,9 @@ class NativeHTTPCase:
         )
         self.write()
 
-    def request(self, method, path, *, expected=200):
+    def request(self, method, path, *, expected=200, body=None):
         assert self.client is not None
-        kwargs = {"json": {}} if method == "POST" else {}
+        kwargs = {"json": {} if body is None else body} if method == "POST" else {}
         response = self.client.request(method, path, **kwargs)
         sequence = len(self.report["http"])
         assert sequence < 500
@@ -200,6 +202,7 @@ class NativeHTTPCase:
             {
                 "method": method,
                 "path": path,
+                "request_json": kwargs.get("json"),
                 "status": response.status_code,
                 "body": relative,
                 "sha256": hashlib.sha256(response.content).hexdigest(),
@@ -339,6 +342,162 @@ class NativeHTTPCase:
         self.write()
         return review
 
+    def verify_http_feedback(self, identity, review, monkeypatch):
+        from maple_vision.owned_desktop_loop import OwnedDesktopLoop
+        from maple_vision.state_estimation import TemporalStateEstimator
+        from maple_vision.task_runtime import TaskRuntime
+        from maple_vision.vision import PixelPerception
+
+        evidence = self.loops[0].output
+        before = {
+            path.relative_to(evidence).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in evidence.rglob("*")
+            if path.is_file()
+        }
+        nonce = json.loads((evidence / "configuration.json").read_bytes())["nonce"].encode()
+        base = f"/api/owned-desktop-practice/sessions/{identity}/feedback"
+        with monkeypatch.context() as passive:
+            passive.setattr(subprocess, "Popen", _forbidden)
+            passive.setattr(NativeWindowsBackend, "__init__", _forbidden)
+            passive.setattr(OwnedDesktopLoop, "start", _forbidden)
+            passive.setattr(PixelPerception, "observe", _forbidden)
+            passive.setattr(TemporalStateEstimator, "update", _forbidden)
+            passive.setattr(TaskRuntime, "decide", _forbidden)
+            inventory = self.request(
+                "POST",
+                base + "/prepare",
+                body={"expected_run_id": review["run_id"], "confirmed": True},
+            ).json()
+            assert inventory["default_selections"] == []
+            binding = inventory["owned_desktop"]
+            assert binding["id"] == identity and binding["run_id"] == review["run_id"]
+            assert binding["manifest_sha256"] == before["manifest.json"]
+            assert binding["counts"] == review["counts"]
+            assert binding["cast_effect_statuses"] == ["UNKNOWN"]
+            assert (
+                not inventory["ready_for_user_acceptance"] and not inventory["real_client_result"]
+            )
+            assert self.request("GET", base).json() == inventory
+            frames = {
+                row["frame_sequence"]: row for row in inventory["sources"] if row["kind"] == "png"
+            }
+            last = len(review["frames"]) - 1
+            assert sorted(frames) == list(range(last + 1))
+            for shown in review["frames"]:
+                source = frames[shown["sequence"]]
+                assert source["sha256"] == shown["png_sha256"]
+                assert source["width"] == shown["width"]
+                assert source["height"] == shown["height"]
+                for clock in ("capture_started_ns", "captured_monotonic_ns"):
+                    assert type(source[clock]) is str
+                    assert source[clock] == shown[clock]
+                original = self.loops[0].summary["frames"][shown["sequence"]]
+                assert source["bytes"] == (evidence / original["path"]).stat().st_size
+            selected = [frames[0], frames[last]]
+            records = [row for row in inventory["sources"] if row["kind"] == "json"]
+            assert len(records) == 1
+            record = records[0]
+            saved_review = (evidence.parent / "review.json").read_bytes()
+            assert json.loads(saved_review) == review
+            assert record["sha256"] == binding["review_sha256"]
+            assert record["sha256"] == hashlib.sha256(saved_review).hexdigest()
+            assert record["bytes"] == len(saved_review)
+            selections = [
+                {
+                    "source_id": row["source_id"],
+                    "expected_sha256": row["sha256"],
+                    "rectangles": [{"x": 0, "y": 0, "width": 8, "height": 6}] if index == 0 else [],
+                }
+                for index, row in enumerate(selected)
+            ]
+            selections.append(
+                {
+                    "source_id": record["source_id"],
+                    "expected_sha256": record["sha256"],
+                    "json_fields": [{"line": 1, "pointer": "/cast_effect_statuses/0"}],
+                }
+            )
+            preview = self.request(
+                "POST",
+                base + "/previews",
+                expected=201,
+                body={
+                    "expected_projection_sha256": binding["projection_sha256"],
+                    "selections": selections,
+                },
+            ).json()
+            context = preview["manifest"]["context"]
+            assert context["owned_desktop"]["cast_effect_statuses"] == ["UNKNOWN"]
+            assert context["owned_desktop"]["omitted_frame_sequences"] == list(range(1, last))
+            assert context["owned_desktop"]["selected_assets"] == [
+                {
+                    "source_id": row["source_id"],
+                    "kind": row["kind"],
+                    "frame_sequence": row.get("frame_sequence"),
+                    "capture_started_ns": row.get("capture_started_ns"),
+                    "captured_monotonic_ns": row.get("captured_monotonic_ns"),
+                }
+                for row in sorted([*selected, record], key=lambda row: row["source_id"])
+            ]
+            assert context["is_execution_attempt"] is False
+            assert context["attempt_denominator_contribution"] == 0
+            outputs = {}
+            for item in preview["files"]:
+                raw = self.request(
+                    "GET", base + f"/previews/{preview['preview_id']}/files/{item['file_id']}"
+                ).content
+                outputs[item["archive_path"]] = raw
+                assert hashlib.sha256(raw).hexdigest() == item["sha256"]
+                if item["kind"] == "json":
+                    assert [field["value"] for field in json.loads(raw)["fields"]] == ["UNKNOWN"]
+                    continue
+                source = next(row for row in selected if row["source_id"] == item["source_id"])
+                frame = self.loops[0].summary["frames"][source["frame_sequence"]]
+                with Image.open(evidence / frame["path"]) as original:
+                    expected = original.convert("RGB")
+                if source["frame_sequence"] == 0:
+                    ImageDraw.Draw(expected).rectangle((0, 0, 7, 5), fill=(0, 0, 0))
+                with Image.open(io.BytesIO(raw)) as actual:
+                    assert actual.convert("RGB").tobytes() == expected.tobytes()
+            exported = self.request(
+                "POST",
+                base + "/exports",
+                expected=201,
+                body={
+                    "preview_id": preview["preview_id"],
+                    "expected_preview_sha256": preview["preview_sha256"],
+                    "confirmed": True,
+                },
+            ).json()
+            assert exported["download_url"].startswith(base + "/exports/")
+            raw_zip = self.request("GET", exported["download_url"]).content
+            with zipfile.ZipFile(io.BytesIO(raw_zip)) as archive:
+                assert archive.testzip() is None
+                assert set(archive.namelist()) == {"manifest.json", *outputs}
+                assert json.loads(archive.read("manifest.json")) == preview["manifest"]
+                for name, expected in outputs.items():
+                    assert archive.read(name) == expected
+                assert all(nonce not in archive.read(name) for name in archive.namelist())
+        after = {
+            path.relative_to(evidence).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in evidence.rglob("*")
+            if path.is_file()
+        }
+        assert before == after
+        self.report["passive_feedback"] = {
+            "inventory": inventory,
+            "preview": preview,
+            "export": exported,
+            "zip_sha256": hashlib.sha256(raw_zip).hexdigest(),
+            "selected_frame_sequences": [0, last],
+            "masked_first_frame": True,
+            "preview_zip_bytes_equal": True,
+            "original_evidence_bytes_unchanged": True,
+            "active_operations_forbidden": True,
+        }
+        self.write()
+        return exported["download_url"], raw_zip
+
     def finish_server(self, *, require_success=True):
         if self.server is None:
             return
@@ -376,7 +535,9 @@ class NativeHTTPCase:
             self.write()
 
 
-def test_native_owned_desktop_workbench_http_prefix_and_exact_png(tmp_path, monkeypatch):
+def test_native_owned_desktop_workbench_http_prefix_and_exact_png(
+    tmp_path, monkeypatch, storage_module
+):
     case = NativeHTTPCase(tmp_path, monkeypatch)
     try:
         case.start_server()
@@ -388,8 +549,58 @@ def test_native_owned_desktop_workbench_http_prefix_and_exact_png(tmp_path, monk
         review = case.verify_http_review(identity, monkeypatch)
         assert review["cast_effect_statuses"] == ["UNKNOWN"]
         assert len(review["frames"]) >= 2
+        download_url, feedback_zip = case.verify_http_feedback(identity, review, monkeypatch)
         case.finish_server()
         case.lock_probe(expected_locked=False)
+        case.forbid_new_loops = True
+        case.start_server()
+        assert case.request("GET", download_url).content == feedback_zip
+        assert len(case.loops) == 1
+        case.report["passive_feedback"]["same_zip_after_real_server_reopen"] = True
+        case.finish_server()
+        case.lock_probe(expected_locked=False)
+        original_workspace = case.workspace
+
+        def original_hashes():
+            return {
+                path.relative_to(original_workspace).as_posix(): hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
+                for path in original_workspace.rglob("*")
+                if path.is_file()
+            }
+
+        before = original_hashes()
+        storage = storage_module.ManagerStorage(case.output / "verified-feedback-backup")
+        copied = storage.create_workspace(original_workspace)
+        snapshot = storage.snapshot_workspace(copied["workspace_id"])
+        restored = storage.restore_snapshot(snapshot["snapshot_id"])
+        case.workspace = storage.workspace_path(restored["workspace_id"])
+        assert case.workspace != original_workspace
+        assert original_hashes() == before
+        case.report["feedback_snapshot_restore"] = {
+            "copied": copied,
+            "snapshot": snapshot,
+            "restored": restored,
+            "original_workspace_sha256": before,
+            "original_workspace_bytes_unchanged": True,
+            "application_activation_or_installation_claimed": False,
+        }
+        case.start_server()
+        case.lock_probe(expected_locked=True)
+        base = f"/api/owned-desktop-practice/sessions/{identity}"
+        assert case.request("GET", base + "/review").json() == review
+        assert (
+            case.request("GET", base + "/feedback").json()
+            == case.report["passive_feedback"]["inventory"]
+        )
+        assert case.request("GET", download_url).content == feedback_zip
+        assert len(case.loops) == 1
+        case.report["passive_feedback"]["same_zip_after_verified_snapshot_restore"] = True
+        case.finish_server()
+        case.lock_probe(expected_locked=False)
+        assert original_hashes() == before
+        storage.snapshot(snapshot["snapshot_id"])
         case.report["passed"] = True
     finally:
         case.cleanup()
@@ -410,6 +621,12 @@ def test_native_owned_desktop_workbench_http_stop_holds_workspace_until_return(
         assert stopped["stop_requested"] is True and stopped["terminal"] is False
         assert stopped["counts"] is None
         case.request("GET", route + "/review", expected=409)
+        case.request(
+            "POST",
+            route + "/feedback/prepare",
+            expected=409,
+            body={"expected_run_id": loop.run_id, "confirmed": True},
+        )
         case.request("POST", "/api/owned-desktop-practice/start", expected=409)
         _until(lambda: loop.process.poll() is not None, timeout=5)
         assert loop.process.poll() == 0 and loop.owned_work_active is True

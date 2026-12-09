@@ -72,6 +72,15 @@ def build_owned_desktop_review(output: Path) -> dict[str, Any]:
     seals without that optional field retain their original verifier support,
     but cannot provide this review by guessing a missing counter.
     """
+    return capture_owned_desktop_review(output)[0]
+
+
+def capture_owned_desktop_review(output: Path) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """Project and retain only PNG bytes from the same passive verification.
+
+    The private captured evidence (including the independent oracle) never
+    leaves this function. Consumers must not reopen a PNG after this capture.
+    """
     receipt, files = read_verified_owned_desktop_loop(output)
     summary: dict[str, Any] = json.loads(files["summary.json"])
     if "capture_attempt_count" not in summary:
@@ -139,8 +148,9 @@ def build_owned_desktop_review(output: Path) -> dict[str, Any]:
         "real_client_result": False,
         "ready_for_user_acceptance": False,
     }
-    return {
+    projection = {
         "manifest_sha256": hashlib.sha256(files["manifest.json"]).hexdigest(),
         "review": review,
         "frame_members": members,
     }
+    return projection, {member["path"]: files[member["path"]] for member in members}

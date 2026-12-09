@@ -233,6 +233,8 @@ def _package_files(checkout: Path) -> dict[str, bytes]:
         "maple_vision/owned_desktop_review.py",
         "maple_vision/owned_desktop_workbench.py",
         "maple_vision/owned_desktop_api.py",
+        "maple_vision/owned_desktop_feedback.py",
+        "maple_vision/owned_desktop_feedback_workbench.py",
         "maple_vision/resources/workbench/desktop-observation.js",
         "maple_vision/resources/workbench/owned-desktop-practice.js",
         "maple_vision/resources/acceptance/user-acceptance-v1.json",

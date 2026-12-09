@@ -150,6 +150,12 @@ class Workbench:
             yield db
 
     def close(self) -> None:
+        feedback = getattr(self, "_owned_desktop_feedback_owner", None)
+        if feedback is not None:
+            # This producer uses its own held worker so passive feedback never
+            # waits on the native control queue. Direct manager shutdown must
+            # still retain the same workspace lease until that worker returns.
+            feedback.close(wait=True)
         self.executor.shutdown(wait=True)
         self.guard.close()
 

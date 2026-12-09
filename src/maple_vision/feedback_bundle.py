@@ -814,6 +814,13 @@ def _context_sources(context: dict[str, Any] | None, entries: Sequence[dict[str,
     if context is None:
         return
     selected = {_digest(row.get("source_id")): row for row in entries}
+    if context.get("context_scope") == "owned_desktop_feedback_only":
+        assets = context["owned_desktop"]["selected_assets"]
+        if set(selected) != {asset["source_id"] for asset in assets}:
+            raise FeedbackConflict("owned desktop context does not match selected sources")
+        for asset in assets:
+            if selected[asset["source_id"]].get("kind") != asset["kind"]:
+                raise FeedbackConflict("owned desktop context has a different selected media kind")
     if "practice" in context:
         assets = context["practice"]["selected_assets"]
         if set(selected) != {asset["source_id"] for asset in assets}:
@@ -832,6 +839,10 @@ def _context(value: object) -> dict[str, Any] | None:
         return None
     item = _object(value, "feedback context")
     _encoded(item, MAX_CONTEXT_BYTES, "feedback context")
+    if item.get("context_scope") == "owned_desktop_feedback_only":
+        from .owned_desktop_feedback import validate_owned_desktop_feedback_context
+
+        return validate_owned_desktop_feedback_context(item)
     if item.get("context_scope") == "feedback_practice_only":
         _practice_context(item)
         return _object(strict_json(canonical_json(item)), "feedback context")

@@ -47,6 +47,7 @@ _DATABASE_PATHS = {
     "desktop-observations/owner.sqlite",
     "acceptance/acceptance.sqlite",
     "feedback-practice/practice.sqlite3",
+    "owned-desktop-feedback/feedback.sqlite3",
 }
 
 # These declarations are a storage allowlist, not application migrations. The
@@ -90,6 +91,8 @@ _TABLES = {
         receipt_sha256 TEXT NOT NULL""",
     "practice_operations": """operation_id TEXT PRIMARY KEY, command TEXT NOT NULL,
         command_sha256 TEXT NOT NULL, receipt TEXT NOT NULL, receipt_sha256 TEXT NOT NULL""",
+    "feedback_sessions": """id TEXT PRIMARY KEY, receipt TEXT NOT NULL,
+        receipt_sha256 TEXT NOT NULL""",
 }
 
 
@@ -341,6 +344,8 @@ def _schema(connection: sqlite3.Connection, name: str) -> tuple[int, list[str], 
             {"practice_sessions"},
             {"practice_sessions", "practice_operations"},
         )
+    elif name == "owned-desktop-feedback/feedback.sqlite3":
+        valid = version == 0 and tables == {"feedback_sessions"}
     elif name == "acceptance/acceptance.sqlite":
         base = {"acceptance_ledgers", "acceptance_results"}
         valid = (version == 1 and tables == base) or (

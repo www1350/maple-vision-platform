@@ -809,6 +809,144 @@ async function currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct() {
   assert.equal(h.requests.length, 1);
 }
 
+const ownedId = "a".repeat(32), ownedOther = "b".repeat(32), ownedRun = "c".repeat(32);
+function ownedInventory(id = ownedId, frameCount = 2) {
+  const frames = Array.from({length:frameCount}, (_, frame_sequence) => ({source_id:(frame_sequence + 10).toString(16).padStart(64,"0"),
+    kind:"png",local_label:"原帧 " + frame_sequence,bytes:100,width:320,height:192,sha256:(frame_sequence + 100).toString(16).padStart(64,"0"),frame_sequence,
+    capture_started_ns:String(9007199254740993n + BigInt(frame_sequence * 10)),captured_monotonic_ns:String(9007199254740994n + BigInt(frame_sequence * 10))}));
+  return {id,scope:"project_owned_native_desktop_visual_loop",is_execution_attempt:false,attempt_denominator_contribution:0,
+    owned_desktop:{id,run_id:ownedRun,scope:"project_owned_native_desktop_visual_loop",manifest_sha256:"1".repeat(64),
+    review_sha256:"2".repeat(64),projection_sha256:"3".repeat(64),result_status:"prefix_saved",
+    counts:{move:0,cast:1,frames:frameCount,unconfirmed:0,capture_attempts:frameCount},cast_effect_statuses:["UNKNOWN"]},
+    sources:[...frames,{source_id:"4".repeat(64),kind:"json",local_label:"公开动作记录",bytes:200,sha256:"2".repeat(64)}],
+    limits:{selected_sources:16},default_selections:[],real_client_result:false,ready_for_user_acceptance:false};
+}
+function ownedPreview(inventory = ownedInventory(), sequences = [0], includeReview = false) {
+  const sources = inventory.sources.filter(source => source.kind === "png" ? sequences.includes(source.frame_sequence) : includeReview);
+  const files = sources.map((source,index) => ({file_id:"file-" + String(index + 1).padStart(4,"0"),archive_path:"evidence/file-" + String(index + 1).padStart(4,"0") + (source.kind === "png" ? ".png" : ".json"),
+    source_id:source.source_id,source_sha256:source.sha256,source_bytes:source.bytes,kind:source.kind,
+    media_type:source.kind === "png" ? "image/png" : "application/json",bytes:50,sha256:"a".repeat(64)}));
+  const context = {context_scope:"owned_desktop_feedback_only",owned_desktop:{...inventory.owned_desktop,
+    selected_assets:sources.map(source => ({source_id:source.source_id,kind:source.kind,frame_sequence:source.frame_sequence ?? null,
+      capture_started_ns:source.capture_started_ns ?? null,captured_monotonic_ns:source.captured_monotonic_ns ?? null})),
+    omitted_frame_sequences:Array.from({length:inventory.owned_desktop.counts.frames},(_,i)=>i).filter(i=>!sequences.includes(i)),review_selected:includeReview},
+    is_execution_attempt:false,attempt_denominator_contribution:0,real_client_result:false,ready_for_user_acceptance:false};
+  return {preview_id:"d".repeat(32),preview_sha256:"e".repeat(64),files,manifest:{files,context}};
+}
+function installOwnedFeedback(h, inventory = ownedInventory()) {
+  h.assign("fixtureOwned",inventory);
+  h.run('activeView="feedback"; feedbackMode="owned_desktop"; feedbackOwnedId=fixtureOwned.id; feedbackInventory=validateOwnedFeedbackInventory(fixtureOwned,fixtureOwned.id);');
+}
+async function ownedFeedbackReadsOnlySelectedSessionWithoutDefaults() {
+  const h=harness(); h.run(`activeView="feedback"; feedbackMode="owned_desktop"; feedbackOwnedId="${ownedId}";`);
+  const pending=h.run("loadFeedback()"); assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].path,"owned-desktop-practice/sessions/"+ownedId+"/feedback");
+  assert.equal(h.requests[0].body,undefined); h.requests[0].resolve(ownedInventory()); await pending;
+  assert.equal(h.snapshot("feedbackInventory.owned_desktop.counts.move"),0);
+  assert.equal(h.snapshot("feedbackInventory.sources[0].capture_started_ns"),"9007199254740993");
+  assert.match(h.el("feedback-owned-scope").textContent,/尚未确认/);
+  assert.equal(h.el("feedback-generate").disabled,true); assert.equal(h.snapshot("[...feedbackDrafts.values()].some(x=>x.included)"),false);
+  assert.equal(h.el("feedback-practice-panel").classList.contains("hidden"),true);
+  assert.equal(h.requests.length,1);
+}
+async function ownedFeedbackLateInventoryCannotSelectAnotherSession() {
+  const h=harness(); h.run(`activeView="feedback"; feedbackMode="owned_desktop"; feedbackOwnedId="${ownedId}";`);
+  const first=h.run("loadFeedback()"), old=h.requests[0];
+  h.run(`leaveFeedbackView(); feedbackOwnedId="${ownedOther}";`); const second=h.run("loadFeedback()"), latest=h.requests[1];
+  latest.resolve(ownedInventory(ownedOther)); await second; old.resolve(ownedInventory()); await first;
+  assert.equal(h.snapshot("feedbackInventory.id"),ownedOther); assert.equal(h.el("feedback-generate").disabled,true);
+  assert.equal(h.requests.length,2); assert.ok(h.requests.every(request=>request.body===undefined));
+}
+async function ownedFeedbackRejectsTypedIdentityAndDecimalSubstitutions() {
+  for(const change of [data=>{data.id=ownedOther;},data=>{data.owned_desktop.counts.move=false;},
+    data=>{data.sources[0].capture_started_ns=9007199254740993;},data=>{data.sources[1].frame_sequence=0;},
+    data=>{data.ready_for_user_acceptance=0;},data=>{data.default_selections=[{}];}]) {
+    const h=harness(), data=ownedInventory(); change(data); h.assign("invalidOwned",data);
+    assert.throws(()=>h.run(`validateOwnedFeedbackInventory(invalidOwned,"${ownedId}")`));
+    assert.equal(h.requests.length,0);
+  }
+}
+async function ownedFeedbackPreviewBindsProjectionAndNeverWritesLedger() {
+  const h=harness();installOwnedFeedback(h);const source=ownedInventory().sources[0];
+  h.run(`feedbackDraft("${source.source_id}").included=true;`);
+  const pending=h.run("generateFeedbackPreview()"); assert.equal(h.requests.length,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.requests[0].body)),{expected_projection_sha256:"3".repeat(64),selections:[{source_id:source.source_id,expected_sha256:source.sha256,rectangles:[]}]});
+  assert.equal(h.requests[0].path,"owned-desktop-practice/sessions/"+ownedId+"/feedback/previews");
+  h.requests[0].reject(Object.assign(new Error("source changed"),{status:409}));await pending;
+  assert.equal(h.requests.length,1);assert.equal(h.el("feedback-confirm").checked,false);assert.equal(h.el("feedback-export").disabled,true);
+  assert.equal(h.snapshot("feedbackNeedsRefresh"),true);
+}
+async function ownedFeedbackPreviewKeepsUnknownAndExactOmissions() {
+  const h=harness();installOwnedFeedback(h);h.assign("ownedResult",ownedPreview());h.run("renderFeedbackPreviewOwned(ownedResult)");
+  assert.match(h.el("feedback-preview-owned-scope").textContent,/UNKNOWN/);
+  assert.match(h.el("feedback-preview-owned-omitted").textContent,/未纳入.*1/);
+  assert.match(h.el("feedback-preview-owned-assets").textContent,/原帧 0/);
+  for(const change of [result=>{result.manifest.context.owned_desktop.cast_effect_statuses=["SUCCESS"];},
+    result=>{result.manifest.context.owned_desktop.selected_assets[0].frame_sequence=1;},
+    result=>{result.manifest.context.owned_desktop.omitted_frame_sequences=[];},
+    result=>{result.manifest.context.is_execution_attempt=0;},
+    result=>{result.manifest.context.owned_desktop.id=ownedOther;},
+    result=>{result.manifest.files[0].source_sha256="f".repeat(64);}]) {
+    const result=ownedPreview();change(result);h.assign("invalidResult",result);
+    assert.throws(()=>h.run("renderFeedbackPreviewOwned(invalidResult)"));
+  }
+}
+async function ownedFeedbackSixteenLimitPreservesChoicesWithoutDispatch() {
+  const h=harness();installOwnedFeedback(h,ownedInventory(ownedId,20));
+  h.run('for(const source of feedbackInventory.sources.filter(s=>s.kind==="png")) feedbackDraft(source.source_id).included=true; updateFeedbackControls();');
+  assert.equal(h.el("feedback-generate").disabled,true);assert.match(h.el("feedback-selection-summary").textContent,/超过.*16/);
+  await h.run("generateFeedbackPreview()"); assert.equal(h.requests.length,0);
+  assert.equal(h.snapshot("[...feedbackDrafts.values()].filter(x=>x.included).length"),20);
+}
+async function ownedFeedbackRoutesAndExportsCannotCrossScope() {
+  const h=harness();installOwnedFeedback(h);
+  assert.equal(h.run(`feedbackOwnedRoute("feedback/owned-desktop/${ownedId}")`),ownedId);
+  assert.equal(h.run('feedbackOwnedRoute("feedback/owned-desktop/../a")'),null);
+  const good="/api/owned-desktop-practice/sessions/"+ownedId+"/feedback/exports/"+"d".repeat(32);
+  h.assign("goodOwnedDownload",good);assert.equal(h.run(`safeFeedbackOwnedDownload(goodOwnedDownload,"${ownedId}")`),good);
+  for(const bad of [good.replace(ownedId,ownedOther),good+"?extra=1",good.replace("owned-desktop-practice","feedback-practice"),"https://remote.example"+good]) {
+    h.assign("badOwnedDownload",bad);assert.throws(()=>h.run(`safeFeedbackOwnedDownload(badOwnedDownload,"${ownedId}")`));
+  }
+  assert.equal(h.requests.length,0);assert.equal(h.downloads.length,0);
+}
+async function ownedFeedbackRejectsUnboundReviewAndSourceScope() {
+  for (const change of [data=>{data.sources.find(row=>row.kind==="json").sha256="f".repeat(64);},
+    data=>{data.scope="self_authored_feedback_practice";},data=>{data.is_execution_attempt=0;},
+    data=>{data.attempt_denominator_contribution=false;},data=>{data.sources[0].width=0;}]) {
+    const h=harness(), data=ownedInventory();change(data);h.assign("invalidOwned",data);
+    assert.throws(()=>h.run(`validateOwnedFeedbackInventory(invalidOwned,"${ownedId}")`));
+    assert.equal(h.requests.length,0);
+  }
+}
+async function ownedFeedbackRejectsDuplicateOrMissingOutputIdentity() {
+  for(const change of [result=>{result.manifest.files=[...result.manifest.files,{...result.manifest.files[0]}];},
+    result=>{delete result.files[0].sha256;},result=>{result.files[0].sha256="missing";},
+    result=>{result.files[0].archive_path="../private.png";},result=>{result.files[0].bytes=false;}]) {
+    const h=harness();installOwnedFeedback(h);const result=ownedPreview();change(result);h.assign("invalidOwnedPreview",result);
+    assert.throws(()=>h.run("renderFeedbackPreviewOwned(invalidOwnedPreview)"));
+    assert.equal(h.downloads.length,0);
+  }
+}
+async function ownedFeedbackExportUsesOnlyJustConfirmedReceipt() {
+  const changes=[null,result=>{result.preview_id="f".repeat(32);},result=>{result.export_id="f".repeat(32);},
+    result=>{result.manifest_sha256="9".repeat(64);},result=>{delete result.sha256;},
+    result=>{result.download_url=result.download_url.replace("d".repeat(32),"f".repeat(32));},
+    result=>{result.ready_for_user_acceptance=0;}];
+  for(const change of changes) {
+    const h=harness();installOwnedFeedback(h);const preview=ownedPreview();h.assign("currentOwnedPreview",preview);
+    h.run("feedbackPreview=currentOwnedPreview;feedbackViewedFiles=new Set(currentOwnedPreview.files.map(file=>file.file_id));");
+    h.el("feedback-confirm").checked=true;
+    const pending=h.run("exportFeedback()");assert.equal(h.requests.length,1);
+    assert.deepEqual(JSON.parse(JSON.stringify(h.requests[0].body)),{preview_id:preview.preview_id,expected_preview_sha256:preview.preview_sha256,confirmed:true});
+    const path="/api/owned-desktop-practice/sessions/"+ownedId+"/feedback/exports/"+preview.preview_id;
+    const receipt={export_id:preview.preview_id,preview_id:preview.preview_id,manifest_sha256:preview.preview_sha256,
+      sha256:"8".repeat(64),bytes:100,download_url:path,scope:"selected_saved_evidence_projection_not_complete_original",external_upload:false,ready_for_user_acceptance:false};
+    if(change)change(receipt);h.requests[0].resolve(receipt);await pending;
+    assert.deepEqual(h.downloads,change?[]:[path]);assert.equal(h.requests.length,1);assert.equal(h.el("feedback-confirm").checked,false);
+    if(change)assert.match(h.el("feedback-export-status").textContent,/不一致/);
+  }
+}
+
 const tests = [currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct,
   readOnlyOrMismatchedContextNeverWritesObservations, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
@@ -834,7 +972,12 @@ const tests = [currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct,
   explicitCaseStartFreezesLedgerAndNeverStartsAnExample,selectedCaseIsRecheckedBeforeObservationAndNewEventsClearConsent,
   notRunLeavesExistingCaseHistoryButAttachesNoExecution,caseReloadRestoresOnlyExplicitIdentityAndNoSelections,
   casePreviewCarriesCurrentRevisionAndRequestIdentity,caseSwitchRejectsLateFileAndDownloadEvenForSamePractice,
-  caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode];
+  caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode,
+  ownedFeedbackReadsOnlySelectedSessionWithoutDefaults,ownedFeedbackLateInventoryCannotSelectAnotherSession,
+  ownedFeedbackRejectsTypedIdentityAndDecimalSubstitutions,ownedFeedbackPreviewBindsProjectionAndNeverWritesLedger,
+  ownedFeedbackPreviewKeepsUnknownAndExactOmissions,ownedFeedbackSixteenLimitPreservesChoicesWithoutDispatch,
+  ownedFeedbackRoutesAndExportsCannotCrossScope,ownedFeedbackRejectsUnboundReviewAndSourceScope,
+  ownedFeedbackRejectsDuplicateOrMissingOutputIdentity,ownedFeedbackExportUsesOnlyJustConfirmedReceipt];
 const results = [];
 for (const test of tests) { await test(); results.push({test:test.name,passed:true}); }
 console.log(JSON.stringify({source:appPath,scope:"authored_ui_state_only",ready_for_user_acceptance:false,tests:results}, null, 2));

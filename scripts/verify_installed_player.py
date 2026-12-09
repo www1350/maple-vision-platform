@@ -875,6 +875,12 @@ def verify_workbench(executable, workspace, output, environment):
                         b'id="view-owned-desktop-practice"' in raw,
                         "explicit owned-window practice UI is missing",
                     )
+                    require(
+                        b'id="owned-desktop-practice-feedback"' in raw
+                        and b'id="feedback-owned-panel"' in raw
+                        and b'id="feedback-preview-owned"' in raw,
+                        "saved owned-practice feedback UI is missing",
+                    )
                 assets[path] = hashlib.sha256(raw).hexdigest()
             observation_catalog = request_json(origin, "/api/desktop-observation")
             require(
@@ -892,6 +898,19 @@ def verify_workbench(executable, workspace, output, environment):
                 and owned_practice_catalog.get("real_client_result") is False
                 and owned_practice_catalog.get("ready_for_user_acceptance") is False,
                 "opening the installed practice entry must not create a child or attempt",
+            )
+            try:
+                request_json(
+                    origin,
+                    "/api/owned-desktop-practice/sessions/" + "0" * 32 + "/feedback",
+                )
+            except HTTPError as error:
+                require(error.code == 404, "unknown owned feedback did not remain absent")
+            else:
+                raise ValueError("a read fabricated owned feedback without a completed practice")
+            require(
+                request_json(origin, "/api/owned-desktop-practice")["sessions"] == [],
+                "reading owned feedback started a practice",
             )
             practice_feedback = verify_installed_feedback_practice(origin)
             case_observations = verify_installed_case_observations(origin)
@@ -1073,6 +1092,9 @@ def verify_workbench(executable, workspace, output, environment):
                     "initial_active_id": None,
                     "catalog_read_only": True,
                     "native_execution": False,
+                    "feedback_ui_present": True,
+                    "unknown_feedback_read_status": 404,
+                    "feedback_read_created_no_practice": True,
                     "ready_for_user_acceptance": False,
                 },
                 "saved_recording_result_viewer_available": True,
