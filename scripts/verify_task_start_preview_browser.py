@@ -150,17 +150,38 @@ def click_post(
     return recorded(response, directory, name, report, request=response.request.post_data)
 
 
-def screenshot(page: Page, directory: Path, name: str, report: dict) -> None:
-    require(
-        page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"),
-        "page has horizontal overflow",
-    )
+def capture_screenshot(page: Page, directory: Path, name: str, report: dict) -> None:
     path = directory / name
     require(not path.exists(), "screenshot would be overwritten")
     page.screenshot(path=str(path), full_page=True)
     raw = path.read_bytes()
+    geometry = page.evaluate(
+        """() => ({innerWidth, rootWidth: document.documentElement.scrollWidth,
+          bodyWidth: document.body.scrollWidth,
+          outsideViewport: [...document.querySelectorAll('#view-runs *')]
+            .map(element => { const box = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              return {id: element.id, tag: element.tagName, className: element.className,
+                left: box.left, right: box.right, width: box.width, height: box.height,
+                position: style.position, overflow: style.overflow}; })
+            .filter(box => box.width && box.height && (box.right > innerWidth || box.left < 0))
+            .slice(0, 80)})"""
+    )
+    geometry_path = path.with_suffix(".layout.json")
+    require(not geometry_path.exists(), "layout evidence would be overwritten")
+    geometry_path.write_text(
+        json.dumps(geometry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     report.setdefault("screenshots", []).append(
-        {"file": name, "bytes": len(raw), "sha256": sha(raw)}
+        {"file": name, "bytes": len(raw), "sha256": sha(raw), "layout": geometry}
+    )
+
+
+def screenshot(page: Page, directory: Path, name: str, report: dict) -> None:
+    capture_screenshot(page, directory, name, report)
+    require(
+        page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"),
+        "page has horizontal overflow",
     )
 
 
@@ -431,7 +452,7 @@ def main() -> None:
             finally:
                 if page is not None:
                     try:
-                        screenshot(page, args.screenshots, "failure.png", report)
+                        capture_screenshot(page, args.screenshots, "failure.png", report)
                     except Exception as error:
                         report["failure_screenshot_error"] = (
                             type(error).__name__ + ": " + str(error)
