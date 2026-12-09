@@ -128,7 +128,9 @@ def test_close_joins_worker_after_completion_is_published():
 
 
 def _exercise_tk(output: Path) -> None:
+    import ctypes
     import tkinter as tk
+    from ctypes import wintypes
     from tkinter import ttk
 
     Controller, Service, _finish = fixture_types()
@@ -168,20 +170,138 @@ def _exercise_tk(output: Path) -> None:
     def finalized(name):
         finalizers.append({"name": name, "thread": threading.get_ident()})
 
-    def create(label):
-        native = driver.NativeManager(modules, output.parent / label, output.parent, ROOT)
-        # Reproduce the real carrier's fixed two-line scope footer as well as
-        # the long installed path; the service remains explicitly authored.
-        footer = ttk.Label(
-            native.root,
-            text=(
-                "本机工程预览 · 仅自有合成练习，统一用户验收尚未开放。\n"
-                "载体位置已固定；数据单独保留。安装、启动和旧数据导入均需在界面明确确认。"
-            ),
-            padding=(20, 8),
-            wraplength=800,
+    def default_geometry(native, mapping):
+        # Independent native reads only: do not call the product placement
+        # helper, move the test window, or replace the monitor/DPI metrics.
+        user = ctypes.WinDLL("user32", use_last_error=True)
+
+        class MonitorInfo(ctypes.Structure):
+            _fields_ = [
+                ("size", wintypes.DWORD),
+                ("monitor", wintypes.RECT),
+                ("work", wintypes.RECT),
+                ("flags", wintypes.DWORD),
+            ]
+
+        user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        user.GetAncestor.restype = wintypes.HWND
+        user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user.GetWindowRect.restype = wintypes.BOOL
+        user.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user.GetClientRect.restype = wintypes.BOOL
+        user.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+        user.ClientToScreen.restype = wintypes.BOOL
+        user.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        user.MonitorFromWindow.restype = wintypes.HANDLE
+        user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MonitorInfo)]
+        user.GetMonitorInfoW.restype = wintypes.BOOL
+        user.GetDpiForWindow.argtypes = [wintypes.HWND]
+        user.GetDpiForWindow.restype = wintypes.UINT
+        root = native.root
+        native.pump()
+        assert root.winfo_ismapped()
+        frame, client, origin, info = (
+            wintypes.RECT(),
+            wintypes.RECT(),
+            wintypes.POINT(),
+            MonitorInfo(),
         )
-        footer.grid(row=1, column=0, sticky="ew")
+        info.size = ctypes.sizeof(info)
+        hwnd = user.GetAncestor(root.winfo_id(), 2)
+        monitor = user.MonitorFromWindow(hwnd, 2)
+        assert hwnd and monitor
+        assert user.GetWindowRect(hwnd, ctypes.byref(frame))
+        assert user.GetClientRect(hwnd, ctypes.byref(client))
+        assert user.ClientToScreen(hwnd, ctypes.byref(origin))
+        assert user.GetMonitorInfoW(monitor, ctypes.byref(info))
+
+        def rect(value):
+            return [value.left, value.top, value.right, value.bottom]
+
+        def box(widget):
+            x, y = widget.winfo_rootx(), widget.winfo_rooty()
+            return [x, y, x + widget.winfo_width(), y + widget.winfo_height()]
+
+        def inside(outer, inner):
+            return (
+                outer[0] <= inner[0] < inner[2] <= outer[2]
+                and outer[1] <= inner[1] < inner[3] <= outer[3]
+            )
+
+        frame_box, work = rect(frame), rect(info.work)
+        native_client = [origin.x, origin.y, origin.x + client.right, origin.y + client.bottom]
+        actual = {
+            "scope": "product_default_first_map_without_test_move_or_resize",
+            "mapping": mapping,
+            "coordinate_space": "same_thread_native_DPI_context_screen_coordinates",
+            "frame": frame_box,
+            "native_client": native_client,
+            "tk_client": box(root),
+            "work_area": work,
+            "monitor": rect(info.monitor),
+            "window_dpi": user.GetDpiForWindow(hwnd),
+            "fixed_controls": {
+                "start": box(native.window.start_button),
+                "details": box(native.window.details_button),
+            },
+        }
+        assert native_client == box(root), actual
+        assert inside(work, frame_box) and inside(frame_box, native_client), actual
+        assert all(inside(work, bounds) for bounds in actual["fixed_controls"].values()), actual
+        assert client.right >= 840 and client.bottom >= 600, actual
+        desired = (
+            max(840, min(1080, root.winfo_screenwidth() - 60)),
+            max(600, min(780, root.winfo_screenheight() - 90)),
+        )
+        borders = (
+            frame.right - frame.left - client.right,
+            frame.bottom - frame.top - client.bottom,
+        )
+        if (
+            desired[0] + borders[0] <= work[2] - work[0]
+            and desired[1] + borders[1] <= work[3] - work[1]
+        ):
+            assert (client.right, client.bottom) == desired, actual
+        assert native.window._placement_map_binding is None
+        assert native.window._placement_error is None
+        return actual
+
+    def create(label, *, mapping="normal"):
+        footers = []
+
+        class CarrierScopeWindow(manager_ui.VersionManagerWindow):
+            def __init__(self, root, service, **options):
+                if mapping != "normal":
+                    root.withdraw()
+                callback_root = weakref.ref(root)
+
+                def report_callback(kind, value, traceback):
+                    callback_errors.append({"error": str(value), "thread": threading.get_ident()})
+                    tk.Tk.report_callback_exception(callback_root(), kind, value, traceback)
+
+                root.report_callback_exception = report_callback
+                super().__init__(root, service, **options)
+                # The actual carrier adds this footer while withdrawn, then maps.
+                footer = ttk.Label(
+                    root,
+                    text=(
+                        "本机工程预览 · 仅自有合成练习，统一用户验收尚未开放。\n"
+                        "载体位置已固定；数据单独保留。安装、启动和旧数据导入均需在界面明确确认。"
+                    ),
+                    padding=(20, 8),
+                    wraplength=800,
+                )
+                footer.grid(row=1, column=0, sticky="ew")
+                footers.append(footer)
+                if mapping == "carrier_withdraw_deiconify":
+                    root.deiconify()
+
+        local_modules = {
+            **modules,
+            "manager_ui": SimpleNamespace(VersionManagerWindow=CarrierScopeWindow),
+        }
+        native = driver.NativeManager(local_modules, output.parent / label, output.parent, ROOT)
+        footer = footers.pop()
         native.service.value["active_workspace"]["data_path"] = (
             "C:/Users/runneradmin/AppData/Local/MapleVision/private-carrier-v1/"
             + "a" * 64
@@ -191,18 +311,14 @@ def _exercise_tk(output: Path) -> None:
         )
         native.controller.refresh()
         native.wait()
-        # This is the client size produced on the observed 1024x768 desktop;
-        # no screen-size or font-metric replacement is used in the real Tk.
-        native.root.geometry("964x678+0+0")
-        native.pump()
-        assert (native.root.winfo_width(), native.root.winfo_height()) == (964, 678)
-        callback_root = weakref.ref(native.root)
-
-        def report_callback(kind, value, traceback):
-            callback_errors.append({"error": str(value), "thread": threading.get_ident()})
-            tk.Tk.report_callback_exception(callback_root(), kind, value, traceback)
-
-        native.root.report_callback_exception = report_callback
+        native.default_window_geometry = None
+        if mapping != "never_mapped":
+            native.default_window_geometry = default_geometry(native, mapping)
+            # Preserve the existing independent small-client scrolling case,
+            # only after verifying the unmodified product default placement.
+            native.root.geometry("964x678+0+0")
+            native.pump()
+            assert (native.root.winfo_width(), native.root.winfo_height()) == (964, 678)
         references = {
             name: weakref.ref(value)
             for name, value in vars(native.window).items()
@@ -292,6 +408,7 @@ def _exercise_tk(output: Path) -> None:
         assert abs(view.body_canvas.canvasy(0) - before_refresh) <= 1
         return {
             "scope": "actual_Windows_Tk_geometry_with_authored_service_and_carrier_footer",
+            "geometry_origin": "test_forced_964x678_after_product_default_was_verified",
             "client_size": [native.root.winfo_width(), native.root.winfo_height()],
             "screen_size": [native.root.winfo_screenwidth(), native.root.winfo_screenheight()],
             "actual_dpi": native.root.winfo_fpixels("1i"),
@@ -377,6 +494,7 @@ def _exercise_tk(output: Path) -> None:
             "timers_after": len(after),
             "negative_cases": negative_cases,
             "readability": readability,
+            "default_window_geometry": native.default_window_geometry,
         }
 
     def collect_in_new_worker(native):
@@ -399,7 +517,7 @@ def _exercise_tk(output: Path) -> None:
     first, first_refs = create("first")
     first_result = exercise(first, negative_cases=True)
     gc.collect()  # Still retain the closed manager; do not disable automatic GC.
-    second, second_refs = create("second")
+    second, second_refs = create("second", mapping="carrier_withdraw_deiconify")
     first = None
     first_worker_collection = collect_in_new_worker(second)
     assert all(reference() is None for reference in first_refs.values())
@@ -407,6 +525,22 @@ def _exercise_tk(output: Path) -> None:
     gc.collect()
     second = None
     assert all(reference() is None for reference in second_refs.values())
+    # Closing before deiconify must release the never-fired Map command as
+    # well as the existing timers, widgets and owner-thread StringVars.
+    unmapped, unmapped_refs = create("unmapped", mapping="never_mapped")
+    assert not unmapped.root.winfo_ismapped()
+    map_command = unmapped.window._placement_map_binding
+    assert map_command is not None and not unmapped.window._placement_attempted
+    original_tcl = unmapped.root.tk
+    assert original_tcl.call("info", "commands", map_command)
+    unmapped.cleanup_after_failure()
+    assert unmapped.root is None and unmapped.window is None
+    assert not original_tcl.call("info", "commands", map_command)
+    assert not original_tcl.call("after", "info")
+    original_tcl = None
+    gc.collect()
+    unmapped = None
+    assert all(reference() is None for reference in unmapped_refs.values())
     # Check a fresh ordinary background collector after the final root release.
     final_thread = threading.Thread(target=gc.collect)
     final_thread.start()
@@ -428,6 +562,9 @@ def _exercise_tk(output: Path) -> None:
         "first_references_released": all(reference() is None for reference in first_refs.values()),
         "second_references_released": all(
             reference() is None for reference in second_refs.values()
+        ),
+        "never_mapped_callbacks_and_references_released": all(
+            reference() is None for reference in unmapped_refs.values()
         ),
         "variable_finalizers": finalizers,
         "variables_by_window": variables_by_window,
@@ -505,6 +642,7 @@ def test_actual_windows_tk_close_reopen_survives_background_collection(tmp_path)
     report = json.loads(output.read_bytes())
     assert report["passed"] and report["platform"] == "win32"
     assert report["first_references_released"] and report["second_references_released"]
+    assert report["never_mapped_callbacks_and_references_released"]
     assert (
         report["gc_policy_unchanged"] and not report["unraisable"] and not report["callback_errors"]
     )

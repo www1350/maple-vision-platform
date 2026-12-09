@@ -20,6 +20,7 @@ import pytest
 from scripts.player_preview.manager_ui import (
     ManagerController,
     VersionManagerWindow,
+    _fit_window_frame,
     checked_plan,
     checked_status,
     confirmation_label,
@@ -29,6 +30,131 @@ from scripts.player_preview.manager_ui import (
     program_state_label,
     workbench_url,
 )
+
+
+@pytest.mark.parametrize(
+    ("frame", "client", "work", "expected"),
+    [
+        # A 964x678 client fits; move its decorated frame above a taskbar.
+        ((42, 51, 1022, 768), (50, 82, 1014, 760), (0, 0, 1024, 728), (42, 11, 1022, 728)),
+        # Work areas can exclude a top or left taskbar, not just the bottom edge.
+        ((20, 0, 1000, 717), (28, 31, 992, 709), (0, 40, 1024, 768), (20, 40, 1000, 757)),
+        ((0, 0, 980, 717), (8, 31, 972, 709), (48, 0, 1024, 768), (48, 0, 1024, 717)),
+        # Negative monitor coordinates are absolute desktop coordinates.
+        (
+            (-1000, 100, -20, 817),
+            (-992, 131, -28, 809),
+            (-1280, 0, 0, 984),
+            (-1000, 100, -20, 817),
+        ),
+        ((-200, 100, 780, 817), (-192, 131, 772, 809), (-1280, 0, 0, 984), (-980, 100, 0, 817)),
+        (
+            (100, -1100, 1080, -383),
+            (108, -1069, 1072, -391),
+            (0, -1024, 1280, -40),
+            (100, -1024, 1080, -307),
+        ),
+        # Larger real non-client extents must be measured, not assumed to be 16x39.
+        ((200, 70, 1312, 928), (216, 132, 1296, 912), (0, 0, 1280, 900), (168, 42, 1280, 900)),
+        # Shrinking is permitted only down to the existing readable client minimum.
+        ((42, 51, 1022, 768), (50, 82, 1014, 760), (10, 20, 866, 659), (10, 20, 866, 659)),
+    ],
+)
+def test_initial_frame_fits_actual_work_area_without_discarding_readable_client(
+    frame, client, work, expected
+):
+    actual = _fit_window_frame(frame, client, work, (840, 600))
+    assert actual == expected
+    assert work[0] <= actual[0] < actual[2] <= work[2]
+    assert work[1] <= actual[1] < actual[3] <= work[3]
+    border = (
+        frame[2] - frame[0] - client[2] + client[0],
+        frame[3] - frame[1] - client[3] + client[1],
+    )
+    assert actual[2] - actual[0] - border[0] >= 840
+    assert actual[3] - actual[1] - border[1] >= 600
+    if frame[2] - frame[0] <= work[2] - work[0] and frame[3] - frame[1] <= work[3] - work[1]:
+        assert (actual[2] - actual[0], actual[3] - actual[1]) == (
+            frame[2] - frame[0],
+            frame[3] - frame[1],
+        )
+
+
+@pytest.mark.parametrize("work", [(0, 0, 855, 728), (0, 0, 1024, 638)])
+def test_initial_frame_rejects_work_area_that_cannot_keep_the_readable_minimum(work):
+    with pytest.raises(ValueError, match="工作区不足"):
+        _fit_window_frame((42, 51, 1022, 768), (50, 82, 1014, 760), work, (840, 600))
+
+
+@pytest.mark.parametrize(
+    ("frame", "client", "work"),
+    [
+        ((0, 0, 0, 700), (8, 31, 972, 709), (0, 0, 1024, 728)),
+        ((0, 0, 980, 717), (-1, 31, 972, 709), (0, 0, 1024, 728)),
+        ((0, 0, 980, 717), (8, 31, 972, 709), (0, 0, 1024, False)),
+    ],
+)
+def test_initial_frame_rejects_unverified_or_incompatible_coordinate_spaces(frame, client, work):
+    with pytest.raises(ValueError, match="无法核实"):
+        _fit_window_frame(frame, client, work, (840, 600))
+
+
+def test_first_map_ignores_child_events_and_releases_its_callback_after_one_placement(monkeypatch):
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.root = Mock()
+    window._disposed = False
+    window._placement_attempted = False
+    window._placement_map_binding = "authored-map-command"
+    placement = Mock()
+    monkeypatch.setattr("scripts.player_preview.manager_ui._place_windows_window", placement)
+    window._position_first_map(SimpleNamespace(widget=object()))
+    placement.assert_not_called()
+    window.root.unbind.assert_not_called()
+    window._position_first_map(SimpleNamespace(widget=window.root))
+    placement.assert_called_once_with(window.root)
+    window.root.unbind.assert_called_once_with("<Map>", "authored-map-command")
+    window._position_first_map(SimpleNamespace(widget=window.root))
+    assert placement.call_count == 1
+    window._disposed = True
+    window._placement_attempted = False
+    window._position_first_map(SimpleNamespace(widget=window.root))
+    assert placement.call_count == 1
+
+
+def test_first_map_failure_releases_callback_and_does_not_retry(monkeypatch):
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.root, window.controller, window.render = Mock(), Mock(), Mock()
+    window._disposed = window._placement_attempted = False
+    window._placement_map_binding = "failed-map-command"
+    failure = ValueError("当前显示器工作区不足。")
+    placement = Mock(side_effect=failure)
+    message = Mock()
+    monkeypatch.setattr("scripts.player_preview.manager_ui._place_windows_window", placement)
+    monkeypatch.setattr("tkinter.messagebox.showerror", message)
+    window._position_first_map(SimpleNamespace(widget=window.root))
+    window.root.unbind.assert_called_once_with("<Map>", "failed-map-command")
+    window.controller._fail.assert_called_once_with(failure)
+    assert str(failure) in window._placement_error
+    window.render.assert_called_once_with()
+    message.assert_called_once_with(
+        "无法完整显示版本管理器", window._placement_error, parent=window.root
+    )
+    window._position_first_map(SimpleNamespace(widget=window.root))
+    assert placement.call_count == 1 and window._placement_map_binding is None
+
+
+def test_construction_failure_removes_pending_first_map_callback():
+    class FailedBuild(VersionManagerWindow):
+        def _build(self):
+            self._placement_map_binding = self.root.bind("<Map>", self._position_first_map)
+            raise ValueError("authored constructor failure after binding")
+
+    root = Mock()
+    root.bind.return_value = "construction-map-command"
+    with pytest.raises(ValueError, match="authored constructor failure"):
+        FailedBuild(root, Mock())
+    root.unbind.assert_called_once_with("<Map>", "construction-map-command")
+    root.after.assert_not_called()
 
 
 class ManagerConflict(ValueError):
@@ -612,9 +738,13 @@ def test_install_review_and_progress_use_plan_mode_not_offline_named_zip(managed
     assert [call[1] for call in service.calls if call[0] == "commit"] == ["install_and_switch"]
 
 
-def test_builtin_first_use_notice_and_review_scroll_follow_user_actions(managed, tmp_path):
+@pytest.mark.parametrize("running_at_layout_failure", [False, True])
+def test_builtin_first_use_notice_and_review_scroll_follow_user_actions(
+    managed, tmp_path, running_at_layout_failure
+):
     """Actual render state flow with widget seams; no native visibility claim."""
     controller, service, _opened, _threads = managed
+    original_status = copy.deepcopy(service.value)
     service.value.update(active_release=None, active_workspace=None, releases=[])
     controller.refresh()
     finish(controller)
@@ -677,6 +807,69 @@ def test_builtin_first_use_notice_and_review_scroll_follow_user_actions(managed,
     window.render()
     assert window.body_canvas.yview_moveto.call_count == 1
     assert not any(call[0] == "commit" for call in service.calls)
+
+    if running_at_layout_failure:
+        original_status["revision"] = service.value["revision"] + 1
+        service.value = original_status
+        controller.refresh()
+        finish(controller)
+        assert controller.prepare_start()
+        finish(controller)
+        assert controller.confirm()
+        finish(controller)
+        assert controller.status["runtime"]["state"] == "running"
+    # Refresh must not reopen business controls after startup layout failed.
+    # Existing service state still supports the normal explicit close protocol.
+    window._placement_error = "无法完整显示版本管理器：当前显示器工作区不足。"
+    controller.refresh()
+    finish(controller)
+    window.render()
+    assert controller.status_current
+    window.error_var.set.assert_called_with(window._placement_error)
+    for button in (
+        window.choose_button,
+        window.start_button,
+        window.stop_button,
+        window.open_button,
+        window.switch_button,
+        window.retry_button,
+        window.remove_button,
+        window.reinstall_button,
+        window.import_legacy_button,
+        window.confirm_button,
+    ):
+        states = [
+            call.kwargs["state"]
+            for call in button.configure.call_args_list
+            if "state" in call.kwargs
+        ]
+        assert states[-1] == "disabled"
+    before = list(service.calls)
+    window.choose_zip()
+    window.choose_reinstall()
+    window.choose_legacy_import()
+    assert service.calls == before
+    details = Mock()
+    window.root = object()
+    window.tk = SimpleNamespace(Toplevel=Mock(), Text=Mock(return_value=details))
+    window.show_details()
+    assert window._placement_error in details.insert.call_args.args[1]
+    window.request_close()
+    finish(controller)
+    if running_at_layout_failure:
+        assert not controller.closed and controller.plan["action"] == "stop"
+        window.render()
+        assert controller.closing_after_stop
+        assert "确认正常停止并关闭" == window.confirm_button.configure.call_args.kwargs["text"]
+        states = [
+            call.kwargs["state"]
+            for call in window.confirm_button.configure.call_args_list
+            if "state" in call.kwargs
+        ]
+        assert states[-1] == "normal"
+        assert controller.confirm()
+        finish(controller)
+    assert controller.closed
 
 
 def test_worker_never_calls_ui_and_serial_pending_work_keeps_main_thread_available(managed):

@@ -7,8 +7,10 @@ and consent without calling a simulated widget a native Windows result.
 from __future__ import annotations
 
 import copy
+import os
 import queue
 import re
+import sys
 import threading
 import webbrowser
 from collections.abc import Callable
@@ -1106,6 +1108,134 @@ class ManagerController:
         return self._submit("close", self.service.close)
 
 
+def _fit_window_frame(
+    frame: tuple[int, int, int, int],
+    client: tuple[int, int, int, int],
+    work: tuple[int, int, int, int],
+    minimum: tuple[int, int],
+) -> tuple[int, int, int, int]:
+    """Fit one decorated window, using only one native screen coordinate space."""
+    for rectangle in (frame, client, work):
+        if (
+            len(rectangle) != 4
+            or any(type(value) is not int for value in rectangle)
+            or rectangle[2] <= rectangle[0]
+            or rectangle[3] <= rectangle[1]
+        ):
+            raise ValueError("无法核实窗口与显示器工作区的实际范围。")
+    if (
+        len(minimum) != 2
+        or any(type(value) is not int or value <= 0 for value in minimum)
+        or not (
+            frame[0] <= client[0] < client[2] <= frame[2]
+            and frame[1] <= client[1] < client[3] <= frame[3]
+        )
+    ):
+        raise ValueError("无法核实窗口的可读尺寸与边框。")
+    border_width = frame[2] - frame[0] - (client[2] - client[0])
+    border_height = frame[3] - frame[1] - (client[3] - client[1])
+    work_width, work_height = work[2] - work[0], work[3] - work[1]
+    if work_width - border_width < minimum[0] or work_height - border_height < minimum[1]:
+        raise ValueError(
+            f"当前显示器工作区不足以完整显示至少 {minimum[0]}×{minimum[1]} 的界面。"
+            "请调整屏幕分辨率、显示缩放或任务栏后重新打开。"
+        )
+    width = min(max(frame[2] - frame[0], minimum[0] + border_width), work_width)
+    height = min(max(frame[3] - frame[1], minimum[1] + border_height), work_height)
+    left = min(max(frame[0], work[0]), work[2] - width)
+    top = min(max(frame[1], work[1]), work[3] - height)
+    return left, top, left + width, top + height
+
+
+def _place_windows_window(root: Any) -> None:
+    """Place our mapped frame once; never mix DWM physical and Tk/DPI coordinates."""
+    import ctypes
+    from ctypes import wintypes
+
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("monitor", wintypes.RECT),
+            ("work", wintypes.RECT),
+            ("flags", wintypes.DWORD),
+        ]
+
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    user.GetAncestor.restype = wintypes.HWND
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user.GetWindowRect.restype = wintypes.BOOL
+    user.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user.GetClientRect.restype = wintypes.BOOL
+    user.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    user.ClientToScreen.restype = wintypes.BOOL
+    user.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user.MonitorFromWindow.restype = wintypes.HANDLE
+    user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MonitorInfo)]
+    user.GetMonitorInfoW.restype = wintypes.BOOL
+    user.SetWindowPos.argtypes = [
+        wintypes.HWND,
+        wintypes.HWND,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        wintypes.UINT,
+    ]
+    user.SetWindowPos.restype = wintypes.BOOL
+    root.update_idletasks()
+    hwnd = user.GetAncestor(root.winfo_id(), 2)  # GA_ROOT is the decorated Tk wrapper.
+    pid = wintypes.DWORD()
+    if (
+        not hwnd
+        or user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)) != threading.get_native_id()
+        or pid.value != os.getpid()
+    ):
+        raise RuntimeError("窗口位置只能由创建此窗口的主线程设置。")
+
+    def geometry():
+        frame, client, origin = wintypes.RECT(), wintypes.RECT(), wintypes.POINT()
+        info = MonitorInfo()
+        info.size = ctypes.sizeof(info)
+        monitor = user.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST.
+        if not (
+            user.GetWindowRect(hwnd, ctypes.byref(frame))
+            and user.GetClientRect(hwnd, ctypes.byref(client))
+            and user.ClientToScreen(hwnd, ctypes.byref(origin))
+            and monitor
+            and user.GetMonitorInfoW(monitor, ctypes.byref(info))
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return (
+            (frame.left, frame.top, frame.right, frame.bottom),
+            (origin.x, origin.y, origin.x + client.right, origin.y + client.bottom),
+            (info.work.left, info.work.top, info.work.right, info.work.bottom),
+        )
+
+    minimum = root.minsize()
+    frame, client, work = geometry()
+    target = _fit_window_frame(frame, client, work, minimum)
+    if target != frame:
+        # Signed desktop coordinates also work on monitors left of/above the
+        # primary one; Tk's negative geometry offsets instead anchor far edges.
+        if not user.SetWindowPos(
+            hwnd,
+            None,
+            target[0],
+            target[1],
+            target[2] - target[0],
+            target[3] - target[1],
+            0x0004 | 0x0010 | 0x0200,  # NOZORDER | NOACTIVATE | NOOWNERZORDER.
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        root.update_idletasks()
+    actual, client, work = geometry()
+    if _fit_window_frame(actual, client, work, minimum) != actual:
+        raise RuntimeError("窗口未能完整放入当前显示器工作区，请调整显示设置后重新打开。")
+
+
 class VersionManagerWindow:
     """Real ttk window.  The only injected native-test seams are service and browser opening."""
 
@@ -1126,15 +1256,25 @@ class VersionManagerWindow:
             raise ValueError("内置安装包必须使用已核验的绝对路径。")
         self._disposed = False
         self._poll_after: str | None = None
+        self._placement_map_binding: str | None = None
+        self._placement_attempted = False
+        self._placement_error: str | None = None
         self.controller = ManagerController(
             service, on_change=self.render, open_browser=open_browser
         )
         self._rendering = False
         self._table_rows: tuple[Any, ...] = ()
-        self._build()
-        self.root.protocol("WM_DELETE_WINDOW", self.request_close)
-        self._poll_after = self.root.after(80, self._poll)
-        self.controller.refresh()
+        try:
+            self._build()
+            self.root.protocol("WM_DELETE_WINDOW", self.request_close)
+            self._poll_after = self.root.after(80, self._poll)
+            self.controller.refresh()
+        except BaseException:
+            try:
+                self._clear_placement_binding()
+            except tk.TclError:
+                pass  # An already-destroyed root has released its Tcl commands.
+            raise
 
     def _build(self) -> None:
         ttk, tk, root = self.ttk, self.tk, self.root
@@ -1378,8 +1518,41 @@ class VersionManagerWindow:
         self.details_button.grid(row=1, column=1, rowspan=2, padx=(10, 0), sticky="e")
         self._progress_running = False
 
+        if sys.platform == "win32":
+            # The carrier builds while withdrawn and adds its own footer before
+            # mapping. Measure the real decorated frame only at that first map.
+            if root.winfo_ismapped():
+                self._position_first_map()
+            else:
+                self._placement_map_binding = root.bind("<Map>", self._position_first_map, add="+")
+
+    def _clear_placement_binding(self) -> None:
+        if self._placement_map_binding is not None:
+            binding = self._placement_map_binding
+            self._placement_map_binding = None
+            self.root.unbind("<Map>", binding)
+
+    def _position_first_map(self, event: Any = None) -> None:
+        if (
+            self._disposed
+            or self._placement_attempted
+            or (event is not None and event.widget is not self.root)
+        ):
+            return
+        self._placement_attempted = True
+        self._clear_placement_binding()
+        try:
+            _place_windows_window(self.root)
+        except (OSError, RuntimeError, ValueError) as error:
+            from tkinter import messagebox
+
+            self._placement_error = "无法完整显示版本管理器：" + str(error)
+            self.controller._fail(error)
+            self.render()
+            messagebox.showerror("无法完整显示版本管理器", self._placement_error, parent=self.root)
+
     def choose_zip(self) -> None:
-        if self.controller.busy:
+        if self.controller.busy or getattr(self, "_placement_error", None):
             return
         self.controller.cancel_plan()
         if self.builtin_package is not None:
@@ -1394,7 +1567,9 @@ class VersionManagerWindow:
             self.controller.prepare_import(Path(path))
 
     def choose_reinstall(self) -> None:
-        if not self.controller.can_maintain("can_reinstall"):
+        if getattr(self, "_placement_error", None) or not self.controller.can_maintain(
+            "can_reinstall"
+        ):
             return
         identity = self.controller.selected_release_id
         self.controller.cancel_plan()
@@ -1407,7 +1582,9 @@ class VersionManagerWindow:
             self.controller.prepare_reinstall(Path(path))
 
     def choose_legacy_import(self) -> None:
-        if not self.controller.can_maintain("can_import_legacy_data"):
+        if getattr(self, "_placement_error", None) or not self.controller.can_maintain(
+            "can_import_legacy_data"
+        ):
             return
         identity = self.controller.selected_release_id
         self.controller.cancel_plan()
@@ -1431,6 +1608,7 @@ class VersionManagerWindow:
         if controller.closed:
             self.dispose()
             return
+        placement_error = getattr(self, "_placement_error", None)
         runtime, active, workspace = (
             state.get("runtime", {}),
             state.get("active_release"),
@@ -1536,7 +1714,10 @@ class VersionManagerWindow:
                 self.version_table.selection_set(controller.selected_release_id)
             self._table_rows = frozen_rows
             self._rendering = False
-        allowed = controller.status_current and not controller.busy
+        # Geometry failure blocks business controls across refreshes, while the
+        # existing close -> explicit stop confirmation remains usable.
+        status_ready = controller.status_current and not controller.busy
+        allowed = status_ready and placement_error is None
         can_stop = runtime.get("can_stop", runtime.get("state") == "running") is True
         stopped = runtime.get("state") in {"stopped", "failed"} and not can_stop
         running = runtime.get("state") == "running"
@@ -1567,14 +1748,21 @@ class VersionManagerWindow:
                 not in {"removed", "partial", "unknown"}
                 and selected.get("release_id") != (active or {}).get("release_id"),
             ),
-            (self.retry_button, controller.can_retry_installation() and stopped),
-            (self.remove_button, controller.can_maintain("can_remove_program")),
-            (self.reinstall_button, controller.can_maintain("can_reinstall")),
-            (self.import_legacy_button, controller.can_maintain("can_import_legacy_data")),
+            (self.retry_button, allowed and controller.can_retry_installation() and stopped),
+            (self.remove_button, allowed and controller.can_maintain("can_remove_program")),
+            (self.reinstall_button, allowed and controller.can_maintain("can_reinstall")),
+            (
+                self.import_legacy_button,
+                allowed and controller.can_maintain("can_import_legacy_data"),
+            ),
             (
                 self.confirm_button,
-                allowed
+                status_ready
                 and controller.plan is not None
+                and (
+                    placement_error is None
+                    or (controller.closing_after_stop and controller.plan["action"] == "stop")
+                )
                 and not needs_new_installation(controller.plan),
             ),
             (self.cancel_button, not controller.busy and controller.plan is not None),
@@ -1617,7 +1805,7 @@ class VersionManagerWindow:
         ):
             notice = "下一步：审查内置离线安装 → 核对并确认安装 → 启动工作台并确认。"
         self.notice_var.set(notice)
-        self.error_var.set(controller.error)
+        self.error_var.set("\n".join(part for part in (placement_error, controller.error) if part))
         if controller.busy and not self._progress_running:
             self.progress.start(12)
             self._progress_running = True
@@ -1633,6 +1821,9 @@ class VersionManagerWindow:
         text = self.tk.Text(window, wrap="word", padx=16, pady=12, font=("Segoe UI", 10))
         text.pack(fill="both", expand=True)
         lines = ["这些记录用于核对实际操作，不代表统一用户验收已完成。"]
+        placement_error = getattr(self, "_placement_error", None)
+        if placement_error:
+            lines.extend(("", "首次窗口定位：", placement_error))
         if self.controller.error_detail:
             lines.extend(("", "最近错误：", self.controller.error_detail))
         for release in state.get("releases", []):
@@ -1732,6 +1923,7 @@ class VersionManagerWindow:
         if self._poll_after is not None:
             root.after_cancel(self._poll_after)
             self._poll_after = None
+        self._clear_placement_binding()
         # A bound render method would retain this window, its Tk Variables
         # and the Tcl interpreter until arbitrary-thread cyclic collection.
         self.controller.on_change = lambda: None
