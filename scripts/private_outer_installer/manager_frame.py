@@ -67,7 +67,7 @@ def locate_text(rows, reference):
     return {name: find_label(rows, label) for name, label in reference["labels"].items()}
 
 
-def complete_layout(matches):
+def complete_layout(matches, *, activated=False):
     if set(matches) != {
         "title",
         "new_state",
@@ -79,12 +79,19 @@ def complete_layout(matches):
         "details",
     }:
         return False
-    if any(len(results) != 1 for results in matches.values()):
+    if any(
+        len(results) != (0 if activated and name == "new_state" else 1)
+        for name, results in matches.items()
+    ):
         return False
-    box = {key: values[0] for key, values in matches.items()}
+    box = {key: values[0] for key, values in matches.items() if values}
+    state_order = (
+        box["title"][3] <= box["primary"][1]
+        if activated
+        else box["title"][3] <= box["new_state"][1] and box["new_state"][3] <= box["primary"][1]
+    )
     return (
-        box["title"][3] <= box["new_state"][1]
-        and box["new_state"][3] <= box["primary"][1]
+        state_order
         and abs(box["primary"][1] - box["refresh"][1]) <= 2
         and box["primary"][2] < box["refresh"][0]
         and max(box["primary"][3], box["refresh"][3]) < box["versions"][1]
@@ -211,12 +218,17 @@ class OwnedWindow:
         }
 
 
-def capture(gate, native, child, initial, output, report):
+def capture(gate, native, child, initial, output, report, *, activated=False):
     view = OwnedWindow(native, child, initial, gate)
     initial = view.current()
     ref_raw = gate.read(REFERENCE, 64 * 1024)
     reference = json.loads(ref_raw)
     evidence = report["manager_paint"] = {
+        "scope": "shared_static_controls_with_uninstalled_label_absent"
+        if activated
+        else "initial_uninstalled_manager_labels",
+        "activated_status_text_verified": False,
+        "labels_expected_absent": ["new_state"] if activated else [],
         "reference_sha256": gate.digest(ref_raw),
         "source_png_sha256": reference["png_sha256"],
         "reference_artifact": reference["artifact"],
@@ -264,7 +276,7 @@ def capture(gate, native, child, initial, output, report):
             found = seen["matches_in_crop"] = locate_text(
                 ink_rows(raw, reference["threshold"]), reference
             )
-            if seen["after"]["visible"] and complete_layout(found):
+            if seen["after"]["visible"] and complete_layout(found, activated=activated):
                 current = (window["rect"], found)
                 if previous == current and view.current() == window:
                     # Keep the established filename and its original, unaltered desktop bytes.

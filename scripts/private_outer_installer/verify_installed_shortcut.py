@@ -12,20 +12,38 @@ import time
 from pathlib import Path
 
 
-def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: Path | None) -> None:
+def verify(
+    link: Path,
+    target: Path,
+    manifest: str,
+    output: Path,
+    reopen_from: Path | None,
+    *,
+    activated_from: Path | None = None,
+    activation_exit: Path | None = None,
+) -> None:
     # -I keeps the working directory and user-site code out of execution. The
     # engineering checkout is the explicit source of both independent observers.
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     import private_player_carrier as package
     import verify_private_carrier_entry as gate
-    from private_outer_installer import manager_frame
+    from private_outer_installer import activated_profile, manager_frame
     from private_outer_installer.read_shortcut import read_link, same_bound_path
 
+    gate.require(not (reopen_from and activated_from), "reopen modes are mutually exclusive")
+    gate.require(
+        (activated_from is None) == (activation_exit is None),
+        "activated reopen requires its independent activation driver exit receipt",
+    )
     output.mkdir()
     report = {
-        "scope": "actual_installed_shortcut_reopen"
-        if reopen_from
-        else "actual_installed_shortcut_first_open",
+        "scope": (
+            "actual_installed_shortcut_activated_reopen"
+            if activated_from
+            else "actual_installed_shortcut_reopen"
+            if reopen_from
+            else "actual_installed_shortcut_first_open"
+        ),
         "passed": False,
         "clean_machine_verified": False,
         "ready_for_user_acceptance": False,
@@ -53,8 +71,26 @@ def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: P
     entry.native, entry.child, entry.carrier, entry.record = native, None, target, report
     try:
         state = Path(os.environ["LOCALAPPDATA"]) / "MapleVision/private-carrier-v1" / manifest
-        previous = None
-        if reopen_from is None:
+        previous, activation_inputs = None, {}
+        raw = gate.read(link)
+        if activated_from is not None:
+            previous, activation_inputs = activated_profile.load_activation(
+                gate,
+                activated_from,
+                activation_exit,
+                target=target,
+                state=state,
+                manifest=manifest,
+                link_sha256=hashlib.sha256(raw).hexdigest(),
+            )
+            package.verify_carrier(target, manifest, state=state)
+            report.update(
+                activation_receipt_sha256=gate.digest(activation_inputs[activated_from]),
+                activation_driver_exit_sha256=gate.digest(activation_inputs[activation_exit]),
+                release_id=previous["release_id"],
+                workspace_id=previous["workspace_id"],
+            )
+        elif reopen_from is None:
             package.verify_carrier(target, manifest)
             gate.require(not state.exists(), "hosted shortcut launch requires fresh carrier state")
         else:
@@ -68,7 +104,6 @@ def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: P
                 "reopen did not retain the original, normally closed profile",
             )
             package.verify_carrier(target, manifest, state=state)
-        raw = gate.read(link)
         fields = read_link(link)
         gate.require(
             same_bound_path(fields["target"], target / gate.ENTRY)
@@ -125,7 +160,15 @@ def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: P
         entry.record["cmd_identity"] = identity
         window = entry.window(gate.TITLE)
         try:
-            window = manager_frame.capture(gate, native, entry.child, window, output, report)
+            window = manager_frame.capture(
+                gate,
+                native,
+                entry.child,
+                window,
+                output,
+                report,
+                activated=activated_from is not None,
+            )
         except Exception:
             # The visual gate can fail while the manager is healthy. Still ask its
             # originally held window to close normally, using its current geometry.
@@ -146,10 +189,35 @@ def verify(link: Path, target: Path, manifest: str, output: Path, reopen_from: P
         report["location"] = gate.verify_location(target, state, manifest)
         gate.require(gate.read(link) == raw, "saved shortcut changed across actual launch")
         report["closed_profile"] = gate.inventory(state)
-        report["closed_databases"] = gate.closed_initial_state(state)
+        report["closed_databases"] = (
+            activated_profile.closed_databases(
+                gate,
+                state,
+                release_id=previous["release_id"],
+                workspace_id=previous["workspace_id"],
+            )
+            if activated_from is not None
+            else gate.closed_initial_state(state)
+        )
         if previous is not None:
             for key in ("source_link_sha256", "location", "closed_profile", "closed_databases"):
-                gate.require(previous[key] == report[key], f"reopen changed retained {key}")
+                gate.require(
+                    activated_profile.canonical(previous[key])
+                    == activated_profile.canonical(report[key]),
+                    f"reopen changed retained {key}",
+                )
+        if activated_from is not None:
+            package.verify_carrier(target, manifest, state=state)
+            for path, original in activation_inputs.items():
+                gate.require(
+                    gate.read(path, 8 * 1024 * 1024) == original,
+                    "activation input receipt changed during real Shell reopen",
+                )
+            report.update(
+                activated_selection_retained=True,
+                profile_bytes_unchanged=True,
+                no_automatic_application_start=True,
+            )
         report["passed"] = True
     except BaseException as error:
         report.update(passed=False, error=type(error).__name__ + ": " + str(error))
@@ -188,6 +256,17 @@ if __name__ == "__main__":
     parser.add_argument("target", type=Path)
     parser.add_argument("manifest")
     parser.add_argument("output", type=Path)
-    parser.add_argument("--reopen-from", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reopen-from", type=Path)
+    mode.add_argument("--activated-from", type=Path)
+    parser.add_argument("--activation-exit", type=Path)
     args = parser.parse_args()
-    verify(args.link, args.target, args.manifest, args.output, args.reopen_from)
+    verify(
+        args.link,
+        args.target,
+        args.manifest,
+        args.output,
+        args.reopen_from,
+        activated_from=args.activated_from,
+        activation_exit=args.activation_exit,
+    )

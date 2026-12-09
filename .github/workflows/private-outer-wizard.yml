@@ -10,7 +10,9 @@ jobs:
   wizard:
     name: Open the qualified installer and use its real Chinese wizard
     runs-on: windows-2022
-    timeout-minutes: 15
+    # Keep the original wizard and activation bounds; reserve a separate final
+    # Shell reopen and artifact upload after the activation driver has exited.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +28,7 @@ jobs:
           python -I -B -X utf8 scripts/receive_private_wizard_installer.py "$env:RUNNER_TEMP/approved-setup"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Observe the non-silent installer on a fresh hosted profile
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -49,6 +52,56 @@ jobs:
           }
           if ($wizardExit -ne 0) { exit $wizardExit }
           python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py "$link" "$target" "$expectedManifest" "$output/installed-first-open"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Explicitly activate and reopen the exact wizard-installed profile
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $env:RUNNER_TEMP 'normal-installer-wizard'
+          $source = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $output 'wizard-source.json') | ConvertFrom-Json
+          $target = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MapleVision-Offline-Preview'
+          $python = Join-Path $target 'runtime/python.exe'
+          $drivers = Join-Path $env:RUNNER_TEMP 'maple-installed-profile-drivers'
+          New-Item -ItemType Directory -Path $drivers -ErrorAction Stop | Out-Null
+          foreach ($name in @(
+            'verify_installed_profile_activation.py',
+            'observe_native_driver.py',
+            'private_player_carrier.py',
+            'verify_private_carrier_entry.py',
+            'verify_private_player_installation.py',
+            'verify_player_version_manager_native.py',
+            'prepare_private_player_runtime.py',
+            'verify_private_python_runtime.py'
+          )) {
+            Copy-Item -LiteralPath (Join-Path 'scripts' $name) -Destination (Join-Path $drivers $name) -ErrorAction Stop
+          }
+          $helpers = Join-Path $drivers 'private_outer_installer'
+          New-Item -ItemType Directory -Path $helpers -ErrorAction Stop | Out-Null
+          Copy-Item -LiteralPath 'scripts/private_outer_installer/activated_profile.py' -Destination $helpers -ErrorAction Stop
+          $driver = Join-Path $drivers 'verify_installed_profile_activation.py'
+          & $python -I -B -X utf8 (Join-Path $drivers 'observe_native_driver.py') `
+            --driver $driver --report "$output/activation/activation-report.json" `
+            --scope hosted_same_installed_profile_independent_native_activation `
+            --output "$output/activation-driver-exit" --timeout 1500 --exit-timeout 120 --trace-delay 15 `
+            -- $python -I -B -X utf8 $driver `
+            --target "$target" --manifest "$($source.carrier.manifest_sha256)" `
+            --previous "$output/installed-first-open/shell-launch.json" `
+            --output "$output/activation" --forbid-checkout "$env:GITHUB_WORKSPACE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Reopen the activated profile through its real installed shortcut
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $env:RUNNER_TEMP 'normal-installer-wizard'
+          $source = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $output 'wizard-source.json') | ConvertFrom-Json
+          $target = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MapleVision-Offline-Preview'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Maple Vision 离线预览.lnk'
+          python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py `
+            "$link" "$target" "$($source.carrier.manifest_sha256)" "$output/activated-reopen" `
+            --activated-from "$output/activation/activation-report.json" `
+            --activation-exit "$output/activation-driver-exit/driver-exit.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain the original wizard controls, screenshots, and normal Shell launch
         if: always()

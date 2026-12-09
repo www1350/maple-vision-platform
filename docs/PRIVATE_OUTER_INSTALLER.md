@@ -1,5 +1,7 @@
 # Windows 首次离线安装工程候选
 
+当前 c8ae8ea 应用所对应的材料身份、安装后激活和真实快捷方式重开合同见[已安装档案验证](INSTALLED_PROFILE_ACTIVATION.md)。下文各轮原件、失败和结果保留为历史记录；“当前”“本轮”指各记录所属轮次。
+
 D01 的首次安装程序是中文、当前用户权限的 `MapleVision-Offline-Setup.exe`。程序包含启动所需的私有载体，安装时无需联网，也无需调用系统 Python、pip 或 PowerShell。PowerShell 和 Python 仅由开发方用于构建后的独立核对。安装成功后从开始菜单的“Maple Vision 离线预览”进入已安装的载体。
 
 | 项目 | 此候选的合同 |
