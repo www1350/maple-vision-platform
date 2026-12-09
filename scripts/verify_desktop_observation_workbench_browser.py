@@ -34,6 +34,8 @@ SOURCES = (
     "src/maple_vision/desktop_observation_api.py",
     "src/maple_vision/desktop_observation_series.py",
     "src/maple_vision/workbench_api.py",
+    "src/maple_vision/key_profile_history.py",
+    "src/maple_vision/key_profile_history_api.py",
     "src/maple_vision/resources/workbench/desktop-observation.js",
     "src/maple_vision/resources/workbench/index.html",
     "src/maple_vision/resources/workbench/app.js",
@@ -505,7 +507,7 @@ def main() -> int:
                 page.screenshot(path=output / "completed-mobile.png", full_page=True)
                 page.set_viewport_size({"width": 1360, "height": 1000})
                 stop_row = choose_target(report["owned_window_start"])
-                stopped_preview, _ = read_preview(
+                stopped_preview, stopped_png = read_preview(
                     window, report["owned_window_start"], stop_row, "stop-reviewed-preview"
                 )
                 page.locator("#desktop-observation-start").click()
@@ -529,6 +531,321 @@ def main() -> int:
                 expect(page.locator("#desktop-observation-history-count")).to_have_text("2")
                 expect(page.locator("#desktop-observation-stop")).to_be_disabled()
                 page.screenshot(path=output / "stopped-before-capture.png", full_page=True)
+                # Archive the actual last preview through the ordinary keys UI.
+                # This is a historical reference, never another capture or a
+                # renewal of the already consumed observation approval.
+                key_output = output / "key-profile-history"
+                key_output.mkdir()
+                key_http: list[dict[str, object]] = []
+                key_report: dict[str, object] = {
+                    "scope": "project_owned_native_png_manual_key_history",
+                    "passed": False,
+                    "reference_only": True,
+                    "execution_authorized": False,
+                    "real_client_result": False,
+                    "ready_for_user_acceptance": False,
+                    "http": key_http,
+                }
+                report["key_profile_history"] = key_report
+                key_capture_count = backend.captures
+                key_enumeration_count = backend.enumerations
+                observation_before = inventory(service.root)
+                key_catalog = fetch("/api/desktop-observation")
+                consumed = key_catalog["preview"]
+                assert consumed["id"] == stopped_preview["id"]
+                assert consumed["state"] == "consumed" and consumed["terminal"] is True
+                assert consumed["busy"] is False and consumed["confirmation_token"] is None
+                assert consumed["image"] == stopped_preview["image"]
+                key_report["original_consumed_preview"] = consumed
+
+                def retain_key_http(
+                    method: str,
+                    path: str,
+                    status: int,
+                    raw: bytes,
+                    content_type: str,
+                    request_body: object = None,
+                    *,
+                    caller: str,
+                    request_raw: bytes | None = None,
+                ) -> None:
+                    suffix = ".png" if content_type.startswith("image/png") else ".json"
+                    name = f"http-{len(key_http):03d}{suffix}"
+                    (key_output / name).write_bytes(raw)
+                    row: dict[str, object] = {
+                        "caller": caller,
+                        "method": method,
+                        "path": path,
+                        "request_body": request_body,
+                        "status": status,
+                        "response_content_type": content_type,
+                        "response_file": "key-profile-history/" + name,
+                        "response_bytes": len(raw),
+                        "response_sha256": hashlib.sha256(raw).hexdigest(),
+                    }
+                    if content_type.startswith("application/json"):
+                        row["response"] = json.loads(raw)
+                    if request_raw is not None:
+                        assert json.loads(request_raw) == request_body
+                        request_name = f"http-{len(key_http):03d}-request.json"
+                        (key_output / request_name).write_bytes(request_raw)
+                        row.update(
+                            request_file="key-profile-history/" + request_name,
+                            request_bytes=len(request_raw),
+                            request_sha256=hashlib.sha256(request_raw).hexdigest(),
+                        )
+                    key_http.append(row)
+
+                def record_key_response(response) -> None:
+                    path = response.url.removeprefix(origin)
+                    if not response.url.startswith(origin + "/") or not (
+                        path.startswith("/api/key-profiles")
+                        or path == "/api/input-profile/confirmation"
+                        or path == "/api/desktop-observation"
+                        or path
+                        == f"/api/desktop-observation/previews/{stopped_preview['id']}/image.png"
+                    ):
+                        return
+                    request = response.request
+                    retain_key_http(
+                        request.method,
+                        path,
+                        response.status,
+                        response.body(),
+                        response.headers.get("content-type", ""),
+                        request.post_data_json if request.method == "POST" else None,
+                        caller="actual_edge_ui",
+                        request_raw=request.post_data_buffer,
+                    )
+
+                def read_key_original(path: str) -> bytes:
+                    with urlopen(origin + path, timeout=5) as response:
+                        raw = response.read(8 * 1024 * 1024 + 1)
+                        assert len(raw) <= 8 * 1024 * 1024
+                        retain_key_http(
+                            "GET",
+                            path,
+                            response.status,
+                            raw,
+                            response.headers.get("Content-Type", ""),
+                            caller="independent_passive_http",
+                        )
+                        return raw
+
+                page.on("response", record_key_response)
+                page.locator('nav button[data-view="keys"]').click()
+                expect(page.locator("#view-keys")).to_be_visible()
+                role = "原生练习 / 人工档案"
+                # Changing the role deliberately invalidates the current editor
+                # image, so fill declarations before selecting the fixed source.
+                page.locator("#keys-character").fill(role)
+                page.locator("#keys-list").fill("lucky_seven = J")
+                page.locator("#keys-client-version").fill("")
+                page.locator("#keys-layout-version").fill("自有窗口原图的人工测试声明")
+                page.locator("#keys-reference-read").click()
+                expect(page.locator("#keys-reference-candidate")).to_be_visible()
+                expect(page.locator("#keys-reference-save")).to_be_enabled()
+                expect(page.locator("#keys-reference-caption")).to_contain_text(
+                    stopped_preview["captured_at_utc"]
+                )
+                with page.expect_response(
+                    lambda response: (
+                        response.url == origin + "/api/key-profiles/sources"
+                        and response.request.method == "POST"
+                    )
+                ) as source_response:
+                    page.locator("#keys-reference-save").click()
+                assert source_response.value.status == 201, source_response.value.text()
+                source = source_response.value.json()
+                source_request = source_response.value.request.post_data_json
+                assert source_request == {
+                    "request_id": source["id"],
+                    "preview_id": stopped_preview["id"],
+                    "expected_window_sha256": stopped_preview["window_sha256"],
+                    "expected_png_sha256": stopped_preview["image"]["png_sha256"],
+                    "confirmed": True,
+                }
+                assert source["window"] == stopped_preview["window"]
+                assert source["window_sha256"] == stopped_preview["window_sha256"]
+                assert source["preview_state_at_save"] == "consumed"
+                assert source["captured_at_utc"] == stopped_preview["captured_at_utc"]
+                assert source["capture_elapsed_ms"] == stopped_preview["capture_elapsed_ms"]
+                assert source["image"] == stopped_preview["image"]
+                assert source["reference_only"] is True and source["execution_authorized"] is False
+                native_identity = dict(source["window"])
+                stamp = native_identity["process_started_100ns"]
+                assert isinstance(stamp, str) and str(int(stamp)) == stamp
+                assert int(stamp) == backend.captured_frames[8]["identity"]["process_started_100ns"]
+                assert int(stamp) > 2**53
+                native_identity["process_started_100ns"] = int(stamp)
+                exact_identity = (
+                    json.dumps(
+                        native_identity, ensure_ascii=True, sort_keys=True, separators=(",", ":")
+                    )
+                    + "\n"
+                ).encode()
+                assert hashlib.sha256(exact_identity).hexdigest() == source["window_sha256"]
+                expect(page.locator("#keys-reference-status")).to_contain_text("已选用工作区参考图")
+                page.wait_for_function(
+                    "() => {const image=document.getElementById('keys-image');"
+                    "return image.complete && image.naturalWidth===320 "
+                    "&& image.naturalHeight===192;}"
+                )
+                page.screenshot(path=key_output / "reference-selected.png", full_page=True)
+                expect(page.locator("#keys-library-save")).to_be_enabled()
+                with page.expect_response(
+                    lambda response: (
+                        response.url == origin + "/api/key-profiles/versions"
+                        and response.request.method == "POST"
+                    )
+                ) as version_response:
+                    page.locator("#keys-library-save").click()
+                assert version_response.value.status == 201, version_response.value.text()
+                version = version_response.value.json()
+                version_request = version_response.value.request.post_data_json
+                assert version_request == {
+                    "request_id": version["id"],
+                    "profile_id": None,
+                    "parent_revision": 0,
+                    "source_id": source["id"],
+                    "expected_source_sha256": source["source_sha256"],
+                    "confirmation": version["confirmation"],
+                    "context": {
+                        "role_label": role,
+                        "client_version": None,
+                        "layout_version": "自有窗口原图的人工测试声明",
+                    },
+                    "confirmed": True,
+                }
+                assert version["schema_version"] == 1 and version["revision"] == 1
+                assert version["source_bytes_saved"] is True
+                assert (
+                    version["reference_only"] is True and version["execution_authorized"] is False
+                )
+                assert version["context_provenance"] == "user_declared"
+                receipt = version["confirmation"]
+                assert receipt["schema_version"] == 1
+                assert receipt["scope"] == "manual_visible_comparison_only"
+                assert receipt["profile"]["profile_id"] == role
+                assert receipt["profile"]["bindings"] == [{"key": "J", "skill": "lucky_seven"}]
+                assert receipt["recognition"]["automatic_skill_recognition"] is False
+                assert receipt["source_image"] == {
+                    "sha256": source["image"]["png_sha256"],
+                    "bytes": source["image"]["bytes"],
+                    "media_type": "image/png",
+                    "width": 320,
+                    "height": 192,
+                    "digest_origin": "client_reported_browser_web_crypto",
+                    "image_bytes_uploaded": False,
+                }
+                expect(page.locator("#keys-library-draft-status")).to_contain_text(
+                    "已保存工作区版本 1"
+                )
+                page.locator(
+                    f'#keys-library-list button[data-version-id="{version["id"]}"]'
+                ).click()
+                expect(page.locator("#keys-library-detail")).to_be_visible()
+                expect(page.locator("#keys-library-detail-image")).to_be_visible()
+                expect(page.locator("#keys-library-detail-bindings")).to_have_text(
+                    "lucky_seven = J"
+                )
+                page.wait_for_function(
+                    "() => {const image=document.getElementById('keys-library-detail-image');"
+                    "return image.complete && image.naturalWidth===320 "
+                    "&& image.naturalHeight===192;}"
+                )
+                page.screenshot(path=key_output / "saved-version.png", full_page=True)
+                archive_before = inventory(output / "workspace/key-profile-library")
+                assert (
+                    json.loads(read_key_original(f"/api/key-profiles/sources/{source['id']}"))
+                    == source
+                )
+                archived_png = read_key_original(
+                    f"/api/key-profiles/sources/{source['id']}/image.png"
+                )
+                assert (
+                    archived_png
+                    == stopped_png
+                    == (output / "stop-reviewed-preview.png").read_bytes()
+                )
+                assert hashlib.sha256(archived_png).hexdigest() == source["image"]["png_sha256"]
+                assert (
+                    json.loads(read_key_original(f"/api/key-profiles/versions/{version['id']}"))
+                    == version
+                )
+                confirmation_raw = read_key_original(
+                    f"/api/key-profiles/versions/{version['id']}/confirmation.json"
+                )
+                assert json.loads(confirmation_raw) == receipt
+                assert (
+                    confirmation_raw
+                    == json.dumps(
+                        receipt, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                    ).encode()
+                )
+                assert len(confirmation_raw) == version["confirmation_bytes"]
+                assert (
+                    hashlib.sha256(confirmation_raw).hexdigest() == version["confirmation_sha256"]
+                )
+                assert inventory(output / "workspace/key-profile-library") == archive_before
+                assert inventory(service.root) == observation_before
+                observation_after = json.loads(read_key_original("/api/desktop-observation"))
+                assert observation_after["sessions"] == key_catalog["sessions"]
+                consumed_after = observation_after["preview"]
+                assert {key: value for key, value in consumed_after.items() if key != "age_ms"} == {
+                    key: value for key, value in consumed.items() if key != "age_ms"
+                }
+                assert consumed_after["age_ms"] >= consumed["age_ms"]
+                assert consumed_after["expires_in_ms"] == 0
+                assert consumed_after["confirmation_token"] is None
+                assert backend.captures == key_capture_count == 9
+                assert backend.enumerations == key_enumeration_count == 3
+                key_posts = [row for row in key_http if row["method"] == "POST"]
+                assert [row["path"] for row in key_posts] == [
+                    "/api/key-profiles/sources",
+                    "/api/input-profile/confirmation",
+                    "/api/key-profiles/versions",
+                ]
+                assert key_posts[0]["response"] == source
+                assert key_posts[1]["request_body"] == {
+                    "schema_version": 1,
+                    "profile": {
+                        "schema_version": 1,
+                        "profile_id": role,
+                        "bindings": [{"key": "J", "skill": "lucky_seven"}],
+                    },
+                    "comparison_source": "browser_selected_image_digest",
+                    "source_image": {
+                        "sha256": source["image"]["png_sha256"],
+                        "bytes": source["image"]["bytes"],
+                        "media_type": "image/png",
+                        "width": 320,
+                        "height": 192,
+                    },
+                    "user_confirmed": True,
+                    "automatic_skill_recognition": False,
+                }
+                assert key_posts[1]["response"] == receipt
+                assert key_posts[2]["response"] == version
+                assert all(row["status"] in {200, 201} for row in key_http)
+                key_report.update(
+                    passed=True,
+                    source=source,
+                    version=version,
+                    original_png_sha256=hashlib.sha256(stopped_png).hexdigest(),
+                    actual_original_frame_reused=True,
+                    declarations_are_authored_not_recognized=True,
+                    native_capture_calls_before=key_capture_count,
+                    native_capture_calls_after=backend.captures,
+                    native_enumerations_before=key_enumeration_count,
+                    native_enumerations_after=backend.enumerations,
+                    old_observation_bytes_unchanged=True,
+                    original_consumed_approval_unchanged=True,
+                    consumed_preview_after=consumed_after,
+                    historical_reads_bytes_unchanged=True,
+                    archive_files_sha256=archive_before,
+                )
+                page.remove_listener("response", record_key_response)
                 assert not page_errors and not outside_requests
                 assert not any(forbidden_calls.values())
                 assert (

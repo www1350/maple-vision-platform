@@ -5,6 +5,7 @@ on:
     branches:
       - 'feature/continuous-readonly-*'
       - 'feature/window-observation-preview-*'
+      - 'feature/key-profile-history-*'
 permissions:
   contents: read
 env:

@@ -793,6 +793,49 @@ class DesktopObservationWorkbench:
                 raise DesktopObservationConflict("本次预览尚无可读取的固定画面。")
             return self._preview_png
 
+    def fixed_preview_source(
+        self, identity: str, expected_window_sha256: str, expected_png_sha256: str
+    ) -> tuple[dict[str, Any], bytes]:
+        """Copy one already completed frame as historical reference, never authorization.
+
+        The observation approval token is neither accepted nor returned. Expiry
+        does not destroy historical pixels; this method cannot renew the token,
+        select a window, take a frame, or start an observation.
+        """
+        self._valid_id(identity)
+        if any(
+            not isinstance(value, str) or _SHA.fullmatch(value) is None
+            for value in (expected_window_sha256, expected_png_sha256)
+        ):
+            raise ValueError("固定预览摘要无效。")
+        with self._lock:
+            detail = self.preview_detail(identity)
+            if (
+                self._closing
+                or detail["busy"]
+                or detail["state"] not in {"ready", "expired", "consumed"}
+                or self._preview_window is None
+                or self._preview_png is None
+                or detail["image"] is None
+            ):
+                raise DesktopObservationConflict("本次预览没有可保存的已完成参考画面。")
+            if (
+                detail["window_sha256"] != expected_window_sha256
+                or detail["image"]["png_sha256"] != expected_png_sha256
+                or _sha(self._preview_png) != expected_png_sha256
+            ):
+                raise DesktopObservationConflict("固定预览与所选窗口或图片摘要不一致。")
+            metadata = {
+                "preview_id": identity,
+                "preview_state_at_save": detail["state"],
+                "captured_at_utc": detail["captured_at_utc"],
+                "capture_elapsed_ms": detail["capture_elapsed_ms"],
+                "window": self._preview_window.manifest(),
+                "window_sha256": detail["window_sha256"],
+                "image": detail["image"],
+            }
+            return _document(_encoded(metadata)), self._preview_png
+
     def cancel_preview(self, identity: str) -> dict[str, Any]:
         with self._lock:
             self.preview_detail(identity)

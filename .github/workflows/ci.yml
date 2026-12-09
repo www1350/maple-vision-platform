@@ -118,6 +118,7 @@ jobs:
           node scripts/verify_acceptance_workbench_state.mjs
           node scripts/verify_desktop_observation_state.mjs
           node scripts/verify_owned_desktop_practice_state.mjs
+          node scripts/verify_key_profile_history_state.mjs
       - name: Native Windows desktop acceptance in isolated processes
         if: runner.os == 'Windows'
         shell: pwsh
@@ -267,6 +268,8 @@ jobs:
                       "scripts/verify_acceptance_workbench_browser.py",
                       "scripts/verify_workspace_maps_browser.py",
                       "scripts/verify_owned_desktop_practice_browser.py",
+                      "scripts/verify_key_profile_history_browser.py",
+                      "scripts/verify_*_state.mjs",
                       "requirements*.txt", "pyproject.toml", ".github/workflows/ci.yml").split("\0")
           receipt = {
               "scope": "actual_checkout_and_browser_input_bytes",
@@ -288,6 +291,9 @@ jobs:
           python scripts/verify_acceptance_workbench_browser.py --output artifacts/acceptance-workbench-browser.json --screenshots artifacts/acceptance-workbench-browser
           python scripts/verify_workspace_maps_browser.py --output artifacts/workspace-maps-browser.json --screenshots artifacts/workspace-maps-browser
           python scripts/verify_owned_desktop_practice_browser.py --output artifacts/owned-desktop-practice-browser.json --screenshots artifacts/owned-desktop-practice-browser
+      - name: Verify saved role profiles across browser origins
+        run: |
+          python scripts/verify_key_profile_history_browser.py --output artifacts/key-profile-history-browser.json --screenshots artifacts/key-profile-history-browser
       - name: Verify the original browser inputs remain unchanged
         if: always() && steps.browser-source.outcome == 'success'
         run: |

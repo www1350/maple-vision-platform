@@ -386,3 +386,18 @@
 @media(max-width:760px){.owned-practice-results{grid-template-columns:minmax(0,1fr)}.owned-practice-history-list{display:flex;overflow-x:auto;padding-bottom:4px}.owned-practice-history-item{flex:0 0 180px}.owned-practice-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.owned-practice-action>div{grid-template-columns:68px minmax(0,1fr)}}
 .observation-preview{margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:12px;min-width:0}.observation-preview-picture{margin:.75rem 0;background:#111827;border-radius:8px;overflow:hidden}.observation-preview-picture img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;image-rendering:auto}.observation-preview-facts{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:.75rem 0}.observation-preview-facts div{min-width:0}.observation-preview-facts dt{font-size:.78rem;color:var(--muted)}.observation-preview-facts dd{margin:.25rem 0 0;overflow-wrap:anywhere;font-size:.86rem}
 @media(max-width:540px){.observation-preview-facts{grid-template-columns:1fr}.observation-preview .panel-heading{align-items:flex-start;flex-wrap:wrap}}
+/* Role profiles retain their source and revisions in the local workspace. */
+.key-profile-context { margin: 1rem 0; padding: .8rem; border: 1px solid var(--border, #dce3ec); border-radius: 10px; min-width: 0; }
+.key-profile-context legend { padding: 0 .35rem; font-weight: 650; }
+.key-profile-context input { width: 100%; box-sizing: border-box; }
+.key-profile-library { margin-top: 1.25rem; min-width: 0; }
+.key-profile-library .panel-heading { gap: .75rem; flex-wrap: wrap; }
+.key-profile-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: .75rem; }
+.key-profile-card { min-width: 0; padding: .85rem; border: 1px solid var(--border, #dce3ec); border-radius: 10px; }
+.key-profile-card h3, .key-profile-card p { overflow-wrap: anywhere; }
+.key-profile-card .button { margin: .2rem .25rem .2rem 0; }
+.key-profile-detail { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border, #dce3ec); min-width: 0; }
+.key-profile-detail .button { margin: .25rem .5rem .25rem 0; }
+.key-reference { min-width: 0; margin-top: .75rem; }
+.key-reference img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border, #dce3ec); border-radius: 8px; margin-bottom: .75rem; }
+.key-profile-detail .json-view { white-space: pre-wrap; overflow-wrap: anywhere; }
