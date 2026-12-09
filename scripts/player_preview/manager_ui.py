@@ -7,8 +7,10 @@ and consent without calling a simulated widget a native Windows result.
 from __future__ import annotations
 
 import copy
+import os
 import queue
 import re
+import sys
 import threading
 import webbrowser
 from collections.abc import Callable
@@ -375,6 +377,60 @@ def needs_new_installation(plan: dict[str, Any]) -> bool:
     )
 
 
+def uses_private_offline_dependencies(plan: dict[str, Any]) -> bool:
+    binding = plan.get("private_installation")
+    runtime = binding.get("runtime") if isinstance(binding, dict) else None
+    return isinstance(runtime, dict) and runtime.get("mode") == "private_runtime_offline"
+
+
+def idle_description(
+    status: dict[str, Any],
+    *,
+    builtin_package: bool = False,
+    status_current: bool = True,
+    busy: bool = False,
+) -> str:
+    guidance = "选择 ZIP 可查看安装方案；选择已保存版本可查看回退或返回方案。\n"
+    if builtin_package:
+        active = status.get("active_release") or {}
+        runtime = status.get("runtime") or {}
+        can_stop = runtime.get("can_stop", runtime.get("state") == "running") is True
+        stopped = runtime.get("state") in {"stopped", "failed"} and not can_stop
+        if busy:
+            guidance = "请等待当前操作完成，再核对状态并选择下一步。\n"
+        elif not status_current:
+            guidance = "当前状态尚未核实，请先点击“重新读取”，再按实际状态选择操作。\n"
+        elif runtime.get("state") == "running":
+            guidance = "点击“打开当前工作台”可返回已启动的工作台。\n"
+        elif can_stop:
+            guidance = "当前工作台尚未完全停止，请先查看状态并使用“正常停止”。\n"
+        elif not stopped:
+            guidance = "请先确认原工作台已正常退出，再点击“重新读取”核实当前状态。\n"
+        elif (
+            active.get("installed") is True
+            and active.get("integrity_state") != "invalid"
+            and (active.get("program_ownership") or {}).get("state")
+            not in {"removed", "partial", "unknown"}
+        ):
+            guidance = "当前版本已安装。点击“启动工作台”并确认，可继续查看保留的记录。\n"
+        elif active:
+            guidance = (
+                "当前版本尚未通过安装与程序归属核验，请先点击“重新读取”并查看版本与操作记录，"
+                "再按实际状态选择操作。\n"
+            )
+        else:
+            guidance = (
+                "点击“审查内置离线安装”，核对方案后确认安装，无需另找 ZIP。\n"
+                "安装完成后，再点击“启动工作台”并确认。\n"
+            )
+    return (
+        "尚未确认任何操作。\n\n" + guidance + "开始前请结束工作台中的任务，再使用“正常停止”。\n"
+        "安装失败时原失败目录保留，可明确选择重新安装到新目录。\n"
+        "移除只针对已核验的所选版本程序；查看方案中的保留位置与数据找回条件。\n"
+        "导入旧数据时先正常关闭旧工作台，再选中健康的已安装版本，选择旧数据目录审查。"
+    )
+
+
 def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
     source, target = version_name(plan.get("source_release")), version_name(plan["target_release"])
     action = plan["action"]
@@ -398,6 +454,10 @@ def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
             else source + " → " + target
         )
     ]
+    if action in {"install_and_switch", "switch_release", "reinstall"} and (
+        uses_private_offline_dependencies(plan)
+    ):
+        lines.append("本次使用已核验的本地运行时和离线依赖，安装无需联网。")
     if action in {"install_and_switch", "switch_release"}:
         workspace = status.get("active_workspace") or {}
         if workspace.get("workspace_id"):
@@ -671,13 +731,15 @@ class ManagerController:
             raise RuntimeError("界面状态只能在主线程更新。")
         self.on_change()
 
-    def _submit(self, kind: str, operation: Callable[[], Any]) -> bool:
+    def _submit(
+        self, kind: str, operation: Callable[[], Any], *, notice: str | None = None
+    ) -> bool:
         if self.busy or self.closed:
             return False
         self.plan = None
         self.error = self.error_detail = ""
         self.busy_kind = kind
-        self.notice = _BUSY[kind]
+        self.notice = _BUSY[kind] if notice is None else notice
         service = self.service
 
         def execute() -> Completion:
@@ -845,6 +907,12 @@ class ManagerController:
         action, token, revision = plan["action"], plan["token"], plan["expected_revision"]
         close_after = self.closing_after_stop and action == "stop"
         kind = "commit_" + action if action in {"start", "stop"} else action
+        notice = None
+        if uses_private_offline_dependencies(plan):
+            notice = {
+                "install_and_switch": "正在使用本地离线依赖安装独立环境并切换，无需联网…",
+                "reinstall": "正在使用本地离线依赖重新安装并找回数据，无需联网…",
+            }.get(action)
         method = getattr(
             self.service, "import_legacy" if action == "import_legacy_data" else action
         )
@@ -863,7 +931,7 @@ class ManagerController:
                 "retained_workspace_ids": plan["retained_workspace_ids"],
             }
 
-        return self._submit(kind, commit)
+        return self._submit(kind, commit, notice=notice)
 
     def _set_status(self, value: object) -> None:
         status = checked_status(value)
@@ -1040,6 +1108,134 @@ class ManagerController:
         return self._submit("close", self.service.close)
 
 
+def _fit_window_frame(
+    frame: tuple[int, int, int, int],
+    client: tuple[int, int, int, int],
+    work: tuple[int, int, int, int],
+    minimum: tuple[int, int],
+) -> tuple[int, int, int, int]:
+    """Fit one decorated window, using only one native screen coordinate space."""
+    for rectangle in (frame, client, work):
+        if (
+            len(rectangle) != 4
+            or any(type(value) is not int for value in rectangle)
+            or rectangle[2] <= rectangle[0]
+            or rectangle[3] <= rectangle[1]
+        ):
+            raise ValueError("无法核实窗口与显示器工作区的实际范围。")
+    if (
+        len(minimum) != 2
+        or any(type(value) is not int or value <= 0 for value in minimum)
+        or not (
+            frame[0] <= client[0] < client[2] <= frame[2]
+            and frame[1] <= client[1] < client[3] <= frame[3]
+        )
+    ):
+        raise ValueError("无法核实窗口的可读尺寸与边框。")
+    border_width = frame[2] - frame[0] - (client[2] - client[0])
+    border_height = frame[3] - frame[1] - (client[3] - client[1])
+    work_width, work_height = work[2] - work[0], work[3] - work[1]
+    if work_width - border_width < minimum[0] or work_height - border_height < minimum[1]:
+        raise ValueError(
+            f"当前显示器工作区不足以完整显示至少 {minimum[0]}×{minimum[1]} 的界面。"
+            "请调整屏幕分辨率、显示缩放或任务栏后重新打开。"
+        )
+    width = min(max(frame[2] - frame[0], minimum[0] + border_width), work_width)
+    height = min(max(frame[3] - frame[1], minimum[1] + border_height), work_height)
+    left = min(max(frame[0], work[0]), work[2] - width)
+    top = min(max(frame[1], work[1]), work[3] - height)
+    return left, top, left + width, top + height
+
+
+def _place_windows_window(root: Any) -> None:
+    """Place our mapped frame once; never mix DWM physical and Tk/DPI coordinates."""
+    import ctypes
+    from ctypes import wintypes
+
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("monitor", wintypes.RECT),
+            ("work", wintypes.RECT),
+            ("flags", wintypes.DWORD),
+        ]
+
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    user.GetAncestor.restype = wintypes.HWND
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user.GetWindowRect.restype = wintypes.BOOL
+    user.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user.GetClientRect.restype = wintypes.BOOL
+    user.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    user.ClientToScreen.restype = wintypes.BOOL
+    user.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user.MonitorFromWindow.restype = wintypes.HANDLE
+    user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MonitorInfo)]
+    user.GetMonitorInfoW.restype = wintypes.BOOL
+    user.SetWindowPos.argtypes = [
+        wintypes.HWND,
+        wintypes.HWND,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        wintypes.UINT,
+    ]
+    user.SetWindowPos.restype = wintypes.BOOL
+    root.update_idletasks()
+    hwnd = user.GetAncestor(root.winfo_id(), 2)  # GA_ROOT is the decorated Tk wrapper.
+    pid = wintypes.DWORD()
+    if (
+        not hwnd
+        or user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)) != threading.get_native_id()
+        or pid.value != os.getpid()
+    ):
+        raise RuntimeError("窗口位置只能由创建此窗口的主线程设置。")
+
+    def geometry():
+        frame, client, origin = wintypes.RECT(), wintypes.RECT(), wintypes.POINT()
+        info = MonitorInfo()
+        info.size = ctypes.sizeof(info)
+        monitor = user.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST.
+        if not (
+            user.GetWindowRect(hwnd, ctypes.byref(frame))
+            and user.GetClientRect(hwnd, ctypes.byref(client))
+            and user.ClientToScreen(hwnd, ctypes.byref(origin))
+            and monitor
+            and user.GetMonitorInfoW(monitor, ctypes.byref(info))
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return (
+            (frame.left, frame.top, frame.right, frame.bottom),
+            (origin.x, origin.y, origin.x + client.right, origin.y + client.bottom),
+            (info.work.left, info.work.top, info.work.right, info.work.bottom),
+        )
+
+    minimum = root.minsize()
+    frame, client, work = geometry()
+    target = _fit_window_frame(frame, client, work, minimum)
+    if target != frame:
+        # Signed desktop coordinates also work on monitors left of/above the
+        # primary one; Tk's negative geometry offsets instead anchor far edges.
+        if not user.SetWindowPos(
+            hwnd,
+            None,
+            target[0],
+            target[1],
+            target[2] - target[0],
+            target[3] - target[1],
+            0x0004 | 0x0010 | 0x0200,  # NOZORDER | NOACTIVATE | NOOWNERZORDER.
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        root.update_idletasks()
+    actual, client, work = geometry()
+    if _fit_window_frame(actual, client, work, minimum) != actual:
+        raise RuntimeError("窗口未能完整放入当前显示器工作区，请调整显示设置后重新打开。")
+
+
 class VersionManagerWindow:
     """Real ttk window.  The only injected native-test seams are service and browser opening."""
 
@@ -1049,22 +1245,36 @@ class VersionManagerWindow:
         service: ManagerService,
         *,
         open_browser: Callable[[str], Any] = webbrowser.open,
+        builtin_package: Path | None = None,
     ) -> None:
         import tkinter as tk
         from tkinter import filedialog, ttk
 
         self.root, self.tk, self.ttk, self.filedialog = root, tk, ttk, filedialog
+        self.builtin_package = Path(builtin_package) if builtin_package is not None else None
+        if self.builtin_package is not None and not self.builtin_package.is_absolute():
+            raise ValueError("内置安装包必须使用已核验的绝对路径。")
         self._disposed = False
         self._poll_after: str | None = None
+        self._placement_map_binding: str | None = None
+        self._placement_attempted = False
+        self._placement_error: str | None = None
         self.controller = ManagerController(
             service, on_change=self.render, open_browser=open_browser
         )
         self._rendering = False
         self._table_rows: tuple[Any, ...] = ()
-        self._build()
-        self.root.protocol("WM_DELETE_WINDOW", self.request_close)
-        self._poll_after = self.root.after(80, self._poll)
-        self.controller.refresh()
+        try:
+            self._build()
+            self.root.protocol("WM_DELETE_WINDOW", self.request_close)
+            self._poll_after = self.root.after(80, self._poll)
+            self.controller.refresh()
+        except BaseException:
+            try:
+                self._clear_placement_binding()
+            except tk.TclError:
+                pass  # An already-destroyed root has released its Tcl commands.
+            raise
 
     def _build(self) -> None:
         ttk, tk, root = self.ttk, self.tk, self.root
@@ -1089,7 +1299,6 @@ class VersionManagerWindow:
         page.grid(sticky="nsew")
         page.columnconfigure(0, weight=1)
         page.rowconfigure(3, weight=1)
-        page.rowconfigure(4, weight=2)
         title = ttk.Frame(page)
         title.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         title.columnconfigure(0, weight=1)
@@ -1116,7 +1325,11 @@ class VersionManagerWindow:
 
         controls = ttk.Frame(page)
         controls.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        self.choose_button = ttk.Button(controls, text="选择安装包（ZIP）", command=self.choose_zip)
+        self.choose_button = ttk.Button(
+            controls,
+            text="审查内置离线安装" if self.builtin_package is not None else "选择安装包（ZIP）",
+            command=self.choose_zip,
+        )
         self.start_button = ttk.Button(
             controls, text="启动工作台", command=self.controller.prepare_start
         )
@@ -1138,8 +1351,40 @@ class VersionManagerWindow:
         ):
             button.grid(row=0, column=column, padx=(0, 8))
 
-        versions = ttk.LabelFrame(page, text="已保存版本与数据", padding=10)
-        versions.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
+        body_viewport = ttk.Frame(page)
+        body_viewport.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
+        body_viewport.columnconfigure(0, weight=1)
+        body_viewport.rowconfigure(0, weight=1)
+        self.body_canvas = tk.Canvas(
+            body_viewport,
+            highlightthickness=0,
+            borderwidth=0,
+            background=style.lookup("TFrame", "background") or root.cget("background"),
+        )
+        self.body_canvas.grid(row=0, column=0, sticky="nsew")
+        body_scroll = ttk.Scrollbar(
+            body_viewport, orient="vertical", command=self.body_canvas.yview
+        )
+        body_scroll.grid(row=0, column=1, sticky="ns")
+        self.body_canvas.configure(yscrollcommand=body_scroll.set)
+        self.body_content = ttk.Frame(self.body_canvas)
+        self.body_content.columnconfigure(0, weight=1)
+        self.body_content.rowconfigure(0, weight=1)
+        self.body_content.rowconfigure(1, weight=2)
+        body_window = self.body_canvas.create_window((0, 0), window=self.body_content, anchor="nw")
+
+        self.body_canvas.bind(
+            "<Configure>",
+            lambda event: self.body_canvas.itemconfigure(body_window, width=event.width),
+        )
+        self.body_content.bind(
+            "<Configure>",
+            lambda _event: self.body_canvas.configure(
+                scrollregion=self.body_canvas.bbox(body_window)
+            ),
+        )
+        versions = ttk.LabelFrame(self.body_content, text="已保存版本与数据", padding=10)
+        versions.grid(row=0, column=0, sticky="nsew", pady=(0, 10))
         versions.columnconfigure(0, weight=1)
         versions.rowconfigure(1, weight=1)
         ttk.Label(
@@ -1199,8 +1444,8 @@ class VersionManagerWindow:
             lambda event: self.maintenance_label.configure(wraplength=max(300, event.width - 28)),
         )
 
-        review = ttk.LabelFrame(page, text="本次操作方案 · 请先核对", padding=10)
-        review.grid(row=4, column=0, sticky="nsew", pady=(0, 10))
+        review = ttk.LabelFrame(self.body_content, text="本次操作方案 · 请先核对", padding=10)
+        review.grid(row=1, column=0, sticky="nsew")
         review.columnconfigure(0, weight=1)
         review.rowconfigure(0, weight=1)
         self.plan_text = tk.Text(
@@ -1230,8 +1475,24 @@ class VersionManagerWindow:
         )
         self.cancel_button.grid(row=0, column=1, padx=10)
 
+        def scroll_body(event: Any) -> str | None:
+            widget = event.widget
+            if widget in {self.version_table, self.plan_text}:
+                return None
+            while widget is not None and widget is not self.body_content:
+                widget = getattr(widget, "master", None)
+            if widget is not self.body_content:
+                return None
+            amount = -1 if event.num == 4 else 1 if event.num == 5 else -int(event.delta / 120)
+            if amount:
+                self.body_canvas.yview_scroll(amount, "units")
+            return "break"
+
+        for event_name in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            root.bind(event_name, scroll_body, add="+")
+
         footer = ttk.Frame(page)
-        footer.grid(row=5, column=0, sticky="ew")
+        footer.grid(row=4, column=0, sticky="ew")
         footer.columnconfigure(0, weight=1)
         self.progress = ttk.Progressbar(footer, mode="indeterminate")
         self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 6))
@@ -1257,10 +1518,46 @@ class VersionManagerWindow:
         self.details_button.grid(row=1, column=1, rowspan=2, padx=(10, 0), sticky="e")
         self._progress_running = False
 
+        if sys.platform == "win32":
+            # The carrier builds while withdrawn and adds its own footer before
+            # mapping. Measure the real decorated frame only at that first map.
+            if root.winfo_ismapped():
+                self._position_first_map()
+            else:
+                self._placement_map_binding = root.bind("<Map>", self._position_first_map, add="+")
+
+    def _clear_placement_binding(self) -> None:
+        if self._placement_map_binding is not None:
+            binding = self._placement_map_binding
+            self._placement_map_binding = None
+            self.root.unbind("<Map>", binding)
+
+    def _position_first_map(self, event: Any = None) -> None:
+        if (
+            self._disposed
+            or self._placement_attempted
+            or (event is not None and event.widget is not self.root)
+        ):
+            return
+        self._placement_attempted = True
+        self._clear_placement_binding()
+        try:
+            _place_windows_window(self.root)
+        except (OSError, RuntimeError, ValueError) as error:
+            from tkinter import messagebox
+
+            self._placement_error = "无法完整显示版本管理器：" + str(error)
+            self.controller._fail(error)
+            self.render()
+            messagebox.showerror("无法完整显示版本管理器", self._placement_error, parent=self.root)
+
     def choose_zip(self) -> None:
-        if self.controller.busy:
+        if self.controller.busy or getattr(self, "_placement_error", None):
             return
         self.controller.cancel_plan()
+        if self.builtin_package is not None:
+            self.controller.prepare_import(self.builtin_package)
+            return
         path = self.filedialog.askopenfilename(
             parent=self.root,
             title="选择 Maple Vision 安装包",
@@ -1270,7 +1567,9 @@ class VersionManagerWindow:
             self.controller.prepare_import(Path(path))
 
     def choose_reinstall(self) -> None:
-        if not self.controller.can_maintain("can_reinstall"):
+        if getattr(self, "_placement_error", None) or not self.controller.can_maintain(
+            "can_reinstall"
+        ):
             return
         identity = self.controller.selected_release_id
         self.controller.cancel_plan()
@@ -1283,7 +1582,9 @@ class VersionManagerWindow:
             self.controller.prepare_reinstall(Path(path))
 
     def choose_legacy_import(self) -> None:
-        if not self.controller.can_maintain("can_import_legacy_data"):
+        if getattr(self, "_placement_error", None) or not self.controller.can_maintain(
+            "can_import_legacy_data"
+        ):
             return
         identity = self.controller.selected_release_id
         self.controller.cancel_plan()
@@ -1307,6 +1608,7 @@ class VersionManagerWindow:
         if controller.closed:
             self.dispose()
             return
+        placement_error = getattr(self, "_placement_error", None)
         runtime, active, workspace = (
             state.get("runtime", {}),
             state.get("active_release"),
@@ -1412,7 +1714,10 @@ class VersionManagerWindow:
                 self.version_table.selection_set(controller.selected_release_id)
             self._table_rows = frozen_rows
             self._rendering = False
-        allowed = controller.status_current and not controller.busy
+        # Geometry failure blocks business controls across refreshes, while the
+        # existing close -> explicit stop confirmation remains usable.
+        status_ready = controller.status_current and not controller.busy
+        allowed = status_ready and placement_error is None
         can_stop = runtime.get("can_stop", runtime.get("state") == "running") is True
         stopped = runtime.get("state") in {"stopped", "failed"} and not can_stop
         running = runtime.get("state") == "running"
@@ -1443,14 +1748,21 @@ class VersionManagerWindow:
                 not in {"removed", "partial", "unknown"}
                 and selected.get("release_id") != (active or {}).get("release_id"),
             ),
-            (self.retry_button, controller.can_retry_installation() and stopped),
-            (self.remove_button, controller.can_maintain("can_remove_program")),
-            (self.reinstall_button, controller.can_maintain("can_reinstall")),
-            (self.import_legacy_button, controller.can_maintain("can_import_legacy_data")),
+            (self.retry_button, allowed and controller.can_retry_installation() and stopped),
+            (self.remove_button, allowed and controller.can_maintain("can_remove_program")),
+            (self.reinstall_button, allowed and controller.can_maintain("can_reinstall")),
+            (
+                self.import_legacy_button,
+                allowed and controller.can_maintain("can_import_legacy_data"),
+            ),
             (
                 self.confirm_button,
-                allowed
+                status_ready
                 and controller.plan is not None
+                and (
+                    placement_error is None
+                    or (controller.closing_after_stop and controller.plan["action"] == "stop")
+                )
                 and not needs_new_installation(controller.plan),
             ),
             (self.cancel_button, not controller.busy and controller.plan is not None),
@@ -1467,13 +1779,11 @@ class VersionManagerWindow:
         body = (
             plan_description(controller.plan, state)
             if controller.plan
-            else (
-                "尚未确认任何操作。\n\n"
-                "选择 ZIP 可查看安装方案；选择已保存版本可查看回退或返回方案。\n"
-                "开始前请结束工作台中的任务，再使用“正常停止”。\n"
-                "安装失败时原失败目录保留，可明确选择重新安装到新目录。\n"
-                "移除只针对已核验的所选版本程序；查看方案中的保留位置与数据找回条件。\n"
-                "导入旧数据时先正常关闭旧工作台，再选中健康的已安装版本，选择旧数据目录审查。"
+            else idle_description(
+                state,
+                builtin_package=self.builtin_package is not None,
+                status_current=controller.status_current,
+                busy=controller.busy,
             )
         )
         if self.plan_text.get("1.0", "end-1c") != body:
@@ -1481,8 +1791,21 @@ class VersionManagerWindow:
             self.plan_text.delete("1.0", "end")
             self.plan_text.insert("1.0", body)
             self.plan_text.configure(state="disabled")
-        self.notice_var.set(controller.notice)
-        self.error_var.set(controller.error)
+            if controller.plan:
+                self.body_canvas.yview_moveto(1.0)
+        notice = controller.notice
+        if (
+            self.builtin_package is not None
+            and allowed
+            and stopped
+            and not active
+            and not state.get("releases")
+            and controller.plan is None
+            and not controller.error
+        ):
+            notice = "下一步：审查内置离线安装 → 核对并确认安装 → 启动工作台并确认。"
+        self.notice_var.set(notice)
+        self.error_var.set("\n".join(part for part in (placement_error, controller.error) if part))
         if controller.busy and not self._progress_running:
             self.progress.start(12)
             self._progress_running = True
@@ -1498,6 +1821,9 @@ class VersionManagerWindow:
         text = self.tk.Text(window, wrap="word", padx=16, pady=12, font=("Segoe UI", 10))
         text.pack(fill="both", expand=True)
         lines = ["这些记录用于核对实际操作，不代表统一用户验收已完成。"]
+        placement_error = getattr(self, "_placement_error", None)
+        if placement_error:
+            lines.extend(("", "首次窗口定位：", placement_error))
         if self.controller.error_detail:
             lines.extend(("", "最近错误：", self.controller.error_detail))
         for release in state.get("releases", []):
@@ -1597,6 +1923,7 @@ class VersionManagerWindow:
         if self._poll_after is not None:
             root.after_cancel(self._poll_after)
             self._poll_after = None
+        self._clear_placement_binding()
         # A bound render method would retain this window, its Tk Variables
         # and the Tcl interpreter until arbitrary-thread cyclic collection.
         self.controller.on_change = lambda: None

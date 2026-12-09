@@ -389,15 +389,102 @@ def verify_dependencies(
                 owner.abort_failed_start()
 
 
+def capture_window_geometry(window) -> dict:
+    """Read our actual frame/client/work area without moving or resizing it."""
+    user = ctypes.WinDLL("user32", use_last_error=True)
+
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("monitor", wintypes.RECT),
+            ("work", wintypes.RECT),
+            ("flags", wintypes.DWORD),
+        ]
+
+    user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    user.GetAncestor.restype = wintypes.HWND
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user.GetWindowRect.restype = wintypes.BOOL
+    user.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user.GetClientRect.restype = wintypes.BOOL
+    user.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    user.ClientToScreen.restype = wintypes.BOOL
+    user.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user.MonitorFromWindow.restype = wintypes.HANDLE
+    user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MonitorInfo)]
+    user.GetMonitorInfoW.restype = wintypes.BOOL
+    user.GetDpiForWindow.argtypes = [wintypes.HWND]
+    user.GetDpiForWindow.restype = wintypes.UINT
+    hwnd = user.GetAncestor(window.winfo_id(), 2)  # GA_ROOT: the actual decorated frame.
+    pid = wintypes.DWORD()
+    require(
+        hwnd
+        and user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        and pid.value == os.getpid(),
+        "capture frame does not belong to this native driver",
+    )
+    frame, client = wintypes.RECT(), wintypes.RECT()
+    origin = wintypes.POINT()
+    info = MonitorInfo()
+    info.size = ctypes.sizeof(info)
+    monitor = user.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST.
+    require(
+        user.GetWindowRect(hwnd, ctypes.byref(frame))
+        and user.GetClientRect(hwnd, ctypes.byref(client))
+        and user.ClientToScreen(hwnd, ctypes.byref(origin))
+        and monitor
+        and user.GetMonitorInfoW(monitor, ctypes.byref(info)),
+        "actual capture window geometry is unavailable",
+    )
+
+    def rectangle(value):
+        return [value.left, value.top, value.right, value.bottom]
+
+    def contains(outer, inner):
+        return (
+            outer[0] <= inner[0] < inner[2] <= outer[2]
+            and outer[1] <= inner[1] < inner[3] <= outer[3]
+        )
+
+    x, y = window.winfo_rootx(), window.winfo_rooty()
+    tk_client = [x, y, x + window.winfo_width(), y + window.winfo_height()]
+    native_client = [origin.x, origin.y, origin.x + client.right, origin.y + client.bottom]
+    work, outer = rectangle(info.work), rectangle(frame)
+    return {
+        "coordinate_space": "current_driver_DPI_context_screen_coordinates",
+        "window_handle": int(hwnd),
+        "owner_pid": pid.value,
+        "window_dpi": user.GetDpiForWindow(hwnd),
+        "monitor": rectangle(info.monitor),
+        "work_area": work,
+        "frame": outer,
+        "native_client": native_client,
+        "tk_client": tk_client,
+        "tk_client_matches_native": tk_client == native_client,
+        "frame_inside_work_area": contains(work, outer),
+        "client_inside_work_area": contains(work, tk_client),
+        "window_moved_by_capture": False,
+    }
+
+
 class PrivateNativeManager(manager_native.NativeManager):
     """Keep the existing UI driver, injecting only the explicit product mode."""
 
-    def __init__(self, modules, root, output, forbidden, *, private_installation=None):
+    def __init__(
+        self, modules, root, output, forbidden, *, private_installation=None, builtin_package=None
+    ):
         import tkinter as tk
 
         if private_installation is not None:
             self._private_installation = private_installation
         require(hasattr(self, "_private_installation"), "private installation mode is required")
+        # NativeManager.reopen_without_start reconstructs this same instance.
+        # Keep its explicit carrier entry without sending a new keyword to the
+        # unchanged generic manager API in historical application packages.
+        if builtin_package is not None:
+            self._builtin_package = builtin_package
         self.modules, self.manager_root = modules, root
         self.ui_thread = threading.get_ident()
         self.root = tk.Tk()
@@ -405,8 +492,11 @@ class PrivateNativeManager(manager_native.NativeManager):
             root, private_installation=self._private_installation
         )
         self.open_requests = []
+        window_options = {"open_browser": self.open_requests.append}
+        if getattr(self, "_builtin_package", None) is not None:
+            window_options["builtin_package"] = self._builtin_package
         self.window = modules["manager_ui"].VersionManagerWindow(
-            self.root, self.service, open_browser=self.open_requests.append
+            self.root, self.service, **window_options
         )
         self._controller = self.window.controller
         self.output, self.forbidden = output, forbidden
@@ -427,6 +517,7 @@ class PrivateNativeManager(manager_native.NativeManager):
         window = self.root if window is None else window
         window.lift()
         self.pump()
+        geometry_before = capture_window_geometry(window)
         x, y = window.winfo_rootx(), window.winfo_rooty()
         width, height = window.winfo_width(), window.winfo_height()
         require(0 < width <= 4096 and 0 < height <= 4096, "native screenshot bounds are invalid")
@@ -518,6 +609,23 @@ class PrivateNativeManager(manager_native.NativeManager):
             )
             with (self.output / (name + ".png")).open("xb") as stream:
                 stream.write(png)
+            geometry_after = capture_window_geometry(window)
+            write(
+                self.output / (name + "-geometry.json"),
+                {
+                    "schema_version": 1,
+                    "scope": "actual_native_manager_desktop_capture_geometry",
+                    "image": {
+                        "filename": name + ".png",
+                        "bytes": len(png),
+                        "sha256": hashlib.sha256(png).hexdigest(),
+                    },
+                    "before": geometry_before,
+                    "after": geometry_after,
+                    "geometry_stable_during_capture": geometry_before == geometry_after,
+                    "ready_for_user_acceptance": False,
+                },
+            )
         finally:
             if previous and memory:
                 gdi.SelectObject(memory, previous)

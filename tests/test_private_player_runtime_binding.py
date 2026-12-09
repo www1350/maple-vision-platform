@@ -5,7 +5,9 @@ import hashlib
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +19,68 @@ assert spec and spec.loader
 driver = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(driver)
 native = driver.runtime_native
+
+
+@pytest.mark.parametrize("builtin", [False, True])
+def test_native_driver_keeps_explicit_builtin_entry_on_reopen_without_changing_generic_api(
+    tmp_path, monkeypatch, builtin
+):
+    """Authored constructor boundary; actual Tk and installation require Windows."""
+    windows = []
+    mode = object()
+
+    class Root:
+        def after(self, *_):
+            return "authored-heartbeat"
+
+        def bind(self, *_args, **_kwargs):
+            return None
+
+    class Service:
+        def __init__(self, root, *, private_installation):
+            assert root == tmp_path / "manager" and private_installation is mode
+            self.runtime = SimpleNamespace(child=None)
+
+    class Window:
+        def __init__(self, root, service, **options):
+            assert isinstance(root, Root) and isinstance(service, Service)
+            expected = {"open_browser", "builtin_package"} if builtin else {"open_browser"}
+            assert set(options) == expected
+            if builtin:
+                assert options["builtin_package"] == tmp_path / "original-application.zip"
+            self.options = options
+            self.controller = SimpleNamespace(
+                closed=False,
+                plan=None,
+                status={"runtime": {"state": "stopped", "url": None}},
+            )
+            windows.append(self)
+
+        def request_close(self):
+            self.controller.closed = True
+
+    monkeypatch.setitem(sys.modules, "tkinter", SimpleNamespace(Tk=Root))
+    monkeypatch.setattr(driver.PrivateNativeManager, "wait", lambda _: None)
+    modules = {
+        "version_manager": SimpleNamespace(VersionManager=Service),
+        "manager_ui": SimpleNamespace(VersionManagerWindow=Window),
+    }
+    options = {"builtin_package": tmp_path / "original-application.zip"} if builtin else {}
+    manager = driver.PrivateNativeManager(
+        modules,
+        tmp_path / "manager",
+        tmp_path / "output",
+        tmp_path / "forbidden",
+        private_installation=mode,
+        **options,
+    )
+    manager.window.options["open_browser"]("authored-first-request")
+    assert manager.open_requests == ["authored-first-request"]
+    manager.reopen_without_start()
+    assert len(windows) == 2 and windows[0].controller.closed is True
+    assert windows[1] is manager.window and manager.open_requests == []
+    manager.window.options["open_browser"]("authored-reopen-request")
+    assert manager.open_requests == ["authored-reopen-request"]
 
 
 def sha(raw):
