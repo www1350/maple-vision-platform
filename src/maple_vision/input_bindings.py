@@ -436,6 +436,20 @@ def verify_input_profile_confirmation(
         except KeyError as exc:
             raise ValueError("input profile confirmation key-grid review is incomplete") from exc
     expected = confirm_input_profile(profile, comparison_source, image, review)
+    if expected["schema_version"] == 2 and isinstance(recorded_review, dict):
+        # JSON.parse/stringify removes .0 from integral anchor coordinates. Restore
+        # only that transport form, without rounding or changing the legacy receipt hash.
+        anchors = [
+            {
+                **anchor,
+                **{
+                    axis: float(anchor[axis]) if type(anchor[axis]) is int else anchor[axis]
+                    for axis in ("x", "y")
+                },
+            }
+            for anchor in recorded_review["anchors"]
+        ]
+        value = {**value, "key_grid_review": {**recorded_review, "anchors": anchors}}
     if canonical_json(value) != canonical_json(expected):
         raise ValueError("input profile confirmation receipt is not canonical or was modified")
     return profile, expected

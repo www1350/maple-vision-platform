@@ -187,15 +187,15 @@ def post_by_click(
     request_path = directory / "http" / (name.removesuffix(".json") + "-request.json")
     request_path.parent.mkdir(exist_ok=True)
     request_path.write_text(request, encoding="utf-8")
-    result = recorded(response, directory, name, report)
     report.setdefault("requests", []).append(
         {
             "file": str(request_path.relative_to(directory)),
             "path": path,
+            "bytes": len(request.encode()),
             "sha256": sha(request.encode()),
         }
     )
-    return result
+    return recorded(response, directory, name, report)
 
 
 def screenshot(page: Page, directory: Path, name: str, report: dict) -> None:

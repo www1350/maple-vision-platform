@@ -72,6 +72,27 @@ def browser_path() -> str:
     raise RuntimeError("actual installed Microsoft Edge is required")
 
 
+def record_request_scope(
+    url: str, origin: str, outside_requests: list[str], local_blob_requests: list[str]
+) -> None:
+    """Keep same-origin object-image reads separate from external requests."""
+    from uuid import UUID
+
+    if url.startswith(origin + "/"):
+        return
+    prefix = "blob:" + origin + "/"
+    if url.startswith(prefix):
+        identifier = url[len(prefix) :]
+        try:
+            object_url = str(UUID(identifier)) == identifier
+        except ValueError:
+            object_url = False
+        if object_url:
+            local_blob_requests.append(url)
+            return
+    outside_requests.append(url)
+
+
 def inventory(root: Path) -> dict[str, str]:
     return {
         path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -133,6 +154,7 @@ def main() -> int:
     forbidden_calls = {"fixture_detector": 0, "onnx_model": 0, "input_authorization": 0}
     page_errors: list[str] = []
     outside_requests: list[str] = []
+    local_blob_requests: list[str] = []
     title = f"Maple Vision Browser Observation {os.getpid()}"
     window = OwnedObservationWindow(title, output / "owned-window")
     second_window = OwnedObservationWindow(title, output / "second-owned-window", palette="amber")
@@ -214,10 +236,8 @@ def main() -> int:
                 )
                 context.on(
                     "request",
-                    lambda request: (
-                        outside_requests.append(request.url)
-                        if not request.url.startswith(origin + "/")
-                        else None
+                    lambda request: record_request_scope(
+                        request.url, origin, outside_requests, local_blob_requests
                     ),
                 )
                 page = context.new_page()
@@ -946,6 +966,7 @@ def main() -> int:
             report["actual_capture_receipts"] = backend.captured_frames
         report["page_errors"] = page_errors
         report["non_local_requests"] = outside_requests
+        report["local_blob_requests"] = local_blob_requests
         (output / "native-browser-report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
