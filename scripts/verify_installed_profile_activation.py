@@ -147,23 +147,36 @@ def verify(args: argparse.Namespace, report: dict[str, Any]) -> None:
             try:
                 report["phase"] = "explicit_install_review"
                 native = private_gate.PrivateNativeManager(
-                    modules, state / "manager", args.output, forbidden, private_installation=mode
+                    modules,
+                    state / "manager",
+                    args.output,
+                    forbidden,
+                    private_installation=mode,
+                    builtin_package=candidate,
                 )
                 require(
                     native.controller.status["active_release"] is None, "unexpected active release"
                 )
-                # Use the same explicit built-in ZIP action as carrier.open_manager.
-                native.window.choose_button.configure(
-                    text="审查内置离线安装",
-                    command=lambda: native.controller.prepare_import(candidate),
+                # Exercise the packaged window's own built-in action and guidance.
+                # Replacing the button callback would bypass that product path.
+                require(
+                    native.window.builtin_package == candidate
+                    and native.window.choose_button.cget("text") == "审查内置离线安装"
+                    and "无需另找 ZIP" in native.window.plan_text.get("1.0", "end-1c")
+                    and native.window.notice_var.get()
+                    == "下一步：审查内置离线安装 → 核对并确认安装 → 启动工作台并确认。",
+                    "packaged manager did not expose its actual built-in first-use entry",
                 )
+                report["builtin_first_use_guidance_verified"] = True
                 native.window.choose_button.invoke()
                 native.wait()
                 plan = native.controller.plan
                 require(
                     plan is not None
                     and plan["action"] == "install_and_switch"
-                    and plan["target_release"]["package"]["version"] == version,
+                    and plan["target_release"]["package"]["version"] == version
+                    and plan["private_installation"]["runtime"]["mode"]
+                    == "private_runtime_offline",
                     "built-in install review did not bind the expected version",
                 )
                 native.screenshot("installed-profile-review")
@@ -189,6 +202,14 @@ def verify(args: argparse.Namespace, report: dict[str, Any]) -> None:
                     and reopened["active_workspace"]["workspace_id"] == workspace_id,
                     "reopen selected a different release or workspace",
                 )
+                require(
+                    native.window.builtin_package == candidate
+                    and native.window.choose_button.cget("text") == "审查内置离线安装"
+                    and "当前版本已安装。点击“启动工作台”并确认"
+                    in native.window.plan_text.get("1.0", "end-1c"),
+                    "reopen did not retain the packaged built-in entry and installed guidance",
+                )
+                report["builtin_entry_retained_on_reopen"] = True
                 origin, _ = native.start(version)
                 native_gate.assert_previous_facts(origin, facts)
                 native.stop()

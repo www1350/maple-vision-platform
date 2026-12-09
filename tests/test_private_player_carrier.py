@@ -660,6 +660,61 @@ def test_cleanup_joins_actual_owned_worker_and_retains_original_close_error(monk
         assert all(not thread.is_alive() for thread in tasks._pool._threads)
 
 
+def test_carrier_passes_builtin_material_to_window_without_replacing_controls(
+    location, monkeypatch
+):
+    """Authored UI/service seams check configuration wiring, not native material qualification."""
+    import tkinter as tk
+    from tkinter import ttk
+
+    root, state, _lock = location
+    manifest = {
+        "components": {
+            "runtime_manifest": {"sha256": "b" * 64},
+            "wheelhouse_manifest": {"sha256": "c" * 64},
+        }
+    }
+    raw = carrier.canonical(manifest)
+    (root / carrier.MANIFEST).write_bytes(raw)
+    manifest_sha = hashlib.sha256(raw).hexdigest()
+    configured = []
+    runtime, dependencies, mode, service = object(), object(), object(), object()
+    fake_root = SimpleNamespace(
+        withdraw=lambda: None,
+        title=lambda _title: None,
+        deiconify=lambda: None,
+        mainloop=lambda: None,
+    )
+
+    class Window:
+        # No choose_button: the carrier must configure the supported constructor,
+        # not replace a widget callback behind the window's own source guidance.
+        def __init__(self, actual_root, actual_service, *, builtin_package):
+            configured.append((actual_root, actual_service, builtin_package))
+            self.controller = SimpleNamespace(closed=True, busy=False)
+            self._disposed = True
+
+    monkeypatch.setattr(tk, "Tk", lambda: fake_root)
+    monkeypatch.setattr(
+        ttk, "Label", lambda *_args, **_kwargs: SimpleNamespace(grid=lambda **_: None)
+    )
+    monkeypatch.setattr(carrier, "open_manager_service", lambda *_args: service)
+    modules = {
+        "manager_private_installation": SimpleNamespace(
+            bind_private_runtime=lambda *_args, **_kwargs: runtime,
+            PrivateInstallation=lambda **_kwargs: mode,
+        ),
+        "manager_dependencies": SimpleNamespace(
+            verify_dependency_source=lambda *_args, **_kwargs: dependencies,
+            WindowsCP312Target=lambda version: version,
+        ),
+        "manager_ui": SimpleNamespace(VersionManagerWindow=Window),
+    }
+    carrier.open_manager(root, state, manifest, modules, manifest_sha)
+    assert configured == [(fake_root, service, root / carrier.APP_ZIP)]
+    assert (root / carrier.LOCATION).read_bytes() == (state / carrier.LOCATION).read_bytes()
+
+
 @pytest.mark.skipif(
     os.name == "nt", reason="this assertion is the real unsupported Linux-host boundary"
 )
