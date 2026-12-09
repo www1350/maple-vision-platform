@@ -54,6 +54,82 @@ def _wait_registration(manager: Workbench, identity: str) -> dict:
     pytest.fail("saved run evidence registration timed out")
 
 
+def _wait_http_registration(http: TestClient, identity: str, *, wait=time.sleep) -> dict:
+    for _ in range(400):
+        detail = http.get(f"/api/jobs/{identity}").json()
+        assert detail["state"] != "error", detail
+        registration = detail["evidence_registration"]
+        if detail["state"] == "finished" and registration["state"] in {"registered", "error"}:
+            assert registration["state"] == "registered", registration
+            return detail
+        wait(0.01)
+    pytest.fail("saved run evidence HTTP registration timed out")
+
+
+@pytest.mark.parametrize("registration_fails", [False, True])
+def test_http_wait_keeps_actual_unregistered_gap_separate_from_terminal_registration(
+    tmp_path, monkeypatch, registration_fails
+):
+    entered, release, settled = threading.Event(), threading.Event(), threading.Event()
+    original = Workbench.register_run_evidence
+
+    def paused_registration(manager, identity):
+        # The actual worker has already committed job completion. Hold it before
+        # it can create a registration row; do not manufacture an HTTP response.
+        entered.set()
+        assert release.wait(5), "authored registration pause was not released"
+        try:
+            return original(manager, identity)
+        finally:
+            settled.set()
+
+    def failed_capture(*args, **kwargs):
+        raise OSError("authored paused registration storage failure")
+
+    monkeypatch.setattr(Workbench, "register_run_evidence", paused_registration)
+    if registration_fails:
+        monkeypatch.setattr("maple_vision.workbench.capture_saved_run", failed_capture)
+    with TestClient(create_app(tmp_path, EXAMPLES), base_url=ORIGIN) as http:
+        identity = http.post("/api/jobs", json={"kind": "run", **_config()}).json()["id"]
+        waits = []
+
+        def release_after_nonterminal_poll(delay):
+            waits.append(delay)
+            release.set()
+            assert settled.wait(5), "authored registration did not settle after release"
+
+        try:
+            assert entered.wait(5), "actual worker did not reach evidence registration"
+            gap = http.get(f"/api/jobs/{identity}").json()
+            assert gap["state"] == "finished" and gap["error"] is None
+            assert gap["evidence_registration"]["state"] == "unregistered"
+            assert _wait(http.app.state.manager, identity)["state"] == "finished"
+            result = tmp_path / identity / "result.json"
+            completed_bytes = result.read_bytes()
+            if registration_fails:
+                with pytest.raises(
+                    AssertionError, match="authored paused registration storage failure"
+                ):
+                    _wait_http_registration(http, identity, wait=release_after_nonterminal_poll)
+            else:
+                completed = _wait_http_registration(
+                    http, identity, wait=release_after_nonterminal_poll
+                )
+                assert completed["evidence_registration"]["state"] == "registered"
+            # No sleep or extended polling budget determines when the worker
+            # proceeds. The first observed nonterminal poll releases it.
+            assert waits == [0.01]
+            final = http.get(f"/api/jobs/{identity}").json()
+            assert final["state"] == "finished" and final["error"] is None
+            assert final["evidence_registration"]["state"] == (
+                "error" if registration_fails else "registered"
+            )
+            assert final["evidence_registration"]["attempts"] == 1
+            assert result.read_bytes() == completed_bytes
+        finally:
+            release.set()
+
+
 def test_completed_run_registers_one_attempt_and_derived_jobs_only_reference_it(tmp_path):
     manager = Workbench(tmp_path, EXAMPLES)
     try:
@@ -246,14 +322,7 @@ def test_http_and_acceptance_views_auto_link_registered_runs_without_user_result
         created = http.post("/api/acceptance/ledgers", json={}).json()
         ledger_id = created["ledger"]["ledger_id"]
         identity = http.post("/api/jobs", json={"kind": "run", **_config()}).json()["id"]
-        for _ in range(400):
-            detail = http.get(f"/api/jobs/{identity}").json()
-            if (
-                detail["state"] == "finished"
-                and detail["evidence_registration"]["state"] != "registering"
-            ):
-                break
-            time.sleep(0.01)
+        detail = _wait_http_registration(http, identity)
         assert detail["evidence_registration"]["state"] == "registered"
         catalog = http.get("/api/saved-run-evidence").json()
         assert catalog["attempt_denominator"] == 1
@@ -357,14 +426,7 @@ def test_d08_projection_receipt_rejects_a_windows_escape_basename(tmp_path):
         created = http.post("/api/acceptance/ledgers", json={}).json()
         ledger_id = created["ledger"]["ledger_id"]
         identity = http.post("/api/jobs", json={"kind": "run", **_config()}).json()["id"]
-        for _ in range(400):
-            detail = http.get(f"/api/jobs/{identity}").json()
-            if (
-                detail["state"] == "finished"
-                and detail["evidence_registration"]["state"] == "registered"
-            ):
-                break
-            time.sleep(0.01)
+        _wait_http_registration(http, identity)
         receipt = http.post(
             f"/api/acceptance/ledgers/{ledger_id}/feedback/saved-run-projections",
             json={

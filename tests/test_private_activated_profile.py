@@ -281,8 +281,17 @@ def test_real_reopen_requires_bound_exit_original_evidence_and_unchanged_profile
             load()
 
 
-def test_activated_visual_mode_keeps_static_labels_and_rejects_uninstalled_caption():
-    reference = json.loads(frame.REFERENCE.read_text())
+def test_activated_visual_mode_keeps_static_labels_and_rejects_uninstalled_caption(monkeypatch):
+    original_open = Path.open
+
+    def ansi_open(path, mode="r", buffering=-1, encoding=None, errors=None, newline=None):
+        # Exercise the hosted Windows ANSI default even on a UTF-8 development host.
+        if path == frame.REFERENCE and "b" not in mode and encoding in {None, "locale"}:
+            encoding = "cp1252"
+        return original_open(path, mode, buffering, encoding, errors, newline)
+
+    monkeypatch.setattr(Path, "open", ansi_open)
+    reference = json.loads(frame.REFERENCE.read_text(encoding="utf-8"))
     matches = {name: [row["source_rect"]] for name, row in reference["labels"].items()}
     assert frame.complete_layout(matches)
     assert not frame.complete_layout(matches, activated=True)
