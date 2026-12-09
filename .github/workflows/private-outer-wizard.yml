@@ -10,7 +10,7 @@ jobs:
   wizard:
     name: Open the qualified installer and use its real Chinese wizard
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +26,7 @@ jobs:
           python -I -B -X utf8 scripts/receive_private_wizard_installer.py "$env:RUNNER_TEMP/approved-setup"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Observe the non-silent installer on a fresh hosted profile
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -49,6 +50,17 @@ jobs:
           }
           if ($wizardExit -ne 0) { exit $wizardExit }
           python -I -B -X utf8 scripts/private_outer_installer/verify_installed_shortcut.py "$link" "$target" "$expectedManifest" "$output/installed-first-open"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Explicitly activate and reopen the exact wizard-installed profile
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $env:RUNNER_TEMP 'normal-installer-wizard'
+          $source = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $output 'wizard-source.json') | ConvertFrom-Json
+          $target = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MapleVision-Offline-Preview'
+          $python = Join-Path $target 'runtime/python.exe'
+          & $python -I -B -X utf8 scripts/verify_installed_profile_activation.py --target "$target" --manifest "$($source.carrier.manifest_sha256)" --previous "$output/installed-first-open/shell-launch.json" --output "$output/activation" --forbid-checkout "$env:GITHUB_WORKSPACE"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain the original wizard controls, screenshots, and normal Shell launch
         if: always()
