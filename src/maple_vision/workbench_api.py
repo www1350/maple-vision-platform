@@ -55,6 +55,9 @@ from .recording_result_viewer import RecordingResults
 from .recording_tracking import _source_identity, build_recording_actor_selection
 from .recordings import _load_frame, _validated_manifest
 from .sim_types import SimAction
+from .task_start import MAX_COMMAND_BYTES as MAX_TASK_START_COMMAND_BYTES
+from .task_start import TaskStartStore
+from .task_start_api import register_task_start
 from .trial_evidence import verify_trial_evidence
 from .workbench import Conflict, Workbench
 from .workspace_maps import WorkspaceMapConflict, WorkspaceMapUnconfirmed
@@ -625,6 +628,11 @@ def create_app(
 
             key_profiles = KeyProfileHistory(manager.root, owner_check=check_profile_owner)
             app.state.key_profiles = key_profiles
+            app.state.task_starts = TaskStartStore(
+                manager.root,
+                manager,
+                validate_config=lambda value: RunInput.model_validate(value).model_dump(),
+            )
             desktop_observations = desktop_observation_service or DesktopObservationWorkbench(
                 Path(root)
             )
@@ -747,6 +755,12 @@ def create_app(
         )
 
     register_key_profile_history(api, key_profiles, profile_source_snapshot)
+
+    def task_starts() -> TaskStartStore:
+        service: TaskStartStore = api.state.task_starts
+        return service
+
+    register_task_start(api, task_starts)
 
     def owned_desktop_practice() -> OwnedDesktopWorkbench:
         service: OwnedDesktopWorkbench = api.state.owned_desktop_practice
@@ -879,6 +893,8 @@ def create_app(
                     limit = MAX_INPUT_BINDINGS_BYTES
                 elif path in {"/api/key-profiles/sources", "/api/key-profiles/versions"}:
                     limit = MAX_KEY_PROFILE_REQUEST_BYTES
+                elif path in {"/api/task-preview", "/api/task-starts"}:
+                    limit = MAX_TASK_START_COMMAND_BYTES
                 elif re.fullmatch(
                     r"/api/acceptance/ledgers/[0-9a-f]{32}/user-(?:results|observations)", path
                 ):
@@ -1012,6 +1028,7 @@ def create_app(
             "desktop-observation.js": "text/javascript",
             "owned-desktop-practice.js": "text/javascript",
             "map-studio.js": "text/javascript",
+            "task-start-preview.js": "text/javascript",
         }
         if name not in types:
             raise HTTPException(404)

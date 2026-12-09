@@ -82,6 +82,7 @@ function options(id, items) {
   if (items.some(([key]) => key === previous)) select.value = previous;
 }
 function displayContent() {
+  window.MapleTaskStartPreview?.invalidate("内容目录已更新，请重新预览任务。");
   const groups = [
     ["职业", Object.entries(catalog.classes).map(([key, value]) =>
       [key, [value.version, ...value.skills].join(" · ")])],
@@ -176,6 +177,7 @@ function chooseView(view) {
   if (!["runs","desktop-observation","owned-desktop-practice","recordings","trial","acceptance","feedback","simulator","player-tools","routes","keys","content"].includes(view)) view = "runs";
   if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
   if (activeView === "runs" && view !== "runs") el("player-environment").open = false;
+  if (activeView === "runs" && view !== "runs") window.MapleTaskStartPreview?.leave();
   const nextPracticeId = practiceRoute || "", nextFeedbackMode = ownedRoute ? "owned_desktop" : caseRoute ? "case" : practiceRoute ? "practice" : "ledger";
   const nextScope = ownedRoute ? "owned_desktop:" + ownedRoute : caseRoute ? "case:" + caseRoute.ledger_id + ":" + caseRoute.case_session_id : nextFeedbackMode + ":" + (practiceRoute || acceptanceLedgerId);
   if (activeView === "feedback" && (view !== "feedback" || feedbackScopeKey() !== nextScope)) leaveFeedbackView();
@@ -186,6 +188,7 @@ function chooseView(view) {
     else { feedbackPracticeId = nextPracticeId; feedbackCaseLedgerId = ""; feedbackCaseSessionId = ""; feedbackCaseDetail = null; }
   }
   activeView = view; stopPlay(); stopRecordingPlay(); stopSavedResultPlay();
+  if (view === "runs") window.MapleTaskStartPreview?.enter();
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
   document.querySelectorAll("[data-view]").forEach(e=>e.classList.toggle("active", e.dataset.view===view));
@@ -2106,6 +2109,8 @@ function setupForm() {
   const available = jobs.filter(j=>j.state==="finished" && j.kind===inputKind);
   options("source-select", available.map(j=>[j.id,label(j.kind)+" · "+j.id.slice(0,8)]));
   el("submit-run").disabled = !catalog || (!run && !available.length);
+  text("submit-run", run ? "预览任务" : "启动验证");
+  window.MapleTaskStartPreview?.syncForm();
 }
 function drawJobs() {
   text("run-count",jobs.length); show("runs-empty",!jobs.length); show("run-table",!!jobs.length);
@@ -2583,16 +2588,9 @@ bind("refresh","click",refresh); bind("run-kind","change",setupForm);
 bind("run-form","submit",async()=>{
   const kind=el("run-kind").value, body={kind};
   if(kind==="run") {
-    Object.assign(body,{job:el("class-select").value,map_id:el("map-select").value,
-      model:el("model-select").value,mission:el("mission-select").value,seed:+el("seed").value,max_steps:+el("max-steps").value,fault:el("fault-select").value});
-    const profile = el("run-profile").value.trim();
-    if (profile) {
-      body.input_profile = storedKeyProfile(profile);
-      const receipt = localStorage.getItem(keyConfirmationId(profile));
-      if (receipt === null) throw new Error("该角色缺少键位确认凭证，请在角色键位页重新核对并保存。");
-      try { body.input_confirmation = JSON.parse(receipt); }
-      catch { throw new Error("保存的键位确认凭证无效，请在角色键位页重新核对并保存。"); }
-    }
+    if (!window.MapleTaskStartPreview) throw new Error("任务预览页面尚未加载，请刷新页面。");
+    await window.MapleTaskStartPreview.preview();
+    return;
   }
   else body.source=el("source-select").value;
   el("submit-run").disabled=true;

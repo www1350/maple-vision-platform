@@ -112,6 +112,7 @@ jobs:
         shell: bash
         run: |
           node --check src/maple_vision/resources/workbench/app.js
+          node --check src/maple_vision/resources/workbench/task-start-preview.js
           node --check src/maple_vision/resources/workbench/desktop-observation.js
           node --check src/maple_vision/resources/workbench/owned-desktop-practice.js
           node scripts/verify_recording_result_playback.mjs
@@ -119,6 +120,7 @@ jobs:
           node scripts/verify_desktop_observation_state.mjs
           node scripts/verify_owned_desktop_practice_state.mjs
           node scripts/verify_key_profile_history_state.mjs
+          node scripts/verify_task_start_preview_state.mjs
       - name: Native Windows desktop acceptance in isolated processes
         if: runner.os == 'Windows'
         run: python scripts/verify_native_pytest_isolation.py
@@ -252,6 +254,7 @@ jobs:
                       "scripts/verify_workspace_maps_browser.py",
                       "scripts/verify_owned_desktop_practice_browser.py",
                       "scripts/verify_key_profile_history_browser.py",
+                      "scripts/verify_task_start_preview_browser.py",
                       "scripts/verify_*_state.mjs",
                       "requirements*.txt", "pyproject.toml", ".github/workflows/ci.yml").split("\0")
           receipt = {
@@ -277,6 +280,9 @@ jobs:
       - name: Verify saved role profiles across browser origins
         run: |
           python scripts/verify_key_profile_history_browser.py --output artifacts/key-profile-history-browser.json --screenshots artifacts/key-profile-history-browser
+      - name: Verify explicit task previews, start refusal and lost-response history
+        run: |
+          python scripts/verify_task_start_preview_browser.py --output artifacts/task-start-preview-browser.json --screenshots artifacts/task-start-preview-browser
       - name: Verify the original browser inputs remain unchanged
         if: always() && steps.browser-source.outcome == 'success'
         run: |

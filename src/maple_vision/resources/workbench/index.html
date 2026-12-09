@@ -7,6 +7,7 @@
   <title>Maple · 离线验证工作台</title>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
+  <script src="/static/task-start-preview.js" defer></script>
   <script src="/static/desktop-observation.js" defer></script>
   <script src="/static/owned-desktop-practice.js" defer></script>
   <script src="/static/metronome.js" defer></script>
@@ -65,16 +66,31 @@
                   <p class="field-help">填写后，受支持的技能必须先解析到该角色键位，绑定结果进入任务证据；不会向游戏客户端发送按键。</p>
                 </div>
                 <div id="run-source-fields" class="hidden"><label for="source-select">已登记的运行或回放包</label><select id="source-select"></select><p class="field-help">重推理使用原任务登记的感知方式。</p></div>
-                <button id="submit-run" class="button primary full-width" type="submit">启动验证 <span aria-hidden="true">↗</span></button>
+                <button id="submit-run" class="button primary full-width" type="submit">预览任务</button>
                 <p id="run-form-note" class="field-help">结果由独立目标检查判定；动作被接受不等于任务成功。</p>
               </form>
             </section>
             <section class="panel runs-panel" aria-labelledby="runs-heading">
               <div class="panel-heading"><h2 id="runs-heading">运行记录</h2><span id="run-count" class="count">0</span></div>
-              <div id="runs-empty" class="empty-state"><div class="empty-symbol" aria-hidden="true">↗</div><h3>暂无运行记录</h3><p>选择左侧的职业和地图，启动第一次任务。</p></div>
+              <div id="runs-empty" class="empty-state"><div class="empty-symbol" aria-hidden="true">↗</div><h3>暂无运行记录</h3><p>选择职业和地图，先预览，再明确开始任务。</p></div>
               <div class="table-scroll"><table id="run-table" class="hidden"><thead><tr><th>任务</th><th>状态</th><th>创建时间</th><th><span class="sr-only">操作</span></th></tr></thead><tbody id="run-list"></tbody></table></div>
             </section>
           </div>
+          <section id="task-preview" class="panel detail-panel hidden" aria-labelledby="task-preview-heading">
+            <div class="panel-heading"><h2 id="task-preview-heading">本次任务预览</h2><span class="scope-pill">项目离线样例</span></div>
+            <div class="task-preview-body">
+              <p id="task-preview-status" role="status" aria-live="polite"></p>
+              <ul id="task-preview-problems" class="acceptance-list hidden"></ul>
+              <div id="task-preview-content" class="hidden"></div>
+              <button id="task-start-confirm" class="button primary hidden" type="button" disabled>确认以上内容并开始离线任务</button>
+            </div>
+          </section>
+          <section id="task-start-history" class="panel detail-panel" aria-labelledby="task-start-heading">
+            <div class="panel-heading"><h2 id="task-start-heading">开始记录</h2><span id="task-start-count" class="count">—</span><button id="task-start-refresh" class="button subtle" type="button">刷新记录</button></div>
+            <div class="task-start-intro"><p class="field-help">每次明确开始单独留存，包括前置检查拒绝和结果不确定的请求。运行结果在对应的运行记录中查看。</p><p id="task-start-status" role="status" aria-live="polite">正在读取开始记录。</p><button id="task-start-reconcile" class="button subtle hidden" type="button">查询这次开始的结果</button></div>
+            <div class="table-scroll"><table id="task-start-table" class="hidden"><thead><tr><th>时间 / 请求</th><th>任务</th><th>前置与调度结果</th><th>实际任务</th><th><span class="sr-only">查看记录</span></th></tr></thead><tbody id="task-start-list"></tbody></table></div>
+            <div id="task-start-detail" class="task-start-detail hidden"><h3>所选开始记录</h3><p id="task-start-detail-status" role="status"></p><div id="task-start-detail-content"></div></div>
+          </section>
           <section id="run-detail" class="panel detail-panel hidden" aria-labelledby="detail-heading">
             <div class="panel-heading"><h2 id="detail-heading">执行证据</h2><span id="detail-status" class="badge"></span><button id="cancel-job" class="button subtle hidden" type="button">取消排队</button></div>
             <div class="detail-grid">

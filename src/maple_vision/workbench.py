@@ -1,6 +1,7 @@
 """Persistent local simulator sessions and a single-worker validation queue."""
 
 import base64
+import hashlib
 import json
 import platform
 import re
@@ -9,7 +10,7 @@ import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib.util import find_spec
 from itertools import islice
@@ -45,14 +46,45 @@ from .saved_run_evidence import (
     project_saved_run,
 )
 from .scene import SceneRenderer
-from .sim_types import CLASS_SPECS, SimAction
-from .simulation import Simulator
+from .sim_types import CLASS_SPECS, RULESET, SimAction
+from .simulation import MAP_IDS, MAP_SPECS, Simulator, _Player
 from .vision import PixelPerception
 from .workspace_maps import MAP_SELECTION_PREFIX, WorkspaceMaps
 
 
 class Conflict(ValueError):
     """The requested transition no longer applies."""
+
+
+class SubmissionRejected(Conflict):
+    """A proved rejection before inserting or scheduling a new job."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(detail)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class PreparedRun:
+    """Detached immutable preparation; every public read returns a new JSON tree."""
+
+    _config_json: str
+    _preview_json: str
+    _owner: object
+
+    @property
+    def config(self) -> dict[str, Any]:
+        result: dict[str, Any] = json.loads(self._config_json)
+        return result
+
+    @property
+    def preview(self) -> dict[str, Any]:
+        result: dict[str, Any] = json.loads(self._preview_json)
+        return result
+
+    @property
+    def preview_sha256(self) -> str:
+        return hashlib.sha256(self._preview_json.encode()).hexdigest()
 
 
 class Workbench:
@@ -142,6 +174,9 @@ class Workbench:
         self.lock = threading.Lock()
         self.registration_lock = threading.Lock()
         self._owned_desktop_practice_owner: object | None = None
+        self._prepared_owner = object()
+        self._task_start_owners: list[Any] = []
+        self._closed = False
 
     @contextmanager
     def db(self) -> Iterator[sqlite3.Connection]:
@@ -150,6 +185,11 @@ class Workbench:
             yield db
 
     def close(self) -> None:
+        with self.lock:
+            self._closed = True
+        for owner in self._task_start_owners:
+            owner.close()
+        self._task_start_owners.clear()
         feedback = getattr(self, "_owned_desktop_feedback_owner", None)
         if feedback is not None:
             # This producer uses its own held worker so passive feedback never
@@ -204,44 +244,193 @@ class Workbench:
             raise KeyError(identity)
         return {**dict(row), "config": json.loads(row["config"])}
 
+    def prepare_run(self, config: dict[str, Any], *, role_label: str | None = None) -> PreparedRun:
+        """Normalize actual selected configuration without IDs, sampling or execution."""
+        config = json.loads(canonical_json(config))
+        config.pop("_submission_context", None)
+        config.pop("_task_start_intent", None)
+        config.pop("_task_start_class", None)
+        pack = self.check_selection(config["job"], config["map_id"], config["model"])
+        # Rebuild from the selected immutable bytes, preserving the old submit contract.
+        config["_map_pack"] = None if pack is None else pack.manifest()
+        if config.get("input_profile") is not None:
+            InputBindingProfile.from_manifest(config["input_profile"])
+        if config.get("input_confirmation") is not None:
+            confirmed, normalized = verify_input_profile_confirmation(config["input_confirmation"])
+            task_profile = (
+                None
+                if config.get("input_profile") is None
+                else InputBindingProfile.from_manifest(config["input_profile"])
+            )
+            if confirmed != task_profile:
+                raise ValueError("input confirmation profile disagrees with task profile")
+            config["input_confirmation"] = normalized
+        if role_label is not None and (
+            not isinstance(role_label, str)
+            or not role_label.strip()
+            or len(role_label) > 100
+            or config.get("input_profile") is None
+            or config.get("input_confirmation") is None
+            or config["input_profile"]["profile_id"] != role_label
+        ):
+            raise ValueError("selected role requires its matching confirmed input profile")
+        mission_id = config.get("mission", "standard")
+        if mission_id not in self.missions:
+            raise ValueError("unknown mission selection")
+        mission = self.missions[mission_id]
+        if mission is not None:
+            mission.bind_map_pack(pack)
+        config["mission_program"] = None if mission is None else mission.to_dict()
+        package = self.classes[config["job"]]
+        config_type = RunConfig if package is None else CapabilityRunConfig
+        config_type(
+            seed=config["seed"],
+            job=config["job"],
+            fault=config["fault"],
+            max_steps=config["max_steps"],
+        )
+        if config["max_steps"] > 2500:
+            raise ValueError("workbench accepts up to 2500 steps per episode")
+        class_definition = (
+            asdict(CLASS_SPECS[config["job"]]) if package is None else package.to_dict()
+        )
+        map_definition = (
+            {
+                "ruleset": RULESET,
+                "route": list(MAP_IDS),
+                "maps": [asdict(MAP_SPECS[m]) for m in MAP_IDS],
+            }
+            if pack is None
+            else pack.to_dict()
+        )
+        route = MAP_IDS if pack is None else pack.map_ids
+        entry_map = MAP_IDS[0] if pack is None else pack.entry_map
+        stages = (
+            [
+                {
+                    "map_id": map_id,
+                    "phases": ["fight", "collect", "talk"],
+                    "navigation": None,
+                    "transitions": [],
+                }
+                for map_id in route
+            ]
+            if mission is None
+            else [
+                {"navigation": None, "transitions": [], **stage.to_dict(schema_version=3)}
+                for stage in mission.stages
+            ]
+        )
+        resources = CLASS_SPECS[config["job"]] if package is None else package.resources
+
+        def digest(value: object) -> str:
+            return hashlib.sha256(canonical_json(value).encode()).hexdigest()
+
+        preview = {
+            "schema_version": 1,
+            "kind": "run",
+            "selection": {
+                **{k: config[k] for k in ("job", "map_id", "model")},
+                "mission": mission_id,
+            },
+            "class_definition": {
+                "kind": "builtin" if package is None else "package",
+                "id": config["job"] if package is None else package.id,
+                "version": None if package is None else package.version,
+                "definition": class_definition,
+                "content_sha256": digest(class_definition),
+            },
+            "map_definition": {
+                "kind": "builtin" if pack is None else "package",
+                "id": "builtin" if pack is None else pack.id,
+                "version": None if pack is None else pack.version,
+                "entry_map": entry_map,
+                "definition": map_definition,
+                "content_sha256": digest(map_definition),
+            },
+            "mission": {
+                "id": mission_id,
+                "schema_version": 1 if mission is None else mission.to_dict()["schema_version"],
+                "conditional": False if mission is None else mission.conditional,
+                "entry_map": entry_map if mission is None else mission.maps[0],
+                "stages": stages,
+                "content_sha256": digest(stages) if mission is None else mission.content_sha256,
+            },
+            "parameters": {
+                **{k: config[k] for k in ("seed", "max_steps", "fault", "model")},
+                "model_file_qualification": "not_checked",
+                "wall_clock_duration": None,
+            },
+            "input": {
+                "role_label": role_label,
+                "profile": config.get("input_profile"),
+                "confirmation": config.get("input_confirmation"),
+                "receipt_sha256": (config.get("input_confirmation") or {}).get("receipt_sha256"),
+            },
+            "initial_state": {
+                "scope": "static_synthetic_fixture",
+                "map_id": entry_map,
+                "x": _Player.x if pack is None else pack.get(entry_map).spawn_x,
+                "y": _Player.y,
+                "hp": resources.max_hp,
+                "mp": resources.max_mp,
+                "ammo": (200 if CLASS_SPECS[config["job"]].ammo_cost else 0)
+                if package is None
+                else package.resources.initial_ammo,
+                "current_game_resources": "not_read",
+            },
+            "end_conditions": [
+                "mission_complete",
+                "step_budget_exhausted",
+                "supervisor_terminated",
+                "execution_error",
+            ],
+            "cancellation": {"queued": True, "running": False},
+            "ready_for_user_acceptance": False,
+        }
+        return PreparedRun(canonical_json(config), canonical_json(preview), self._prepared_owner)
+
     def submit(self, kind: str, config: dict[str, Any]) -> str:
         config = dict(config)
+        if kind == "run":
+            config = self.prepare_run(config).config
+        elif kind in {"replay", "reinfer", "export_bundle", "verify_bundle"}:
+            source = self.job(config["source"])
+            expected = "export_bundle" if kind == "verify_bundle" else "run"
+            if source["kind"] != expected or source["state"] != "finished":
+                raise Conflict("source evidence is unavailable for this operation")
+        else:
+            raise ValueError("unknown operation")
+        return self._enqueue(kind, config, uuid4().hex)
+
+    def submit_prepared_run(
+        self, prepared: PreparedRun, *, identity: str, intent_binding: dict[str, Any]
+    ) -> str:
+        if (
+            type(prepared) is not PreparedRun
+            or prepared._owner is not self._prepared_owner
+            or not isinstance(identity, str)
+            or re.fullmatch(r"[0-9a-f]{32}", identity) is None
+            or set(intent_binding)
+            != {"schema_version", "request_id", "command_sha256", "preview_sha256"}
+            or type(intent_binding["schema_version"]) is not int
+            or intent_binding["schema_version"] != 1
+            or not isinstance(intent_binding["request_id"], str)
+            or re.fullmatch(r"[0-9a-f]{32}", intent_binding["request_id"]) is None
+            or not isinstance(intent_binding["command_sha256"], str)
+            or re.fullmatch(r"[0-9a-f]{64}", intent_binding["command_sha256"]) is None
+            or intent_binding["preview_sha256"] != prepared.preview_sha256
+        ):
+            raise ValueError("invalid internal task start binding")
+        config = prepared.config
+        config["_task_start_intent"] = json.loads(canonical_json(intent_binding))
+        config["_task_start_class"] = prepared.preview["class_definition"]
+        return self._enqueue("run", config, identity)
+
+    def _enqueue(self, kind: str, config: dict[str, Any], identity: str) -> str:
+        config = json.loads(canonical_json(config))
         created = datetime.now(UTC).isoformat()
         if kind == "run":
-            pack = self.check_selection(config["job"], config["map_id"], config["model"])
-            # Rebuild from the server-selected immutable bytes. Callers cannot
-            # inject a different map snapshot into an otherwise valid selection.
-            config["_map_pack"] = None if pack is None else pack.manifest()
-            if config.get("input_profile") is not None:
-                InputBindingProfile.from_manifest(config["input_profile"])
-            if config.get("input_confirmation") is not None:
-                confirmed, normalized = verify_input_profile_confirmation(
-                    config["input_confirmation"]
-                )
-                task_profile = (
-                    None
-                    if config.get("input_profile") is None
-                    else InputBindingProfile.from_manifest(config["input_profile"])
-                )
-                if confirmed != task_profile:
-                    raise ValueError("input confirmation profile disagrees with task profile")
-                config["input_confirmation"] = normalized
-            mission_id = config.get("mission", "standard")
-            if mission_id not in self.missions:
-                raise ValueError("unknown mission selection")
-            mission = self.missions[mission_id]
-            if mission is not None:
-                mission.bind_map_pack(pack)
-            config["mission_program"] = None if mission is None else mission.to_dict()
-            config_type = RunConfig if self.classes[config["job"]] is None else CapabilityRunConfig
-            config_type(
-                seed=config["seed"],
-                job=config["job"],
-                fault=config["fault"],
-                max_steps=config["max_steps"],
-            )
-            if config["max_steps"] > 2500:
-                raise ValueError("workbench accepts up to 2500 steps per episode")
             config["_submission_context"] = {
                 "schema_version": 1,
                 "captured_at": created,
@@ -260,21 +449,17 @@ class Workbench:
                     "mission": config.get("mission", "standard"),
                 },
             }
-        elif kind in {"replay", "reinfer", "export_bundle", "verify_bundle"}:
-            source = self.job(config["source"])
-            expected = "export_bundle" if kind == "verify_bundle" else "run"
-            if source["kind"] != expected or source["state"] != "finished":
-                raise Conflict("source evidence is unavailable for this operation")
-        else:
-            raise ValueError("unknown operation")
-        identity = uuid4().hex
         with self.lock, self.db() as db:
+            if self._closed:
+                raise SubmissionRejected("closed", "the workbench is closing")
             db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM jobs WHERE id=?", (identity,)).fetchone() is not None:
+                raise SubmissionRejected("job_id_conflict", "job identity already exists")
             count = db.execute(
                 "SELECT COUNT(*) FROM jobs WHERE state IN ('queued','running')"
             ).fetchone()[0]
             if count >= 4:
-                raise Conflict("the workbench queue is full")
+                raise SubmissionRejected("queue_full", "the workbench queue is full")
             db.execute(
                 "INSERT INTO jobs VALUES (?,?, 'queued',?,?,NULL,NULL)",
                 (identity, kind, created, json.dumps(config)),
@@ -310,7 +495,33 @@ class Workbench:
             location.mkdir()
             kind = row["kind"]
             if kind == "run":
-                package = self.classes[config["job"]]
+                if "_task_start_intent" in config:
+                    # New explicit starts execute the class bytes reviewed before queueing.
+                    frozen = config["_task_start_class"]
+                    definition = frozen["definition"]
+                    if (
+                        hashlib.sha256(canonical_json(definition).encode()).hexdigest()
+                        != frozen["content_sha256"]
+                    ):
+                        raise ValueError("frozen task class content changed")
+                    if frozen["kind"] == "package":
+                        package = ClassPackage.from_dict(definition)
+                        if (
+                            package.class_id != config["job"]
+                            or package.id != frozen["id"]
+                            or package.version != frozen["version"]
+                        ):
+                            raise ValueError("frozen task class identity changed")
+                    elif frozen["kind"] == "builtin":
+                        package = None
+                        if canonical_json(asdict(CLASS_SPECS[config["job"]])) != canonical_json(
+                            definition
+                        ):
+                            raise ValueError("frozen builtin class differs from this runtime")
+                    else:
+                        raise ValueError("unknown frozen task class kind")
+                else:
+                    package = self.classes[config["job"]]
                 factory = RunConfig if package is None else CapabilityRunConfig
                 # New submissions bind the map at queue time. The fallback keeps
                 # historical task records readable without inventing a snapshot.
