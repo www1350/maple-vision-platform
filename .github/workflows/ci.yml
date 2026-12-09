@@ -127,6 +127,7 @@ jobs:
             'test_native_external_window_pixels_feed_player_visible_observation',
             'test_native_continuous_readonly_observation_capture_and_focus_stop',
             'test_native_workbench_readonly_observation_lifecycle',
+            'test_native_preview_distinguishes_same_title_windows_and_preserves_confirmation',
             'test_windows_first_use_replay',
             'test_player_can_export_their_own_trial'
           )

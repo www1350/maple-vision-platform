@@ -9,14 +9,25 @@ const root = process.argv[2] || ".";
 const source = readFileSync(root + "/src/maple_vision/resources/workbench/desktop-observation.js", "utf8");
 const markup = readFileSync(root + "/src/maple_vision/resources/workbench/index.html", "utf8");
 const id = "a".repeat(32);
+const selectionToken = "b".repeat(32), previewId = "c".repeat(32), confirmationToken = "d".repeat(32), windowSha = "e".repeat(64);
+const identity = (changes = {}) => ({handle:12,process_id:34,thread_id:56,process_started_100ns:"134413202275462011",
+  class_name:"TkTopLevel",title:"窗口 <img src=x onerror=alert(1)>",client_bounds:[0,0,320,192],dpi:96,...changes});
+const preview = (changes = {}) => ({schema_version:1,scope:"workbench_read_only_window_preview",id:previewId,state:"preparing",terminal:false,
+  busy:true,stop_requested:false,window:identity(),window_sha256:windowSha,created_at_utc:"2026-12-10T01:02:03+00:00",captured_at_utc:null,
+  capture_elapsed_ms:null,age_ms:null,ready_in_ms:3000,expires_in_ms:0,confirmation_token:null,image:null,started_session_id:null,error_code:null,
+  input_enabled:false,owner_identity:"unconfirmed",recognition_enabled:false,model_calls:0,...changes});
+const readyPreview = (changes = {}) => preview({state:"ready",terminal:true,busy:false,captured_at_utc:"2026-12-10T01:02:06+00:00",
+  capture_elapsed_ms:32,age_ms:0,ready_in_ms:0,expires_in_ms:30000,confirmation_token:confirmationToken,
+  image:{png_sha256:"f".repeat(64),rgb_sha256:"1".repeat(64),bytes:1234,width:320,height:192},...changes});
 const detail = (changes = {}) => ({id, state:"running", terminal:false, mode:"raw-window",
   input_enabled:false, owner_identity:"unconfirmed", model_calls:0, recognition_enabled:false,
   completed_frames:2, stop_requested:false, ready_in_ms:0, terminal_reason:null, error:null,
   verified:false, viewer_member:null, window_title:"项目自有测试窗口", created_at:"2026-12-02T01:02:03Z", ...changes});
 const catalog = (sessions = [], changes = {}) => ({sessions, active_id:sessions.find(x => !x.terminal)?.id || null,
-  available:true, closing:false, limits:{max_jobs:8, max_frames:60, max_duration_ms:10000}, scope:"authored-ui-fixture", ...changes});
-const windowList = (changes = {}) => ({windows:[{selection_token:"server-token-one", expires_in_ms:30000,
-  identity:{title:"窗口 <img src=x onerror=alert(1)>"}, ...changes}]});
+  preview:null,busy:sessions.some(x => !x.terminal),available:true, closing:false,
+  limits:{max_jobs:8, max_frames:60, max_duration_ms:10000}, scope:"authored-ui-fixture", ...changes});
+const windowList = (changes = {}) => ({windows:[{selection_token:selectionToken, expires_in_ms:30000,
+  identity:identity(),window_sha256:windowSha, ...changes}]});
 
 function harness(hash = "#desktop-observation") {
   const nodes = new Map(), requests = [], timers = new Map(), windowHandlers = new Map();
@@ -25,6 +36,7 @@ function harness(hash = "#desktop-observation") {
     constructor(tag = "div") {
       this.tagName = tag.toLowerCase(); this.children = []; this.handlers = new Map(); this.attributes = new Map();
       this.disabled = false; this._text = ""; this._value = ""; this._classes = new Set();
+      this.complete = false; this.naturalWidth = 0; this.naturalHeight = 0;
       this.classList = {toggle:(name, force) => {
         const include = force ?? !this._classes.has(name);
         if (include) this._classes.add(name); else this._classes.delete(name);
@@ -44,6 +56,10 @@ function harness(hash = "#desktop-observation") {
       if (this.tagName === "select") this.value = items[0]?.value || "";
     }
     setAttribute(name, value) { this.attributes.set(name, String(value)); }
+    getAttribute(name) { return this.attributes.get(name) ?? null; }
+    removeAttribute(name) { this.attributes.delete(name); if (name === "src") { this.complete = false; this.naturalWidth = this.naturalHeight = 0; } }
+    set src(value) { this.attributes.set("src", String(value)); this.complete = false; this.naturalWidth = this.naturalHeight = 0; }
+    get src() { return this.getAttribute("src") || ""; }
     addEventListener(type, handler) { this.handlers.set(type, [...(this.handlers.get(type) || []), handler]); }
     focus() { throw new Error("Observation UI must not focus windows or controls"); }
   }
@@ -99,12 +115,22 @@ function harness(hash = "#desktop-observation") {
   const last = (path, method) => [...requests].reverse().find(r => r.path === path && (!method || r.options.method === method));
   const posts = () => requests.filter(r => r.options.method === "POST");
   async function ready(value = catalog()) { await reply(requests[0], value); }
-  async function choose() {
+  async function choose(value = windowList(), token = selectionToken) {
     const pending = fire("windows-refresh");
-    await reply(last("/api/desktop-observation/windows", "POST"), windowList()); await pending;
-    el("window").value = "server-token-one"; await fire("window", "change");
+    await reply(last("/api/desktop-observation/windows", "POST"), value); await pending;
+    el("window").value = token; await fire("window", "change");
   }
-  return {el, nodes, requests, reply, settle, fire, windowEvent, advance, location, last, posts, ready, choose,
+  async function loadImage(width = 320, height = 192) {
+    const image = el("preview-image"); image.complete = true; image.naturalWidth = width; image.naturalHeight = height;
+    image.onload?.(); await settle();
+  }
+  async function preparePreview({load = true, changes = {}} = {}) {
+    const pending = fire("preview");
+    await reply(last("/api/desktop-observation/previews", "POST"), preview()); await pending;
+    await advance(0); await reply(last("/api/desktop-observation", "GET"), catalog([], {preview:readyPreview(changes)}));
+    if (load) await loadImage();
+  }
+  return {el, nodes, requests, reply, settle, fire, windowEvent, advance, location, last, posts, ready, choose, preparePreview, loadImage,
     setNow(value) { now = value; }};
 }
 
@@ -130,25 +156,25 @@ await check("explicit refresh keeps blank selection and uses text-only labels", 
   await h.reply(h.posts()[0], windowList()); await pending;
   assert.equal(h.el("window").value, ""); assert.equal(h.el("start").disabled, true);
   assert.equal(h.el("window").children[1].textContent, "1 · 窗口 <img src=x onerror=alert(1)>");
-  h.el("window").value = "server-token-one"; await h.fire("window", "change");
-  assert.equal(h.el("start").disabled, false);
+  h.el("window").value = selectionToken; await h.fire("window", "change");
+  assert.equal(h.el("start").disabled, true); assert.equal(h.el("preview").disabled, false);
   const refresh = h.fire("windows-refresh");
   assert.equal(h.el("window").value, ""); assert.equal(h.el("start").disabled, true);
-  await h.reply(h.last("/api/desktop-observation/windows", "POST"), windowList({selection_token:"server-token-two"})); await refresh;
+  await h.reply(h.last("/api/desktop-observation/windows", "POST"), windowList({selection_token:"2".repeat(32)})); await refresh;
   assert.equal(h.el("window").value, ""); assert.equal(h.el("start").disabled, true);
 });
 
 await check("token expiry is checked again at submit even without a timer tick", async () => {
   const h = harness(); await h.ready(); await h.choose();
-  h.setNow(30001); await h.fire("form", "submit");
+  h.setNow(30001); await h.fire("preview"); await h.fire("form", "submit");
   assert.equal(h.posts().length, 1); assert.equal(h.el("start").disabled, true);
   assert.equal(h.el("window").value, ""); assert.match(h.el("window-note").textContent, /过期/);
 });
 
-await check("one explicit start freezes only the token; countdown never starts again", async () => {
-  const h = harness(); await h.ready(); await h.choose();
+await check("one explicit start freezes only the reviewed preview tokens; countdown never starts again", async () => {
+  const h = harness(); await h.ready(); await h.choose(); await h.preparePreview();
   const pending = h.fire("form", "submit"), start = h.last("/api/desktop-observation/start", "POST");
-  assert.deepEqual(JSON.parse(start.options.body), {selection_token:"server-token-one"});
+  assert.deepEqual(JSON.parse(start.options.body), {preview_id:previewId,confirmation_token:confirmationToken,confirmed:true});
   assert.equal(h.el("window").value, ""); await h.fire("form", "submit");
   assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 1);
   await h.reply(start, detail({state:"preparing", completed_frames:0, ready_in_ms:3000})); await pending;
@@ -160,8 +186,8 @@ await check("one explicit start freezes only the token; countdown never starts a
 });
 
 await check("late catalog cannot undo a newly accepted start", async () => {
-  const h = harness(); await h.ready(); await h.choose();
-  await h.advance(0); const stale = h.last("/api/desktop-observation", "GET");
+  const h = harness(); await h.ready(); await h.choose(); await h.preparePreview();
+  await h.advance(2000); const stale = h.last("/api/desktop-observation", "GET");
   const pending = h.fire("form", "submit");
   await h.reply(h.last("/api/desktop-observation/start", "POST"), detail({state:"preparing", completed_frames:0, ready_in_ms:3000})); await pending;
   await h.reply(stale, catalog());
@@ -193,7 +219,7 @@ await check("stop acknowledgement and finalization remain pending until terminal
 });
 
 await check("uncertain start result is reconciled only with GET and never retried", async () => {
-  const h = harness(); await h.ready(); await h.choose(); const pending = h.fire("form", "submit");
+  const h = harness(); await h.ready(); await h.choose(); await h.preparePreview(); const pending = h.fire("form", "submit");
   h.last("/api/desktop-observation/start", "POST").reject(new Error("private /path <script>"));
   await pending; await h.settle();
   assert.match(h.el("error").textContent, /暂未确认/);
@@ -202,6 +228,130 @@ await check("uncertain start result is reconciled only with GET and never retrie
   await h.reply(h.last("/api/desktop-observation", "GET"), catalog([detail()]));
   assert.equal(h.el("state").textContent, "正在观察"); assert.equal(h.el("stop").disabled, false);
   assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 1);
+});
+
+await check("preview is a separate explicit single-frame request, never a start or autofocus", async () => {
+  const h = harness(); await h.ready(); await h.choose();
+  await h.fire("form", "submit"); assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 0);
+  const pending = h.fire("preview"), request = h.last("/api/desktop-observation/previews", "POST");
+  assert.deepEqual(JSON.parse(request.options.body), {selection_token:selectionToken});
+  await h.reply(request, preview()); await pending;
+  assert.match(h.el("preview-status").textContent, /3 秒.*自行切回/);
+  assert.equal(h.el("start").disabled, true); assert.equal(h.el("preview-cancel").disabled, false);
+  await h.advance(3100); assert.equal(h.posts().filter(x => x.path.endsWith("/previews")).length, 1);
+  assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 0);
+});
+
+await check("confirmation waits for the actual requested image load and exact natural dimensions", async () => {
+  const h = harness(); await h.ready(); await h.choose(); await h.preparePreview({load:false});
+  assert.equal(h.el("start").disabled, true);
+  assert.equal(h.el("preview-image").src, "/api/desktop-observation/previews/" + previewId + "/image.png");
+  await h.fire("form", "submit"); assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 0);
+  await h.loadImage(); assert.equal(h.el("start").disabled, false);
+  assert.equal(h.el("preview-picture").classList.contains("hidden"), false);
+  assert.match(h.el("preview-status").textContent, /不是持续实时画面/);
+  assert.equal(h.el("preview-time").textContent, readyPreview().captured_at_utc);
+  const wrong = harness(); await wrong.ready(); await wrong.choose(); await wrong.preparePreview({load:false});
+  await wrong.loadImage(319,192); assert.equal(wrong.el("start").disabled, true);
+  assert.match(wrong.el("preview-status").textContent, /不能确认/);
+  await wrong.loadImage(); assert.equal(wrong.el("start").disabled, true);
+});
+
+await check("failed image and late load cannot enable blind confirmation", async () => {
+  const h = harness(); await h.ready(); await h.choose(); await h.preparePreview({load:false});
+  h.el("preview-image").onerror(); await h.settle();
+  await h.loadImage(); await h.fire("form", "submit");
+  assert.equal(h.el("start").disabled, true); assert.match(h.el("preview-status").textContent, /未能完整显示/);
+  assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 0);
+});
+
+await check("preview expiry is enforced again on confirmation without a timer tick", async () => {
+  const h = harness(); await h.ready(); await h.choose(); await h.preparePreview();
+  assert.equal(h.el("start").disabled, false); h.setNow(30001);
+  await h.fire("form", "submit"); assert.equal(h.el("start").disabled, true);
+  assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 0);
+  assert.match(h.el("preview-state").textContent, /过期/);
+});
+
+await check("selection refresh, navigation and manual status reads revoke the local image authorization", async () => {
+  for (const action of ["windows-refresh","refresh","navigate"]) {
+    const h = harness(); await h.ready(); await h.choose(); await h.preparePreview({load:false});
+    const lateLoad = h.el("preview-image").onload;
+    if (action === "navigate") { h.location.hash = "#runs"; h.windowEvent("hashchange"); h.location.hash = "#desktop-observation"; h.windowEvent("hashchange"); }
+    else h.fire(action);
+    h.el("preview-image").complete = true; h.el("preview-image").naturalWidth = 320; h.el("preview-image").naturalHeight = 192;
+    lateLoad(); await h.settle();
+    assert.equal(h.el("start").disabled, true); assert.equal(h.el("preview-image").getAttribute("src"), null);
+    assert.equal(h.posts().filter(x => x.path.endsWith("/start")).length, 0);
+  }
+});
+
+await check("late preview POST after leaving cannot revive authorization when the page returns", async () => {
+  const h = harness(); await h.ready(); await h.choose(); const pending = h.fire("preview");
+  const request = h.last("/api/desktop-observation/previews", "POST");
+  h.location.hash = "#runs"; h.windowEvent("hashchange"); h.location.hash = "#desktop-observation"; h.windowEvent("hashchange");
+  await h.reply(request, readyPreview()); await pending; await h.advance(0);
+  await h.reply(h.last("/api/desktop-observation", "GET"), catalog([], {preview:readyPreview()}));
+  assert.equal(h.el("preview-image").getAttribute("src"), null); assert.equal(h.el("start").disabled, true);
+  assert.match(h.el("preview-status").textContent, /不是本页当前/);
+});
+
+await check("reload and BFCache read existing preview state without recovering its confirmation token", async () => {
+  const h = harness(); await h.ready(catalog([], {preview:readyPreview()}));
+  assert.equal(h.posts().length, 0); assert.equal(h.el("start").disabled, true);
+  assert.equal(h.el("preview-image").getAttribute("src"), null);
+  h.windowEvent("pagehide"); h.windowEvent("pageshow", {persisted:true});
+  await h.reply(h.requests.at(-1), catalog([], {preview:readyPreview()}));
+  assert.equal(h.posts().length, 0); assert.equal(h.el("start").disabled, true);
+  assert.equal(h.el("preview-image").getAttribute("src"), null);
+});
+
+await check("neighboring FILETIME strings remain distinct although JS Numbers alias", async () => {
+  const first = "134413202275462011", second = "134413202275462012";
+  assert.equal(Number(first), Number(second));
+  const h = harness(); await h.ready(); await h.choose(); const pending = h.fire("preview");
+  await h.reply(h.last("/api/desktop-observation/previews", "POST"), preview({window:identity({process_started_100ns:second})})); await pending;
+  assert.equal(h.el("start").disabled, true); assert.equal(h.el("preview-image").getAttribute("src"), null);
+  assert.match(h.el("error").textContent, /暂未确认/);
+  const matching = harness(); await matching.ready(); await matching.choose(); await matching.preparePreview();
+  assert.equal(matching.el("start").disabled, false);
+});
+
+await check("malformed preview identities, scope, pixels and read-only flags cannot authorize", async () => {
+  for (const changes of [{window_sha256:"0"}, {window:identity({process_started_100ns:134413202275462011})},
+    {window:identity({process_started_100ns:"0134413202275462011"})}, {input_enabled:true}, {recognition_enabled:true}, {model_calls:1},
+    {scope:"live_client"}, {confirmation_token:"bad"}, {captured_at_utc:null}, {image:{...readyPreview().image,bytes:8*1024*1024+1}},
+    {image:{...readyPreview().image,width:319}}, {busy:true}]) {
+    const h = harness(); await h.ready(catalog([], {preview:readyPreview(changes)}));
+    assert.equal(h.el("start").disabled, true); assert.equal(h.el("windows-refresh").disabled, true);
+    assert.match(h.el("state").textContent, /状态未确认/); assert.equal(h.posts().length, 0);
+  }
+});
+
+await check("preview cancellation holds the busy guard until the actual worker returns", async () => {
+  const h = harness(); await h.ready(catalog([], {preview:preview(),busy:true}));
+  await h.advance(600); const stale = h.last("/api/desktop-observation", "GET");
+  const pending = h.fire("preview-cancel");
+  await h.reply(h.last("/api/desktop-observation/previews/"+previewId+"/cancel", "POST"), preview({state:"stop_requested",stop_requested:true})); await pending;
+  await h.reply(stale, catalog([], {preview:readyPreview()}));
+  assert.equal(h.el("windows-refresh").disabled, true); assert.equal(h.el("start").disabled, true);
+  assert.match(h.el("preview-status").textContent, /等待实际读取返回/);
+  await h.advance(0); await h.reply(h.last("/api/desktop-observation", "GET"), catalog([], {preview:preview({state:"cancelled",terminal:true,busy:false,stop_requested:true,ready_in_ms:0})}));
+  assert.equal(h.el("windows-refresh").disabled, false); assert.equal(h.posts().length, 1);
+});
+
+await check("lost preview or start responses reconcile by GET without repeat capture or authorization", async () => {
+  const h = harness(); await h.ready(); await h.choose(); const pending = h.fire("preview");
+  h.last("/api/desktop-observation/previews", "POST").reject(new Error("lost reply")); await pending; await h.advance(0);
+  await h.reply(h.last("/api/desktop-observation", "GET"), catalog([], {preview:readyPreview()}));
+  assert.equal(h.el("start").disabled, true); assert.equal(h.el("preview-image").getAttribute("src"), null);
+  assert.equal(h.posts().filter(x => x.path.endsWith("/previews")).length, 1);
+  const started = harness(); await started.ready(); await started.choose(); await started.preparePreview();
+  const startPending = started.fire("form", "submit"); started.last("/api/desktop-observation/start", "POST").reject(new Error("lost 202"));
+  await startPending; await started.advance(0);
+  await started.reply(started.last("/api/desktop-observation", "GET"), catalog([detail()], {preview:readyPreview({state:"consumed",confirmation_token:null,expires_in_ms:0,started_session_id:id})}));
+  assert.equal(started.el("state").textContent, "正在观察"); assert.equal(started.el("stop").disabled, false);
+  assert.equal(started.el("start").disabled, true); assert.equal(started.posts().filter(x => x.path.endsWith("/start")).length, 1);
 });
 
 await check("reload restores only existing service state and permits explicit stop", async () => {
