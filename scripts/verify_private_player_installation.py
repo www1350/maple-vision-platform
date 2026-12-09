@@ -392,12 +392,19 @@ def verify_dependencies(
 class PrivateNativeManager(manager_native.NativeManager):
     """Keep the existing UI driver, injecting only the explicit product mode."""
 
-    def __init__(self, modules, root, output, forbidden, *, private_installation=None):
+    def __init__(
+        self, modules, root, output, forbidden, *, private_installation=None, builtin_package=None
+    ):
         import tkinter as tk
 
         if private_installation is not None:
             self._private_installation = private_installation
         require(hasattr(self, "_private_installation"), "private installation mode is required")
+        # NativeManager.reopen_without_start reconstructs this same instance.
+        # Keep its explicit carrier entry without sending a new keyword to the
+        # unchanged generic manager API in historical application packages.
+        if builtin_package is not None:
+            self._builtin_package = builtin_package
         self.modules, self.manager_root = modules, root
         self.ui_thread = threading.get_ident()
         self.root = tk.Tk()
@@ -405,8 +412,11 @@ class PrivateNativeManager(manager_native.NativeManager):
             root, private_installation=self._private_installation
         )
         self.open_requests = []
+        window_options = {"open_browser": self.open_requests.append}
+        if getattr(self, "_builtin_package", None) is not None:
+            window_options["builtin_package"] = self._builtin_package
         self.window = modules["manager_ui"].VersionManagerWindow(
-            self.root, self.service, open_browser=self.open_requests.append
+            self.root, self.service, **window_options
         )
         self._controller = self.window.controller
         self.output, self.forbidden = output, forbidden

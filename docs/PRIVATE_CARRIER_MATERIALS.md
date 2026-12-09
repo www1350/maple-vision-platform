@@ -14,6 +14,26 @@
 分支最新提交、名称相似的工件、API 的 `success` 或自己生成的报告批准新字节。
 完整原始 ZIP 的长度和 SHA256 是第一层字节身份；API 来源是另一项必要检查。
 
+### 当前首用界面应用材料
+
+当前锁的应用来自 [Windows 私有离线安装 run 48373384411](https://github.com/www1350/maple-vision-platform/actions/runs/48373384411)，job `148551423551`、attempt `1`，准确源提交 `b15372ef2b722617ca39acde44f975073078795c`，tree `88ff114c0c66271055e4249e2be8fbaebe9eed65`。该次执行实际完成离线安装、正常停止、保留数据重开、程序移除及同代码重新安装；原驱动持有进程退出码为 `0`，没有请求 terminate/kill。
+
+| 原件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| artifact `16322650678` | 56,162,209 | `cb4e918cc194ce309e879fbcda7299f5793cc77d320266578c09a0305895c712` |
+| 完整原应用 ZIP | 1,041,335 | `ed9b0001c9e48dd38d1d939ff6cfc7515c497f50eb225f99f9b985be058897d8` |
+| 应用 manifest | 6,938 | `480bd356ebfdbb4f3b284df6aba2d73964a6cb431146d640f14819becaaa08d0` |
+| `0.16.0` 应用 wheel | 874,918 | `2f168af2eb64e9b2ff175716600286c2c6c5dd160e6dd250cc3953ac1e6c0001` |
+| 离线依赖 manifest | 41,917 | `4cec6e9b2ab9d23df3e4c9503b51faf3228560d79c1bda14740eb6ce9383edf9` |
+
+原 artifact 的 4,136 项、68,587,752 展开字节已全部读到 CRC EOF，并复算长度、SHA 和 Git blob；原 manager evidence 的 4,030 项和 wheel 的 138 条 RECORD 也分别核对。安装报告原 SHA 为 `cbd31fff2280e394cdfae70942a855e9c40d9170d35a2c6a7eab02498d09df37`，独立驱动退出收据 SHA 为 `77f5edd933b53a9c91dfc32b2ebf2743405905418e18cb9dcc1078295f752998`。
+
+相对前一 c8 批准锁，23 项选定输入只有 `application.zip` 和 `wheelhouse-source/wheelhouse.json` 改变；其余 21 项路径、长度和原始摘要相同。新窗口提供正式内置包入口、离线首用说明和滚动方案区域；载体必须与这份新应用配对。运行时仍为下述 `95b8707` 原件，raw source-lock 来源与边界保持不变。本节仅记录应用组件及批准输入；对应载体、EXE、向导和激活后真实快捷方式重开的新结果各自记录在 PR，不能由应用安装通过代替。
+
+### 历史材料基线
+
+以下保留最初 `d054605` 集成材料及当时结果；它不是当前锁中的应用身份。后继 c8 材料与激活验证记录见 [已安装档案激活](INSTALLED_PROFILE_ACTIVATION.md)，旧原件和失败仍保留。
+
 | 角色 | 固定原始工件 | 完整 ZIP 字节 | SHA256 | 完整成员/展开字节 |
 | --- | --- | ---: | --- | --- |
 | 原私有应用安装材料 | run `46866294234`，job `143408450170`，artifact `15596339449` | 55,992,534 | `716df24e121bb86f7be6df61506dc1e7beaa5fea751ff5e3e5a1aa96612b5958` | 4,108 / 68,339,231 |
