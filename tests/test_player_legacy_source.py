@@ -335,6 +335,67 @@ def test_real_practice_unknown_receipt_is_rejected_without_reconciliation(source
     assert manager.list_workspaces() == []
 
 
+@pytest.mark.parametrize("terminal", [True, False])
+def test_environment_producer_receipts_are_only_read_during_legacy_import(
+    source, manager, monkeypatch, terminal
+):
+    from uuid import uuid4
+
+    from maple_vision.acceptance_workbench import AcceptanceWorkbench
+    from maple_vision.environment_snapshot import EnvironmentSnapshotWorkbench
+
+    acceptance = AcceptanceWorkbench(source / "acceptance")
+    observed = acceptance.current_environment()
+    command = {
+        "action": "capture_environment",
+        "case_binding": {
+            "ledger_id": "a" * 32,
+            "case_session_id": uuid4().hex,
+            "case_id": "UA02",
+            "plan_sha256": observed["plan_sha256"],
+            "binding_sha256": "c" * 64,
+            "ledger_identity_sha256": "d" * 64,
+        },
+        "payload": {"confirmed": True},
+    }
+    samples = []
+
+    def sample():
+        samples.append(1)
+        if not terminal:
+            raise KeyboardInterrupt("authored interrupted source, must never be resumed")
+        return observed
+
+    producer = EnvironmentSnapshotWorkbench(
+        source / "acceptance/environment-snapshots", sample, binding_verifier=lambda _: None
+    )
+    if terminal:
+        assert producer.execute_operation(uuid4().hex, command)["state"] == "completed"
+    else:
+        with pytest.raises(KeyboardInterrupt):
+            producer.execute_operation(uuid4().hex, command)
+    before = tree_bytes(source)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("legacy import instantiated or replayed an environment producer")
+
+    monkeypatch.setattr(EnvironmentSnapshotWorkbench, "__init__", forbidden)
+    monkeypatch.setattr(AcceptanceWorkbench, "current_environment", forbidden)
+    if terminal:
+        summary = review(source, manager)
+        with capture(source, manager, summary) as captured:
+            copied = manager.create_workspace_from_capture(captured.data, captured.manifest)
+        destination = manager.workspace_path(copied["workspace_id"])
+        for name, raw in before.items():
+            if name.startswith("acceptance/environment-snapshots/") and name.endswith(".json"):
+                assert (destination / name).read_bytes() == raw
+    else:
+        with pytest.raises(legacy.LegacySourceConflict, match="未完成或未知状态的操作"):
+            review(source, manager)
+        assert manager.list_workspaces() == []
+    assert tree_bytes(source) == before and samples == [1]
+
+
 @pytest.mark.parametrize("shm_exists", [True, False])
 def test_committed_wal_is_imported_without_opening_or_changing_source_shm(
     source, manager, monkeypatch, shm_exists

@@ -41,6 +41,7 @@ let acceptanceRequestRevision = 0, acceptanceBusy = false, acceptanceNeedsRefres
 let acceptanceOffset = 0, acceptanceLoaded = false;
 let acceptanceCaseSessions = [], acceptanceCaseSession = null, acceptanceCaseSelections = new Map();
 let acceptanceCaseRequestRevision = 0, acceptanceCaseBusy = false;
+let acceptanceEnvironmentResult = null;
 let feedbackLedgerId = "", feedbackLedgerRevision = null, feedbackInventory = null;
 let feedbackMode = "ledger", feedbackPracticeId = "", feedbackPracticeSession = null;
 let feedbackOwnedId = "";
@@ -634,6 +635,7 @@ function acceptanceError(error, target = "acceptance-record-status") {
 function leaveAcceptanceView() {
   acceptanceRequestRevision++; acceptanceBusy = false; acceptanceLoaded = false;
   acceptanceCaseRequestRevision++; acceptanceCaseBusy = false;
+  acceptanceEnvironmentResult = null;
   el("acceptance-confirm").checked = false;
   updateAcceptanceControls();
 }
@@ -748,21 +750,30 @@ function acceptanceCaseBase(ledgerId = acceptanceLedgerId, sessionId = acceptanc
   return "acceptance/ledgers/" + encodeURIComponent(ledgerId) + "/case-sessions" + (sessionId ? "/" + encodeURIComponent(sessionId) : "");
 }
 function acceptanceRequestId() { return crypto.randomUUID().replaceAll("-", ""); }
-function validateAcceptanceCase(data, ledgerId, sessionId = data?.case_session_id) {
-  if (!data || data.ledger_id !== ledgerId || data.case_session_id !== sessionId || !/^[0-9a-f]{32}$/.test(sessionId) || data.case_id !== "UA12" || data.adapter !== "feedback_practice_v1" || !Number.isSafeInteger(data.revision) || data.revision < 0 || !Array.isArray(data.events) || !Array.isArray(data.operations)) throw new Error("本步会话的来源或记录不一致，请重新读取。");
+const acceptanceCaseAdapters = {UA02:"environment_snapshot_v1",UA12:"feedback_practice_v1"};
+function acceptanceCaseSupported(caseId = acceptanceCaseId) {
+  return Boolean(acceptanceCaseAdapters[caseId] && acceptanceDetail?.submission?.supported_case_adapters?.[caseId] === acceptanceCaseAdapters[caseId]);
+}
+function validateAcceptanceCase(data, ledgerId, sessionId = data?.case_session_id, caseId = "UA12") {
+  if (!data || data.ledger_id !== ledgerId || data.case_session_id !== sessionId || !/^[0-9a-f]{32}$/.test(sessionId) || data.case_id !== caseId || !acceptanceCaseAdapters[caseId] || data.adapter !== acceptanceCaseAdapters[caseId] || !Number.isSafeInteger(data.revision) || data.revision < 0 || !Array.isArray(data.events) || !Array.isArray(data.operations)) throw new Error("本步会话的来源或记录不一致，请重新读取。");
+  if (caseId === "UA02" && (Object.hasOwn(data, "practice_id") || !Object.hasOwn(data, "snapshot_id") || (data.snapshot_id !== null && !/^[0-9a-f]{32}$/.test(data.snapshot_id)) || data.operations.length > 1 || data.operations.some(operation => operation.action !== "capture_environment" || !/^[0-9a-f]{32}$/.test(operation.request_id) || !/^[0-9a-f]{32}$/.test(operation.operation_id) || !/^[0-9a-f]{64}$/.test(operation.command_sha256) || !["requested","unknown","completed","failed"].includes(operation.state)) || data.events.some(event => event.action !== "capture_environment" || Object.hasOwn(event, "practice_id")) || data.association_status === "linked")) throw new Error("本步环境记录混入了其他来源，请重新读取。");
+  if (caseId === "UA02" && (["plan_sha256","binding_sha256","ledger_identity_sha256"].some(key => !/^[0-9a-f]{64}$/.test(data[key])) || data.is_execution_attempt !== false || data.ready_for_user_acceptance !== false)) throw new Error("环境会话的绑定或范围不一致，请重新读取。");
+  if (caseId === "UA12" && Object.hasOwn(data, "snapshot_id")) throw new Error("反馈演练不能使用环境记录会话。");
   return data;
 }
 function acceptanceCaseEventLabel(event) {
-  const action = {start:"准备演练素材",practice_start:"准备演练素材",preview:"生成实际预览",export:"生成本地反馈包",download:"核验 ZIP 并准备响应"}[event.action] || "软件操作";
+  const action = {capture_environment:"记录本次环境",start:"准备演练素材",practice_start:"准备演练素材",preview:"生成实际预览",export:"生成本地反馈包",download:"核验 ZIP 并准备响应"}[event.action] || "软件操作";
   const state = {requested:"已请求",completed:"已完成",failed:"未完成",unknown:"状态待核对"}[event.state] || event.event_type || "已记录";
   return action + " · " + state;
 }
 function renderAcceptanceCaseSession() {
   const legacy = acceptanceDetail?.submission?.storage_schema_version === 1;
-  const supported = !legacy && acceptanceDetail?.submission?.supported_case_adapters?.[acceptanceCaseId] === "feedback_practice_v1";
+  const supported = !legacy && acceptanceCaseSupported(), environment = supported && acceptanceCaseId === "UA02";
   const selected = acceptanceCaseSession, row = acceptanceDetail?.ledger.user_cases.find(item => item.id === acceptanceCaseId);
   show("acceptance-case-session-controls", supported);
-  text("acceptance-case-association-status", legacy ? "旧数据库当前只读。原计划、用户选择和证据保持不变；明确迁移副本前，不创建新版步骤会话。" : !supported ? "本步自动证据尚未接入。可以保存纯用户观察，证据缺失不会被当作已验证通过。" : selected ? (acceptanceAssociationNames[selected.association_status] || "自动证据状态待核对") + "。只关联你明确选择的这一次会话。" : "未明确关联会话。可只保存用户观察，或开始／选择本步反馈演练；不会自动采用最近一次演练。");
+  text("acceptance-case-association-status", legacy ? "旧数据库当前只读。原计划、用户选择和证据保持不变；明确迁移副本前，不创建新版步骤会话。" : !supported ? "本步自动证据尚未接入。可以保存纯用户观察，证据缺失不会被当作已验证通过。" : selected ? (acceptanceAssociationNames[selected.association_status] || "自动证据状态待核对") + "。只关联你明确选择的这一次会话。" : environment ? "未明确关联会话。可只保存用户观察，或建立／选择本步环境会话；不会自动采用最近一次记录。" : "未明确关联会话。可只保存用户观察，或开始／选择本步反馈演练；不会自动采用最近一次演练。");
+  text("acceptance-case-start", environment ? "建立本步环境会话" : "开始本步反馈演练");
+  show("acceptance-case-open", !environment);
   if (row?.association_status && !selected) text("acceptance-case-association-status", el("acceptance-case-association-status").textContent + " 上次观察：" + (acceptanceAssociationNames[row.association_status] || row.association_status) + "。");
   if (row?.effective_status === "evidence_unverified") text("acceptance-case-association-status", el("acceptance-case-association-status").textContent + " 上次关联的证据当前不可核验；原用户观察保持不变。");
   const select = el("acceptance-case-session-select"); select.replaceChildren(new Option("不关联会话，仅记录观察", ""));
@@ -776,61 +787,173 @@ function renderAcceptanceCaseSession() {
     events.append(item);
   }
   if (selected) {
-    if (!selected.events.length) events.append(acceptanceNode("p", "会话已建立，尚未进行演练操作。", "field-help"));
-    events.append(acceptanceNode("p", "ZIP 读取记录仅表示服务已核验文件并准备响应，不能证明浏览器已经保存到磁盘。", "field-help"));
+    if (!selected.events.length) events.append(acceptanceNode("p", environment ? "会话已建立，尚未记录环境。" : "会话已建立，尚未进行演练操作。", "field-help"));
+    if (!environment) events.append(acceptanceNode("p", "ZIP 读取记录仅表示服务已核验文件并准备响应，不能证明浏览器已经保存到磁盘。", "field-help"));
   }
+  renderAcceptanceEnvironment();
   updateAcceptanceControls();
 }
 async function loadAcceptanceCaseSessions() {
   const ledgerId = acceptanceLedgerId, caseId = acceptanceCaseId, request = ++acceptanceCaseRequestRevision;
-  acceptanceCaseSession = null; acceptanceCaseSessions = []; acceptanceCaseBusy = false;
-  if (acceptanceDetail?.submission?.storage_schema_version !== 2 || acceptanceDetail?.submission?.supported_case_adapters?.[caseId] !== "feedback_practice_v1") { renderAcceptanceCaseSession(); return; }
+  acceptanceCaseSession = null; acceptanceCaseSessions = []; acceptanceCaseBusy = false; acceptanceEnvironmentResult = null;
+  if (acceptanceDetail?.submission?.storage_schema_version !== 2 || !acceptanceCaseSupported(caseId)) { renderAcceptanceCaseSession(); return; }
   acceptanceCaseBusy = true; renderAcceptanceCaseSession(); text("acceptance-case-session-status", "正在读取本步会话…");
   const current = () => request === acceptanceCaseRequestRevision && activeView === "acceptance" && ledgerId === acceptanceLedgerId && caseId === acceptanceCaseId;
   try {
     const result = await api(acceptanceCaseBase(ledgerId, null) + "?case_id=" + encodeURIComponent(caseId)); if (!current()) return;
     if (!Array.isArray(result.case_sessions)) throw new Error("本步会话目录不完整。");
-    acceptanceCaseSessions = result.case_sessions.map(item => validateAcceptanceCase(item, ledgerId));
+    acceptanceCaseSessions = result.case_sessions.map(item => validateAcceptanceCase(item, ledgerId, item.case_session_id, caseId));
     const selectedId = acceptanceCaseSelections.get(ledgerId + ":" + caseId);
     acceptanceCaseSession = acceptanceCaseSessions.find(item => item.case_session_id === selectedId) || null;
     if (selectedId && !acceptanceCaseSession) acceptanceCaseSelections.delete(ledgerId + ":" + caseId);
     text("acceptance-case-session-status", acceptanceCaseSession ? "已恢复你明确选择的本步会话；保存观察前会再次核对记录是否变化。" : "请选择要关联的会话，或保持不关联。创建时间和列表顺序不会决定归属。");
     renderAcceptanceCaseSession();
+    await readAcceptanceEnvironment(acceptanceCaseSession, current);
   } catch (error) { if (current()) acceptanceError(error, "acceptance-case-session-status"); }
   finally { if (current()) { acceptanceCaseBusy = false; updateAcceptanceControls(); } }
 }
 async function selectAcceptanceCaseSession() {
-  const sessionId = el("acceptance-case-session-select").value;
-  acceptanceDraftEdited();
+  const sessionId = el("acceptance-case-session-select").value, request = ++acceptanceCaseRequestRevision;
+  acceptanceDraftEdited(); acceptanceEnvironmentResult = null;
   const selected = acceptanceCaseSessions.find(item => item.case_session_id === sessionId);
-  if (!selected) { acceptanceCaseSelections.delete(acceptanceCaseKey()); acceptanceCaseSession = null; renderAcceptanceCaseSession(); return; }
-  const ledgerId = acceptanceLedgerId, caseId = acceptanceCaseId, request = ++acceptanceCaseRequestRevision;
-  acceptanceCaseBusy = true; acceptanceCaseSession = null; updateAcceptanceControls();
+  if (!selected) { acceptanceCaseSelections.delete(acceptanceCaseKey()); acceptanceCaseSession = null; acceptanceCaseBusy = false; renderAcceptanceCaseSession(); return; }
+  const ledgerId = acceptanceLedgerId, caseId = acceptanceCaseId;
+  acceptanceCaseBusy = true; acceptanceCaseSession = null; renderAcceptanceCaseSession();
   const current = () => request === acceptanceCaseRequestRevision && activeView === "acceptance" && ledgerId === acceptanceLedgerId && caseId === acceptanceCaseId;
   try {
     const data = await api(acceptanceCaseBase(ledgerId, sessionId)); if (!current()) return;
-    acceptanceCaseSession = validateAcceptanceCase(data, ledgerId, sessionId); acceptanceCaseSelections.set(acceptanceCaseKey(), sessionId);
+    acceptanceCaseSession = validateAcceptanceCase(data, ledgerId, sessionId, caseId); acceptanceCaseSelections.set(acceptanceCaseKey(), sessionId);
     text("acceptance-case-session-status", "已明确选择此会话。请核对本次观察，再重新确认保存。"); renderAcceptanceCaseSession();
+    await readAcceptanceEnvironment(acceptanceCaseSession, current);
   } catch (error) { if (current()) acceptanceError(error, "acceptance-case-session-status"); }
   finally { if (current()) { acceptanceCaseBusy = false; updateAcceptanceControls(); } }
 }
 function openAcceptanceCaseSession() {
-  if (acceptanceBusy || acceptanceCaseBusy || acceptanceNeedsRefresh || !acceptanceCaseSession) return;
+  if (acceptanceBusy || acceptanceCaseBusy || acceptanceNeedsRefresh || !acceptanceCaseSession || acceptanceCaseId !== "UA12") return;
+  validateAcceptanceCase(acceptanceCaseSession, acceptanceLedgerId);
   el("acceptance-confirm").checked = false;
   location.hash = "feedback/case/" + acceptanceLedgerId + "/" + acceptanceCaseSession.case_session_id;
 }
 async function startAcceptanceCaseSession() {
   updateAcceptanceControls(); if (el("acceptance-case-start").disabled) return;
-  const id = acceptanceLedgerId, request = ++acceptanceRequestRevision;
-  const body = {case_id:acceptanceCaseId,expected_revision:acceptanceDetail.ledger.revision,request_id:acceptanceRequestId()};
-  acceptanceBusy = true; acceptanceDraftEdited(); text("acceptance-case-session-status", "正在建立仅属于当前记录与 UA12 的会话…"); updateAcceptanceControls();
+  const id = acceptanceLedgerId, caseId = acceptanceCaseId, request = ++acceptanceRequestRevision;
+  const body = {case_id:caseId,expected_revision:acceptanceDetail.ledger.revision,request_id:acceptanceRequestId()};
+  acceptanceBusy = true; acceptanceDraftEdited(); text("acceptance-case-session-status", "正在建立仅属于当前记录与 " + caseId + " 的会话…"); updateAcceptanceControls();
   try {
-    const data = await api(acceptanceCaseBase(id, null), body); if (!acceptanceCurrent(request, id)) return;
-    acceptanceCaseSession = validateAcceptanceCase(data, id); acceptanceCaseSelections.set(acceptanceCaseKey(), data.case_session_id);
+    const data = await api(acceptanceCaseBase(id, null), body); if (!acceptanceCurrent(request, id) || acceptanceCaseId !== caseId) return;
+    acceptanceCaseSession = validateAcceptanceCase(data, id, data.case_session_id, caseId); acceptanceCaseSelections.set(acceptanceCaseKey(), data.case_session_id);
+    acceptanceEnvironmentResult = null;
     acceptanceCaseSessions.push(data); renderAcceptanceCaseSession();
-    location.hash = "feedback/case/" + id + "/" + data.case_session_id;
+    if (caseId === "UA12") location.hash = "feedback/case/" + id + "/" + data.case_session_id;
+    else text("acceptance-case-session-status", "环境会话已建立，尚未读取新的环境信息。请核对下方范围，再明确记录。");
   } catch (error) { if (acceptanceCurrent(request, id)) acceptanceError(error, "acceptance-case-session-status"); }
   finally { if (acceptanceCurrent(request, id)) { acceptanceBusy = false; updateAcceptanceControls(); } }
+}
+function environmentObject(value, keys) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== keys.length || keys.some(key => !Object.hasOwn(value, key))) throw new Error("保存的环境数据字段不完整或混入了其他来源。");
+  return value;
+}
+function validateAcceptanceEnvironment(data, expected, requestId = null) {
+  environmentObject(data, ["case_session","result"]);
+  const session = validateAcceptanceCase(data.case_session, expected.ledger_id, expected.case_session_id, "UA02");
+  if (session.revision < expected.revision || ["plan_sha256","binding_sha256","ledger_identity_sha256"].some(key => session[key] !== expected[key])) throw new Error("环境记录属于不同的计划或步骤版本。");
+  const result = environmentObject(data.result, ["snapshot_id","snapshot_sha256","bytes","snapshot"]);
+  const value = environmentObject(result.snapshot, ["schema_version","scope","snapshot_id","command_sha256","case_binding","plan_sha256","observed_at_utc","observed","resources","installed_wheel","manifest_source_commit","declared_requirements","supported_combination_count","unverified","live_compatibility_checked","is_execution_attempt","real_client_result","ready_for_user_acceptance"]);
+  const operation = session.operations[0], event = session.events.find(item => item.operation_id === operation?.operation_id && item.state === "completed");
+  if (value.schema_version !== 1 || value.scope !== "workbench_host_environment_snapshot" || result.snapshot_id !== session.snapshot_id || value.snapshot_id !== result.snapshot_id || !operation || operation.state !== "completed" || operation.operation_id !== value.snapshot_id || (requestId !== null && operation.request_id !== requestId) || value.command_sha256 !== operation.command_sha256 || !/^[0-9a-f]{64}$/.test(value.command_sha256) || !/^[0-9a-f]{64}$/.test(result.snapshot_sha256) || !Number.isSafeInteger(result.bytes) || result.bytes <= 0 || result.bytes > 32768 || event?.event_type !== "environment_snapshot_captured" || event.evidence?.snapshot_id !== result.snapshot_id || event.evidence?.snapshot_sha256 !== result.snapshot_sha256 || event.evidence?.bytes !== result.bytes) throw new Error("环境原件与本步完成记录不一致。");
+  const bindingKeys = ["ledger_id","case_session_id","case_id","plan_sha256","binding_sha256","ledger_identity_sha256"];
+  const binding = environmentObject(value.case_binding, bindingKeys);
+  if (bindingKeys.some(key => binding[key] !== session[key]) || value.plan_sha256 !== session.plan_sha256 || ["live_compatibility_checked","is_execution_attempt","real_client_result","ready_for_user_acceptance"].some(key => value[key] !== false) || JSON.stringify(value.unverified) !== JSON.stringify(["client","character","map","display","supported_combination"])) throw new Error("环境记录的归属或未验证范围已变化。");
+  const observed = environmentObject(value.observed, ["os","python","package"]);
+  for (const [group, keys] of Object.entries({os:["system","release","version","machine"],python:["implementation","version"],package:["name","version","fingerprint_sha256"]})) {
+    const fields = environmentObject(observed[group], keys);
+    if (keys.some(key => fields[key] !== null && typeof fields[key] !== "string")) throw new Error("环境记录的系统或运行包字段无效。");
+  }
+  const resources = environmentObject(value.resources, ["observed_at_utc","scope","logical_cpu_count","physical_memory_total_bytes","workspace_free_bytes"]);
+  if (resources.scope !== "workbench_host_snapshot_not_compatibility_or_reservation" || resources.observed_at_utc !== value.observed_at_utc || typeof value.observed_at_utc !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(value.observed_at_utc) || Number.isNaN(Date.parse(value.observed_at_utc))) throw new Error("环境记录的保存时间或资源范围无效。");
+  const sources = {logical_cpu_count:["os.cpu_count"],physical_memory_total_bytes:["windows:GlobalMemoryStatusEx.ullTotalPhys","linux:sysconf.SC_PHYS_PAGES*SC_PAGE_SIZE","unavailable"],workspace_free_bytes:["shutil.disk_usage(active_workspace).free"]};
+  for (const [key, allowed] of Object.entries(sources)) {
+    const reading = environmentObject(resources[key], ["value","source","unavailable_reason"]);
+    if (!allowed.includes(reading.source)) throw new Error("环境资源来源无法核对。");
+    if (reading.value === null) {
+      if (reading.unavailable_reason !== (reading.source === "unavailable" ? "unsupported_platform" : "counter_unavailable")) throw new Error("缺失的环境资源不能当作已取得。");
+    } else if (reading.unavailable_reason !== null || reading.source === "unavailable" || (key === "logical_cpu_count" ? !Number.isSafeInteger(reading.value) || reading.value < 1 || reading.value > 1000000 : typeof reading.value !== "string" || !/^(0|[1-9]\d{0,19})$/.test(reading.value) || BigInt(reading.value) >= 2n ** 64n || (key === "physical_memory_total_bytes" && BigInt(reading.value) === 0n))) throw new Error("环境资源读数类型无效。");
+  }
+  environmentObject(value.declared_requirements, ["minimum_supported_windows_environment","minimum_free_storage","installation_permissions","installation_network_requirement"]);
+  if (value.supported_combination_count !== null && (!Number.isSafeInteger(value.supported_combination_count) || value.supported_combination_count < 0 || value.supported_combination_count > 1000000)) throw new Error("支持组合数量无效。");
+  if (value.installed_wheel === null) {
+    if (value.manifest_source_commit !== null) throw new Error("缺少安装原件，不能显示已核对的源码来源。");
+  } else {
+    const wheel = environmentObject(value.installed_wheel, ["name","sha256","bytes"]);
+    if (typeof wheel.name !== "string" || !/^[A-Za-z0-9_][A-Za-z0-9_.+-]*\.whl$/.test(wheel.name) || !/^[0-9a-f]{64}$/.test(wheel.sha256) || !Number.isInteger(wheel.bytes) || wheel.bytes <= 0 || wheel.bytes > 2 ** 53 || !/^[0-9a-f]{40}$/.test(value.manifest_source_commit)) throw new Error("安装来源字段无法核对。");
+  }
+  return data;
+}
+function renderAcceptanceEnvironment() {
+  const visible = acceptanceCaseId === "UA02" && acceptanceDetail?.submission?.storage_schema_version === 2 && acceptanceCaseSupported();
+  show("acceptance-environment", visible);
+  show("acceptance-environment-facts", false);
+  el("acceptance-environment-runtime").replaceChildren(); acceptanceList("acceptance-environment-requirements", []);
+  text("acceptance-environment-json", ""); text("acceptance-environment-unverified", "");
+  el("acceptance-environment-status").classList.remove("error");
+  if (!visible) return;
+  const session = acceptanceCaseSession, operation = session?.operations[0];
+  text("acceptance-environment-capture", operation && ["requested","unknown"].includes(operation.state) ? "核对已登记结果" : "记录本次环境");
+  text("acceptance-environment-status", !session ? "请先明确建立或选择本步环境会话。建立会话不会记录新的环境读数。" : !operation ? "尚未记录。点击上方按钮后，只为这个会话读取一次本机环境。" : ["requested","unknown"].includes(operation.state) ? "已有请求尚未确认完成。核对只读取这个请求已登记的结果，不会重新采样。" : operation.state === "failed" ? "本次记录未完成，失败记录保留。需要再次记录时，请建立新会话。" : "已有固定环境记录；正在核对保存的原件，不读取新的环境信息。");
+  const result = acceptanceEnvironmentResult;
+  if (!result || !session || result.snapshot.case_binding.case_session_id !== session.case_session_id || result.snapshot.case_binding.ledger_id !== acceptanceLedgerId) return;
+  const data = result.snapshot, {os, python, package:pkg} = data.observed;
+  const rows = [["保存时间（UTC）", data.observed_at_utc], ["操作系统", [os.system, os.release].filter(Boolean).join(" ")],
+    ["系统版本 / 构建号", os.version], ["系统报告的架构", os.machine],
+    ["系统逻辑处理器数", environmentResourceText(data.resources.logical_cpu_count)],
+    ["系统物理内存总量", environmentResourceText(data.resources.physical_memory_total_bytes, true)],
+    ["工作目录所在磁盘可用空间", environmentResourceText(data.resources.workspace_free_bytes, true)],
+    ["工作台 Python", [python.implementation, python.version].filter(Boolean).join(" ")],
+    ["工作台软件包", [pkg.name, pkg.version].filter(Boolean).join(" ")], ["本地源文件与资源摘要", pkg.fingerprint_sha256],
+    ["已核对的安装 wheel", data.installed_wheel?.name], ["安装清单声明的源码提交", data.manifest_source_commit]];
+  for (const [label, value] of rows) {
+    const row = acceptanceNode("div"); row.append(acceptanceNode("dt", label), acceptanceNode("dd", value || "未取得")); el("acceptance-environment-runtime").append(row);
+  }
+  const labels = {minimum_supported_windows_environment:"最低 Windows 环境",minimum_free_storage:"可用空间",installation_permissions:"安装权限",installation_network_requirement:"安装联网条件"};
+  acceptanceList("acceptance-environment-requirements", Object.entries(labels).map(([key, label]) => label + " · " + (data.declared_requirements[key] === null ? "记录时的计划尚未声明" : (typeof data.declared_requirements[key] === "string" ? data.declared_requirements[key] : JSON.stringify(data.declared_requirements[key])) + "（计划声明，尚未核验）")));
+  text("acceptance-environment-unverified", (data.supported_combination_count === null ? "记录时的支持清单未登记。" : "记录时的计划登记了 " + data.supported_combination_count + " 个支持组合。") + "实际客户端、角色、地图、显示设置和支持组合匹配均未核验。记录不代表兼容性、性能资格或验收通过。");
+  text("acceptance-environment-json", pretty(result));
+  text("acceptance-case-session-status", "已关联保存的环境记录。请核对下方固定内容；它只提供本步骤的部分证据。");
+  text("acceptance-environment-status", "已读取保存于 " + data.observed_at_utc + " 的固定记录。仅提供本步骤的部分证据；需要新读数时请建立新会话。");
+  show("acceptance-environment-facts", true);
+}
+function applyAcceptanceEnvironment(data, expected, requestId = null) {
+  const checked = validateAcceptanceEnvironment(data, expected, requestId);
+  acceptanceCaseSession = checked.case_session;
+  acceptanceCaseSessions = acceptanceCaseSessions.map(item => item.case_session_id === checked.case_session.case_session_id ? checked.case_session : item);
+  acceptanceEnvironmentResult = checked.result;
+  el("acceptance-confirm").checked = false;
+  renderAcceptanceCaseSession();
+}
+async function readAcceptanceEnvironment(session, current) {
+  if (!session || session.adapter !== "environment_snapshot_v1" || !session.snapshot_id) return;
+  const result = await api(acceptanceCaseBase(session.ledger_id, session.case_session_id) + "/environment-snapshot");
+  if (!current() || acceptanceCaseSession?.case_session_id !== session.case_session_id) return;
+  applyAcceptanceEnvironment(result, session);
+}
+async function captureAcceptanceEnvironment() {
+  updateAcceptanceControls(); if (el("acceptance-environment-capture").disabled) return;
+  const session = validateAcceptanceCase(acceptanceCaseSession, acceptanceLedgerId, acceptanceCaseSession.case_session_id, "UA02");
+  const operation = session.operations[0], request = ++acceptanceCaseRequestRevision;
+  const body = {request_id:operation?.request_id || acceptanceRequestId(),expected_case_revision:session.revision,confirmed:true};
+  const current = () => request === acceptanceCaseRequestRevision && activeView === "acceptance" && acceptanceCaseId === "UA02" && acceptanceLedgerId === session.ledger_id && acceptanceCaseSession?.case_session_id === session.case_session_id;
+  acceptanceCaseBusy = true; acceptanceDraftEdited(); acceptanceEnvironmentResult = null; renderAcceptanceEnvironment();
+  text("acceptance-environment-status", operation ? "正在核对这一次请求已登记的结果；不会重新读取主机环境…" : "正在为当前会话记录一次本机环境…");
+  try {
+    const result = await api(acceptanceCaseBase(session.ledger_id, session.case_session_id) + "/environment-snapshot", body);
+    if (!current()) return;
+    applyAcceptanceEnvironment(result, session, body.request_id);
+  } catch (error) {
+    if (current()) {
+      acceptanceNeedsRefresh = true; acceptanceError(error, "acceptance-environment-status");
+      if (error.status !== 409) text("acceptance-environment-status", "本次请求的结果尚未确认。请重新读取记录并核对已有操作；不会自动再次记录环境。");
+    }
+  } finally { if (current()) { acceptanceCaseBusy = false; updateAcceptanceControls(); } }
 }
 function renderAcceptanceHistory() {
   const history = acceptanceDetail?.ledger.history || [], container = el("acceptance-history");
@@ -931,11 +1054,13 @@ function updateAcceptanceControls() {
   text("acceptance-submission-status", acceptanceNeedsRefresh ? "请先重新读取最新记录。" : !submission?.can_record_observation ?
     reasons.join(" ") || "这份旧记录当前只读；可查看并导出，需完成明确的副本迁移后才能保存新版用户观察。" :
     "只保存你的实际观察，四种选择都可以不写说明。软件证据单独关联；选择符合不等于已验证通过，也不会开放正式验收。" + (choice === "未执行" && acceptanceCaseSession ? " 本条未执行不附带会话证据，既有会话与失败历史仍保留。" : ""));
-  const supportsCase = submission?.supported_case_adapters?.[acceptanceCaseId] === "feedback_practice_v1";
+  const supportsCase = acceptanceCaseSupported();
   el("acceptance-case-start").disabled = blocked || !supportsCase || !submission?.can_start_case_session;
-  el("acceptance-case-open").disabled = blocked || !acceptanceCaseSession;
+  el("acceptance-case-open").disabled = blocked || !acceptanceCaseSession || acceptanceCaseId !== "UA12";
   el("acceptance-case-refresh").disabled = blocked || !supportsCase;
   el("acceptance-case-session-select").disabled = blocked || !supportsCase || !acceptanceCaseSessions.length;
+  const capture = acceptanceCaseSession?.operations.find(operation => operation.action === "capture_environment");
+  el("acceptance-environment-capture").disabled = blocked || !supportsCase || acceptanceCaseId !== "UA02" || !acceptanceCaseSession || !submission?.can_start_case_session || Boolean(capture && !["requested","unknown"].includes(capture.state));
   const page = acceptanceCatalog?.pagination;
   el("acceptance-prev-page").disabled = acceptanceBusy || !page || page.offset === 0;
   el("acceptance-next-page").disabled = acceptanceBusy || !page || page.offset + page.limit >= page.total;
@@ -1027,7 +1152,7 @@ async function submitAcceptanceResult() {
   acceptanceBusy = true; updateAcceptanceControls();
   try {
     if (selectedSession) {
-      const current = validateAcceptanceCase(await api(acceptanceCaseBase(id, selectedSession.case_session_id)), id, selectedSession.case_session_id);
+      const current = validateAcceptanceCase(await api(acceptanceCaseBase(id, selectedSession.case_session_id)), id, selectedSession.case_session_id, caseId);
       if (!acceptanceCurrent(request, id)) return;
       acceptanceCaseSession = current;
       if (current.revision !== selectedSession.revision) {
@@ -1074,6 +1199,7 @@ bind("acceptance-case-start", "click", startAcceptanceCaseSession);
 bind("acceptance-case-open", "click", openAcceptanceCaseSession);
 bind("acceptance-case-session-select", "change", selectAcceptanceCaseSession);
 bind("acceptance-case-refresh", "click", () => { acceptanceDraftEdited(); return loadAcceptanceCaseSessions(); });
+bind("acceptance-environment-capture", "click", captureAcceptanceEnvironment);
 bind("owned-route-evidence-path", "input", updateAcceptanceControls);
 bind("owned-route-evidence-import", "click", importOwnedRouteEvidence);
 bind("acceptance-prev-page", "click", () => { acceptanceOffset = Math.max(0, acceptanceOffset - 20); return loadAcceptance(""); });

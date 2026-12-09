@@ -8,6 +8,7 @@ retained, counted, and never automatically resumed or removed.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -22,6 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+
+from PIL import Image
 
 from .desktop_observation_series import (
     MAX_HEIGHT,
@@ -48,9 +51,13 @@ MAX_RECORD_BYTES = 32 * 1024
 JOB_RECORD_RESERVE = 2 * MAX_RECORD_BYTES
 SELECTION_TTL_MS = 30_000
 PREPARE_DELAY_MS = 3_000
+PREVIEW_APPROVAL_TTL_MS = 30_000
+PREVIEW_PROCESSING_LIMIT_MS = 500
 MAX_WINDOWS = 128
 SCOPE = "workbench_read_only_raw_window"
+PREVIEW_SCOPE = "workbench_read_only_window_preview"
 _ID = re.compile(r"[a-f0-9]{32}\Z")
+_SHA = re.compile(r"[a-f0-9]{64}\Z")
 _FRAME_MEMBER = re.compile(
     r"frames/(?:[0-9]{6}|incomplete-[0-9]{6})/"
     r"(?:capture\.png|tracks\.png|capture\.json|observation\.json)\Z"
@@ -64,6 +71,37 @@ class DesktopObservationConflict(ValueError):
 
 class DesktopObservationUnavailable(OSError):
     """This host cannot enumerate or capture native Windows windows."""
+
+
+class _ApprovalCaptureGuard:
+    """Recheck approval at the first actual native capture, after any blocking checks."""
+
+    def __init__(
+        self, backend: DesktopWindowBackend, clock: Callable[[], int], earliest: int, expires: int
+    ) -> None:
+        self.backend = backend
+        self.clock = clock
+        self.earliest = earliest
+        self.expires = expires
+        self.started = False
+        self.expired = False
+
+    def list_windows(self) -> tuple[WindowIdentity, ...]:
+        return self.backend.list_windows()
+
+    def describe(self, handle: int) -> WindowIdentity | None:
+        return self.backend.describe(handle)
+
+    def foreground_handle(self) -> int | None:
+        return self.backend.foreground_handle()
+
+    def capture(self, identity: WindowIdentity) -> Image.Image:
+        if not self.started:
+            if not self.earliest <= self.clock() < self.expires:
+                self.expired = True
+                raise DesktopObservationConflict("确认画面已过期，未开始新的窗口采集。")
+            self.started = True
+        return self.backend.capture(identity)
 
 
 def _encoded(value: object) -> bytes:
@@ -96,6 +134,119 @@ def _document(data: bytes) -> dict[str, Any]:
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _http_window(window: dict[str, Any]) -> dict[str, Any]:
+    """Preserve native FILETIME precision across JSON/JavaScript boundaries."""
+    result = _document(_encoded(window))
+    result["process_started_100ns"] = str(window["process_started_100ns"])
+    return result
+
+
+def _integer(value: Any, minimum: int, maximum: int) -> bool:
+    return type(value) is int and minimum <= value <= maximum
+
+
+def _utc(value: Any) -> bool:
+    if not isinstance(value, str) or not 1 <= len(value) <= 40:
+        return False
+    try:
+        parsed = datetime.fromisoformat(value)
+        return parsed.utcoffset() == UTC.utcoffset(parsed)
+    except ValueError:
+        return False
+
+
+def _checked_preview_confirmation(value: Any, window: Any) -> dict[str, Any]:
+    """Strict new-job metadata; legacy requests are never rewritten or upgraded."""
+    fields = {
+        "schema_version",
+        "scope",
+        "preview_id",
+        "window",
+        "window_sha256",
+        "created_at_utc",
+        "captured_at_utc",
+        "approved_at_utc",
+        "capture_elapsed_ms",
+        "approval_ttl_ms",
+        "approved_age_ms",
+        "confirmed",
+        "image_member",
+        "image",
+    }
+    if not isinstance(value, dict) or set(value) != fields:
+        raise DesktopObservationConflict("已确认预览的保存字段不完整或已变化。")
+    native = value["window"]
+    image = value["image"]
+    if (
+        type(value["schema_version"]) is not int
+        or value["schema_version"] != 1
+        or value["scope"] != PREVIEW_SCOPE
+        or not isinstance(value["preview_id"], str)
+        or _ID.fullmatch(value["preview_id"]) is None
+        or not isinstance(native, dict)
+        or set(native)
+        != {
+            "handle",
+            "process_id",
+            "process_started_100ns",
+            "thread_id",
+            "class_name",
+            "title",
+            "client_bounds",
+            "dpi",
+        }
+        or _encoded(native) != _encoded(window)
+        or len(_encoded(native)) > MAX_WINDOW_IDENTITY_BYTES
+        or not all(
+            _integer(native[key], 1, 2**64 - 1)
+            for key in (
+                "handle",
+                "process_id",
+                "thread_id",
+            )
+        )
+        or not _integer(native["process_started_100ns"], 0, 2**64 - 1)
+        or not _integer(native["dpi"], 1, 65535)
+        or not isinstance(native["class_name"], str)
+        or not isinstance(native["title"], str)
+        or not isinstance(native["client_bounds"], list)
+        or len(native["client_bounds"]) != 4
+        or not all(_integer(part, -(2**31), 2**31 - 1) for part in native["client_bounds"])
+        or value["window_sha256"] != _sha(_encoded(native))
+        or not all(
+            _utc(value[key])
+            for key in (
+                "created_at_utc",
+                "captured_at_utc",
+                "approved_at_utc",
+            )
+        )
+        or not _integer(value["capture_elapsed_ms"], 0, PREVIEW_PROCESSING_LIMIT_MS)
+        or type(value["approval_ttl_ms"]) is not int
+        or value["approval_ttl_ms"] != PREVIEW_APPROVAL_TTL_MS
+        or not _integer(value["approved_age_ms"], 0, PREVIEW_APPROVAL_TTL_MS - 1)
+        or value["confirmed"] is not True
+        or value["image_member"] != "preview.png"
+        or not isinstance(image, dict)
+        or set(image) != {"png_sha256", "rgb_sha256", "bytes", "width", "height"}
+        or not all(
+            isinstance(image[key], str) and _SHA.fullmatch(image[key])
+            for key in (
+                "png_sha256",
+                "rgb_sha256",
+            )
+        )
+        or not _integer(image["bytes"], 1, MAX_IMAGE_BYTES)
+        or not _integer(image["width"], 1, MAX_WIDTH)
+        or not _integer(image["height"], 1, MAX_HEIGHT)
+    ):
+        raise DesktopObservationConflict("已确认预览的身份、时间或图片说明已变化。")
+    left, top, right, bottom = native["client_bounds"]
+    if (right - left, bottom - top) != (image["width"], image["height"]):
+        raise DesktopObservationConflict("已确认预览的图片与客户区尺寸不同。")
+    return value
 
 
 def _redirected(path: Path) -> bool:
@@ -139,8 +290,12 @@ class DesktopObservationWorkbench:
         self._lock = threading.RLock()
         self._tokens: dict[str, tuple[WindowIdentity, int]] = {}
         self._worker: threading.Thread | None = None
+        self._worker_kind: str | None = None
         self._reaper: threading.Thread | None = None
         self._live: dict[str, Any] | None = None
+        self._preview: dict[str, Any] | None = None
+        self._preview_window: WindowIdentity | None = None
+        self._preview_png: bytes | None = None
         self._unsealed_failures: dict[str, dict[str, Any]] = {}
         self._stop = threading.Event()
         self._closing = False
@@ -212,6 +367,19 @@ class DesktopObservationWorkbench:
             raise DesktopObservationConflict("观察目录在保存时发生变化，已保留现场。")
         return data
 
+    def _create_preview_image(self, path: Path, raw: bytes) -> None:
+        if not 1 <= len(raw) <= MAX_IMAGE_BYTES:
+            raise DesktopObservationConflict("已确认预览的图片超过保存上限。")
+        chain = self._chain(path)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        descriptor = os.open(path, flags, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if any(_identity(item, directory=True) != identity for item, identity in chain):
+            raise DesktopObservationConflict("保存确认画面时目录发生变化，现场已保留。")
+
     def _inventory(self) -> tuple[int, int]:
         self._root_check()
         total = 0
@@ -249,6 +417,9 @@ class DesktopObservationWorkbench:
             "max_total_bytes": MAX_TOTAL_BYTES,
             "prepare_delay_ms": PREPARE_DELAY_MS,
             "selection_ttl_ms": SELECTION_TTL_MS,
+            "preview_approval_ttl_ms": PREVIEW_APPROVAL_TTL_MS,
+            "preview_processing_limit_ms": PREVIEW_PROCESSING_LIMIT_MS,
+            "preview_max_image_bytes": MAX_IMAGE_BYTES,
         }
 
     def _blank(self, identity: str) -> dict[str, Any]:
@@ -296,7 +467,7 @@ class DesktopObservationWorkbench:
             request.get("id") != identity
             or request.get("scope") != SCOPE
             or type(request.get("schema_version")) is not int
-            or request["schema_version"] != 1
+            or request["schema_version"] not in {1, 2}
             or request.get("mode") != "raw-window"
             or request.get("input_enabled") is not False
             or request.get("owner_identity") != "unconfirmed"
@@ -307,10 +478,33 @@ class DesktopObservationWorkbench:
             or result.get("id") != identity
             or result.get("scope") != SCOPE
             or type(result.get("schema_version")) is not int
-            or result["schema_version"] != 1
+            or result["schema_version"] != request["schema_version"]
             or not isinstance(result.get("detail"), dict)
         ):
             raise DesktopObservationConflict("观察封存记录与原始请求不一致。")
+        if request["schema_version"] == 2:
+            if set(request) != {
+                "schema_version",
+                "scope",
+                "id",
+                "created_at",
+                "window",
+                "mode",
+                "limits",
+                "prepare_delay_ms",
+                "input_enabled",
+                "owner_identity",
+                "preview_confirmation",
+            } or set(result) != {
+                "schema_version",
+                "scope",
+                "id",
+                "request_sha256",
+                "series_sha256",
+                "detail",
+            }:
+                raise DesktopObservationConflict("新版观察的确认记录字段已变化。")
+            _checked_preview_confirmation(request["preview_confirmation"], request["window"])
         detail = result["detail"]
         if (
             set(detail) != set(self._blank(identity))
@@ -355,11 +549,62 @@ class DesktopObservationWorkbench:
             raise DesktopObservationConflict("观察包缺少已封存文件清单。")
         return raw, report
 
+    def _bound_preview(self, identity: str, request: dict[str, Any]) -> bytes:
+        if request["schema_version"] != 2:
+            raise KeyError("this historical observation has no confirmed preview")
+        confirmation = _checked_preview_confirmation(
+            request["preview_confirmation"], request["window"]
+        )
+        meta = confirmation["image"]
+        raw = self._read(self._job_directory(identity) / "preview.png", MAX_IMAGE_BYTES)
+        if len(raw) != meta["bytes"] or _sha(raw) != meta["png_sha256"]:
+            raise DesktopObservationConflict("已确认预览的原始图片与保存摘要不同。")
+        # Read the bounded PNG header before Pillow can allocate pixels or raise
+        # its decompression-bomb exception. Matching a stored digest alone does
+        # not make a self-consistent but malformed image safe to decode.
+        if (
+            len(raw) < 33
+            or raw[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+            or (int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big"))
+            != (meta["width"], meta["height"])
+        ):
+            raise DesktopObservationConflict("已确认预览的图片头与有界尺寸不同。")
+        try:
+            with Image.open(io.BytesIO(raw)) as image:
+                if (
+                    image.format != "PNG"
+                    or image.mode != "RGB"
+                    or image.size != (meta["width"], meta["height"])
+                    or getattr(image, "n_frames", 1) != 1
+                    or _sha(image.tobytes()) != meta["rgb_sha256"]
+                ):
+                    raise ValueError("preview pixels changed")
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            raise DesktopObservationConflict("已确认预览的原始像素无法核验。") from exc
+        return raw
+
+    def saved_preview(self, identity: str) -> dict[str, Any]:
+        """Read the fixed, explicitly approved image associated with a sealed job."""
+        try:
+            request, _ = self._records(identity)
+            self._bound_preview(identity, request)
+            result = _document(_encoded(request["preview_confirmation"]))
+            result["window"] = _http_window(result["window"])
+            return result
+        except (OSError, ValueError, TypeError) as exc:
+            if isinstance(exc, DesktopObservationConflict):
+                raise
+            raise DesktopObservationConflict("已确认预览尚未封存或原件无法核验。") from exc
+
     def detail(self, identity: str) -> dict[str, Any]:
         self._job_directory(identity)
         with self._lock:
             if self._live is not None and self._live["id"] == identity:
-                if self._worker is not None and self._worker.is_alive():
+                if (
+                    self._worker_kind == "observation"
+                    and self._worker is not None
+                    and self._worker.is_alive()
+                ):
                     result = _document(_encoded(self._live))
                     if result["state"] == "preparing":
                         result["ready_in_ms"] = max(
@@ -384,8 +629,10 @@ class DesktopObservationWorkbench:
                 window = request.get("window")
                 if isinstance(window, dict) and isinstance(window.get("title"), str):
                     fallback["window_title"] = window["title"]
-            _, sealed = self._records(identity)
+            request, sealed = self._records(identity)
             detail = sealed["detail"]
+            if request["schema_version"] == 2:
+                self._bound_preview(identity, request)
             if detail.get("verified") is True:
                 self._bound_report(identity, sealed)
             return dict(detail)
@@ -397,10 +644,15 @@ class DesktopObservationWorkbench:
         with self._lock:
             active = (
                 self._live["id"]
-                if self._live is not None and self._worker is not None and self._worker.is_alive()
+                if self._worker_kind == "observation"
+                and self._live is not None
+                and self._worker is not None
+                and self._worker.is_alive()
                 else None
             )
             closing = self._closing
+            busy = self._worker is not None and self._worker.is_alive()
+            preview = self._preview_detail_locked() if self._preview is not None else None
         identities = [path.name for path in self.root.iterdir() if _ID.fullmatch(path.name)]
         if len(identities) > MAX_JOBS:
             raise DesktopObservationConflict("保存目录超过作业上限；保留现场并停止追加。")
@@ -421,6 +673,8 @@ class DesktopObservationWorkbench:
             else "当前系统只能回看；采集需要 Windows。",
             "closing": closing,
             "active_id": active,
+            "busy": busy,
+            "preview": preview,
             "sessions": rows,
             "limits": self.limits,
             "input_enabled": False,
@@ -431,7 +685,12 @@ class DesktopObservationWorkbench:
     def busy_jobs(self) -> list[dict[str, str]]:
         """Project only the owned live worker; no file or desktop operations."""
         with self._lock:
-            if self._worker is None or not self._worker.is_alive() or self._live is None:
+            if self._worker is None or not self._worker.is_alive():
+                return []
+            if self._worker_kind == "preview" and self._preview is not None:
+                preview = self._preview_detail_locked()
+                return [{"id": preview["id"], "state": preview["state"]}]
+            if self._live is None:
                 return []
             return [
                 {
@@ -449,6 +708,11 @@ class DesktopObservationWorkbench:
     def list_windows(self) -> dict[str, Any]:
         with self._lock:
             self._require_open()
+            if self._worker is not None and self._worker.is_alive():
+                raise DesktopObservationConflict("预览或观察尚未实际结束，请先停止并等待。")
+            self._preview = None
+            self._preview_window = None
+            self._preview_png = None
             backend = self._backend_factory()
             windows = backend.list_windows()
             self._tokens.clear()
@@ -471,17 +735,94 @@ class DesktopObservationWorkbench:
                     {
                         "selection_token": token,
                         "expires_in_ms": SELECTION_TTL_MS,
-                        "identity": window.manifest(),
+                        "identity": _http_window(window.manifest()),
+                        "window_sha256": _sha(_encoded(window.manifest())),
                     }
                 )
             return {"windows": rows, "omitted_count": omitted, "scope": SCOPE}
 
-    def start(self, selection_token: str) -> dict[str, Any]:
+    def _preview_detail_locked(self) -> dict[str, Any]:
+        assert self._preview is not None
+        saved = self._preview
+        now = self._clock()
+        if saved["state"] == "ready" and (
+            now < saved["_captured_ns"] or now < saved["_last_ns"] or now >= saved["_expires_ns"]
+        ):
+            saved.update(state="expired", _token=None, error_code="preview_expired")
+        saved["_last_ns"] = max(now, saved["_last_ns"])
+        result = {key: value for key, value in saved.items() if not key.startswith("_")}
+        busy = (
+            self._worker_kind == "preview" and self._worker is not None and self._worker.is_alive()
+        )
+        result["busy"] = busy
+        result["terminal"] = not busy and saved["state"] in {
+            "ready",
+            "cancelled",
+            "expired",
+            "failed",
+            "consumed",
+        }
+        if busy and saved["state"] in {"ready", "cancelled", "expired", "failed"}:
+            result["state"] = "finalizing"
+        result["ready_in_ms"] = (
+            max(0, (saved["_ready_at_ns"] - now + 999_999) // 1_000_000)
+            if saved["state"] == "preparing"
+            else 0
+        )
+        result["age_ms"] = (
+            max(0, (now - saved["_captured_ns"]) // 1_000_000)
+            if saved["_captured_ns"] is not None
+            else None
+        )
+        ready = result["terminal"] and saved["state"] == "ready" and not self._closing
+        result["expires_in_ms"] = max(0, (saved["_expires_ns"] - now) // 1_000_000) if ready else 0
+        result["confirmation_token"] = saved["_token"] if ready else None
+        return _document(_encoded(result))
+
+    def preview_detail(self, identity: str) -> dict[str, Any]:
+        self._valid_id(identity)
+        with self._lock:
+            if self._preview is None or self._preview["id"] != identity:
+                raise KeyError(identity)
+            return self._preview_detail_locked()
+
+    def preview_image(self, identity: str) -> bytes:
+        with self._lock:
+            detail = self.preview_detail(identity)
+            if detail["busy"] or detail["image"] is None or self._preview_png is None:
+                raise DesktopObservationConflict("本次预览尚无可读取的固定画面。")
+            return self._preview_png
+
+    def cancel_preview(self, identity: str) -> dict[str, Any]:
+        with self._lock:
+            self.preview_detail(identity)
+            assert self._preview is not None
+            if self._preview["state"] == "consumed":
+                raise DesktopObservationConflict("预览已用于一次观察，请使用该观察的停止入口。")
+            alive = (
+                self._worker_kind == "preview"
+                and self._worker is not None
+                and self._worker.is_alive()
+            )
+            if alive:
+                self._stop.set()
+            self._preview.update(
+                state="stop_requested" if alive else "cancelled",
+                stop_requested=True,
+                _token=None,
+                image=None,
+                error_code="preview_cancelled",
+            )
+            self._preview_png = None
+            return self._preview_detail_locked()
+
+    def preview(self, selection_token: str) -> dict[str, Any]:
         self._valid_id(selection_token)
         with self._lock:
             self._require_open()
+            self._root_check()
             if self._worker is not None and self._worker.is_alive():
-                raise DesktopObservationConflict("已有观察仍在运行或保存，请等待它真正结束。")
+                raise DesktopObservationConflict("预览或观察尚未实际结束，请先停止并等待。")
             selected = self._tokens.pop(selection_token, None)
             now = self._clock()
             if (
@@ -496,10 +837,237 @@ class DesktopObservationWorkbench:
                 raise DesktopObservationConflict(
                     "窗口身份、标题、尺寸或显示设置已变化，请重新选择。"
                 )
+            identity = uuid4().hex
+            self._preview_window = window
+            self._preview_png = None
+            self._preview = {
+                "schema_version": 1,
+                "scope": PREVIEW_SCOPE,
+                "id": identity,
+                "state": "preparing",
+                "terminal": False,
+                "busy": True,
+                "stop_requested": False,
+                "window": _http_window(window.manifest()),
+                "window_sha256": _sha(_encoded(window.manifest())),
+                "created_at_utc": datetime.now(UTC).isoformat(),
+                "captured_at_utc": None,
+                "capture_elapsed_ms": None,
+                "age_ms": None,
+                "ready_in_ms": PREPARE_DELAY_MS,
+                "expires_in_ms": 0,
+                "confirmation_token": None,
+                "image": None,
+                "started_session_id": None,
+                "error_code": None,
+                "input_enabled": False,
+                "owner_identity": "unconfirmed",
+                "recognition_enabled": False,
+                "model_calls": 0,
+                "_ready_at_ns": now + PREPARE_DELAY_MS * 1_000_000,
+                "_captured_ns": None,
+                "_expires_ns": None,
+                "_token": None,
+                "_last_ns": now,
+            }
+            self._stop = threading.Event()
+            self._worker_kind = "preview"
+            self._worker = threading.Thread(
+                target=self._run_preview,
+                args=(backend, window, identity),
+                name="maple-window-preview",
+                daemon=True,
+            )
+            response = self._preview_detail_locked()
+            response.update(busy=True, terminal=False)
+            self._worker.start()
+            return response
+
+    def _run_preview(
+        self, backend: DesktopWindowBackend, selected: WindowIdentity, identity: str
+    ) -> None:
+        desktop = DesktopWindowSession(backend, release_key=lambda _: None, clock=self._clock)
+        failure = "preview_failed"
+        png: bytes | None = None
+        meta: dict[str, Any] | None = None
+        captured_ns: int | None = None
+        captured_at: str | None = None
+        elapsed_ms: int | None = None
+        processing_started: int | None = None
+        processing_checked: int | None = None
+        try:
+            actual = desktop.select(selected.handle)
+            if actual.stable_token != selected.stable_token:
+                failure = "window_identity_changed"
+                raise ValueError("preview window changed")
+            with self._lock:
+                assert self._preview is not None and self._preview["id"] == identity
+                deadline = self._preview["_ready_at_ns"]
+                accepted_at = self._preview["_last_ns"]
+            previous = self._clock()
+            if previous < accepted_at:
+                failure = "clock_changed"
+                raise ValueError("preview clock moved backwards before preparation")
+            while self._clock() < deadline and not self._stop.is_set():
+                now = self._clock()
+                if now < previous:
+                    failure = "clock_changed"
+                    raise ValueError("preview clock moved backwards")
+                previous = now
+                self._wait(min(0.05, (deadline - now) / 1_000_000_000))
+            if not self._stop.is_set():
+                desktop.confirm()
+                with self._lock:
+                    assert self._preview is not None
+                    if not self._stop.is_set():
+                        self._preview["state"] = "capturing"
+                if not self._stop.is_set():
+                    started = self._clock()
+                    processing_started = started
+                    frame = desktop.observe()
+                    try:
+                        ended = self._clock()
+                        elapsed = ended - started
+                        if elapsed < 0:
+                            failure = "clock_changed"
+                            raise ValueError("preview clock moved backwards during capture")
+                        if elapsed > PREVIEW_PROCESSING_LIMIT_MS * 1_000_000:
+                            failure = "capture_too_slow"
+                            raise ValueError("native capture returned too late")
+                        captured_ns = frame.captured_monotonic_ns
+                        captured_at = datetime.now(UTC).isoformat()
+                        left, top, right, bottom = selected.client_bounds
+                        if frame.image.size != (right - left, bottom - top):
+                            failure = "image_invalid"
+                            raise ValueError("native capture dimensions changed")
+                        with io.BytesIO() as encoded:
+                            frame.image.save(encoded, format="PNG")
+                            png = encoded.getvalue()
+                        if not 1 <= len(png) <= MAX_IMAGE_BYTES:
+                            failure = "image_invalid"
+                            raise ValueError("preview PNG exceeds its byte limit")
+                        meta = {
+                            "png_sha256": _sha(png),
+                            "rgb_sha256": frame.rgb_sha256,
+                            "bytes": len(png),
+                            "width": frame.image.width,
+                            "height": frame.image.height,
+                        }
+                        finished = self._clock()
+                        if finished < ended:
+                            failure = "clock_changed"
+                            raise ValueError("preview clock moved backwards during processing")
+                        if finished - started > PREVIEW_PROCESSING_LIMIT_MS * 1_000_000:
+                            failure = "capture_too_slow"
+                            raise ValueError("preview processing returned too late")
+                        processing_checked = finished
+                        desktop.validate_observation(frame)
+                    finally:
+                        frame.image.close()
+        except Exception:
+            if desktop.reason in {"window_identity_changed", "focus_lost", "frame_stale"}:
+                failure = desktop.reason
+            png = None
+            meta = None
+        finally:
+            desktop.close()
+        with self._lock:
+            assert self._preview is not None and self._preview["id"] == identity
+            token = uuid4().hex
+            finished = self._clock()
+            if png is not None and meta is not None:
+                assert processing_started is not None and processing_checked is not None
+                if finished < processing_checked:
+                    failure = "clock_changed"
+                    png = meta = None
+                elif finished - processing_started > PREVIEW_PROCESSING_LIMIT_MS * 1_000_000:
+                    failure = "capture_too_slow"
+                    png = meta = None
+                else:
+                    # This public duration includes PNG encoding, hashing,
+                    # validation and cleanup, not only the native call itself.
+                    elapsed_ms = (finished - processing_started + 999_999) // 1_000_000
+            if self._stop.is_set() or self._closing:
+                self._preview.update(
+                    state="cancelled",
+                    stop_requested=True,
+                    _token=None,
+                    image=None,
+                    error_code="preview_cancelled",
+                )
+                self._preview_png = None
+            elif png is None or meta is None or captured_ns is None:
+                self._preview.update(state="failed", _token=None, error_code=failure)
+            else:
+                self._preview_png = png
+                self._preview.update(
+                    state="ready",
+                    captured_at_utc=captured_at,
+                    capture_elapsed_ms=elapsed_ms,
+                    image=meta,
+                    _captured_ns=captured_ns,
+                    _expires_ns=captured_ns + PREVIEW_APPROVAL_TTL_MS * 1_000_000,
+                    _last_ns=finished,
+                    _token=token,
+                )
+
+    def start(self, preview_id: str, *, confirmation_token: str, confirmed: bool) -> dict[str, Any]:
+        self._valid_id(preview_id)
+        self._valid_id(confirmation_token)
+        if confirmed is not True:
+            raise ValueError("explicit preview confirmation is required")
+        with self._lock:
+            self._require_open()
+            if self._worker is not None and self._worker.is_alive():
+                raise DesktopObservationConflict("预览或观察尚未实际结束，请先停止并等待。")
+            try:
+                approved = self.preview_detail(preview_id)
+            except KeyError:
+                raise DesktopObservationConflict("预览已失效，请重新选择并查看画面。") from None
+            if (
+                approved["state"] != "ready"
+                or not approved["terminal"]
+                or approved["expires_in_ms"] <= 0
+                or approved["confirmation_token"] != confirmation_token
+                or self._preview_window is None
+                or self._preview_png is None
+            ):
+                raise DesktopObservationConflict("预览已过期、取消或已使用，请重新确认画面。")
+            assert self._preview is not None
+            window = self._preview_window
+            raw_png = self._preview_png
+            approval_expires = self._preview["_expires_ns"]
+            approval_confirmed = self._preview["_last_ns"]
+            confirmation = {
+                "schema_version": 1,
+                "scope": PREVIEW_SCOPE,
+                "preview_id": preview_id,
+                "window": window.manifest(),
+                "window_sha256": approved["window_sha256"],
+                "created_at_utc": approved["created_at_utc"],
+                "captured_at_utc": approved["captured_at_utc"],
+                "approved_at_utc": datetime.now(UTC).isoformat(),
+                "capture_elapsed_ms": approved["capture_elapsed_ms"],
+                "approval_ttl_ms": PREVIEW_APPROVAL_TTL_MS,
+                "approved_age_ms": approved["age_ms"],
+                "confirmed": True,
+                "image_member": "preview.png",
+                "image": approved["image"],
+            }
+            confirmation = _document(_encoded(confirmation))
+            _checked_preview_confirmation(confirmation, window.manifest())
+            # A well-formed explicit approval is single-use even when persistence
+            # fails. Any created directory remains counted and is never replayed.
+            self._preview.update(state="consumed", _token=None)
+            backend = self._backend_factory()
+            current = backend.describe(window.handle)
+            if current is None or current.stable_token != window.stable_token:
+                raise DesktopObservationConflict("窗口身份、标题、尺寸或显示设置已变化。")
             jobs, used = self._inventory()
             if (
                 jobs >= MAX_JOBS
-                or used + self.config.max_bytes + JOB_RECORD_RESERVE > MAX_TOTAL_BYTES
+                or used + self.config.max_bytes + JOB_RECORD_RESERVE + MAX_IMAGE_BYTES
+                > MAX_TOTAL_BYTES
             ):
                 raise DesktopObservationConflict(
                     "只读观察保存容量已满；失败现场也占容量，不会自动删除。"
@@ -507,9 +1075,10 @@ class DesktopObservationWorkbench:
             identity = uuid4().hex
             directory = self.root / identity
             directory.mkdir()
+            self._preview["started_session_id"] = identity
             created = datetime.now(UTC).isoformat()
             request = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "scope": SCOPE,
                 "id": identity,
                 "created_at": created,
@@ -519,8 +1088,10 @@ class DesktopObservationWorkbench:
                 "prepare_delay_ms": PREPARE_DELAY_MS,
                 "input_enabled": False,
                 "owner_identity": "unconfirmed",
+                "preview_confirmation": confirmation,
             }
             request_raw = self._create(directory / "request.json", request)
+            self._create_preview_image(directory / "preview.png", raw_png)
             live = self._blank(identity)
             live.update(
                 state="preparing",
@@ -534,9 +1105,10 @@ class DesktopObservationWorkbench:
             )
             self._live = live
             self._stop = threading.Event()
+            self._worker_kind = "observation"
             self._worker = threading.Thread(
                 target=self._run,
-                args=(backend, window, request_raw),
+                args=(backend, window, request_raw, approval_confirmed, approval_expires),
                 name="maple-readonly-window",
                 daemon=True,
             )
@@ -552,12 +1124,20 @@ class DesktopObservationWorkbench:
             self._live["revision"] += 1
 
     def _run(
-        self, backend: DesktopWindowBackend, selected: WindowIdentity, request_raw: bytes
+        self,
+        backend: DesktopWindowBackend,
+        selected: WindowIdentity,
+        request_raw: bytes,
+        approval_confirmed_ns: int,
+        approval_expires_ns: int,
     ) -> None:
         assert self._live is not None
         identity = self._live["id"]
         directory = self.root / identity
-        desktop = DesktopWindowSession(backend, release_key=lambda _: None, clock=self._clock)
+        guarded = _ApprovalCaptureGuard(
+            backend, self._clock, approval_confirmed_ns, approval_expires_ns
+        )
+        desktop = DesktopWindowSession(guarded, release_key=lambda _: None, clock=self._clock)
         report: dict[str, Any] | None = None
         checked: dict[str, object] | None = None
         series_sha: str | None = None
@@ -569,35 +1149,59 @@ class DesktopObservationWorkbench:
                 raise DesktopObservationConflict("窗口在开始观察前已变化，请重新选择。")
             deadline = self._live["_ready_at_ns"]
             previous = self._clock()
+            if previous < approval_confirmed_ns:
+                raise ValueError("observation clock moved backwards before preparation")
             while self._clock() < deadline and not self._stop.is_set():
                 now = self._clock()
                 if now < previous:
                     raise ValueError("observation preparation clock moved backwards")
                 previous = now
                 self._wait(min(0.05, (deadline - now) / 1_000_000_000))
+            confirmation_started = self._clock()
             if self._stop.is_set():
                 reason = "manual_stop"
+            elif (
+                not max(previous, approval_confirmed_ns)
+                <= confirmation_started
+                < approval_expires_ns
+            ):
+                reason = "preview_expired"
+                error = "确认画面在准备期间已过期；请重新预览后再开始。"
             else:
                 receipt = desktop.confirm()
-                self._update(
-                    state="stop_requested" if self._stop.is_set() else "running", ready_in_ms=0
-                )
-                report = capture_observation_series(
-                    raw_window_series_session(desktop),
-                    directory / "evidence",
-                    receipt=receipt,
-                    config=self.config,
-                    should_stop=self._stop.is_set,
-                    wait=self._wait,
-                    on_progress=lambda count: self._update(completed_frames=count),
-                )
-                reason = report["terminal"]["reason"]
-                self._update(state="finalizing", ready_in_ms=0)
-                checked = verify_observation_series(directory / "evidence")
-                raw = self._read(directory / "evidence" / "series.json", RESERVED_FINAL_BYTES // 2)
-                if _encoded(_document(raw)) != _encoded(report):
-                    raise DesktopObservationConflict("封存期间观察记录已变化，保留原件并停止。")
-                series_sha = _sha(raw)
+                # Native identity/focus queries may block. Their eventual return
+                # does not extend the user's approval or excuse clock rollback.
+                confirmation_finished = self._clock()
+                if not confirmation_started <= confirmation_finished < approval_expires_ns:
+                    reason = "preview_expired"
+                    error = "确认画面在窗口检查期间已过期；未开始连续采集。"
+                else:
+                    guarded.earliest = confirmation_finished
+                    self._update(
+                        state="stop_requested" if self._stop.is_set() else "running",
+                        ready_in_ms=0,
+                    )
+                    report = capture_observation_series(
+                        raw_window_series_session(desktop),
+                        directory / "evidence",
+                        receipt=receipt,
+                        config=self.config,
+                        should_stop=self._stop.is_set,
+                        wait=self._wait,
+                        on_progress=lambda count: self._update(completed_frames=count),
+                    )
+                    reason = report["terminal"]["reason"]
+                    if guarded.expired:
+                        reason = "preview_expired"
+                        error = "确认画面在首帧采集前已过期；未读取新的窗口画面。"
+                    self._update(state="finalizing", ready_in_ms=0)
+                    checked = verify_observation_series(directory / "evidence")
+                    raw = self._read(
+                        directory / "evidence" / "series.json", RESERVED_FINAL_BYTES // 2
+                    )
+                    if _encoded(_document(raw)) != _encoded(report):
+                        raise DesktopObservationConflict("封存期间观察记录已变化，保留原件并停止。")
+                    series_sha = _sha(raw)
         except Exception as exc:
             reason = (
                 (desktop.reason or "observation_failed")
@@ -627,7 +1231,7 @@ class DesktopObservationWorkbench:
             revision=final["revision"] + 1,
         )
         result = {
-            "schema_version": 1,
+            "schema_version": 2,
             "scope": SCOPE,
             "id": identity,
             "request_sha256": _sha(request_raw),
@@ -653,7 +1257,8 @@ class DesktopObservationWorkbench:
         self._job_directory(identity)
         with self._lock:
             if (
-                self._live is not None
+                self._worker_kind == "observation"
+                and self._live is not None
                 and self._live["id"] == identity
                 and self._worker is not None
                 and self._worker.is_alive()
@@ -669,10 +1274,15 @@ class DesktopObservationWorkbench:
             "index.html",
             "session.json",
             "series.json",
+            "preview.png",
         } and not _FRAME_MEMBER.fullmatch(name):
             raise KeyError(name)
         try:
-            _, result = self._records(identity)
+            request, result = self._records(identity)
+            if name == "preview.png":
+                return self._bound_preview(identity, request), "image/png"
+            if request["schema_version"] == 2:
+                self._bound_preview(identity, request)
             if result["detail"].get("verified") is not True:
                 raise DesktopObservationConflict("本次观察尚无可核验的封存回看，原件已保留。")
             report_raw, report = self._bound_report(identity, result)
@@ -719,10 +1329,16 @@ class DesktopObservationWorkbench:
             self._closing = True
             self._tokens.clear()
             self._stop.set()
+            if self._preview is not None and self._preview["state"] != "consumed":
+                self.cancel_preview(self._preview["id"])
             alive = self._worker is not None and self._worker.is_alive()
             if alive:
                 assert self._worker is not None
-                if self._live is not None and not self._live["terminal"]:
+                if (
+                    self._worker_kind == "observation"
+                    and self._live is not None
+                    and not self._live["terminal"]
+                ):
                     self._update(state="stop_requested", stop_requested=True, ready_in_ms=0)
                 if self._reaper is None:
                     self._reaper = threading.Thread(

@@ -174,6 +174,10 @@ class AcceptanceCasePracticeInput(AcceptanceCaseOperationInput):
     confirmed: bool
 
 
+class AcceptanceCaseEnvironmentInput(AcceptanceCaseOperationInput):
+    confirmed: bool
+
+
 class AcceptanceCasePreviewInput(AcceptanceCaseOperationInput):
     selections: Annotated[list[FeedbackSelectionInput], Field(min_length=1, max_length=32)]
 
@@ -1063,6 +1067,30 @@ def create_app(
     @api.get("/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}")
     def saved_acceptance_case(identity: Identifier, case_session_id: Identifier) -> dict[str, Any]:
         return acceptance_observations().get_case(identity, case_session_id)
+
+    @api.get(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/environment-snapshot"
+    )
+    def saved_case_environment(identity: Identifier, case_session_id: Identifier) -> dict[str, Any]:
+        return acceptance_observations().environment_detail(identity, case_session_id)
+
+    @api.post(
+        "/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/environment-snapshot",
+        status_code=201,
+    )
+    def capture_case_environment(
+        identity: Identifier,
+        case_session_id: Identifier,
+        config: AcceptanceCaseEnvironmentInput,
+    ) -> dict[str, Any]:
+        return acceptance_observations().perform(
+            identity,
+            case_session_id,
+            action="capture_environment",
+            request_id=config.request_id,
+            expected_case_revision=config.expected_case_revision,
+            payload={"confirmed": config.confirmed},
+        )
 
     @api.get("/api/acceptance/ledgers/{identity}/case-sessions/{case_session_id}/feedback-practice")
     def acceptance_case_practice(

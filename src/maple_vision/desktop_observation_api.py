@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .desktop_observation_workbench import (
     DesktopObservationConflict,
@@ -20,8 +20,21 @@ class _EmptyInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-class _StartInput(_EmptyInput):
+class _PreviewInput(_EmptyInput):
     selection_token: ObservationId
+
+
+class _StartInput(_EmptyInput):
+    preview_id: ObservationId
+    confirmation_token: ObservationId
+    confirmed: bool
+
+    @field_validator("confirmed")
+    @classmethod
+    def explicit_confirmation(cls, value: bool) -> bool:
+        if value is not True:
+            raise ValueError("explicit preview confirmation is required")
+        return value
 
 
 def register_desktop_observation(
@@ -45,13 +58,37 @@ def register_desktop_observation(
     def windows(_: _EmptyInput) -> dict[str, Any]:
         return service().list_windows()
 
+    @api.post("/api/desktop-observation/previews", status_code=202)
+    def preview(config: _PreviewInput) -> dict[str, Any]:
+        return service().preview(config.selection_token)
+
+    @api.get("/api/desktop-observation/previews/{identity}")
+    def preview_detail(identity: ObservationId) -> dict[str, Any]:
+        return service().preview_detail(identity)
+
+    @api.get("/api/desktop-observation/previews/{identity}/image.png")
+    def preview_image(identity: ObservationId) -> Response:
+        return Response(service().preview_image(identity), media_type="image/png")
+
+    @api.post("/api/desktop-observation/previews/{identity}/cancel", status_code=202)
+    def cancel_preview(identity: ObservationId, _: _EmptyInput) -> dict[str, Any]:
+        return service().cancel_preview(identity)
+
     @api.post("/api/desktop-observation/start", status_code=202)
     def start(config: _StartInput) -> dict[str, Any]:
-        return service().start(config.selection_token)
+        return service().start(
+            config.preview_id,
+            confirmation_token=config.confirmation_token,
+            confirmed=config.confirmed,
+        )
 
     @api.get("/api/desktop-observation/sessions/{identity}")
     def detail(identity: ObservationId) -> dict[str, Any]:
         return service().detail(identity)
+
+    @api.get("/api/desktop-observation/sessions/{identity}/preview")
+    def confirmed_preview(identity: ObservationId) -> dict[str, Any]:
+        return service().saved_preview(identity)
 
     @api.post("/api/desktop-observation/sessions/{identity}/stop", status_code=202)
     def stop(identity: ObservationId, _: _EmptyInput) -> dict[str, Any]:

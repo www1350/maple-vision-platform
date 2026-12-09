@@ -100,7 +100,7 @@ function detail(id = "authored-a", canRecord = true) {
     readiness:{ready_for_user_acceptance:false,blockers:["release_qualification_validator_not_implemented"]},ready_for_user_acceptance:false},
     submission:{can_record_user:canRecord,reasons:canRecord ? [] : ["当前发布与环境尚未完整绑定。"],
       observation_schema_version:2,storage_schema_version:2,can_record_observation:canRecord,can_start_case_session:canRecord,
-      observation_reasons:canRecord?[]:["当前记录与实际环境不匹配，仅可查看。"],supported_case_adapters:{UA12:"feedback_practice_v1"},
+      observation_reasons:canRecord?[]:["当前记录与实际环境不匹配，仅可查看。"],supported_case_adapters:{UA02:"environment_snapshot_v1",UA12:"feedback_practice_v1"},
       evidence:[{id:"authored-evidence",label:"Authored evidence <script>",bytes:4,sha256:"a".repeat(64),available:true}]}};
 }
 function installDetail(h, value = detail()) {
@@ -788,6 +788,144 @@ async function caseRoutesAndDownloadsCannotCrossLedgerSessionOrMode() {
   for(const bad of [path.replace(session.ledger_id,"f".repeat(32)),path.replace(session.case_session_id,"e".repeat(32)),"/api/feedback-practice/sessions/"+session.ledger_id+"/exports/opaque-file",path+"?next=other"]){h.assign("caseDownload",bad);assert.throws(()=>h.run("safeFeedbackCaseDownload(caseDownload,caseFixture.ledger_id,caseFixture.case_session_id)"));}
 }
 
+function environmentCase(state=null,id="b".repeat(32),revision=state?2:0,requestId="1".repeat(32)) {
+  const session=caseSession("a".repeat(32),id,revision);delete session.practice_id;
+  Object.assign(session,{case_id:"UA02",adapter:"environment_snapshot_v1",snapshot_id:state==="completed"?"7".repeat(32):null,
+    ledger_identity_sha256:"f".repeat(64),association_status:state?"partial":"observation_only"});
+  if(state){
+    const operation={operation_id:"7".repeat(32),request_id:requestId,action:"capture_environment",state,
+      requested_revision:1,command_sha256:"2".repeat(64),receipt_sha256:state==="completed"?"4".repeat(64):null,error_code:state==="failed"?"operation_failed":null};
+    session.operations=[operation];session.events=[{...operation,event_type:state==="completed"?"environment_snapshot_captured":"operation_"+state,
+      snapshot_id:session.snapshot_id,evidence:state==="completed"?{scope:"workbench_host_environment_snapshot",snapshot_id:session.snapshot_id,snapshot_sha256:"3".repeat(64),bytes:1234}:null}];
+  }
+  return session;
+}
+function environmentLedger(id="a".repeat(32)) {
+  const value=caseLedger(id);value.ledger.plan_snapshot.user_cases[0].id="UA02";value.ledger.user_cases[0].id="UA02";return value;
+}
+function environmentResult(session=environmentCase("completed")) {
+  const binding={};for(const key of ["ledger_id","case_session_id","case_id","plan_sha256","binding_sha256","ledger_identity_sha256"])binding[key]=session[key];
+  const snapshot={schema_version:1,scope:"workbench_host_environment_snapshot",snapshot_id:session.snapshot_id,command_sha256:session.operations[0].command_sha256,
+    case_binding:binding,plan_sha256:session.plan_sha256,observed_at_utc:"2026-12-02T10:00:00.000Z",
+    observed:{os:{system:"Authored host",release:"fixture",version:"1",machine:"x64"},python:{implementation:"CPython",version:"3.12.0"},
+      package:{name:"maple-vision-platform",version:"0.16.0",fingerprint_sha256:"8".repeat(64)}},
+    resources:{observed_at_utc:"2026-12-02T10:00:00.000Z",scope:"workbench_host_snapshot_not_compatibility_or_reservation",
+      logical_cpu_count:{value:null,source:"os.cpu_count",unavailable_reason:"counter_unavailable"},
+      physical_memory_total_bytes:{value:"9223372036854775845",source:"linux:sysconf.SC_PHYS_PAGES*SC_PAGE_SIZE",unavailable_reason:null},
+      workspace_free_bytes:{value:"0",source:"shutil.disk_usage(active_workspace).free",unavailable_reason:null}},
+    installed_wheel:null,manifest_source_commit:null,declared_requirements:{minimum_supported_windows_environment:null,minimum_free_storage:null,installation_permissions:null,installation_network_requirement:null},
+    supported_combination_count:0,unverified:["client","character","map","display","supported_combination"],live_compatibility_checked:false,
+    is_execution_attempt:false,real_client_result:false,ready_for_user_acceptance:false};
+  return {case_session:structuredClone(session),result:{snapshot_id:session.snapshot_id,snapshot_sha256:"3".repeat(64),bytes:1234,snapshot}};
+}
+async function installEnvironmentCase(h,session=environmentCase()) {
+  installDetail(h,environmentLedger(session.ledger_id));h.requests[0].resolve({case_sessions:[session]});await h.settle();
+  h.assign("acceptanceCaseSession",session);h.run('acceptanceCaseSelections.set(acceptanceCaseKey(),acceptanceCaseSession.case_session_id);renderAcceptanceCaseSession();');
+}
+async function environmentCatalogAndCaseCreationNeverCaptureOrChooseLatest() {
+  const h=harness();installDetail(h,environmentLedger());
+  assert.match(h.requests[0].path,/case-sessions\?case_id=UA02$/);h.requests[0].resolve({case_sessions:[environmentCase("completed")]});await h.settle();
+  assert.equal(h.run("acceptanceCaseSession"),null);assert.equal(h.el("acceptance-environment-capture").disabled,true);assert.equal(h.requests.length,1);
+  const pending=h.run("startAcceptanceCaseSession()"),request=h.requests[1];
+  assert.equal(request.body.case_id,"UA02");assert.equal(request.body.expected_revision,7);request.resolve(environmentCase(null,"6".repeat(32)));await pending;
+  assert.equal(h.run("location.hash"),"");assert.equal(h.requests.length,2);assert.equal(h.run("acceptanceCaseSession.snapshot_id"),null);
+  assert.match(h.el("acceptance-case-session-status").textContent,/尚未读取/);assert.equal(h.el("acceptance-case-open").classList.contains("hidden"),true);
+  assert.equal(h.el("acceptance-environment-capture").disabled,false);assert.equal(h.el("acceptance-choice").value,"未执行");
+}
+async function environmentCaptureIsExplicitSingleAndKeepsUnknownPartialEvidence() {
+  const h=harness(),session=environmentCase();await installEnvironmentCase(h,session);h.el("acceptance-confirm").checked=true;
+  const pending=h.run("captureAcceptanceEnvironment()"),request=h.requests[1];
+  assert.ok(request.path.endsWith("/"+session.case_session_id+"/environment-snapshot"));
+  assert.deepEqual(Object.keys(request.body).sort(),["confirmed","expected_case_revision","request_id"]);assert.equal(request.body.confirmed,true);assert.equal(request.body.expected_case_revision,0);
+  assert.equal(h.el("acceptance-environment-capture").disabled,true);assert.equal(h.el("acceptance-confirm").checked,false);
+  request.resolve(environmentResult(environmentCase("completed",session.case_session_id,2,request.body.request_id)));await pending;
+  assert.equal(h.run("acceptanceCaseSession.association_status"),"partial");assert.equal(h.el("acceptance-choice").value,"未执行");
+  assert.equal(h.el("acceptance-environment-facts").classList.contains("hidden"),false);assert.match(h.el("acceptance-environment-unverified").textContent,/均未核验/);
+  assert.match(h.el("acceptance-environment-runtime").textContent,/9,223,372,036,854,775,845 字节/);assert.match(h.el("acceptance-environment-runtime").textContent,/0\.00 GiB（0 字节）/);
+  assert.match(h.el("acceptance-environment-runtime").textContent,/系统逻辑处理器数未取得/);await h.run("captureAcceptanceEnvironment()");
+  assert.equal(h.requests.length,2);assert.equal(h.run("acceptanceDetail.ledger.history.length"),0);assert.equal(h.run("acceptanceDetail.ledger.ready_for_user_acceptance"),false);
+}
+async function environmentHistoryRefreshOnlyReadsFixedSnapshot() {
+  const h=harness(),session=environmentCase("completed"),result=environmentResult(session);installDetail(h,environmentLedger());
+  h.requests[0].resolve({case_sessions:[session]});await h.settle();h.el("acceptance-case-session-select").value=session.case_session_id;
+  const selected=h.run("selectAcceptanceCaseSession()");h.requests[1].resolve(session);await h.settle();
+  assert.ok(h.requests[2].path.endsWith("/environment-snapshot"));assert.equal(h.requests[2].body,undefined);h.requests[2].resolve(result);await selected;
+  const original=h.el("acceptance-environment-runtime").textContent;
+  h.run('activeView="runs";');h.el("player-environment").open=true;const current=h.run("loadPlayerEnvironment()");
+  h.requests[3].resolve({...structuredClone(result.result.snapshot),resources:{...result.result.snapshot.resources,workspace_free_bytes:{value:"999999999",source:"shutil.disk_usage(active_workspace).free",unavailable_reason:null}}});await current;
+  assert.equal(h.el("acceptance-environment-runtime").textContent,original);
+  h.run('activeView="acceptance";');h.el("acceptance-confirm").checked=true;
+  const refresh=h.handlers.get("acceptance-case-refresh:click")();h.requests[4].resolve({case_sessions:[session]});await h.settle();
+  assert.equal(h.requests[5].body,undefined);h.requests[5].resolve(result);await refresh;
+  assert.equal(h.el("acceptance-environment-runtime").textContent,original);assert.equal(h.el("acceptance-confirm").checked,false);
+  assert.ok(h.requests.every(request=>request.body===undefined));assert.equal(h.requests.length,6);
+}
+async function environmentPendingReconciliationReusesRequestAndCurrentRevision() {
+  for(const state of ["requested","unknown"]){
+    const h=harness(),session=environmentCase(state,undefined,4);await installEnvironmentCase(h,session);
+    assert.equal(h.el("acceptance-environment-capture").textContent,"核对已登记结果");const pending=h.run("captureAcceptanceEnvironment()"),request=h.requests[1];
+    assert.equal(request.body.request_id,session.operations[0].request_id);assert.equal(request.body.expected_case_revision,4);assert.notEqual(request.body.expected_case_revision,session.operations[0].requested_revision);
+    request.resolve(environmentResult(environmentCase("completed",session.case_session_id,6,request.body.request_id)));await pending;assert.equal(h.requests.length,2);
+  }
+  for(const state of ["failed","completed"]){const h=harness();await installEnvironmentCase(h,environmentCase(state));await h.run("captureAcceptanceEnvironment()");assert.equal(h.requests.length,1);assert.equal(h.el("acceptance-environment-capture").disabled,true);}
+}
+async function environmentConflictAndLostResponseRequireReadWithoutRetry() {
+  for(const status of [409,undefined]){
+    const h=harness();await installEnvironmentCase(h);h.el("acceptance-confirm").checked=true;const pending=h.run("captureAcceptanceEnvironment()");
+    h.requests[1].reject(Object.assign(new Error("authored interrupted response"),{status}));await pending;
+    assert.equal(h.run("acceptanceNeedsRefresh"),true);assert.equal(h.el("acceptance-confirm").checked,false);assert.equal(h.run("acceptanceEnvironmentResult"),null);
+    assert.match(h.el("acceptance-environment-status").textContent,/重新读取/);await h.run("captureAcceptanceEnvironment()");assert.equal(h.requests.length,2);
+    assert.equal(h.el("acceptance-environment-facts").classList.contains("hidden"),true);
+  }
+}
+async function environmentLateCaptureAndDeselectedReadCannotReplaceCurrentCase() {
+  for(const change of ['acceptanceLedgerId="'+"9".repeat(32)+'"','acceptanceCaseId="UA12"','acceptanceCaseSession=null','leaveAcceptanceView();activeView="runs"']){
+    const h=harness();await installEnvironmentCase(h);const pending=h.run("captureAcceptanceEnvironment()"),request=h.requests[1];h.run(change);
+    request.resolve(environmentResult(environmentCase("completed",undefined,2,request.body.request_id)));await pending;
+    assert.equal(h.run("acceptanceEnvironmentResult"),null);assert.equal(h.el("acceptance-environment-facts").classList.contains("hidden"),true);assert.equal(h.requests.length,2);
+  }
+  const h=harness(),session=environmentCase("completed");installDetail(h,environmentLedger());h.requests[0].resolve({case_sessions:[session]});await h.settle();
+  h.el("acceptance-case-session-select").value=session.case_session_id;const pending=h.run("selectAcceptanceCaseSession()");h.requests[1].resolve(session);await h.settle();
+  h.el("acceptance-case-session-select").value="";await h.run("selectAcceptanceCaseSession()");h.requests[2].resolve(environmentResult(session));await pending;
+  assert.equal(h.run("acceptanceCaseSession"),null);assert.equal(h.run("acceptanceEnvironmentResult"),null);assert.equal(h.el("acceptance-environment-facts").classList.contains("hidden"),true);
+}
+async function environmentResultRejectsCrossScopeIdentityAndTypedSubstitution() {
+  const changes=[value=>value.case_session.case_id="UA12",value=>value.case_session.practice_id=null,value=>value.case_session.association_status="linked",
+    value=>value.result.snapshot.case_binding.case_session_id="9".repeat(32),value=>value.result.snapshot.case_binding.binding_sha256="9".repeat(64),
+    value=>value.result.snapshot.command_sha256="9".repeat(64),value=>value.result.snapshot_sha256="9".repeat(64),value=>value.result.bytes=true,
+    value=>value.result.snapshot.real_client_result=true,value=>value.result.snapshot.unverified.pop(),value=>value.result.snapshot.resources.logical_cpu_count.value=true,
+    value=>value.result.snapshot.resources.workspace_free_bytes.value=9007199254740994,value=>value.result.snapshot.resources.observed_at_utc="2026-12-03T10:00:00.000Z",
+    value=>value.result.snapshot.manifest_source_commit="9".repeat(40),value=>value.result.snapshot.private_path="must not display"];
+  for(const change of changes){const h=harness(),session=environmentCase("completed"),result=environmentResult(session);await installEnvironmentCase(h,session);change(result);h.assign("fixtureEnvironment",result);
+    assert.throws(()=>h.run("applyAcceptanceEnvironment(fixtureEnvironment,acceptanceCaseSession)"));assert.equal(h.run("acceptanceEnvironmentResult"),null);assert.equal(h.el("acceptance-environment-facts").classList.contains("hidden"),true);}
+  const h=harness(),session=environmentCase();h.assign("fixtureEnvironmentCase",session);
+  assert.throws(()=>h.run("validateAcceptanceCase(fixtureEnvironmentCase,fixtureEnvironmentCase.ledger_id)"));
+  installFeedbackCase(h,session);assert.throws(()=>h.run("feedbackCaseWriteBody({})"));assert.equal(h.requests.length,0);
+}
+async function environmentObservationUsesTheSelectedSnapshotAndEmptyNoteOnlyAfterConfirmation() {
+  const h=harness(),session=environmentCase("completed");await installEnvironmentCase(h,session);h.assign("fixtureEnvironment",environmentResult(session));h.run("applyAcceptanceEnvironment(fixtureEnvironment,acceptanceCaseSession)");
+  h.el("acceptance-choice").value="符合";h.el("acceptance-confirm").checked=true;const pending=h.run("submitAcceptanceResult()");
+  assert.equal(h.requests[1].body,undefined);h.requests[1].resolve(session);await h.settle();const request=h.requests[2];
+  assert.ok(request.path.endsWith("/user-observations"));assert.equal(request.body.case_id,"UA02");assert.equal(request.body.case_session_id,session.case_session_id);assert.equal(request.body.expected_case_revision,session.revision);assert.equal(request.body.note,"");
+  request.resolve(environmentLedger());await pending;h.requests[3].resolve({case_sessions:[session]});await h.settle();h.requests[4].resolve(environmentResult(session));await h.settle();
+  assert.equal(h.el("acceptance-confirm").checked,false);assert.equal(h.run("acceptanceCaseSession.association_status"),"partial");assert.equal(h.run("acceptanceDetail.ledger.ready_for_user_acceptance"),false);
+}
+async function environmentCodecKeepsExactNumericAndInstallationBoundaries() {
+  const session=environmentCase("completed"),valid=environmentResult(session);
+  valid.result.snapshot.installed_wheel={name:"maple_vision_platform-0.16.0-py3-none-any.whl",sha256:"5".repeat(64),bytes:2**53};
+  valid.result.snapshot.manifest_source_commit="6".repeat(40);
+  valid.result.snapshot.resources.physical_memory_total_bytes.value=String(2n**64n-1n);
+  valid.result.snapshot.resources.logical_cpu_count={value:1000000,source:"os.cpu_count",unavailable_reason:null};
+  valid.result.snapshot.supported_combination_count=1000000;valid.result.bytes=32768;valid.case_session.events[0].evidence.bytes=32768;
+  const h=harness();await installEnvironmentCase(h,session);h.assign("fixtureEnvironment",valid);h.run("applyAcceptanceEnvironment(fixtureEnvironment,acceptanceCaseSession)");
+  assert.equal(h.run("acceptanceEnvironmentResult.snapshot.installed_wheel.bytes"),2**53);
+  const invalid=[value=>value.result.snapshot.installed_wheel.bytes=2**53+2,value=>value.result.snapshot.installed_wheel.bytes=1.5,
+    value=>value.result.snapshot.manifest_source_commit=null,value=>value.result.snapshot.resources.logical_cpu_count.value=1000001,
+    value=>value.result.snapshot.resources.physical_memory_total_bytes.value="0",value=>value.result.snapshot.resources.workspace_free_bytes.value=String(2n**64n),
+    value=>value.result.snapshot.supported_combination_count=1000001,value=>{value.result.bytes=32769;value.case_session.events[0].evidence.bytes=32769;}];
+  for(const change of invalid){const candidate=structuredClone(valid);change(candidate);h.assign("fixtureEnvironment",candidate);assert.throws(()=>h.run("validateAcceptanceEnvironment(fixtureEnvironment,acceptanceCaseSession)"));}
+}
+
 async function currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct() {
   const h = harness();
   h.run('activeView = "runs";'); h.el("player-environment").open = true;
@@ -948,6 +1086,11 @@ async function ownedFeedbackExportUsesOnlyJustConfirmedReceipt() {
 }
 
 const tests = [currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct,
+  environmentCatalogAndCaseCreationNeverCaptureOrChooseLatest,environmentCaptureIsExplicitSingleAndKeepsUnknownPartialEvidence,
+  environmentHistoryRefreshOnlyReadsFixedSnapshot,environmentPendingReconciliationReusesRequestAndCurrentRevision,
+  environmentConflictAndLostResponseRequireReadWithoutRetry,environmentLateCaptureAndDeselectedReadCannotReplaceCurrentCase,
+  environmentResultRejectsCrossScopeIdentityAndTypedSubstitution,environmentObservationUsesTheSelectedSnapshotAndEmptyNoteOnlyAfterConfirmation,
+  environmentCodecKeepsExactNumericAndInstallationBoundaries,
   readOnlyOrMismatchedContextNeverWritesObservations, fourChoicesRequireNewExplicitConfirmation,
   staleLedgerResponseCannotReplaceCurrentRecord, historicalPlanCanBeReadAndExportedWithoutNewResults,
   scopeFollowsOnlyTheSelectedPlanAndHidesOnFailedRead, planAndCodeProvenanceStayWithTheirSelectedRecord,

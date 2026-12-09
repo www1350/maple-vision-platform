@@ -1608,6 +1608,242 @@ def verify_case_observations(
     }
 
 
+def verify_environment_case(
+    page: Page, url: str, root: Path, screenshots: Path | None
+) -> dict[str, Any]:
+    """Record actual host facts only inside a disposable engineering case."""
+    page.goto(url + "/#acceptance")
+    expect(page.locator("#acceptance-create")).to_be_enabled()
+    with page.expect_response(
+        lambda response: (
+            response.url == url + "/api/acceptance/ledgers" and response.request.method == "POST"
+        )
+    ) as created_ledger:
+        page.click("#acceptance-create")
+    require(created_ledger.value.status == 201, created_ledger.value.text())
+    ledger_id = created_ledger.value.json()["ledger"]["ledger_id"]
+    base = url + "/api/acceptance/ledgers/" + ledger_id
+    expect(page.locator("#acceptance-select")).to_have_value(ledger_id)
+    page.locator('.acceptance-step[data-case-id="UA02"]').click()
+    expect(page.locator("#acceptance-case-start")).to_be_enabled()
+    expect(page.locator("#acceptance-case-session-select")).to_have_value("")
+    expect(page.locator("#acceptance-environment-capture")).to_be_disabled()
+    environment_posts: list[dict[str, Any]] = []
+
+    def observe(request: Request) -> None:
+        if request.method == "POST" and request.url.endswith("/environment-snapshot"):
+            environment_posts.append({"url": request.url, "body": request.post_data_json})
+
+    page.on("request", observe)
+    try:
+        with page.expect_response(
+            lambda response: (
+                response.url == base + "/case-sessions" and response.request.method == "POST"
+            )
+        ) as created_case:
+            page.click("#acceptance-case-start")
+        require(created_case.value.status == 201, created_case.value.text())
+        case = created_case.value.json()
+        case_base = base + "/case-sessions/" + case["case_session_id"]
+        require(
+            case["case_id"] == "UA02"
+            and case["adapter"] == "environment_snapshot_v1"
+            and case["snapshot_id"] is None
+            and case["operations"] == []
+            and case["events"] == [],
+            "environment case creation acquired producer data or mixed adapters",
+        )
+        expect(page).to_have_url(url + "/#acceptance")
+        expect(page.locator("#acceptance-environment-capture")).to_be_enabled()
+        expect(page.locator("#acceptance-case-open")).to_be_hidden()
+        require(not environment_posts, "case creation implicitly captured an environment")
+        before = page.request.get(base).json()["ledger"]
+        with page.expect_response(
+            lambda response: (
+                response.url == case_base + "/environment-snapshot"
+                and response.request.method == "POST"
+            )
+        ) as captured:
+            page.click("#acceptance-environment-capture")
+        require(captured.value.status == 201, captured.value.text())
+        body = captured.value.request.post_data_json
+        require(
+            set(body) == {"request_id", "expected_case_revision", "confirmed"}
+            and body["confirmed"] is True
+            and body["expected_case_revision"] == case["revision"],
+            "environment capture was not explicitly bound to the selected case",
+        )
+        result = captured.value.json()
+        snapshot = result["result"]["snapshot"]
+        require(
+            result["case_session"]["association_status"] == "partial"
+            and snapshot["case_binding"]["case_session_id"] == case["case_session_id"]
+            and snapshot["case_binding"]["ledger_id"] == ledger_id
+            and snapshot["scope"] == "workbench_host_environment_snapshot"
+            and all(
+                snapshot[key] is False
+                for key in (
+                    "live_compatibility_checked",
+                    "is_execution_attempt",
+                    "real_client_result",
+                    "ready_for_user_acceptance",
+                )
+            ),
+            "host snapshot overstated its partial scope or changed ownership",
+        )
+        fixed = (
+            root
+            / "acceptance"
+            / "environment-snapshots"
+            / "snapshots"
+            / (result["result"]["snapshot_id"] + ".json")
+        )
+        raw = fixed.read_bytes()
+        require(
+            len(raw) == result["result"]["bytes"]
+            and hashlib.sha256(raw).hexdigest() == result["result"]["snapshot_sha256"]
+            and json.loads(raw) == snapshot,
+            "browser snapshot differs from the actual retained producer bytes",
+        )
+        expect(page.locator("#acceptance-environment-facts")).to_be_visible()
+        expect(page.locator("#acceptance-environment-capture")).to_be_disabled()
+        expect(page.locator("#acceptance-choice")).to_have_value("未执行")
+        expect(page.locator("#acceptance-environment-unverified")).to_contain_text("均未核验")
+        environment_json = page.locator("#acceptance-environment-json")
+        details_before_open = {
+            "open": page.locator("details").filter(has=environment_json).get_attribute("open")
+            is not None,
+            "rendered_text_chars": len(environment_json.inner_text()),
+            "dom_text_chars": len(environment_json.text_content() or ""),
+        }
+        open_details_for(page, "#acceptance-environment-json")
+        require(
+            json.loads(environment_json.inner_text()) == result["result"],
+            "environment card replaced the stored data with current readings",
+        )
+        require(
+            page.request.get(base).json()["ledger"] == before,
+            "capturing a host snapshot silently wrote a user observation",
+        )
+        screenshot(page, screenshots, "acceptance-ua02-fixed-environment")
+        if screenshots is not None:
+            (screenshots / "acceptance-ua02-fixed-environment.json").write_bytes(raw)
+        page.check("#acceptance-confirm")
+        with page.expect_response(
+            lambda response: (
+                response.url == case_base + "/environment-snapshot"
+                and response.request.method == "GET"
+            )
+        ) as refreshed:
+            page.click("#acceptance-case-refresh")
+        require(refreshed.value.json() == result, "history refresh changed fixed evidence")
+        expect(page.locator("#acceptance-confirm")).not_to_be_checked()
+        require(len(environment_posts) == 1, "history refresh dispatched another capture")
+        page.reload()
+        expect(page.locator("#acceptance-choice")).to_be_enabled()
+        page.locator('.acceptance-step[data-case-id="UA02"]').click()
+        expect(page.locator("#acceptance-case-start")).to_be_enabled()
+        expect(page.locator("#acceptance-case-session-select")).to_have_value("")
+        expect(page.locator("#acceptance-environment-facts")).to_be_hidden()
+        with page.expect_response(
+            lambda response: (
+                response.url == case_base + "/environment-snapshot"
+                and response.request.method == "GET"
+            )
+        ) as reopened:
+            page.select_option("#acceptance-case-session-select", case["case_session_id"])
+        require(reopened.value.json() == result, "explicit history selection changed the snapshot")
+        expect(page.locator("#acceptance-environment-facts")).to_be_visible()
+        open_details_for(page, "#acceptance-environment-json")
+        require(
+            json.loads(page.locator("#acceptance-environment-json").inner_text())
+            == result["result"],
+            "explicitly opened historical environment data differs from the original snapshot",
+        )
+        require(fixed.read_bytes() == raw, "history reads rewrote fixed snapshot bytes")
+        require(len(environment_posts) == 1, "reloading selected or captured the latest case")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator("#acceptance-environment-heading").scroll_into_view_if_needed()
+        require(
+            page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"),
+            "environment evidence card overflows the mobile viewport",
+        )
+        screenshot(page, screenshots, "acceptance-ua02-environment-mobile")
+        page.set_viewport_size({"width": 1440, "height": 1000})
+        submit_choice(page, "无法判断", "", before["revision"] + 1)
+        observation = page.request.get(base).json()["ledger"]["history"][-1]
+        require(
+            observation["case_snapshot"]["case_session_id"] == case["case_session_id"]
+            and observation["case_snapshot"]["association_status"] == "partial"
+            and observation["note"] == "",
+            "environment observation lost the selected partial snapshot or required a note",
+        )
+        expect(page.locator("#acceptance-case-start")).to_be_enabled()
+        with page.expect_response(
+            lambda response: (
+                response.url == base + "/case-sessions" and response.request.method == "POST"
+            )
+        ) as second_case:
+            page.click("#acceptance-case-start")
+        require(second_case.value.status == 201, second_case.value.text())
+        second = second_case.value.json()
+        second_base = base + "/case-sessions/" + second["case_session_id"]
+        expect(page.locator("#acceptance-environment-capture")).to_be_enabled()
+        concurrent = page.request.post(
+            second_base + "/environment-snapshot",
+            data={
+                "request_id": uuid4().hex,
+                "expected_case_revision": second["revision"],
+                "confirmed": True,
+            },
+        )
+        require(concurrent.status == 201, concurrent.text())
+        with page.expect_response(
+            lambda response: (
+                response.url == second_base + "/environment-snapshot"
+                and response.request.method == "POST"
+            )
+        ) as stale:
+            page.click("#acceptance-environment-capture")
+        require(stale.value.status == 409, "stale environment confirmation was accepted")
+        expect(page.locator("#acceptance-environment-status")).to_contain_text("重新读取")
+        expect(page.locator("#acceptance-environment-capture")).to_be_disabled()
+        expect(page.locator("#acceptance-confirm")).not_to_be_checked()
+        require(len(environment_posts) == 2, "stale capture automatically retried")
+        with page.expect_response(
+            lambda response: (
+                response.url == second_base + "/environment-snapshot"
+                and response.request.method == "GET"
+            )
+        ) as recovered:
+            page.click("#acceptance-refresh")
+        require(recovered.value.json() == concurrent.json(), "reread invented new environment data")
+        expect(page.locator("#acceptance-environment-facts")).to_be_visible()
+        expect(page.locator("#acceptance-environment-capture")).to_be_disabled()
+        require(fixed.read_bytes() == raw, "a new case changed the first fixed snapshot")
+        require(len(environment_posts) == 2, "conflict recovery resampled the environment")
+        return {
+            "scope": "temporary_engineering_actual_host_snapshot_not_user_acceptance",
+            "case_creation_without_capture_or_latest_selection": True,
+            "explicit_capture_bound_to_case_and_actual_saved_bytes": True,
+            "history_get_refresh_and_reload_preserve_snapshot": True,
+            "details_before_first_open": details_before_open,
+            "fixed_data_visible_after_actual_summary_click_and_history_reopen": True,
+            "unknown_support_and_partial_association_retained": True,
+            "empty_note_observation_binds_selected_case": True,
+            "actual_concurrent_capture_then_stale_ui_409": True,
+            "stale_confirmation_cleared_and_reread_does_not_capture": True,
+            "mobile_width": 390,
+            "horizontal_overflow": False,
+            "snapshot_sha256": result["result"]["snapshot_sha256"],
+            "snapshot_bytes": len(raw),
+            "snapshot": snapshot,
+            "ready_for_user_acceptance": False,
+        }
+    finally:
+        page.remove_listener("request", observe)
+
+
 def verify_legacy_qualified_user_api(page: Page, url: str, root: Path) -> dict[str, Any]:
     """Keep the legacy qualified-v1 contract as a separate authored HTTP check."""
     ledger_id = json.loads((root / "fixture.json").read_bytes())["ledger_id"]
@@ -2615,6 +2851,9 @@ def main() -> None:
                         )
                         completed["default"] = verify_default(page, url, args.screenshots)
                         completed["case_observations"] = verify_case_observations(
+                            page, url, root / "default", args.screenshots
+                        )
+                        completed["environment_case"] = verify_environment_case(
                             page, url, root / "default", args.screenshots
                         )
                     with running_server(root / "authored", True, args.python) as url:

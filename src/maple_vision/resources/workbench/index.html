@@ -84,7 +84,7 @@
           </section>
         </section>
         <section id="view-desktop-observation" class="view hidden">
-          <div class="page-title"><div><h1>窗口观察</h1><p class="subtitle">选择一个本机窗口，短时保存连续画面，结束后查看记录。</p></div><span class="scope-pill">只读 · 无输入</span></div>
+          <div class="page-title"><div><h1>窗口观察</h1><p class="subtitle">选择本机窗口，先核对一帧预览，再确认是否短时保存连续画面。</p></div><span class="scope-pill">只读 · 无输入</span></div>
           <ul class="observation-scope" aria-label="本次观察范围"><li>仅保存窗口画面</li><li>不运行识别模型</li><li>本人未确认</li><li>输入始终关闭</li></ul>
           <p id="desktop-observation-availability" class="notice hidden" role="status"></p>
           <p id="desktop-observation-error" class="notice error hidden" role="alert"></p>
@@ -93,15 +93,25 @@
               <div class="panel-heading"><h2 id="desktop-observation-window-heading">选择观察窗口</h2><button id="desktop-observation-windows-refresh" class="button subtle" type="button" disabled>刷新窗口清单</button></div>
               <form id="desktop-observation-form" class="observation-body">
                 <label for="desktop-observation-window">本机窗口</label>
-                <select id="desktop-observation-window" required disabled aria-describedby="desktop-observation-window-note"><option value="">请先刷新窗口清单</option></select>
+                <select id="desktop-observation-window" disabled aria-describedby="desktop-observation-window-note"><option value="">请先刷新窗口清单</option></select>
                 <p id="desktop-observation-window-note" class="field-help" role="status">点击刷新后，再明确选择要观察的窗口。</p>
-                <div class="observation-instruction"><strong>开始后请自行切回目标窗口</strong><p>点击开始后有 3 秒准备时间。请保持目标窗口在前台；失去前台时，本次观察会结束并保存已有画面。</p></div>
-                <button id="desktop-observation-start" class="button primary full-width" type="submit" disabled>开始只读观察</button>
+                <div class="observation-instruction"><strong>预览和开始观察都需要自行切回目标窗口</strong><p>每次点击后各有 3 秒准备时间。程序不会自动聚焦窗口。先读取一帧，回到这里核对标题、画面和采集时间，再决定是否开始连续观察。</p></div>
+                <button id="desktop-observation-preview" class="button subtle full-width" type="button" disabled>读取一帧预览</button>
+                <section id="desktop-observation-preview-panel" class="observation-preview hidden" aria-labelledby="desktop-observation-preview-heading">
+                  <div class="panel-heading"><h3 id="desktop-observation-preview-heading">本次单帧预览</h3><span id="desktop-observation-preview-state" class="badge" role="status"></span></div>
+                  <p id="desktop-observation-preview-target" class="observation-target"></p>
+                  <div id="desktop-observation-preview-picture" class="observation-preview-picture hidden"><img id="desktop-observation-preview-image" alt="本次明确选择的窗口单帧预览"></div>
+                  <dl class="observation-preview-facts"><div><dt>采集时间（UTC）</dt><dd id="desktop-observation-preview-time"></dd></div><div><dt>原画面尺寸</dt><dd id="desktop-observation-preview-dimensions"></dd></div><div><dt>画面时间</dt><dd id="desktop-observation-preview-age"></dd></div><div><dt>确认期限</dt><dd id="desktop-observation-preview-expiry"></dd></div></dl>
+                  <p id="desktop-observation-preview-status" class="field-help" role="status"></p>
+                  <button id="desktop-observation-preview-cancel" class="button subtle" type="button" disabled>取消本次预览</button>
+                </section>
+                <button id="desktop-observation-start" class="button primary full-width" type="submit" disabled>确认这张预览并开始只读观察</button>
+                <p class="field-help">预览是所示时刻保存的一帧，确认会在短时间后失效。连续观察期间请保持目标窗口在前台；失焦后不会自动续采。</p>
                 <p id="desktop-observation-limits" class="field-help">正在读取本次观察限额…</p>
               </form>
             </section>
             <section class="panel observation-current" aria-labelledby="desktop-observation-current-heading">
-              <div class="panel-heading"><h2 id="desktop-observation-current-heading">当前状态</h2><span id="desktop-observation-state" class="badge" role="status">正在读取</span></div>
+              <div class="panel-heading"><h2 id="desktop-observation-current-heading">连续观察状态</h2><span id="desktop-observation-state" class="badge" role="status">正在读取</span></div>
               <div class="observation-body">
                 <p id="desktop-observation-target" class="observation-target">尚未开始观察。</p>
                 <dl class="observation-metrics"><div><dt id="desktop-observation-frames-label">已保存帧数</dt><dd id="desktop-observation-frames">0</dd></div></dl>
@@ -306,6 +316,19 @@
                       <label for="acceptance-case-session-select">明确关联的本步会话</label><select id="acceptance-case-session-select" disabled><option value="">不关联会话，仅记录观察</option></select>
                       <div class="button-row"><button id="acceptance-case-start" class="button subtle" type="button" disabled>开始本步反馈演练</button><button id="acceptance-case-open" class="button subtle" type="button" disabled>继续所选演练</button><button id="acceptance-case-refresh" class="button subtle" type="button" disabled>重新读取会话</button></div>
                       <p id="acceptance-case-session-status" class="field-help" role="status" aria-live="polite"></p>
+                      <section id="acceptance-environment" class="hidden" aria-labelledby="acceptance-environment-heading">
+                        <h3 id="acceptance-environment-heading">本次环境记录</h3>
+                        <p class="field-help">仅记录工作台所在电脑、运行包和当时的系统资源读数。实际客户端、角色、地图、显示设置及支持组合匹配仍未核验；这份记录只提供本步骤的部分证据。</p>
+                        <button id="acceptance-environment-capture" class="button subtle" type="button" disabled>记录本次环境</button>
+                        <p id="acceptance-environment-status" class="field-help" role="status" aria-live="polite"></p>
+                        <div id="acceptance-environment-facts" class="hidden">
+                          <dl id="acceptance-environment-runtime" class="acceptance-context"></dl>
+                          <p class="field-help">以上保留记录时的固定读数，刷新只读取已存记录。物理内存总量不代表可分配内存，磁盘空间没有预留。需要新的读数时，请明确建立新会话。</p>
+                          <h3>记录时的发布环境要求</h3><ul id="acceptance-environment-requirements" class="acceptance-list"></ul>
+                          <p id="acceptance-environment-unverified" class="field-help"></p>
+                          <details><summary>查看这份固定记录的数据</summary><pre id="acceptance-environment-json" class="json-view" tabindex="0"></pre></details>
+                        </div>
+                      </section>
                       <details id="acceptance-case-session-details" class="hidden"><summary>查看本会话的软件记录</summary><div id="acceptance-case-events" class="acceptance-case-events"></div></details>
                     </div>
                     <p class="field-help">用户观察与自动证据分别保留。选择“符合”只表示你的观察，不代表软件已验证通过或发布条件已满足。</p>

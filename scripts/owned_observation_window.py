@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, TextIO
 
 MAX_LINE = 8192
+PALETTES = {"blue": "#1e394c", "amber": "#74401e"}
 
 
 def _line(value: object) -> str:
@@ -30,10 +31,13 @@ def _line(value: object) -> str:
 class OwnedObservationWindow:
     """An explicit, bounded command channel to a new project-owned Tk process."""
 
-    def __init__(self, title: str, output: Path):
+    def __init__(self, title: str, output: Path, *, palette: str = "blue"):
         if not isinstance(title, str) or not 1 <= len(title) <= 160 or not title.isprintable():
             raise ValueError("owned fixture title must contain 1..160 printable characters")
+        if not isinstance(palette, str) or palette not in PALETTES:
+            raise ValueError("owned fixture palette must be blue or amber")
         self.title = title
+        self.palette = palette
         self.output = Path(output).absolute()
         self._process: subprocess.Popen[str] | None = None
         self._reader: threading.Thread | None = None
@@ -98,7 +102,17 @@ class OwnedObservationWindow:
         script = Path(__file__).resolve()
         self._source_sha256 = hashlib.sha256(script.read_bytes()).hexdigest()
         self._process = subprocess.Popen(
-            [sys.executable, "-I", "-u", str(script), "--child", "--title", self.title],
+            [
+                sys.executable,
+                "-I",
+                "-u",
+                str(script),
+                "--child",
+                "--title",
+                self.title,
+                "--palette",
+                self.palette,
+            ],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=self._stderr,
@@ -115,6 +129,8 @@ class OwnedObservationWindow:
             response.get("event") != "ready"
             or response.get("pid") != self._process.pid
             or response.get("title") != self.title
+            or response.get("palette") != self.palette
+            or response.get("background") != PALETTES[self.palette]
             or response.get("helper_sha256") != self._source_sha256
             or response.get("width") != 320
             or response.get("height") != 192
@@ -240,14 +256,14 @@ class OwnedObservationWindow:
         self.close()
 
 
-def _child(title: str) -> int:
+def _child(title: str, palette: str) -> int:
     import tkinter as tk
 
     root = tk.Tk()
     root.title(title)
     root.geometry("320x192+80+80")
     root.resizable(False, False)
-    canvas = tk.Canvas(root, width=320, height=192, bg="#1e394c", highlightthickness=0)
+    canvas = tk.Canvas(root, width=320, height=192, bg=PALETTES[palette], highlightthickness=0)
     canvas.pack(fill="both", expand=True)
     marker = canvas.create_rectangle(40, 60, 65, 90, fill="#ef5a83", outline="")
     counter_text = canvas.create_text(160, 150, text="Owned raw-window fixture", fill="#ffffff")
@@ -382,6 +398,8 @@ def _child(title: str) -> int:
             "ok": True,
             "event": "ready",
             "title": title,
+            "palette": palette,
+            "background": PALETTES[palette],
             "pid": os.getpid(),
             "window_handle": window_handle(root),
             "width": root.winfo_width(),
@@ -397,5 +415,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--child", action="store_true", required=True)
     parser.add_argument("--title", required=True)
+    parser.add_argument("--palette", choices=tuple(PALETTES), default="blue")
     arguments = parser.parse_args()
-    raise SystemExit(_child(arguments.title))
+    raise SystemExit(_child(arguments.title, arguments.palette))

@@ -46,6 +46,7 @@ _DATABASE_PATHS = {
     "owner.sqlite",
     "desktop-observations/owner.sqlite",
     "acceptance/acceptance.sqlite",
+    "acceptance/environment-snapshots/environment.sqlite3",
     "feedback-practice/practice.sqlite3",
     "owned-desktop-feedback/feedback.sqlite3",
 }
@@ -92,6 +93,9 @@ _TABLES = {
     "practice_operations": """operation_id TEXT PRIMARY KEY, command TEXT NOT NULL,
         command_sha256 TEXT NOT NULL, receipt TEXT NOT NULL, receipt_sha256 TEXT NOT NULL""",
     "feedback_sessions": """id TEXT PRIMARY KEY, receipt TEXT NOT NULL,
+        receipt_sha256 TEXT NOT NULL""",
+    "environment_operations": """operation_id TEXT PRIMARY KEY, case_key TEXT NOT NULL UNIQUE,
+        command TEXT NOT NULL, command_sha256 TEXT NOT NULL, receipt TEXT NOT NULL,
         receipt_sha256 TEXT NOT NULL""",
 }
 
@@ -346,6 +350,8 @@ def _schema(connection: sqlite3.Connection, name: str) -> tuple[int, list[str], 
         )
     elif name == "owned-desktop-feedback/feedback.sqlite3":
         valid = version == 0 and tables == {"feedback_sessions"}
+    elif name == "acceptance/environment-snapshots/environment.sqlite3":
+        valid = version == 1 and tables == {"environment_operations"}
     elif name == "acceptance/acceptance.sqlite":
         base = {"acceptance_ledgers", "acceptance_results"}
         valid = (version == 1 and tables == base) or (

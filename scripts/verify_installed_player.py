@@ -815,6 +815,203 @@ def verify_installed_case_observations(origin):
     }
 
 
+def installed_environment_inventory(workspace):
+    root = workspace / "acceptance" / "environment-snapshots"
+    require(not root.is_symlink(), "environment evidence root is linked")
+    if not root.exists():
+        return {}
+    result = {}
+    for path in sorted(root.rglob("*")):
+        require(not path.is_symlink(), "environment evidence contains a linked path")
+        if path.is_file():
+            raw = path.read_bytes()
+            result[path.relative_to(root).as_posix()] = {
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+            }
+    return result
+
+
+def verify_installed_environment_case(origin, workspace, output):
+    """Capture one actual host snapshot in a disposable installed engineering ledger."""
+    from maple_vision import environment_snapshot
+
+    attempts = request_json(origin, "/api/saved-run-evidence")["attempt_denominator"]
+    detail = request_json(origin, "/api/acceptance/ledgers", {})
+    ledger = detail["ledger"]
+    require(
+        detail["submission"]["supported_case_adapters"].get("UA02") == "environment_snapshot_v1"
+        and ledger["ready_for_user_acceptance"] is False,
+        "installed environment adapter is missing or incorrectly qualifies acceptance",
+    )
+    base = "/api/acceptance/ledgers/" + ledger["ledger_id"]
+    empty_inventory = installed_environment_inventory(workspace)
+    case = request_json(
+        origin,
+        base + "/case-sessions",
+        {
+            "case_id": "UA02",
+            "expected_revision": ledger["revision"],
+            "request_id": uuid.uuid4().hex,
+        },
+    )
+    case_base = base + "/case-sessions/" + case["case_session_id"]
+    require(
+        case["case_id"] == "UA02"
+        and case["adapter"] == "environment_snapshot_v1"
+        and "practice_id" not in case
+        and case["snapshot_id"] is None
+        and case["operations"] == []
+        and case["events"] == []
+        and installed_environment_inventory(workspace) == empty_inventory,
+        "creating an installed environment case produced evidence before explicit capture",
+    )
+    capture_request = uuid.uuid4().hex
+    response = request_json(
+        origin,
+        case_base + "/environment-snapshot",
+        {
+            "request_id": capture_request,
+            "expected_case_revision": case["revision"],
+            "confirmed": True,
+        },
+    )
+    current, result = response["case_session"], response["result"]
+    snapshot = result["snapshot"]
+    require(
+        current["case_session_id"] == case["case_session_id"]
+        and current["ledger_id"] == ledger["ledger_id"]
+        and current["association_status"] == "partial"
+        and len(current["operations"]) == 1
+        and current["operations"][0]["state"] == "completed"
+        and current["operations"][0]["request_id"] == capture_request
+        and current["operations"][0]["operation_id"] == result["snapshot_id"]
+        and current["snapshot_id"] == snapshot["snapshot_id"] == result["snapshot_id"]
+        and snapshot["command_sha256"] == current["operations"][0]["command_sha256"],
+        "installed snapshot lost its single explicitly bound operation",
+    )
+    require(
+        snapshot["scope"] == "workbench_host_environment_snapshot"
+        and all(
+            snapshot["case_binding"][key] == current[key]
+            for key in (
+                "ledger_id",
+                "case_session_id",
+                "case_id",
+                "plan_sha256",
+                "binding_sha256",
+                "ledger_identity_sha256",
+            )
+        )
+        and snapshot["unverified"]
+        == ["client", "character", "map", "display", "supported_combination"]
+        and all(
+            snapshot[key] is False
+            for key in (
+                "live_compatibility_checked",
+                "is_execution_attempt",
+                "real_client_result",
+                "ready_for_user_acceptance",
+            )
+        ),
+        "installed host evidence mixed cases or claimed unverified client support",
+    )
+    path = (
+        workspace
+        / "acceptance"
+        / "environment-snapshots"
+        / "snapshots"
+        / (result["snapshot_id"] + ".json")
+    )
+    raw = path.read_bytes()
+    require(
+        len(raw) == result["bytes"]
+        and hashlib.sha256(raw).hexdigest() == result["snapshot_sha256"]
+        and json.loads(raw) == snapshot,
+        "installed environment response differs from its actual saved bytes",
+    )
+    inventory = installed_environment_inventory(workspace)
+    require(
+        request_json(origin, case_base + "/environment-snapshot") == response
+        and request_json(origin, case_base) == current
+        and installed_environment_inventory(workspace) == inventory,
+        "installed environment history read changed its result, case or store bytes",
+    )
+    require(
+        request_json(origin, base)["ledger"] == ledger
+        and request_json(origin, "/api/saved-run-evidence")["attempt_denominator"] == attempts,
+        "host evidence wrote user/developer results or changed task attempts",
+    )
+    retained = output / ("environment-snapshot-" + result["snapshot_id"] + ".json")
+    require(not retained.exists(), "installed environment evidence output already exists")
+    retained.write_bytes(raw)
+    return {
+        "passed": True,
+        "scope": "actual_installed_host_snapshot_in_temporary_engineering_case_not_user_acceptance",
+        "ledger_id": ledger["ledger_id"],
+        "case_session_id": current["case_session_id"],
+        "fixed_response": response,
+        "ledger_revision": ledger["revision"],
+        "ledger_history": ledger["history"],
+        "environment_file_inventory": inventory,
+        "environment_module_sha256": hashlib.sha256(
+            Path(environment_snapshot.__file__).read_bytes()
+        ).hexdigest(),
+        "retained_snapshot": {
+            "file": retained.name,
+            "bytes": len(raw),
+            "sha256": result["snapshot_sha256"],
+        },
+        "case_creation_did_not_create_producer_evidence": True,
+        "fixed_get_preserved_original_result_and_store_bytes": True,
+        "user_developer_results_and_task_denominator_unchanged": True,
+        "ready_for_user_acceptance": False,
+    }
+
+
+def verify_reopened_environment_case(origin, workspace, evidence):
+    base = "/api/acceptance/ledgers/" + evidence["ledger_id"]
+    case_base = base + "/case-sessions/" + evidence["case_session_id"]
+    original = evidence["fixed_response"]
+    require(
+        request_json(origin, case_base + "/environment-snapshot") == original
+        and request_json(origin, case_base) == original["case_session"]
+        and installed_environment_inventory(workspace) == evidence["environment_file_inventory"],
+        "installed environment evidence changed across the owned service restart",
+    )
+    # This separate explicit current read observes a new time; the historical
+    # endpoint must still return its older exact snapshot without overwriting it.
+    current = request_json(origin, "/api/acceptance/current-environment")
+    stored = original["result"]["snapshot"]
+    require(
+        current["resources"]["observed_at_utc"] != stored["observed_at_utc"],
+        "reopened current-environment probe did not produce a distinct observation time",
+    )
+    require(
+        request_json(origin, case_base + "/environment-snapshot") == original
+        and installed_environment_inventory(workspace) == evidence["environment_file_inventory"],
+        "fresh current readings replaced a fixed installed environment record",
+    )
+    ledger = request_json(origin, base)["ledger"]
+    require(
+        ledger["revision"] == evidence["ledger_revision"]
+        and ledger["history"] == evidence["ledger_history"]
+        and ledger["ready_for_user_acceptance"] is False,
+        "reopening host evidence changed user history or release readiness",
+    )
+    evidence["persisted_across_server_process_restart"] = True
+    evidence["historical_get_did_not_change_store_bytes"] = True
+    evidence["separate_current_observation_at_utc"] = current["resources"]["observed_at_utc"]
+    evidence["separate_current_resource_values_changed"] = [
+        key
+        for key in ("logical_cpu_count", "physical_memory_total_bytes", "workspace_free_bytes")
+        if current["resources"][key] != stored["resources"][key]
+    ]
+    evidence["restart_scope"] = (
+        "driver_owned_test_service_restart_not_normal_application_exit_proof"
+    )
+
+
 def verify_workbench(executable, workspace, output, environment):
     recording_fixture = seed_installed_feedback_recording(workspace)
     with socket.socket() as candidate:
@@ -866,6 +1063,11 @@ def verify_workbench(executable, workspace, output, environment):
                 if path == "/":
                     require(b'id="saved-results-workspace"' in raw, "saved-result UI is missing")
                     require(b'id="acceptance-form"' in raw, "acceptance UI is missing")
+                    require(
+                        b'id="acceptance-environment-capture"' in raw
+                        and b'id="acceptance-environment-facts"' in raw,
+                        "installed environment evidence UI is missing",
+                    )
                     require(b'id="feedback-preview-section"' in raw, "local feedback UI is missing")
                     require(
                         b'id="view-desktop-observation"' in raw,
@@ -914,6 +1116,7 @@ def verify_workbench(executable, workspace, output, environment):
             )
             practice_feedback = verify_installed_feedback_practice(origin)
             case_observations = verify_installed_case_observations(origin)
+            environment_case = verify_installed_environment_case(origin, workspace, output)
             before_restart_acceptance = request_json(origin, "/api/acceptance")
             stop_owned_workbench(process)
             command.extend(["--recordings", str(recording_fixture["recordings"])])
@@ -980,6 +1183,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "repeated case download changed fixed bytes or appended duplicate operation",
             )
             case_observations["persisted_across_server_process_restart"] = True
+            verify_reopened_environment_case(origin, workspace, environment_case)
             acceptance = verify_installed_acceptance(origin, workspace)
             recording_feedback = verify_installed_recording_feedback(origin, recording_fixture)
             saved_results = request_json(origin, "/api/recording-results")
@@ -1102,6 +1306,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "saved_recording_feedback": recording_feedback,
                 "packaged_feedback_practice": practice_feedback,
                 "user_observations_and_case_evidence": case_observations,
+                "environment_case_evidence": environment_case,
                 "transport": "real_loopback_http",
                 "browser_clicks_tested": False,
             }

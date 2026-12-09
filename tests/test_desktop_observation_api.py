@@ -3,6 +3,7 @@
 import json
 import threading
 import time
+from dataclasses import replace
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -67,6 +68,25 @@ def service_at(root, backend):
     )
 
 
+def approve(http, service, token):
+    response = http.post("/api/desktop-observation/previews", json={"selection_token": token})
+    assert response.status_code == 202, response.text
+    assert response.json()["state"] == "preparing" and response.json()["busy"] is True
+    service._worker.join(5)
+    assert not service._worker.is_alive()
+    endpoint = "/api/desktop-observation/previews/" + response.json()["id"]
+    approved = http.get(endpoint).json()
+    assert approved["state"] == "ready" and approved["terminal"] is True
+    assert approved["busy"] is False and approved["confirmation_token"]
+    image = http.get(endpoint + "/image.png")
+    assert image.status_code == 200 and image.headers["cache-control"] == "no-store"
+    return {
+        "preview_id": approved["id"],
+        "confirmation_token": approved["confirmation_token"],
+        "confirmed": True,
+    }
+
+
 def test_http_requires_explicit_control_and_serves_only_bound_saved_bytes(tmp_path):
     backend = VisibleWindow()
     service = service_at(tmp_path / "observations", backend)
@@ -97,7 +117,12 @@ def test_http_requires_explicit_control_and_serves_only_bound_saved_bytes(tmp_pa
             ).status_code
             == 422
         )
-        response = http.post("/api/desktop-observation/start", json={"selection_token": token})
+        assert (
+            http.post("/api/desktop-observation/start", json={"selection_token": token}).status_code
+            == 422
+        )
+        approval = approve(http, service, token)
+        response = http.post("/api/desktop-observation/start", json=approval)
         assert response.status_code == 202, response.text
         identity = response.json()["id"]
         service._worker.join(5)
@@ -120,10 +145,7 @@ def test_http_requires_explicit_control_and_serves_only_bound_saved_bytes(tmp_pa
         assert http.get(base).json() == detail
         assert http.get(base + "/files/series.json").content == report.content
         assert backend.captures == captures
-        assert (
-            http.post("/api/desktop-observation/start", json={"selection_token": token}).status_code
-            == 409
-        )
+        assert http.post("/api/desktop-observation/start", json=approval).status_code == 409
         evidence = service.root / identity / "evidence"
         saved = json.loads((evidence / "series.json").read_bytes())
         saved["terminal"]["reason"] = "tampered"
@@ -136,16 +158,15 @@ def test_http_requires_explicit_control_and_serves_only_bound_saved_bytes(tmp_pa
 
 def test_http_stop_stays_nonterminal_while_capture_has_not_returned(tmp_path):
     backend = VisibleWindow()
-    backend.block = True
     service = service_at(tmp_path / "observations", backend)
     with TestClient(
         create_app(tmp_path / "workspace", desktop_observation_service=service),
         base_url="http://localhost",
     ) as http:
         selected = http.post("/api/desktop-observation/windows", json={}).json()["windows"][0]
-        response = http.post(
-            "/api/desktop-observation/start", json={"selection_token": selected["selection_token"]}
-        )
+        approval = approve(http, service, selected["selection_token"])
+        backend.block = True
+        response = http.post("/api/desktop-observation/start", json=approval)
         identity = response.json()["id"]
         base = "/api/desktop-observation/sessions/" + identity
         try:
@@ -163,3 +184,97 @@ def test_http_stop_stays_nonterminal_while_capture_has_not_returned(tmp_path):
         assert final["terminal"] is True and final["terminal_reason"] == "manual_stop"
         assert final["completed_frames"] == 0
         assert final["owner_identity"] == "unconfirmed" and final["input_enabled"] is False
+
+
+def test_http_rejects_unconfirmed_or_cross_preview_start_without_new_capture(tmp_path):
+    backend = VisibleWindow()
+    backend.identity = replace(backend.identity, process_started_100ns=134413202275462011)
+    service = service_at(tmp_path / "observations", backend)
+    with TestClient(
+        create_app(tmp_path / "workspace", desktop_observation_service=service),
+        base_url="http://localhost",
+    ) as http:
+        selected = http.post("/api/desktop-observation/windows", json={}).json()["windows"][0]
+        assert selected["identity"]["process_started_100ns"] == "134413202275462011"
+        assert (
+            http.post(
+                "/api/desktop-observation/previews",
+                json={"selection_token": selected["selection_token"], "handle": 11},
+            ).status_code
+            == 422
+        )
+        assert backend.captures == 0
+        first = approve(http, service, selected["selection_token"])
+        backend.identity = replace(backend.identity, process_started_100ns=134413202275462012)
+        adjacent = http.post("/api/desktop-observation/windows", json={}).json()["windows"][0]
+        assert adjacent["identity"]["process_started_100ns"] == "134413202275462012"
+        assert adjacent["window_sha256"] != selected["window_sha256"]
+        second = approve(http, service, adjacent["selection_token"])
+        for body, status in (
+            ({"selection_token": adjacent["selection_token"]}, 422),
+            ({**second, "confirmed": False}, 422),
+            ({**second, "confirmed": 1}, 422),
+            ({**second, "confirmation_token": first["confirmation_token"]}, 409),
+            ({**second, "preview_id": first["preview_id"]}, 409),
+            ({**second, "window": adjacent["identity"]}, 422),
+        ):
+            response = http.post("/api/desktop-observation/start", json=body)
+            assert response.status_code == status, response.text
+            assert service.catalog()["sessions"] == [] and backend.captures == 2
+        assert (
+            http.post(
+                "/api/desktop-observation/start",
+                json=second,
+                headers={"Origin": "http://other.test"},
+            ).status_code
+            == 403
+        )
+        started = http.post("/api/desktop-observation/start", json=second)
+        assert started.status_code == 202
+        service._worker.join(5)
+        identity = started.json()["id"]
+        metadata = http.get(f"/api/desktop-observation/sessions/{identity}/preview")
+        assert metadata.status_code == 200
+        assert metadata.json()["window"]["process_started_100ns"] == "134413202275462012"
+        assert metadata.json()["window_sha256"] == adjacent["window_sha256"]
+        png = http.get(f"/api/desktop-observation/sessions/{identity}/files/preview.png")
+        assert png.status_code == 200 and png.headers["cache-control"] == "no-store"
+        assert backend.captures == 5
+        consumed = http.get("/api/desktop-observation/previews/" + second["preview_id"]).json()
+        assert consumed["state"] == "consumed" and consumed["started_session_id"] == identity
+        assert consumed["confirmation_token"] is None
+        assert http.post("/api/desktop-observation/start", json=second).status_code == 409
+        assert backend.captures == 5 and len(service.catalog()["sessions"]) == 1
+
+
+def test_http_preview_cancel_is_not_completion_while_native_capture_is_blocked(tmp_path):
+    backend = VisibleWindow()
+    backend.block = True
+    service = service_at(tmp_path / "observations", backend)
+    with TestClient(
+        create_app(tmp_path / "workspace", desktop_observation_service=service),
+        base_url="http://localhost",
+    ) as http:
+        selected = http.post("/api/desktop-observation/windows", json={}).json()["windows"][0]
+        response = http.post(
+            "/api/desktop-observation/previews",
+            json={"selection_token": selected["selection_token"]},
+        )
+        assert response.status_code == 202
+        base = "/api/desktop-observation/previews/" + response.json()["id"]
+        try:
+            assert backend.entered.wait(2)
+            assert http.get(base + "/image.png").status_code == 409
+            stopped = http.post(base + "/cancel", json={})
+            assert stopped.status_code == 202 and stopped.json()["state"] == "stop_requested"
+            assert stopped.json()["busy"] and not stopped.json()["terminal"]
+            assert stopped.json()["image"] is stopped.json()["confirmation_token"] is None
+            assert http.get("/api/desktop-observation").json()["busy"] is True
+            assert http.post("/api/desktop-observation/windows", json={}).status_code == 409
+        finally:
+            backend.release.set()
+            service._worker.join(5)
+        final = http.get(base).json()
+        assert final["state"] == "cancelled" and final["terminal"] and not final["busy"]
+        assert http.get(base + "/image.png").status_code == 409
+        assert service.catalog()["sessions"] == [] and backend.captures == 1

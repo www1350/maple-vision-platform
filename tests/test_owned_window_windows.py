@@ -12,6 +12,62 @@ import pytest
 from maple_vision.owned_evidence import verify_owned_window_evidence
 
 
+def _native_workbench_preview(http, selected, window, output, receipt):
+    """Exercise the production preview endpoint; only the test owns/focuses Tk."""
+    import hashlib
+    import io
+
+    from PIL import Image
+
+    response = http.post(
+        "/api/desktop-observation/previews",
+        json={"selection_token": selected["selection_token"]},
+    )
+    receipt["accepted"] = response.json()
+    assert response.status_code == 202, response.text
+    identity = response.json()["id"]
+    base = "/api/desktop-observation/previews/" + identity
+    receipt["owned_window_focus"] = window.focus()
+    observed = receipt["observed"] = []
+    previous = None
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        response = http.get(base)
+        assert response.status_code == 200, response.text
+        detail = response.json()
+        state = (detail["state"], detail["terminal"], detail["busy"], detail["error_code"])
+        if state != previous:
+            observed.append(detail)
+            previous = state
+        if detail["terminal"] and not detail["busy"]:
+            assert detail["state"] == "ready", detail
+            break
+        time.sleep(0.02)
+    else:
+        pytest.fail("actual selected-window preview did not finish")
+    assert detail["window_sha256"] == selected["window_sha256"]
+    assert detail["window"] == selected["identity"]
+    assert detail["confirmation_token"] is not None and detail["expires_in_ms"] > 0
+    assert detail["input_enabled"] is False
+    assert detail["owner_identity"] == "unconfirmed"
+    assert detail["recognition_enabled"] is False and detail["model_calls"] == 0
+    response = http.get(base + "/image.png")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("image/png")
+    raw = response.content
+    assert len(raw) == detail["image"]["bytes"]
+    assert hashlib.sha256(raw).hexdigest() == detail["image"]["png_sha256"]
+    with Image.open(io.BytesIO(raw)) as opened:
+        rgb = opened.convert("RGB")
+    assert list(rgb.size) == [detail["image"]["width"], detail["image"]["height"]]
+    assert hashlib.sha256(rgb.tobytes()).hexdigest() == detail["image"]["rgb_sha256"]
+    output.mkdir(parents=True)
+    (output / "selection-preview.png").write_bytes(raw)
+    receipt["ready"] = detail
+    receipt["png_sha256"] = hashlib.sha256(raw).hexdigest()
+    return detail, raw
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="native Windows desktop acceptance")
 @pytest.mark.parametrize("stop_reason", ["frame_limit", "manual_stop", "focus_lost"])
 def test_native_workbench_readonly_observation_lifecycle(tmp_path, stop_reason):
@@ -64,9 +120,18 @@ def test_native_workbench_readonly_observation_lifecycle(tmp_path, stop_reason):
                 item for item in candidates.json()["windows"] if item["identity"]["title"] == title
             )
             assert selected["identity"]["process_id"] == receipt["owned_window_start"]["pid"]
+            receipt["preview"] = {}
+            preview, preview_png = _native_workbench_preview(
+                http, selected, window, output / "preview", receipt["preview"]
+            )
+            start_command = {
+                "preview_id": preview["id"],
+                "confirmation_token": preview["confirmation_token"],
+                "confirmed": True,
+            }
             started = http.post(
                 "/api/desktop-observation/start",
-                json={"selection_token": selected["selection_token"]},
+                json=start_command,
             )
             assert started.status_code == 202, started.text
             identity = started.json()["id"]
@@ -74,7 +139,7 @@ def test_native_workbench_readonly_observation_lifecycle(tmp_path, stop_reason):
             assert (
                 http.post(
                     "/api/desktop-observation/start",
-                    json={"selection_token": selected["selection_token"]},
+                    json=start_command,
                 ).status_code
                 == 409
             )
@@ -131,6 +196,11 @@ def test_native_workbench_readonly_observation_lifecycle(tmp_path, stop_reason):
                 frame_hashes.append(digest)
             assert len(set(frame_hashes)) > 1
             assert http.get(base + "/files/owner.sqlite").status_code == 404
+            saved_preview = http.get(base + "/preview")
+            assert saved_preview.status_code == 200, saved_preview.text
+            assert saved_preview.json()["preview_id"] == preview["id"]
+            assert saved_preview.json()["window_sha256"] == selected["window_sha256"]
+            assert http.get(base + "/files/preview.png").content == preview_png
             before = report.content
             assert http.get(base).json() == current
             assert http.get(base + "/files/series.json").content == before
@@ -142,6 +212,7 @@ def test_native_workbench_readonly_observation_lifecycle(tmp_path, stop_reason):
                 saved_series_sha256=hashlib.sha256(before).hexdigest(),
                 http_viewer_sha256=hashlib.sha256(viewer.content).hexdigest(),
                 repeated_reads_unchanged=True,
+                saved_preview_confirmation=saved_preview.json(),
             )
     finally:
         receipt["owned_window_close"] = window.close()
@@ -156,6 +227,212 @@ def test_native_workbench_readonly_observation_lifecycle(tmp_path, stop_reason):
             json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
     assert receipt["passed"] is True, receipt
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="native Windows desktop acceptance")
+def test_native_preview_distinguishes_same_title_windows_and_preserves_confirmation(
+    tmp_path, monkeypatch
+):
+    import hashlib
+    import importlib.util
+    import io
+
+    from fastapi.testclient import TestClient
+    from PIL import Image
+
+    from maple_vision.desktop_observation_series import ObservationSeriesConfig
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+    from maple_vision.desktop_window import DesktopWindowSession, NativeWindowsBackend
+    from maple_vision.workbench_api import create_app
+
+    output = (
+        Path("artifacts/windows-observation-workbench") / "same-title-preview"
+        if os.environ.get("GITHUB_ACTIONS")
+        else tmp_path / "same-title-preview"
+    )
+    output.mkdir(parents=True)
+    helper = Path(__file__).resolve().parents[1] / "scripts" / "owned_observation_window.py"
+    spec = importlib.util.spec_from_file_location("owned_preview_window", helper)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    title = f"Maple Vision same-title selection {os.getpid()}"
+    windows = {
+        palette: module.OwnedObservationWindow(title, output / palette, palette=palette)
+        for palette in ("blue", "amber")
+    }
+    report = {
+        "scope": "actual_windows_same_title_preview_and_explicit_confirmation",
+        "passed": False,
+        "real_client_result": False,
+        "ready_for_user_acceptance": False,
+        "fixtures": {},
+        "previews": {},
+        "closed": {},
+    }
+
+    class CountedBackend(NativeWindowsBackend):
+        def __init__(self):
+            super().__init__()
+            self.captures = 0
+
+        def capture(self, identity):
+            self.captures += 1
+            return super().capture(identity)
+
+    def reject_dispatch(*_args, **_kwargs):
+        raise AssertionError("read-only preview or observation authorized input")
+
+    monkeypatch.setattr(DesktopWindowSession, "authorize_dispatch", reject_dispatch)
+    service = None
+    try:
+        for palette, window in windows.items():
+            report["fixtures"][palette] = window.start()
+        backend = CountedBackend()
+        workspace = output / "workspace"
+        service = DesktopObservationWorkbench(
+            workspace,
+            backend_factory=lambda: backend,
+            config=ObservationSeriesConfig(max_frames=3, max_duration_ms=3000, interval_ms=120),
+        )
+        with TestClient(
+            create_app(workspace, desktop_observation_service=service),
+            base_url="http://localhost",
+        ) as http:
+            previews = {}
+            images = {}
+            for palette, window in windows.items():
+                rows = http.post("/api/desktop-observation/windows", json={}).json()["windows"]
+                twins = [item for item in rows if item["identity"]["title"] == title]
+                assert len(twins) == 2
+                assert len({item["identity"]["process_id"] for item in twins}) == 2
+                assert len({item["window_sha256"] for item in twins}) == 2
+                selected = next(
+                    item
+                    for item in twins
+                    if item["identity"]["process_id"] == report["fixtures"][palette]["pid"]
+                )
+                filetime = selected["identity"]["process_started_100ns"]
+                assert isinstance(filetime, str) and filetime == str(int(filetime))
+                assert int(filetime) > 2**53
+                direct = http.post(
+                    "/api/desktop-observation/start",
+                    json={"selection_token": selected["selection_token"]},
+                )
+                assert direct.status_code == 422
+                assert backend.captures == len(previews)
+                receipt = report["previews"][palette] = {"selected": selected}
+                preview, raw = _native_workbench_preview(
+                    http, selected, window, output / (palette + "-preview"), receipt
+                )
+                previews[palette], images[palette] = preview, raw
+                with Image.open(io.BytesIO(raw)) as opened:
+                    expected = (30, 57, 76) if palette == "blue" else (116, 64, 30)
+                    assert opened.convert("RGB").getpixel((5, 5)) == expected
+                assert http.get("/api/desktop-observation").json()["sessions"] == []
+                for _ in range(2):
+                    assert (
+                        http.get(
+                            "/api/desktop-observation/previews/" + preview["id"] + "/image.png"
+                        ).content
+                        == raw
+                    )
+                assert backend.captures == len(previews)
+                if palette == "blue":
+                    cancelled = http.post(
+                        "/api/desktop-observation/previews/" + preview["id"] + "/cancel",
+                        json={},
+                    )
+                    assert cancelled.status_code == 202, cancelled.text
+                    receipt["cancelled"] = cancelled.json()
+
+            assert images["blue"] != images["amber"]
+            wrong = http.post(
+                "/api/desktop-observation/start",
+                json={
+                    "preview_id": previews["amber"]["id"],
+                    "confirmation_token": previews["blue"]["confirmation_token"],
+                    "confirmed": True,
+                },
+            )
+            assert wrong.status_code == 409
+            report["cross_window_confirmation_status"] = wrong.status_code
+            # The production POST must allow a browser to be foreground while
+            # the human confirms the image. Only the later delay requires focus.
+            report["different_owned_window_at_confirmation"] = windows["blue"].focus()
+            started = http.post(
+                "/api/desktop-observation/start",
+                json={
+                    "preview_id": previews["amber"]["id"],
+                    "confirmation_token": previews["amber"]["confirmation_token"],
+                    "confirmed": True,
+                },
+            )
+            assert started.status_code == 202, started.text
+            report["start"] = started.json()
+            identity = started.json()["id"]
+            base = "/api/desktop-observation/sessions/" + identity
+            report["owned_window_focus_after_confirmation"] = windows["amber"].focus()
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                current = http.get(base).json()
+                if current["terminal"]:
+                    break
+                time.sleep(0.02)
+            else:
+                pytest.fail("confirmed actual window observation did not finish")
+            assert current["verified"] is True and current["terminal_reason"] == "frame_limit"
+            assert current["completed_frames"] == 3 and backend.captures == 5
+            saved = http.get(base + "/preview")
+            assert saved.status_code == 200, saved.text
+            metadata = saved.json()
+            assert metadata["preview_id"] == previews["amber"]["id"]
+            assert metadata["window_sha256"] == previews["amber"]["window_sha256"]
+            assert metadata["window"] == previews["amber"]["window"]
+            assert metadata["confirmed"] is True
+            saved_image = http.get(base + "/files/preview.png")
+            assert saved_image.status_code == 200, saved_image.text
+            assert saved_image.content == images["amber"]
+            report["final"] = current
+            report["saved_confirmation"] = metadata
+            report["saved_png_sha256"] = hashlib.sha256(saved_image.content).hexdigest()
+            before = saved.content
+
+        assert service.close()["closed"] is True
+        report["captures_before_passive_reopen"] = backend.captures
+
+        def no_native_backend():
+            raise AssertionError("historical confirmed preview created a native backend")
+
+        service = DesktopObservationWorkbench(workspace, backend_factory=no_native_backend)
+        with TestClient(
+            create_app(workspace, desktop_observation_service=service),
+            base_url="http://localhost",
+        ) as http:
+            assert http.get(base + "/preview").content == before
+            assert http.get(base + "/files/preview.png").content == images["amber"]
+            assert http.get(base).json() == current
+            assert http.get("/api/desktop-observation").json()["active_id"] is None
+        report["passive_reopen_kept_exact_confirmed_preview"] = True
+        report["passed"] = True
+    finally:
+        if service is not None:
+            report["service_close"] = service.close()
+            if report["service_close"]["closed"] is not True:
+                report["passed"] = False
+        for palette, window in windows.items():
+            closed = report["closed"][palette] = window.close()
+            if not (
+                closed["normal_exit"] is True
+                and closed["returncode"] == 0
+                and closed["forced_termination"] is False
+                and closed["helper_unchanged"] is True
+            ):
+                report["passed"] = False
+        (output / "native-preview-report.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    assert report["passed"] is True, report
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="native Windows desktop acceptance")

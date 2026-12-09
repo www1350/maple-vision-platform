@@ -444,6 +444,118 @@ def test_actual_current_workbench_schema_is_copyable_without_running_tasks(
     )
 
 
+def test_environment_case_copy_snapshot_restore_keeps_fixed_bytes_without_sampling(
+    storage_module, tmp_path
+):
+    from uuid import uuid4
+
+    from maple_vision.acceptance_observations import AcceptanceObservations
+    from maple_vision.acceptance_workbench import AcceptanceWorkbench
+    from maple_vision.environment_snapshot import EnvironmentSnapshotWorkbench
+    from maple_vision.feedback_practice_workbench import FeedbackPracticeWorkbench
+
+    source = tmp_path / "source"
+    acceptance = AcceptanceWorkbench(source / "acceptance")
+    samples = []
+
+    def sample():
+        samples.append(acceptance.current_environment())
+        return samples[-1]
+
+    producer = EnvironmentSnapshotWorkbench(
+        acceptance.root / "environment-snapshots",
+        sample,
+        binding_verifier=lambda command: observations._verify_environment_binding(command),
+    )
+    observations = AcceptanceObservations(
+        acceptance, FeedbackPracticeWorkbench(source / "feedback-practice"), environment=producer
+    )
+    ledger_id = acceptance.create()["ledger"]["ledger_id"]
+    case = observations.create_case(
+        ledger_id, case_id="UA02", expected_revision=0, request_id=uuid4().hex
+    )
+    result = observations.perform(
+        ledger_id,
+        case["case_session_id"],
+        action="capture_environment",
+        request_id=uuid4().hex,
+        expected_case_revision=0,
+        payload={"confirmed": True},
+    )
+    assert len(samples) == 1 and result["case_session"]["association_status"] == "partial"
+    original = {
+        p.relative_to(source).as_posix(): p.read_bytes() for p in source.rglob("*") if p.is_file()
+    }
+    database_name = "acceptance/environment-snapshots/environment.sqlite3"
+    with closing(sqlite3.connect(source / database_name)) as db:
+        original_rows = db.execute("SELECT * FROM environment_operations").fetchall()
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    copied = service.create_workspace(source)
+    assert (
+        next(row for row in copied["sqlite"] if row["path"] == database_name)["user_version"] == 1
+    )
+    snapshot = service.snapshot_workspace(copied["workspace_id"])
+    restored = service.restore_snapshot(snapshot["snapshot_id"])
+    destination = service.workspace_path(restored["workspace_id"])
+    frozen = service.snapshot_path(snapshot["snapshot_id"])
+    for name, raw in original.items():
+        assert (source / name).read_bytes() == raw
+        if not name.endswith((".sqlite", ".sqlite3")):
+            assert (destination / name).read_bytes() == raw
+    with closing(sqlite3.connect(destination / database_name)) as db:
+        assert db.execute("SELECT * FROM environment_operations").fetchall() == original_rows
+    assert (destination / database_name).read_bytes() == (frozen / database_name).read_bytes()
+    assert (destination / database_name).stat().st_ino != (frozen / database_name).stat().st_ino
+
+    def forbidden(*args):
+        pytest.fail("restored historical access sampled or verified current environment")
+
+    reopened_acceptance = AcceptanceWorkbench(destination / "acceptance")
+    reopened = AcceptanceObservations(
+        reopened_acceptance,
+        FeedbackPracticeWorkbench(destination / "feedback-practice"),
+        environment=EnvironmentSnapshotWorkbench(
+            destination / "acceptance/environment-snapshots", forbidden, binding_verifier=forbidden
+        ),
+    )
+    assert reopened.environment_detail(ledger_id, case["case_session_id"]) == result
+    assert reopened.get_case(ledger_id, case["case_session_id"]) == result["case_session"]
+    assert reopened_acceptance.get(ledger_id)["ledger"]["history"] == []
+    assert len(samples) == 1 and restored["tasks_automatically_started"] is False
+
+
+@pytest.mark.parametrize("mutation", ["path", "version", "table", "trigger", "column", "unique"])
+def test_environment_storage_rejects_unknown_database_without_changing_source(
+    storage_module, tmp_path, mutation
+):
+    source = tmp_path / "source"
+    database = source / "acceptance/environment-snapshots/environment.sqlite3"
+    database.parent.mkdir(parents=True)
+    schema = storage_module._TABLES["environment_operations"]
+    if mutation == "unique":
+        schema = schema.replace(" UNIQUE", "")
+    with closing(sqlite3.connect(database)) as db:
+        db.execute("CREATE TABLE environment_operations (" + schema + ")")
+        db.execute("PRAGMA user_version=" + ("2" if mutation == "version" else "1"))
+        if mutation == "table":
+            db.execute("CREATE TABLE unexpected(id TEXT)")
+        elif mutation == "trigger":
+            db.execute(
+                "CREATE TRIGGER unexpected AFTER UPDATE ON environment_operations "
+                "BEGIN SELECT 1; END"
+            )
+        elif mutation == "column":
+            db.execute("ALTER TABLE environment_operations ADD COLUMN unexpected TEXT")
+        db.commit()
+    if mutation == "path":
+        database = database.rename(source / "environment.sqlite3")
+    before = database.read_bytes()
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    with pytest.raises(ValueError, match="Unknown"):
+        service.create_workspace(source)
+    assert database.read_bytes() == before and service.list_workspaces() == []
+
+
 def test_observation_owner_lease_blocks_copy_then_closed_copy_snapshot_restore_succeed(
     storage_module, tmp_path
 ):
@@ -486,6 +598,111 @@ def test_observation_owner_lease_blocks_copy_then_closed_copy_snapshot_restore_s
     reopened = DesktopObservationWorkbench(destination)
     assert reopened.catalog()["sessions"][0]["state"] == "interrupted"
     assert reopened.close()["closed"]
+
+
+def test_confirmed_preview_survives_copy_snapshot_restore_without_native_reads(
+    storage_module, tmp_path
+):
+    from PIL import Image
+
+    from maple_vision.desktop_observation_series import ObservationSeriesConfig
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+    from maple_vision.desktop_window import WindowIdentity
+
+    class AuthoredDesktop:
+        identity = WindowIdentity(
+            71, 72, 73, 134413202275462011, "Authored", "Backup source", (0, 0, 64, 48), 96
+        )
+        ns = 1_000_000_000
+        captures = 0
+
+        def clock(self):
+            return self.ns
+
+        def wait(self, seconds):
+            self.ns += round(seconds * 1_000_000_000)
+
+        def list_windows(self):
+            return (self.identity,)
+
+        def describe(self, handle):
+            assert handle == self.identity.handle
+            return self.identity
+
+        def foreground_handle(self):
+            return self.identity.handle
+
+        def capture(self, identity):
+            assert identity == self.identity
+            self.captures += 1
+            self.ns += 1_000_000
+            return Image.new("RGB", (64, 48), (self.captures, 15, 23))
+
+    source = tmp_path / "source"
+    backend = AuthoredDesktop()
+    observer = DesktopObservationWorkbench(
+        source,
+        backend_factory=lambda: backend,
+        clock=backend.clock,
+        wait=backend.wait,
+        config=ObservationSeriesConfig(max_frames=1),
+    )
+    try:
+        selected = observer.list_windows()["windows"][0]
+        pending = observer.preview(selected["selection_token"])
+        observer._worker.join(5)
+        assert not observer._worker.is_alive()
+        preview = observer.preview_detail(pending["id"])
+        original_png = observer.preview_image(preview["id"])
+        accepted = observer.start(
+            preview["id"], confirmation_token=preview["confirmation_token"], confirmed=True
+        )
+        observer._worker.join(5)
+        assert not observer._worker.is_alive()
+        completed = observer.detail(accepted["id"])
+        assert completed["verified"] and completed["completed_frames"] == 1
+        assert backend.captures == 2
+        confirmation = observer.saved_preview(completed["id"])
+    finally:
+        observer.close()
+        if observer._worker is not None:
+            observer._worker.join(5)
+            assert not observer._worker.is_alive()
+        if observer._reaper is not None:
+            observer._reaper.join(5)
+    original = {
+        path.relative_to(source): path.read_bytes()
+        for path in (observer.root / completed["id"]).rglob("*")
+        if path.is_file()
+    }
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    copied = service.create_workspace(source)
+    snapshot = service.snapshot_workspace(copied["workspace_id"])
+    restored = service.restore_snapshot(snapshot["snapshot_id"])
+
+    def forbidden():
+        pytest.fail("copy, restore or historical preview read invoked a native backend")
+
+    for destination in (
+        service.workspace_path(copied["workspace_id"]),
+        service.snapshot_path(snapshot["snapshot_id"]),
+        service.workspace_path(restored["workspace_id"]),
+    ):
+        assert all((destination / name).read_bytes() == raw for name, raw in original.items())
+        reopened = DesktopObservationWorkbench(destination, backend_factory=forbidden)
+        try:
+            assert reopened.catalog()["active_id"] is None
+            assert reopened.detail(completed["id"])["verified"] is True
+            assert reopened.saved_preview(completed["id"]) == confirmation
+            assert reopened.saved_member(completed["id"], "preview.png") == (
+                original_png,
+                "image/png",
+            )
+        finally:
+            assert reopened.close()["closed"]
+        assert all((destination / name).read_bytes() == raw for name, raw in original.items())
+    assert all((source / name).read_bytes() == raw for name, raw in original.items())
+    assert backend.captures == 2
 
 
 @pytest.mark.parametrize("mutation", ["version", "table", "view", "different_owner_path"])

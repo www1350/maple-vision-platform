@@ -1,4 +1,4 @@
-"""D07 reports and causally scoped UA12 server operations, never user passes.
+"""D07 reports and causally scoped server operations, never user passes.
 
 The acceptance journal commits before calling the independent practice producer.
 Only an existing producer outbox can resolve an interrupted request. Reads never
@@ -28,6 +28,18 @@ from .acceptance_ledger import (
 )
 from .acceptance_workbench import AcceptanceWorkbench
 from .catalog import canonical_json, strict_json
+from .environment_snapshot import (
+    EnvironmentSnapshotWorkbench,
+)
+from .environment_snapshot import (
+    checked_receipt as _environment_receipt,
+)
+from .environment_snapshot import (
+    operation_command as _environment_command,
+)
+from .environment_snapshot import (
+    safe_evidence as _environment_evidence,
+)
 from .feedback_bundle import _directories, _mkdir, _read
 from .feedback_practice_workbench import FeedbackPracticeWorkbench, _operation_command
 from .local_files import publish_new
@@ -37,6 +49,8 @@ MAX_CASE_OPERATIONS = 32
 MAX_CASE_EVENTS = 128
 MAX_CASE_EVIDENCE_BYTES = 1 << 20
 _ADAPTER = "feedback_practice_v1"
+_ENVIRONMENT_ADAPTER = "environment_snapshot_v1"
+_CASE_ADAPTERS = {"UA12": _ADAPTER, "UA02": _ENVIRONMENT_ADAPTER}
 _ACTIONS = {"start", "preview", "export", "download"}
 _ERRORS = {
     "operation_incomplete",
@@ -54,6 +68,39 @@ _EVENT_TYPES = {
     "export": "export_created",
     "download": "download_response_prepared",
 }
+_ENVIRONMENT_EVENT_TYPES = {"capture_environment": "environment_snapshot_captured"}
+
+
+def _event_types(adapter: str) -> dict[str, str]:
+    if adapter == _ADAPTER:
+        return _EVENT_TYPES
+    if adapter == _ENVIRONMENT_ADAPTER:
+        return _ENVIRONMENT_EVENT_TYPES
+    raise AcceptanceConflict("unknown case producer adapter")
+
+
+def _origin_key(adapter: str) -> str:
+    _event_types(adapter)
+    return "practice_id" if adapter == _ADAPTER else "snapshot_id"
+
+
+def _case_binding(header: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: header[key]
+        for key in (
+            "ledger_id",
+            "case_session_id",
+            "case_id",
+            "plan_sha256",
+            "binding_sha256",
+            "ledger_identity_sha256",
+        )
+    }
+
+
+def _case_command(value: object, adapter: str) -> tuple[dict[str, Any], bytes]:
+    _event_types(adapter)
+    return _operation_command(value) if adapter == _ADAPTER else _environment_command(value)
 
 
 def _sha(raw: bytes) -> str:
@@ -68,7 +115,10 @@ def _json(value: object, maximum: int = MAX_ENTRY_BYTES) -> str:
     return raw
 
 
-def _safe_evidence(value: object) -> dict[str, Any] | None:
+def _safe_evidence(value: object, adapter: str = _ADAPTER) -> dict[str, Any] | None:
+    if adapter == _ENVIRONMENT_ADAPTER:
+        return _environment_evidence(value)
+    _event_types(adapter)
     if value is None:
         return None
     item = _object(value, "case producer evidence")
@@ -149,7 +199,12 @@ def _safe_evidence(value: object) -> dict[str, Any] | None:
     return _object(strict_json(_json(item)), "case producer evidence")
 
 
-def _receipt(value: object, operation_id: str, command: dict[str, Any]) -> dict[str, Any]:
+def _receipt(
+    value: object, operation_id: str, command: dict[str, Any], adapter: str = _ADAPTER
+) -> dict[str, Any]:
+    if adapter == _ENVIRONMENT_ADAPTER:
+        return _environment_receipt(value, operation_id, command)
+    _event_types(adapter)
     item = _object(value, "case producer receipt")
     if set(item) != {
         "schema_version",
@@ -230,13 +285,17 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
         or header["schema_version"] != 1
         or header["case_session_id"] != identity
         or header["ledger_id"] != ledger_id
-        or header["case_id"] != "UA12"
-        or row["case_id"] != "UA12"
-        or header["adapter"] != _ADAPTER
+        or not isinstance(header["case_id"], str)
+        or header["case_id"] not in _CASE_ADAPTERS
+        or row["case_id"] != header["case_id"]
+        or header["adapter"] != _CASE_ADAPTERS[header["case_id"]]
         or _sha(raw.encode()) != row["header_sha256"]
         or header["request_id"] != row["request_id"]
     ):
         raise AcceptanceConflict("case session header changed")
+    adapter = header["adapter"]
+    event_types = _event_types(adapter)
+    origin_key = _origin_key(adapter)
     for key in ("plan_sha256", "binding_sha256", "ledger_identity_sha256"):
         _digest(header[key], key)
     _digest(header["request_id"], "case request ID", 32)
@@ -268,7 +327,7 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
             "action",
             "state",
             "command_sha256",
-            "practice_id",
+            origin_key,
             "receipt_sha256",
             "error_code",
             "evidence",
@@ -282,7 +341,8 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
             or event_row["revision"] != number
             or event["previous_sha256"] != previous
             or _sha(event_raw.encode()) != event_row["event_sha256"]
-            or event["action"] not in _ACTIONS
+            or not isinstance(event["action"], str)
+            or event["action"] not in event_types
             or event["state"] not in {"requested", "completed", "failed", "unknown"}
         ):
             raise AcceptanceConflict("case event identity changed")
@@ -291,10 +351,10 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
         _text(event["recorded_at_utc"], "event time", 80)
         if event["receipt_sha256"] is not None:
             _digest(event["receipt_sha256"], "receipt SHA")
-        if event["practice_id"] is not None:
-            _digest(event["practice_id"], "practice ID", 32)
+        if event[origin_key] is not None:
+            _digest(event[origin_key], "producer origin ID", 32)
         expected_type = (
-            _EVENT_TYPES[event["action"]]
+            event_types[event["action"]]
             if event["state"] == "completed"
             else "operation_" + event["state"]
         )
@@ -307,11 +367,19 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
                 or event["receipt_sha256"] is None
             ):
                 raise AcceptanceConflict("case completion evidence is missing")
-            _safe_evidence(event["evidence"])
+            _safe_evidence(event["evidence"], adapter)
+            if adapter == _ENVIRONMENT_ADAPTER and (
+                event[origin_key] != event["operation_id"]
+                or event["evidence"]["snapshot_id"] != event[origin_key]
+                or event["evidence"]["plan_sha256"] != header["plan_sha256"]
+            ):
+                raise AcceptanceConflict("environment event belongs to another capture")
         elif event["evidence"] is not None or (
             event["error_code"] is not None and event["error_code"] not in _ERRORS | _OUTBOX_ERRORS
         ):
             raise AcceptanceConflict("incomplete case operation claims evidence")
+        elif adapter == _ENVIRONMENT_ADAPTER and event[origin_key] is not None:
+            raise AcceptanceConflict("incomplete environment operation claims a snapshot")
         events.append({**event, "event_sha256": event_row["event_sha256"]})
         previous = event_row["event_sha256"]
     if previous != row["head_sha256"]:
@@ -330,12 +398,15 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
         _digest(operation["request_id"], "request ID", 32)
         command_raw = _text(operation["command_json"], "private case command", MAX_ENTRY_BYTES)
         command = _object(strict_json(command_raw), "private case command")
-        _, canonical_command = _operation_command(command)
+        _, canonical_command = _case_command(command, adapter)
         if (
-            set(command) != {"action", "practice_id", "payload"}
-            or command["action"] != operation["action"]
+            command["action"] != operation["action"]
             or canonical_command != command_raw.encode("utf-8")
             or _sha(command_raw.encode()) != operation["command_sha256"]
+            or (
+                adapter == _ENVIRONMENT_ADAPTER
+                and canonical_json(command["case_binding"]) != canonical_json(_case_binding(header))
+            )
         ):
             raise AcceptanceConflict("private case command changed")
         matching = [event for event in events if event["operation_id"] == operation["operation_id"]]
@@ -362,13 +433,15 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
                 strict_json(_text(operation["receipt_json"], "producer receipt", MAX_ENTRY_BYTES)),
                 operation["operation_id"],
                 command,
+                adapter,
             )
         )
         if receipt is not None and (
             matching[-1]["state"] != receipt["state"]
+            or matching[-1][origin_key] != receipt[origin_key]
             or matching[-1]["receipt_sha256"] != receipt["receipt_sha256"]
             or canonical_json(matching[-1]["evidence"])
-            != canonical_json(_safe_evidence(receipt["evidence"]))
+            != canonical_json(_safe_evidence(receipt["evidence"], adapter))
         ):
             raise AcceptanceConflict("case journal disagrees with producer receipt")
         if receipt is None and matching[-1]["state"] not in {"requested", "unknown"}:
@@ -386,6 +459,8 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
         operation["operation_id"] for operation in operations
     }:
         raise AcceptanceConflict("case journal has an orphan event")
+    if adapter == _ENVIRONMENT_ADAPTER and len(operations) > 1:
+        raise AcceptanceConflict("an environment case can contain only one capture request")
     return {
         "header": header,
         "header_sha256": row["header_sha256"],
@@ -396,9 +471,13 @@ def _load_case(db: sqlite3.Connection, ledger_id: str, identity: str) -> dict[st
     }
 
 
-def _association(events: list[dict[str, Any]]) -> str:
+def _association(events: list[dict[str, Any]], adapter: str = _ADAPTER) -> str:
     if not events:
         return "observation_only"
+    if adapter == _ENVIRONMENT_ADAPTER:
+        # Host facts do not cover UA02's actual client/support matching.
+        return "partial"
+    _event_types(adapter)
     latest = {event["operation_id"]: event for event in events}
     if any(event["state"] != "completed" for event in latest.values()):
         return "partial"
@@ -437,16 +516,53 @@ def stored_case_snapshot(
         "case_id": case["header"]["case_id"],
         "case_revision": revision,
         "case_head_sha256": events[-1]["event_sha256"] if events else case["header_sha256"],
-        "association_status": _association(events),
+        "association_status": _association(events, case["header"]["adapter"]),
     }
 
 
 class AcceptanceObservations:
-    def __init__(self, acceptance: AcceptanceWorkbench, practice: FeedbackPracticeWorkbench):
+    def __init__(
+        self,
+        acceptance: AcceptanceWorkbench,
+        practice: FeedbackPracticeWorkbench,
+        *,
+        environment: EnvironmentSnapshotWorkbench | None = None,
+    ):
         self.acceptance = acceptance
         self.ledger = acceptance.ledger
         self.practice = practice
+        self._environment = environment
         self.ledger.case_evidence_verifier = self.verify_case_snapshot
+
+    @property
+    def environment(self) -> EnvironmentSnapshotWorkbench:
+        # An unrelated, damaged UA02 store must not block workbench startup or
+        # historical UA12 bytes. Construction errors stay inside its adapter's
+        # existing unknown/unverified handling when that producer is requested.
+        if self._environment is None:
+            self._environment = EnvironmentSnapshotWorkbench(
+                self.acceptance.root / "environment-snapshots",
+                self.acceptance.current_environment,
+                binding_verifier=self._verify_environment_binding,
+            )
+        return self._environment
+
+    def _producer(
+        self, case: dict[str, Any]
+    ) -> FeedbackPracticeWorkbench | EnvironmentSnapshotWorkbench:
+        adapter = case["header"]["adapter"]
+        _event_types(adapter)
+        return self.practice if adapter == _ADAPTER else self.environment
+
+    def _verify_environment_binding(self, binding: dict[str, Any]) -> None:
+        # The independent producer invokes this before and after its one sample,
+        # outside its write transaction. This never reads resource counters.
+        self._capability(binding["ledger_id"])
+        case = self._read(binding["ledger_id"], binding["case_session_id"])
+        if case["header"]["adapter"] != _ENVIRONMENT_ADAPTER or canonical_json(
+            _case_binding(case["header"])
+        ) != canonical_json(binding):
+            raise AcceptanceConflict("environment case binding changed during capture")
 
     def _capability(self, ledger_id: str) -> dict[str, Any]:
         detail = self.acceptance.get(ledger_id)
@@ -473,26 +589,30 @@ class AcceptanceObservations:
         revision = case["revision"] + 1
         if revision > MAX_CASE_EVENTS:
             raise ValueError("case event storage is full")
+        adapter = case["header"]["adapter"]
+        origin_key = _origin_key(adapter)
         state = "requested" if requested else "unknown" if receipt is None else receipt["state"]
         event = {
             "revision": revision,
-            "event_type": _EVENT_TYPES[operation["action"]]
+            "event_type": _event_types(adapter)[operation["action"]]
             if state == "completed"
             else "operation_" + state,
             "operation_id": operation["operation_id"],
             "action": operation["action"],
             "state": state,
             "command_sha256": operation["command_sha256"],
-            "practice_id": receipt["practice_id"]
+            origin_key: receipt[origin_key]
             if receipt
-            else operation["command"]["practice_id"],
+            else operation["command"]["practice_id"]
+            if adapter == _ADAPTER
+            else None,
             "receipt_sha256": receipt["receipt_sha256"] if receipt else None,
             "error_code": None
             if requested
             else outbox_error
             if receipt is None
             else receipt["error_code"],
-            "evidence": _safe_evidence(receipt["evidence"]) if receipt else None,
+            "evidence": _safe_evidence(receipt["evidence"], adapter) if receipt else None,
             "recorded_at_utc": datetime.now(UTC).isoformat(),
             "previous_sha256": case["head_sha256"],
         }
@@ -524,7 +644,9 @@ class AcceptanceObservations:
                 row for row in case["operations"] if row["operation_id"] == operation_id
             )
             if receipt is not None:
-                receipt = _receipt(receipt, operation_id, operation["command"])
+                receipt = _receipt(
+                    receipt, operation_id, operation["command"], case["header"]["adapter"]
+                )
             if operation["state"] in {"completed", "failed"}:
                 if canonical_json(operation["receipt"]) != canonical_json(receipt):
                     raise AcceptanceConflict("terminal producer receipt changed")
@@ -552,7 +674,7 @@ class AcceptanceObservations:
         for operation in case["operations"]:
             if operation["state"] in {"requested", "unknown"}:
                 try:
-                    receipt = self.practice.operation_receipt(
+                    receipt = self._producer(case).operation_receipt(
                         operation["operation_id"], operation["command"]
                     )
                 except (OSError, ValueError, KeyError, sqlite3.Error):
@@ -579,14 +701,19 @@ class AcceptanceObservations:
             if event is None or event["state"] in {"requested", "unknown"}:
                 continue
             try:
-                receipt = self.practice.operation_receipt(
+                receipt = self._producer(case).operation_receipt(
                     operation["operation_id"], operation["command"]
                 )
                 if receipt is None:
                     return False
-                checked = _receipt(receipt, operation["operation_id"], operation["command"])
+                checked = _receipt(
+                    receipt,
+                    operation["operation_id"],
+                    operation["command"],
+                    case["header"]["adapter"],
+                )
                 if checked["receipt_sha256"] != event["receipt_sha256"] or canonical_json(
-                    _safe_evidence(checked["evidence"])
+                    _safe_evidence(checked["evidence"], case["header"]["adapter"])
                 ) != canonical_json(event["evidence"]):
                     return False
             except (OSError, ValueError, KeyError, sqlite3.Error):
@@ -606,13 +733,16 @@ class AcceptanceObservations:
 
     def _dto(self, case: dict[str, Any]) -> dict[str, Any]:
         header = case["header"]
+        adapter = header["adapter"]
+        origin_key = _origin_key(adapter)
+        origin_action = "start" if adapter == _ADAPTER else "capture_environment"
         starts = [
-            operation["receipt"]["practice_id"]
+            operation["receipt"][origin_key]
             for operation in case["operations"]
-            if operation["action"] == "start" and operation["state"] == "completed"
+            if operation["action"] == origin_action and operation["state"] == "completed"
         ]
         if len(starts) > 1:
-            raise AcceptanceConflict("case has more than one practice origin")
+            raise AcceptanceConflict("case has more than one producer origin")
         verified = self._integrity(case)
         return {
             **deepcopy(header),
@@ -622,7 +752,7 @@ class AcceptanceObservations:
             if not verified
             or any(op["state"] in {"failed", "unknown"} for op in case["operations"])
             else "open",
-            "practice_id": starts[0] if starts else None,
+            origin_key: starts[0] if starts else None,
             "events": deepcopy(case["events"]),
             "operations": [
                 {
@@ -637,7 +767,7 @@ class AcceptanceObservations:
                 }
                 for op in case["operations"]
             ],
-            "association_status": _association(case["events"]) if verified else "partial",
+            "association_status": _association(case["events"], adapter) if verified else "partial",
             "evidence_status": "verified" if verified else "unverified",
             "observation_scope": OBSERVATION_SCOPE,
             "is_execution_attempt": False,
@@ -650,7 +780,7 @@ class AcceptanceObservations:
     ) -> dict[str, Any]:
         _digest(request_id, "case request ID", 32)
         _integer(expected_revision, "ledger revision", MAX_RECORDS)
-        if case_id != "UA12":
+        if not isinstance(case_id, str) or case_id not in _CASE_ADAPTERS:
             raise ValueError("automatic evidence adapter is not implemented for this case")
         snapshot = self._capability(ledger_id)
         with self.ledger._db(write=True) as db:
@@ -695,7 +825,7 @@ class AcceptanceObservations:
                     "binding_sha256": header["binding_sha256"],
                     "ledger_identity_sha256": header["identity_sha256"],
                     "recorded_at_utc": datetime.now(UTC).isoformat(),
-                    "adapter": _ADAPTER,
+                    "adapter": _CASE_ADAPTERS[case_id],
                 }
                 raw = _json(case_header)
                 digest = _sha(raw.encode())
@@ -706,8 +836,11 @@ class AcceptanceObservations:
         return self.get_case(ledger_id, identity)
 
     def get_case(self, ledger_id: str, case_session_id: str) -> dict[str, Any]:
-        self._reconcile(ledger_id, case_session_id)
-        return self._dto(self._read(ledger_id, case_session_id))
+        case = self._read(ledger_id, case_session_id)
+        if case["header"]["adapter"] == _ADAPTER:
+            self._reconcile(ledger_id, case_session_id)
+            case = self._read(ledger_id, case_session_id)
+        return self._dto(case)
 
     def list_cases(self, ledger_id: str, case_id: str | None = None) -> dict[str, Any]:
         self.acceptance._reader(ledger_id).get(ledger_id)
@@ -731,7 +864,8 @@ class AcceptanceObservations:
                 )
             ]
         for identity in identities:
-            self._reconcile(ledger_id, identity)
+            if self._read(ledger_id, identity)["header"]["adapter"] == _ADAPTER:
+                self._reconcile(ledger_id, identity)
         with self.ledger._db() as db:
             rows = db.execute(
                 "SELECT id FROM acceptance_case_sessions WHERE ledger_id=? "
@@ -748,6 +882,8 @@ class AcceptanceObservations:
         }
 
     def _owned(self, case: dict[str, Any], action: str, identity: str) -> dict[str, Any]:
+        if case["header"]["adapter"] != _ADAPTER:
+            raise AcceptanceConflict("case does not own a feedback-practice artifact")
         key = "preview_id" if action == "preview" else "export_id"
         for operation in case["operations"]:
             if (
@@ -759,6 +895,8 @@ class AcceptanceObservations:
         raise AcceptanceConflict("artifact is not from a completed operation in this case session")
 
     def _practice_id(self, case: dict[str, Any]) -> str:
+        if case["header"]["adapter"] != _ADAPTER:
+            raise AcceptanceConflict("case does not use the feedback-practice adapter")
         starts = [
             op["receipt"]["practice_id"]
             for op in case["operations"]
@@ -778,25 +916,42 @@ class AcceptanceObservations:
         expected_case_revision: int,
         payload: dict[str, Any],
     ) -> dict[str, Any]:
-        if action not in _ACTIONS:
+        if action not in _ACTIONS | {"capture_environment"}:
             raise ValueError("unknown case operation")
         _digest(request_id, "operation request ID", 32)
         _integer(expected_case_revision, "case revision", MAX_CASE_EVENTS)
         self._capability(ledger_id)
-        self._reconcile(ledger_id, case_session_id)
         case = self._read(ledger_id, case_session_id)
-        if action != "download" and not self._integrity(case):
-            raise AcceptanceConflict("case producer evidence is unavailable or changed")
-        practice_id = None if action == "start" else self._practice_id(case)
-        command = {
-            "action": action,
-            "practice_id": practice_id,
-            "payload": deepcopy(_object(payload, "case operation payload")),
-        }
-        command, raw_command = _operation_command(command)
+        adapter = case["header"]["adapter"]
+        if action not in _event_types(adapter):
+            raise AcceptanceConflict("operation does not belong to this case adapter")
+        if adapter == _ADAPTER:
+            # Preserve the established UA12 reconciliation and command bytes.
+            self._reconcile(ledger_id, case_session_id)
+            case = self._read(ledger_id, case_session_id)
+            if action != "download" and not self._integrity(case):
+                raise AcceptanceConflict("case producer evidence is unavailable or changed")
+        command: dict[str, Any]
+        if adapter == _ENVIRONMENT_ADAPTER:
+            command = {
+                "action": action,
+                "case_binding": _case_binding(case["header"]),
+                "payload": deepcopy(_object(payload, "case operation payload")),
+            }
+        else:
+            practice_id = None if action == "start" else self._practice_id(case)
+            command = {
+                "action": action,
+                "practice_id": practice_id,
+                "payload": deepcopy(_object(payload, "case operation payload")),
+            }
+        command, raw_command = _case_command(command, adapter)
         command_raw = raw_command.decode("utf-8")
         command_sha = _sha(command_raw.encode())
-        if action == "start":
+        if action == "capture_environment":
+            if set(payload) != {"confirmed"} or payload["confirmed"] is not True:
+                raise ValueError("explicit environment capture confirmation is required")
+        elif action == "start":
             if (
                 set(payload) != {"example_id", "confirmed"}
                 or payload["example_id"] != "target-wait-v1"
@@ -828,17 +983,22 @@ class AcceptanceObservations:
             if existing is not None:
                 if existing["command_json"] != command_raw:
                     raise AcceptanceConflict("case request was reused with different parameters")
+                if adapter == _ENVIRONMENT_ADAPTER and expected_case_revision not in {
+                    existing["requested_revision"] - 1,
+                    current["revision"],
+                }:
+                    raise AcceptanceConflict("case history changed; inspect it before confirming")
                 operation_id = existing["operation_id"]
             else:
                 if current["revision"] != expected_case_revision:
                     raise AcceptanceConflict("case history changed; inspect it before confirming")
                 if len(current["operations"]) >= MAX_CASE_OPERATIONS:
                     raise ValueError("case operation storage is full")
-                if action == "start" and any(
-                    op["action"] == "start" for op in current["operations"]
+                if action in {"start", "capture_environment"} and any(
+                    op["action"] == action for op in current["operations"]
                 ):
                     raise AcceptanceConflict(
-                        "create a new case after an interrupted start; do not replay it"
+                        "create a new case for another start or capture; do not replay it"
                     )
                 operation_id = _sha(
                     ("case-operation-v1\0" + case_session_id + "\0" + request_id).encode()
@@ -865,7 +1025,7 @@ class AcceptanceObservations:
                 fresh = True
         if fresh:
             try:
-                receipt = self.practice.execute_operation(operation_id, command)
+                receipt = self._producer(case).execute_operation(operation_id, command)
             except Exception:
                 # The request remains durable. Only a committed outbox may
                 # resolve it; never execute again to repair this boundary.
@@ -873,8 +1033,12 @@ class AcceptanceObservations:
                 raise AcceptanceConflict("操作已登记，但结果未完成；请查看步骤记录。") from None
             self._complete(ledger_id, case_session_id, operation_id, receipt)
         else:
+            # UA02 reaches reconciliation only after its original request,
+            # complete command and reviewed revision have been checked above.
             self._reconcile(ledger_id, case_session_id)
         current = self._read(ledger_id, case_session_id)
+        if adapter == _ENVIRONMENT_ADAPTER and not self._integrity(current):
+            raise AcceptanceConflict("case producer evidence is unavailable or changed")
         completed = next(op for op in current["operations"] if op["operation_id"] == operation_id)
         if completed["state"] != "completed":
             raise AcceptanceConflict("该操作未正常完成；已有记录保留，不会自动重跑。")
@@ -895,7 +1059,7 @@ class AcceptanceObservations:
         expected_case_revision: int,
         payload: dict[str, Any],
     ) -> dict[str, Any]:
-        if action not in {"start", "preview", "export"}:
+        if action not in {"start", "preview", "export", "capture_environment"}:
             raise ValueError("only explicit case write operations may be performed")
         return self._perform(
             ledger_id,
@@ -905,6 +1069,30 @@ class AcceptanceObservations:
             expected_case_revision=expected_case_revision,
             payload=payload,
         )
+
+    def environment_detail(self, ledger_id: str, case_session_id: str) -> dict[str, Any]:
+        """Read the one owned fixed snapshot without coordination or new sampling."""
+        case = self._read(ledger_id, case_session_id)
+        if case["header"]["adapter"] != _ENVIRONMENT_ADAPTER:
+            raise AcceptanceConflict("case does not use the environment snapshot adapter")
+        completed = [op for op in case["operations"] if op["state"] == "completed"]
+        if len(completed) != 1:
+            raise AcceptanceConflict("本步尚无已完成的环境记录；可明确核对已登记的操作。")
+        operation = completed[0]
+        try:
+            receipt = self.environment.operation_receipt(
+                operation["operation_id"], operation["command"]
+            )
+        except (OSError, ValueError, KeyError, sqlite3.Error):
+            raise AcceptanceConflict("本步环境记录的原件不可核验；没有重新读取环境。") from None
+        if receipt is None:
+            raise AcceptanceConflict("本步环境记录的原件不可核验。")
+        checked = _receipt(
+            receipt, operation["operation_id"], operation["command"], _ENVIRONMENT_ADAPTER
+        )
+        if canonical_json(checked) != canonical_json(operation["receipt"]):
+            raise AcceptanceConflict("本步环境记录与保存的步骤证据不一致。")
+        return {"case_session": self._dto(case), "result": deepcopy(checked["result"])}
 
     def practice_detail(self, ledger_id: str, case_session_id: str) -> dict[str, Any]:
         dto = self.get_case(ledger_id, case_session_id)
@@ -1012,7 +1200,8 @@ class AcceptanceObservations:
         if case_session_id is not None:
             if choice == "未执行":
                 raise ValueError("not_run cannot include executed case evidence")
-            self._reconcile(ledger_id, case_session_id)
+            if self._read(ledger_id, case_session_id)["header"]["adapter"] == _ADAPTER:
+                self._reconcile(ledger_id, case_session_id)
             with self.ledger._db() as db:
                 case = _load_case(db, ledger_id, case_session_id)
                 if (

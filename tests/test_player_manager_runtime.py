@@ -157,6 +157,7 @@ def blocked_observation(root):
     from maple_vision.desktop_window import WindowIdentity
 
     now = [1_000_000_000]
+    captures = [0]
     entered, release = threading.Event(), threading.Event()
     identity = WindowIdentity(51, 52, 53, 54, "Authored", "Lifecycle fixture", (0, 0, 64, 48), 96)
 
@@ -166,8 +167,10 @@ def blocked_observation(root):
 
     def capture(selected):
         assert selected == identity
-        entered.set()
-        assert release.wait(5), "test did not release its bounded capture stand-in"
+        captures[0] += 1
+        if captures[0] > 1:
+            entered.set()
+            assert release.wait(5), "test did not release its bounded capture stand-in"
         wait(0.001)
         return Image.new("RGB", (64, 48), "#123456")
 
@@ -188,7 +191,13 @@ def blocked_observation(root):
     )
     try:
         token = service.list_windows()["windows"][0]["selection_token"]
-        job = service.start(token)
+        pending = service.preview(token)
+        service._worker.join(5)
+        approved = service.preview_detail(pending["id"])
+        assert approved["state"] == "ready" and captures == [1]
+        job = service.start(
+            approved["id"], confirmation_token=approved["confirmation_token"], confirmed=True
+        )
         assert entered.wait(2)
         yield service, job["id"], release
     finally:
