@@ -14,9 +14,29 @@
 分支最新提交、名称相似的工件、API 的 `success` 或自己生成的报告批准新字节。
 完整原始 ZIP 的长度和 SHA256 是第一层字节身份；API 来源是另一项必要检查。
 
-### 当前首用界面应用材料
+### 当前工作区定位修复应用材料
 
-当前锁的应用来自 [Windows 私有离线安装 run 48373384411](https://github.com/www1350/maple-vision-platform/actions/runs/48373384411)，job `148551423551`、attempt `1`，准确源提交 `b15372ef2b722617ca39acde44f975073078795c`，tree `88ff114c0c66271055e4249e2be8fbaebe9eed65`。该次执行实际完成离线安装、正常停止、保留数据重开、程序移除及同代码重新安装；原驱动持有进程退出码为 `0`，没有请求 terminate/kill。
+当前锁采用 [Windows 私有离线安装 run 48383922539](https://github.com/www1350/maple-vision-platform/actions/runs/48383922539)，job `148589089869`、attempt `1`、准确源提交 `c17767827d07d762e71df9b3f34086d0567edc98`，tree `c6fb87b299c657a5575c97502fa3e51688d2bae1`。原 checkout 为干净状态。该次执行实际完成离线安装、正常停止、保留数据重开、程序移除和同代码重新安装，三个工作台实例均正常退出，独立驱动退出码 `0`，未请求 terminate/kill。
+
+| 原件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| artifact `16326583032` | 56,136,826 | `48de8460e6342545be562362ed7ccb2cdbe40337242353993cc7253d9f794ae5` |
+| 完整原应用 ZIP | 1,043,743 | `795cd0b893003559878dcd8639df1e7f6cd3dd184cb51f04223abd2107ff4a1f` |
+| 应用 manifest | 6,938 | `e3a1c4318514648dc7e9c59c271e8f07116170f5057bf82efdf3e0f24a7e01c5` |
+| `0.16.0` 应用 wheel | 874,918 | `1e4beddd452e3f44d26df61e4f6d7b2afa43abc5c1ce822a2fe5ed9594060d82` |
+| 离线依赖 manifest | 41,917 | `df7feb142b58ffb5d321fcb032e0f4a5908f22f8c1f723fa3b184dce3db1c03e` |
+
+完整 artifact 的 4,139 项、68,549,745 展开字节均读到 CRC EOF，分别复算长度、SHA 和 Git blob；4,030 项 manager evidence、应用 wheel 的 138 条 RECORD 和 16 个依赖 wheel 也经过核对。原安装报告 SHA 为 `2686e24e6abbeb1308ff0ad620cd771073e15abbba470e69d2089099a5dc75d0`，独立驱动退出收据 SHA 为 `e15f0d2123f0edeb09f1d2a192ec8d4f80a5fabf181f840b318a6b2ab9c3f681`。
+
+三张原始截图各为 964×678。对应原始 Win32 几何收据记录当前驱动 DPI 96、工作区 `[0,0,1024,728]`；首次安装方案的外框为 `[26,11,1006,728]`，移除方案与保留重装为 `[44,11,1024,728]`。三者客户区和外框均完全在工作区内，Tk 与原生客户区相符，截图前后坐标不变，截图工具没有移动窗口。原图中方案确认和底部详情入口完整显示。这只证明本次 Windows 私有 B 场景；带页脚的载体、EXE、向导及激活后真实快捷方式重开必须各自验证，不能沿用此结果或声明其他 DPI/多显示器已实际验证。
+
+相对下述 b153 锁，23 项材料仍只有 `application.zip` 与 `wheelhouse-source/wheelhouse.json` 改变，其他 21 项逐字节一致。运行时 `95b8707`、其 raw source-lock 来源及 `producer_raw_artifact_recovered=false` 均保留。本次原应用 ZIP 完整复制，不重新打包或改写其中的应用身份。完整 v8 与 UA01–UA15 用户验收尚未通过，`ready_for_user_acceptance=false`。
+
+### 历史 b153 首用界面应用材料
+
+以下保留前一批准应用和它当时取得的结果；旧 b153 原件以及后续 9cc 载体原件不作为当前工作区定位修复的凭据。
+
+前一锁的应用来自 [Windows 私有离线安装 run 48373384411](https://github.com/www1350/maple-vision-platform/actions/runs/48373384411)，job `148551423551`、attempt `1`，准确源提交 `b15372ef2b722617ca39acde44f975073078795c`，tree `88ff114c0c66271055e4249e2be8fbaebe9eed65`。该次执行实际完成离线安装、正常停止、保留数据重开、程序移除及同代码重新安装；原驱动持有进程退出码为 `0`，没有请求 terminate/kill。
 
 | 原件 | 字节数 | SHA-256 |
 | --- | ---: | --- |
