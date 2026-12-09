@@ -918,6 +918,7 @@ function renderAcceptanceEnvironment() {
   acceptanceList("acceptance-environment-requirements", Object.entries(labels).map(([key, label]) => label + " · " + (data.declared_requirements[key] === null ? "记录时的计划尚未声明" : (typeof data.declared_requirements[key] === "string" ? data.declared_requirements[key] : JSON.stringify(data.declared_requirements[key])) + "（计划声明，尚未核验）")));
   text("acceptance-environment-unverified", (data.supported_combination_count === null ? "记录时的支持清单未登记。" : "记录时的计划登记了 " + data.supported_combination_count + " 个支持组合。") + "实际客户端、角色、地图、显示设置和支持组合匹配均未核验。记录不代表兼容性、性能资格或验收通过。");
   text("acceptance-environment-json", pretty(result));
+  text("acceptance-case-session-status", "已关联保存的环境记录。请核对下方固定内容；它只提供本步骤的部分证据。");
   text("acceptance-environment-status", "已读取保存于 " + data.observed_at_utc + " 的固定记录。仅提供本步骤的部分证据；需要新读数时请建立新会话。");
   show("acceptance-environment-facts", true);
 }

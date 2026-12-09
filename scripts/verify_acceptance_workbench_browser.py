@@ -1709,9 +1709,16 @@ def verify_environment_case(
         expect(page.locator("#acceptance-environment-capture")).to_be_disabled()
         expect(page.locator("#acceptance-choice")).to_have_value("未执行")
         expect(page.locator("#acceptance-environment-unverified")).to_contain_text("均未核验")
+        environment_json = page.locator("#acceptance-environment-json")
+        details_before_open = {
+            "open": page.locator("details").filter(has=environment_json).get_attribute("open")
+            is not None,
+            "rendered_text_chars": len(environment_json.inner_text()),
+            "dom_text_chars": len(environment_json.text_content() or ""),
+        }
+        open_details_for(page, "#acceptance-environment-json")
         require(
-            json.loads(page.locator("#acceptance-environment-json").inner_text())
-            == result["result"],
+            json.loads(environment_json.inner_text()) == result["result"],
             "environment card replaced the stored data with current readings",
         )
         require(
@@ -1747,6 +1754,12 @@ def verify_environment_case(
             page.select_option("#acceptance-case-session-select", case["case_session_id"])
         require(reopened.value.json() == result, "explicit history selection changed the snapshot")
         expect(page.locator("#acceptance-environment-facts")).to_be_visible()
+        open_details_for(page, "#acceptance-environment-json")
+        require(
+            json.loads(page.locator("#acceptance-environment-json").inner_text())
+            == result["result"],
+            "explicitly opened historical environment data differs from the original snapshot",
+        )
         require(fixed.read_bytes() == raw, "history reads rewrote fixed snapshot bytes")
         require(len(environment_posts) == 1, "reloading selected or captured the latest case")
         page.set_viewport_size({"width": 390, "height": 844})
@@ -1814,6 +1827,8 @@ def verify_environment_case(
             "case_creation_without_capture_or_latest_selection": True,
             "explicit_capture_bound_to_case_and_actual_saved_bytes": True,
             "history_get_refresh_and_reload_preserve_snapshot": True,
+            "details_before_first_open": details_before_open,
+            "fixed_data_visible_after_actual_summary_click_and_history_reopen": True,
             "unknown_support_and_partial_association_retained": True,
             "empty_note_observation_binds_selected_case": True,
             "actual_concurrent_capture_then_stale_ui_409": True,
