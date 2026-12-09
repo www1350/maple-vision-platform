@@ -306,6 +306,19 @@
                       <label for="acceptance-case-session-select">明确关联的本步会话</label><select id="acceptance-case-session-select" disabled><option value="">不关联会话，仅记录观察</option></select>
                       <div class="button-row"><button id="acceptance-case-start" class="button subtle" type="button" disabled>开始本步反馈演练</button><button id="acceptance-case-open" class="button subtle" type="button" disabled>继续所选演练</button><button id="acceptance-case-refresh" class="button subtle" type="button" disabled>重新读取会话</button></div>
                       <p id="acceptance-case-session-status" class="field-help" role="status" aria-live="polite"></p>
+                      <section id="acceptance-environment" class="hidden" aria-labelledby="acceptance-environment-heading">
+                        <h3 id="acceptance-environment-heading">本次环境记录</h3>
+                        <p class="field-help">仅记录工作台所在电脑、运行包和当时的系统资源读数。实际客户端、角色、地图、显示设置及支持组合匹配仍未核验；这份记录只提供本步骤的部分证据。</p>
+                        <button id="acceptance-environment-capture" class="button subtle" type="button" disabled>记录本次环境</button>
+                        <p id="acceptance-environment-status" class="field-help" role="status" aria-live="polite"></p>
+                        <div id="acceptance-environment-facts" class="hidden">
+                          <dl id="acceptance-environment-runtime" class="acceptance-context"></dl>
+                          <p class="field-help">以上保留记录时的固定读数，刷新只读取已存记录。物理内存总量不代表可分配内存，磁盘空间没有预留。需要新的读数时，请明确建立新会话。</p>
+                          <h3>记录时的发布环境要求</h3><ul id="acceptance-environment-requirements" class="acceptance-list"></ul>
+                          <p id="acceptance-environment-unverified" class="field-help"></p>
+                          <details><summary>查看这份固定记录的数据</summary><pre id="acceptance-environment-json" class="json-view" tabindex="0"></pre></details>
+                        </div>
+                      </section>
                       <details id="acceptance-case-session-details" class="hidden"><summary>查看本会话的软件记录</summary><div id="acceptance-case-events" class="acceptance-case-events"></div></details>
                     </div>
                     <p class="field-help">用户观察与自动证据分别保留。选择“符合”只表示你的观察，不代表软件已验证通过或发布条件已满足。</p>

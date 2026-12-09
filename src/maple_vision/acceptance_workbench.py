@@ -548,7 +548,10 @@ class AcceptanceWorkbench:
                 "can_record_observation": not observation_reasons,
                 "observation_reasons": observation_reasons,
                 "can_start_case_session": not observation_reasons,
-                "supported_case_adapters": {"UA12": "feedback_practice_v1"},
+                "supported_case_adapters": {
+                    "UA12": "feedback_practice_v1",
+                    "UA02": "environment_snapshot_v1",
+                },
                 "observation_scope": OBSERVATION_SCOPE,
                 "plan_matches_current": plan_matches,
                 "reasons": reasons,

@@ -266,6 +266,9 @@
 .acceptance-case-session label{display:block;font-size:11px;color:#5a715a;margin:12px 0 7px}
 .acceptance-case-session .button-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .acceptance-case-session .button{white-space:normal}
+#acceptance-environment{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+#acceptance-environment .acceptance-context{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+@media(max-width:540px){#acceptance-environment .acceptance-context{grid-template-columns:minmax(0,1fr)}}
 .acceptance-case-events{border-left:2px solid #dde6d6;padding-left:12px;max-height:280px;overflow:auto}
 .feedback-case-panel{border-color:#d7dfeb;background:#f7f9fc;margin:18px 0}
 .feedback-case-panel h2{font-size:14px;margin:0;color:#455e79}

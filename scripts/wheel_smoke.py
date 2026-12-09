@@ -1029,6 +1029,18 @@ print(json.dumps({'pipeline': observation.source_id, 'fixture_object_detection_c
             player["installed_player_workbench"]["passed"] is True,
             "installed workbench verification failed",
         )
+        environment_case = player["installed_player_workbench"]["environment_case_evidence"]
+        require(
+            environment_case["passed"] is True
+            and environment_case["persisted_across_server_process_restart"] is True
+            and environment_case["historical_get_did_not_change_store_bytes"] is True
+            and environment_case["ready_for_user_acceptance"] is False
+            and environment_case["environment_module_sha256"]
+            == hashlib.sha256(
+                (checkout / "src/maple_vision/environment_snapshot.py").read_bytes()
+            ).hexdigest(),
+            "installed UA02 snapshot or exact packaged producer verification failed",
+        )
         require(
             player["installed_native_first_use"]["status"]
             == ("passed" if os.name == "nt" else "not_run"),

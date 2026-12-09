@@ -19,7 +19,7 @@
 
 ## 在操作前固定步骤会话
 
-UA12 的 `feedback_practice_v1` 是本轮唯一已实现的步骤适配器。用户从该步骤明确开始一个会话，服务在任何演练业务发生前固定账本、完整计划、绑定和步骤 ID。界面不会默认挑选最新任务或最新会话，也不会把已有 D08 投影当作这次操作的证明。其他 UA 条目可以保存观察，但尚未实现自动步骤适配器。
+UA12 的 `feedback_practice_v1` 保留原演练适配器。用户从该步骤明确开始一个会话，服务在任何演练业务发生前固定账本、完整计划、绑定和步骤 ID。界面不会默认挑选最新任务或最新会话，也不会把已有 D08 投影当作这次操作的证明。后继 [UA02 本机环境记录](UA02_ENVIRONMENT_EVIDENCE.md)以独立的 `environment_snapshot_v1` 接入：明确记录一次主机事实、保存固定正文、刷新不重采、最多关联部分证据；实际客户端与支持组合仍未核验。其他 UA 条目可以保存观察，尚未接入各自步骤适配器。
 
 会话内沿用公开自制样例和实际脱敏流程：显示范围并明确开始、生成实际预览、明确导出 ZIP、读取完成 ZIP。每项操作先把请求写入验收事件日志，再调用独立演练生产者；完成事实包括真实会话／来源／预览／输出 ID、实际摘要和字节数。GET 原图和预览不代表用户已阅读。下载事件称为 `download_response_prepared`，仅表示服务已核验并准备响应字节，不声称浏览器已保存到磁盘。
 
@@ -61,8 +61,9 @@ UA12 的 `feedback_practice_v1` 是本轮唯一已实现的步骤适配器。用
 | 路径 | 合同 |
 |---|---|
 | `POST /user-observations` | 严格 schema 2；四种选择、可选说明、账本 revision、明确确认，以及同时给出或同时为空的会话 ID／revision。`未执行` 必须为空关联。 |
-| `POST /case-sessions` | 固定 `case_id`、账本 revision、请求 ID；目前只支持 UA12。 |
-| `GET /case-sessions?case_id=UA12`、`GET /case-sessions/{case_session_id}` | 枚举或读取固定会话，不自动选最新，不声称用户完成。 |
+| `POST /case-sessions` | 固定 `case_id`、账本 revision、请求 ID；支持 UA12 反馈演练和 UA02 本机环境会话。 |
+| `GET /case-sessions?case_id=UA12`（或 `UA02`）、`GET /case-sessions/{case_session_id}` | 枚举或读取固定会话，不自动选最新，不声称用户完成。 |
+| `POST/GET /case-sessions/{case_session_id}/environment-snapshot` | UA02 明确确认的一次记录／固定正文读取；GET 不采样、不协调事件，同 ID 的明确 POST 只核对原收据；不使用 UA12 的 ZIP。 |
 | `POST /case-sessions/{case_session_id}/feedback-practice`、`/previews`、`/exports` | 业务参数加请求 ID／预期会话 revision，返回更新后的 `case_session` 和原业务 `result`。 |
 | 会话下的来源、预览文件和 `/exports/{export_id}` | 受控实际字节；固定的账本／会话归属；无任意路径或外部 provider 注入。 |
 
@@ -80,4 +81,4 @@ UA12 的 `feedback_practice_v1` 是本轮唯一已实现的步骤适配器。用
 
 聚焦检查包括 DELETE／WAL 并发、故障窗口、重复请求、参数与归属检查、事件链篡改、原始参数隐私、实际 PNG 像素／文字处理和预览／ZIP 一致。真实 HTTP 预检使用独立源快照；完整冻结回归、安装 wheel、真实 Chromium 和 Windows 包验证分别留证，准确提交的最终结果写在对应 PR。测试创建的观察是开发构造数据，不是本用户执行的验收结果。
 
-UA12 之外的自动步骤证据、UA13 的真实跨版本恢复、UA15 的逐支持机制操作、真实感知与动作效果、实际客户端及完整 v8 余项仍未完成。原完整计划的 15 个实际用户用例保持未执行，研发继续自行推进，不提前安排统一验收。
+UA02 已加入主机部分的固定步骤证据，完整客户端／角色／地图／显示与支持匹配仍未完成；其余步骤生产者、UA15 的逐支持机制操作、真实感知与动作效果及完整 v8 余项继续推进。UA13/D10 的后继独立工作区、快照和程序维护实现见 [版本管理](PLAYER_VERSION_MANAGER.md)，实际资格必须核对各自准确代码与原件，不能沿用本节早期范围作为当前通过证明。原完整计划的 15 个实际用户用例保持未执行，不提前安排统一验收。

@@ -444,6 +444,118 @@ def test_actual_current_workbench_schema_is_copyable_without_running_tasks(
     )
 
 
+def test_environment_case_copy_snapshot_restore_keeps_fixed_bytes_without_sampling(
+    storage_module, tmp_path
+):
+    from uuid import uuid4
+
+    from maple_vision.acceptance_observations import AcceptanceObservations
+    from maple_vision.acceptance_workbench import AcceptanceWorkbench
+    from maple_vision.environment_snapshot import EnvironmentSnapshotWorkbench
+    from maple_vision.feedback_practice_workbench import FeedbackPracticeWorkbench
+
+    source = tmp_path / "source"
+    acceptance = AcceptanceWorkbench(source / "acceptance")
+    samples = []
+
+    def sample():
+        samples.append(acceptance.current_environment())
+        return samples[-1]
+
+    producer = EnvironmentSnapshotWorkbench(
+        acceptance.root / "environment-snapshots",
+        sample,
+        binding_verifier=lambda command: observations._verify_environment_binding(command),
+    )
+    observations = AcceptanceObservations(
+        acceptance, FeedbackPracticeWorkbench(source / "feedback-practice"), environment=producer
+    )
+    ledger_id = acceptance.create()["ledger"]["ledger_id"]
+    case = observations.create_case(
+        ledger_id, case_id="UA02", expected_revision=0, request_id=uuid4().hex
+    )
+    result = observations.perform(
+        ledger_id,
+        case["case_session_id"],
+        action="capture_environment",
+        request_id=uuid4().hex,
+        expected_case_revision=0,
+        payload={"confirmed": True},
+    )
+    assert len(samples) == 1 and result["case_session"]["association_status"] == "partial"
+    original = {
+        p.relative_to(source).as_posix(): p.read_bytes() for p in source.rglob("*") if p.is_file()
+    }
+    database_name = "acceptance/environment-snapshots/environment.sqlite3"
+    with closing(sqlite3.connect(source / database_name)) as db:
+        original_rows = db.execute("SELECT * FROM environment_operations").fetchall()
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    copied = service.create_workspace(source)
+    assert (
+        next(row for row in copied["sqlite"] if row["path"] == database_name)["user_version"] == 1
+    )
+    snapshot = service.snapshot_workspace(copied["workspace_id"])
+    restored = service.restore_snapshot(snapshot["snapshot_id"])
+    destination = service.workspace_path(restored["workspace_id"])
+    frozen = service.snapshot_path(snapshot["snapshot_id"])
+    for name, raw in original.items():
+        assert (source / name).read_bytes() == raw
+        if not name.endswith((".sqlite", ".sqlite3")):
+            assert (destination / name).read_bytes() == raw
+    with closing(sqlite3.connect(destination / database_name)) as db:
+        assert db.execute("SELECT * FROM environment_operations").fetchall() == original_rows
+    assert (destination / database_name).read_bytes() == (frozen / database_name).read_bytes()
+    assert (destination / database_name).stat().st_ino != (frozen / database_name).stat().st_ino
+
+    def forbidden(*args):
+        pytest.fail("restored historical access sampled or verified current environment")
+
+    reopened_acceptance = AcceptanceWorkbench(destination / "acceptance")
+    reopened = AcceptanceObservations(
+        reopened_acceptance,
+        FeedbackPracticeWorkbench(destination / "feedback-practice"),
+        environment=EnvironmentSnapshotWorkbench(
+            destination / "acceptance/environment-snapshots", forbidden, binding_verifier=forbidden
+        ),
+    )
+    assert reopened.environment_detail(ledger_id, case["case_session_id"]) == result
+    assert reopened.get_case(ledger_id, case["case_session_id"]) == result["case_session"]
+    assert reopened_acceptance.get(ledger_id)["ledger"]["history"] == []
+    assert len(samples) == 1 and restored["tasks_automatically_started"] is False
+
+
+@pytest.mark.parametrize("mutation", ["path", "version", "table", "trigger", "column", "unique"])
+def test_environment_storage_rejects_unknown_database_without_changing_source(
+    storage_module, tmp_path, mutation
+):
+    source = tmp_path / "source"
+    database = source / "acceptance/environment-snapshots/environment.sqlite3"
+    database.parent.mkdir(parents=True)
+    schema = storage_module._TABLES["environment_operations"]
+    if mutation == "unique":
+        schema = schema.replace(" UNIQUE", "")
+    with closing(sqlite3.connect(database)) as db:
+        db.execute("CREATE TABLE environment_operations (" + schema + ")")
+        db.execute("PRAGMA user_version=" + ("2" if mutation == "version" else "1"))
+        if mutation == "table":
+            db.execute("CREATE TABLE unexpected(id TEXT)")
+        elif mutation == "trigger":
+            db.execute(
+                "CREATE TRIGGER unexpected AFTER UPDATE ON environment_operations "
+                "BEGIN SELECT 1; END"
+            )
+        elif mutation == "column":
+            db.execute("ALTER TABLE environment_operations ADD COLUMN unexpected TEXT")
+        db.commit()
+    if mutation == "path":
+        database = database.rename(source / "environment.sqlite3")
+    before = database.read_bytes()
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    with pytest.raises(ValueError, match="Unknown"):
+        service.create_workspace(source)
+    assert database.read_bytes() == before and service.list_workspaces() == []
+
+
 def test_observation_owner_lease_blocks_copy_then_closed_copy_snapshot_restore_succeed(
     storage_module, tmp_path
 ):

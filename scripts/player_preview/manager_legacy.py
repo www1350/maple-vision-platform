@@ -315,6 +315,15 @@ def _record_counts(data: Path) -> tuple[dict[str, int], int | None]:
                     raw = _terminal_operation_receipt(receipt)
                     if _sha(raw) != digest:
                         raise LegacySourceConflict("旧目录的反馈操作收据字节与登记不符。")
+    environment = data / "acceptance" / "environment-snapshots" / "environment.sqlite3"
+    if environment.exists():
+        with closing(sqlite3.connect(environment.as_uri() + "?mode=ro", uri=True)) as db:
+            for receipt, digest in db.execute(
+                "SELECT receipt,receipt_sha256 FROM environment_operations"
+            ):
+                raw = _terminal_operation_receipt(receipt)
+                if _sha(raw) != digest:
+                    raise LegacySourceConflict("旧目录的环境记录收据字节与登记不符。")
     return counts, schema
 
 
