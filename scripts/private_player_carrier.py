@@ -702,12 +702,8 @@ def open_manager(
         root.withdraw()
         window_type = modules["manager_ui"].VersionManagerWindow
         view = window_type.__new__(window_type)
-        window_type.__init__(view, root, service)
+        window_type.__init__(view, root, service, builtin_package=carrier / APP_ZIP)
         root.title("Maple Vision · 离线工程预览")
-        view.choose_button.configure(
-            text="审查内置离线安装",
-            command=lambda: view.controller.prepare_import(carrier / APP_ZIP),
-        )
         ttk.Label(
             root,
             text=(

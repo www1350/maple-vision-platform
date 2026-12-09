@@ -375,6 +375,60 @@ def needs_new_installation(plan: dict[str, Any]) -> bool:
     )
 
 
+def uses_private_offline_dependencies(plan: dict[str, Any]) -> bool:
+    binding = plan.get("private_installation")
+    runtime = binding.get("runtime") if isinstance(binding, dict) else None
+    return isinstance(runtime, dict) and runtime.get("mode") == "private_runtime_offline"
+
+
+def idle_description(
+    status: dict[str, Any],
+    *,
+    builtin_package: bool = False,
+    status_current: bool = True,
+    busy: bool = False,
+) -> str:
+    guidance = "选择 ZIP 可查看安装方案；选择已保存版本可查看回退或返回方案。\n"
+    if builtin_package:
+        active = status.get("active_release") or {}
+        runtime = status.get("runtime") or {}
+        can_stop = runtime.get("can_stop", runtime.get("state") == "running") is True
+        stopped = runtime.get("state") in {"stopped", "failed"} and not can_stop
+        if busy:
+            guidance = "请等待当前操作完成，再核对状态并选择下一步。\n"
+        elif not status_current:
+            guidance = "当前状态尚未核实，请先点击“重新读取”，再按实际状态选择操作。\n"
+        elif runtime.get("state") == "running":
+            guidance = "点击“打开当前工作台”可返回已启动的工作台。\n"
+        elif can_stop:
+            guidance = "当前工作台尚未完全停止，请先查看状态并使用“正常停止”。\n"
+        elif not stopped:
+            guidance = "请先确认原工作台已正常退出，再点击“重新读取”核实当前状态。\n"
+        elif (
+            active.get("installed") is True
+            and active.get("integrity_state") != "invalid"
+            and (active.get("program_ownership") or {}).get("state")
+            not in {"removed", "partial", "unknown"}
+        ):
+            guidance = "当前版本已安装。点击“启动工作台”并确认，可继续查看保留的记录。\n"
+        elif active:
+            guidance = (
+                "当前版本尚未通过安装与程序归属核验，请先点击“重新读取”并查看版本与操作记录，"
+                "再按实际状态选择操作。\n"
+            )
+        else:
+            guidance = (
+                "点击“审查内置离线安装”，核对方案后确认安装，无需另找 ZIP。\n"
+                "安装完成后，再点击“启动工作台”并确认。\n"
+            )
+    return (
+        "尚未确认任何操作。\n\n" + guidance + "开始前请结束工作台中的任务，再使用“正常停止”。\n"
+        "安装失败时原失败目录保留，可明确选择重新安装到新目录。\n"
+        "移除只针对已核验的所选版本程序；查看方案中的保留位置与数据找回条件。\n"
+        "导入旧数据时先正常关闭旧工作台，再选中健康的已安装版本，选择旧数据目录审查。"
+    )
+
+
 def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
     source, target = version_name(plan.get("source_release")), version_name(plan["target_release"])
     action = plan["action"]
@@ -398,6 +452,10 @@ def plan_description(plan: dict[str, Any], status: dict[str, Any]) -> str:
             else source + " → " + target
         )
     ]
+    if action in {"install_and_switch", "switch_release", "reinstall"} and (
+        uses_private_offline_dependencies(plan)
+    ):
+        lines.append("本次使用已核验的本地运行时和离线依赖，安装无需联网。")
     if action in {"install_and_switch", "switch_release"}:
         workspace = status.get("active_workspace") or {}
         if workspace.get("workspace_id"):
@@ -671,13 +729,15 @@ class ManagerController:
             raise RuntimeError("界面状态只能在主线程更新。")
         self.on_change()
 
-    def _submit(self, kind: str, operation: Callable[[], Any]) -> bool:
+    def _submit(
+        self, kind: str, operation: Callable[[], Any], *, notice: str | None = None
+    ) -> bool:
         if self.busy or self.closed:
             return False
         self.plan = None
         self.error = self.error_detail = ""
         self.busy_kind = kind
-        self.notice = _BUSY[kind]
+        self.notice = _BUSY[kind] if notice is None else notice
         service = self.service
 
         def execute() -> Completion:
@@ -845,6 +905,12 @@ class ManagerController:
         action, token, revision = plan["action"], plan["token"], plan["expected_revision"]
         close_after = self.closing_after_stop and action == "stop"
         kind = "commit_" + action if action in {"start", "stop"} else action
+        notice = None
+        if uses_private_offline_dependencies(plan):
+            notice = {
+                "install_and_switch": "正在使用本地离线依赖安装独立环境并切换，无需联网…",
+                "reinstall": "正在使用本地离线依赖重新安装并找回数据，无需联网…",
+            }.get(action)
         method = getattr(
             self.service, "import_legacy" if action == "import_legacy_data" else action
         )
@@ -863,7 +929,7 @@ class ManagerController:
                 "retained_workspace_ids": plan["retained_workspace_ids"],
             }
 
-        return self._submit(kind, commit)
+        return self._submit(kind, commit, notice=notice)
 
     def _set_status(self, value: object) -> None:
         status = checked_status(value)
@@ -1049,11 +1115,15 @@ class VersionManagerWindow:
         service: ManagerService,
         *,
         open_browser: Callable[[str], Any] = webbrowser.open,
+        builtin_package: Path | None = None,
     ) -> None:
         import tkinter as tk
         from tkinter import filedialog, ttk
 
         self.root, self.tk, self.ttk, self.filedialog = root, tk, ttk, filedialog
+        self.builtin_package = Path(builtin_package) if builtin_package is not None else None
+        if self.builtin_package is not None and not self.builtin_package.is_absolute():
+            raise ValueError("内置安装包必须使用已核验的绝对路径。")
         self._disposed = False
         self._poll_after: str | None = None
         self.controller = ManagerController(
@@ -1089,7 +1159,6 @@ class VersionManagerWindow:
         page.grid(sticky="nsew")
         page.columnconfigure(0, weight=1)
         page.rowconfigure(3, weight=1)
-        page.rowconfigure(4, weight=2)
         title = ttk.Frame(page)
         title.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         title.columnconfigure(0, weight=1)
@@ -1116,7 +1185,11 @@ class VersionManagerWindow:
 
         controls = ttk.Frame(page)
         controls.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        self.choose_button = ttk.Button(controls, text="选择安装包（ZIP）", command=self.choose_zip)
+        self.choose_button = ttk.Button(
+            controls,
+            text="审查内置离线安装" if self.builtin_package is not None else "选择安装包（ZIP）",
+            command=self.choose_zip,
+        )
         self.start_button = ttk.Button(
             controls, text="启动工作台", command=self.controller.prepare_start
         )
@@ -1138,8 +1211,40 @@ class VersionManagerWindow:
         ):
             button.grid(row=0, column=column, padx=(0, 8))
 
-        versions = ttk.LabelFrame(page, text="已保存版本与数据", padding=10)
-        versions.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
+        body_viewport = ttk.Frame(page)
+        body_viewport.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
+        body_viewport.columnconfigure(0, weight=1)
+        body_viewport.rowconfigure(0, weight=1)
+        self.body_canvas = tk.Canvas(
+            body_viewport,
+            highlightthickness=0,
+            borderwidth=0,
+            background=style.lookup("TFrame", "background") or root.cget("background"),
+        )
+        self.body_canvas.grid(row=0, column=0, sticky="nsew")
+        body_scroll = ttk.Scrollbar(
+            body_viewport, orient="vertical", command=self.body_canvas.yview
+        )
+        body_scroll.grid(row=0, column=1, sticky="ns")
+        self.body_canvas.configure(yscrollcommand=body_scroll.set)
+        self.body_content = ttk.Frame(self.body_canvas)
+        self.body_content.columnconfigure(0, weight=1)
+        self.body_content.rowconfigure(0, weight=1)
+        self.body_content.rowconfigure(1, weight=2)
+        body_window = self.body_canvas.create_window((0, 0), window=self.body_content, anchor="nw")
+
+        self.body_canvas.bind(
+            "<Configure>",
+            lambda event: self.body_canvas.itemconfigure(body_window, width=event.width),
+        )
+        self.body_content.bind(
+            "<Configure>",
+            lambda _event: self.body_canvas.configure(
+                scrollregion=self.body_canvas.bbox(body_window)
+            ),
+        )
+        versions = ttk.LabelFrame(self.body_content, text="已保存版本与数据", padding=10)
+        versions.grid(row=0, column=0, sticky="nsew", pady=(0, 10))
         versions.columnconfigure(0, weight=1)
         versions.rowconfigure(1, weight=1)
         ttk.Label(
@@ -1199,8 +1304,8 @@ class VersionManagerWindow:
             lambda event: self.maintenance_label.configure(wraplength=max(300, event.width - 28)),
         )
 
-        review = ttk.LabelFrame(page, text="本次操作方案 · 请先核对", padding=10)
-        review.grid(row=4, column=0, sticky="nsew", pady=(0, 10))
+        review = ttk.LabelFrame(self.body_content, text="本次操作方案 · 请先核对", padding=10)
+        review.grid(row=1, column=0, sticky="nsew")
         review.columnconfigure(0, weight=1)
         review.rowconfigure(0, weight=1)
         self.plan_text = tk.Text(
@@ -1230,8 +1335,24 @@ class VersionManagerWindow:
         )
         self.cancel_button.grid(row=0, column=1, padx=10)
 
+        def scroll_body(event: Any) -> str | None:
+            widget = event.widget
+            if widget in {self.version_table, self.plan_text}:
+                return None
+            while widget is not None and widget is not self.body_content:
+                widget = getattr(widget, "master", None)
+            if widget is not self.body_content:
+                return None
+            amount = -1 if event.num == 4 else 1 if event.num == 5 else -int(event.delta / 120)
+            if amount:
+                self.body_canvas.yview_scroll(amount, "units")
+            return "break"
+
+        for event_name in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            root.bind(event_name, scroll_body, add="+")
+
         footer = ttk.Frame(page)
-        footer.grid(row=5, column=0, sticky="ew")
+        footer.grid(row=4, column=0, sticky="ew")
         footer.columnconfigure(0, weight=1)
         self.progress = ttk.Progressbar(footer, mode="indeterminate")
         self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 6))
@@ -1261,6 +1382,9 @@ class VersionManagerWindow:
         if self.controller.busy:
             return
         self.controller.cancel_plan()
+        if self.builtin_package is not None:
+            self.controller.prepare_import(self.builtin_package)
+            return
         path = self.filedialog.askopenfilename(
             parent=self.root,
             title="选择 Maple Vision 安装包",
@@ -1467,13 +1591,11 @@ class VersionManagerWindow:
         body = (
             plan_description(controller.plan, state)
             if controller.plan
-            else (
-                "尚未确认任何操作。\n\n"
-                "选择 ZIP 可查看安装方案；选择已保存版本可查看回退或返回方案。\n"
-                "开始前请结束工作台中的任务，再使用“正常停止”。\n"
-                "安装失败时原失败目录保留，可明确选择重新安装到新目录。\n"
-                "移除只针对已核验的所选版本程序；查看方案中的保留位置与数据找回条件。\n"
-                "导入旧数据时先正常关闭旧工作台，再选中健康的已安装版本，选择旧数据目录审查。"
+            else idle_description(
+                state,
+                builtin_package=self.builtin_package is not None,
+                status_current=controller.status_current,
+                busy=controller.busy,
             )
         )
         if self.plan_text.get("1.0", "end-1c") != body:
@@ -1481,7 +1603,20 @@ class VersionManagerWindow:
             self.plan_text.delete("1.0", "end")
             self.plan_text.insert("1.0", body)
             self.plan_text.configure(state="disabled")
-        self.notice_var.set(controller.notice)
+            if controller.plan:
+                self.body_canvas.yview_moveto(1.0)
+        notice = controller.notice
+        if (
+            self.builtin_package is not None
+            and allowed
+            and stopped
+            and not active
+            and not state.get("releases")
+            and controller.plan is None
+            and not controller.error
+        ):
+            notice = "下一步：审查内置离线安装 → 核对并确认安装 → 启动工作台并确认。"
+        self.notice_var.set(notice)
         self.error_var.set(controller.error)
         if controller.busy and not self._progress_running:
             self.progress.start(12)

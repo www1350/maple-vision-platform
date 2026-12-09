@@ -13,6 +13,7 @@ import weakref
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -22,6 +23,7 @@ from scripts.player_preview.manager_ui import (
     checked_plan,
     checked_status,
     confirmation_label,
+    idle_description,
     maintenance_description,
     plan_description,
     program_state_label,
@@ -531,6 +533,152 @@ def test_import_plan_uses_new_actual_revision_but_never_installs_before_confirma
     assert not opened
 
 
+@pytest.mark.parametrize("builtin", [False, True])
+def test_window_package_configuration_reviews_only_the_explicit_source(
+    managed, tmp_path, monkeypatch, builtin
+):
+    controller, service, opened, _threads = managed
+    service.value.update(active_release=None, active_workspace=None, releases=[])
+    controller.refresh()
+    finish(controller)
+    package = tmp_path / "provided-package.zip"
+    picker_calls = []
+
+    class ReviewOnlyWindow(VersionManagerWindow):
+        """No Tk widgets; actual constructor, controller and choose action remain in use."""
+
+        def _build(self):
+            pass
+
+        def render(self):
+            pass
+
+    root = SimpleNamespace(protocol=lambda *_args: None, after=lambda *_args: "authored-after")
+    window = ReviewOnlyWindow(
+        root,
+        service,
+        open_browser=opened.append,
+        builtin_package=package if builtin else None,
+    )
+
+    def choose(**kwargs):
+        picker_calls.append(kwargs)
+        return str(package)
+
+    monkeypatch.setattr(window.filedialog, "askopenfilename", choose)
+    try:
+        finish(window.controller)
+        assert not any(call[0] in {"import", "commit"} for call in service.calls)
+        assert window.builtin_package == (package if builtin else None)
+        guidance = idle_description(window.controller.status, builtin_package=builtin)
+        assert ("审查内置离线安装" in guidance) is builtin
+        assert ("选择 ZIP" in guidance) is not builtin
+        window.choose_zip()
+        finish(window.controller)
+        assert bool(picker_calls) is not builtin
+        assert ("import", package, False) in service.calls
+        assert not any(call[0] == "commit" for call in service.calls)
+        assert window.controller.confirm()
+        finish(window.controller)
+        assert [call[1] for call in service.calls if call[0] == "commit"] == ["install_and_switch"]
+        assert window.controller.status["runtime"]["state"] == "stopped"
+        assert not opened
+        if builtin:
+            guidance = idle_description(window.controller.status, builtin_package=True)
+            assert "当前版本已安装" in guidance and "启动工作台" in guidance
+            assert "无需另找 ZIP" not in guidance
+    finally:
+        finish(window.controller)
+        window.controller.tasks.close()
+
+
+@pytest.mark.parametrize("mode", [None, "unknown_private_mode", "private_runtime_offline"])
+def test_install_review_and_progress_use_plan_mode_not_offline_named_zip(managed, mode):
+    controller, service, opened, _threads = managed
+    assert controller.prepare_import(Path("offline-private-runtime-package.zip"))
+    finish(controller)
+    if mode is not None:
+        # Authored UI protocol only. Real VersionManager creates and revalidates this binding.
+        binding = {"runtime": {"mode": mode}}
+        controller.plan["private_installation"] = copy.deepcopy(binding)
+        service.plans[controller.plan["token"]]["private_installation"] = binding
+    offline = mode == "private_runtime_offline"
+    assert ("安装无需联网" in plan_description(controller.plan, controller.status)) is offline
+    assert controller.confirm()
+    assert ("无需联网" in controller.notice) is offline
+    assert ("下载依赖" in controller.notice) is not offline
+    finish(controller)
+    assert controller.status["runtime"]["state"] == "stopped" and not opened
+    assert [call[1] for call in service.calls if call[0] == "commit"] == ["install_and_switch"]
+
+
+def test_builtin_first_use_notice_and_review_scroll_follow_user_actions(managed, tmp_path):
+    """Actual render state flow with widget seams; no native visibility claim."""
+    controller, service, _opened, _threads = managed
+    service.value.update(active_release=None, active_workspace=None, releases=[])
+    controller.refresh()
+    finish(controller)
+    window = VersionManagerWindow.__new__(VersionManagerWindow)
+    window.controller, window.builtin_package = controller, tmp_path / "provided-package.zip"
+    window._disposed = window._progress_running = False
+    window._table_rows = ()
+    for name in (
+        "current_var",
+        "runtime_var",
+        "workspace_var",
+        "maintenance_var",
+        "notice_var",
+        "error_var",
+        "choose_button",
+        "refresh_button",
+        "start_button",
+        "stop_button",
+        "open_button",
+        "switch_button",
+        "retry_button",
+        "remove_button",
+        "reinstall_button",
+        "import_legacy_button",
+        "confirm_button",
+        "cancel_button",
+        "version_table",
+        "plan_text",
+        "progress",
+        "body_canvas",
+    ):
+        setattr(window, name, Mock())
+    window.version_table.get_children.return_value = ()
+    window.plan_text.get.return_value = ""
+    window.plan_text.insert.side_effect = lambda _index, value: setattr(
+        window.plan_text.get, "return_value", value
+    )
+
+    window.render()
+    assert (
+        "审查内置离线安装 → 核对并确认安装 → 启动工作台并确认"
+        in (window.notice_var.set.call_args.args[0])
+    )
+    window.body_canvas.yview_moveto.assert_not_called()
+    window.builtin_package = None
+    window.render()
+    window.notice_var.set.assert_called_with(controller.notice)
+    window.builtin_package = tmp_path / "provided-package.zip"
+
+    controller.prepare_import(window.builtin_package)
+    finish(controller)
+    window.render()
+    window.body_canvas.yview_moveto.assert_called_once_with(1.0)
+    window.render()
+    assert window.body_canvas.yview_moveto.call_count == 1
+    controller.cancel_plan()
+    window.render()
+    controller.refresh()
+    finish(controller)
+    window.render()
+    assert window.body_canvas.yview_moveto.call_count == 1
+    assert not any(call[0] == "commit" for call in service.calls)
+
+
 def test_worker_never_calls_ui_and_serial_pending_work_keeps_main_thread_available(managed):
     controller, service, _opened, thread_ids = managed
     service.block = threading.Event()
@@ -781,6 +929,9 @@ def test_unowned_process_never_gets_closed_or_a_borrowed_browser_url(managed):
     assert controller.open_current() is False
     assert not opened and not service.closed
     assert "不会强制关闭" in controller.notice
+    guidance = idle_description(controller.status, builtin_package=True)
+    assert "原工作台已正常退出" in guidance and "重新读取" in guidance
+    assert "启动工作台" not in guidance and "审查内置离线安装" not in guidance
 
 
 @pytest.mark.parametrize(

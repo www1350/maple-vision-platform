@@ -129,6 +129,7 @@ def test_close_joins_worker_after_completion_is_published():
 
 def _exercise_tk(output: Path) -> None:
     import tkinter as tk
+    from tkinter import ttk
 
     Controller, Service, _finish = fixture_types()
     from scripts import verify_player_version_manager_native as driver
@@ -169,6 +170,32 @@ def _exercise_tk(output: Path) -> None:
 
     def create(label):
         native = driver.NativeManager(modules, output.parent / label, output.parent, ROOT)
+        # Reproduce the real carrier's fixed two-line scope footer as well as
+        # the long installed path; the service remains explicitly authored.
+        footer = ttk.Label(
+            native.root,
+            text=(
+                "本机工程预览 · 仅自有合成练习，统一用户验收尚未开放。\n"
+                "载体位置已固定；数据单独保留。安装、启动和旧数据导入均需在界面明确确认。"
+            ),
+            padding=(20, 8),
+            wraplength=800,
+        )
+        footer.grid(row=1, column=0, sticky="ew")
+        native.service.value["active_workspace"]["data_path"] = (
+            "C:/Users/runneradmin/AppData/Local/MapleVision/private-carrier-v1/"
+            + "a" * 64
+            + "/manager/workspaces/"
+            + "1" * 32
+            + "/data"
+        )
+        native.controller.refresh()
+        native.wait()
+        # This is the client size produced on the observed 1024x768 desktop;
+        # no screen-size or font-metric replacement is used in the real Tk.
+        native.root.geometry("964x678+0+0")
+        native.pump()
+        assert (native.root.winfo_width(), native.root.winfo_height()) == (964, 678)
         callback_root = weakref.ref(native.root)
 
         def report_callback(kind, value, traceback):
@@ -182,6 +209,7 @@ def _exercise_tk(output: Path) -> None:
             if isinstance(value, (tk.Misc, tk.Variable))
         }
         references["window"] = weakref.ref(native.window)
+        references["carrier_scope_footer"] = weakref.ref(footer)
         variables = sorted(
             name for name, value in vars(native.window).items() if isinstance(value, tk.Variable)
         )
@@ -196,9 +224,91 @@ def _exercise_tk(output: Path) -> None:
             weakref.finalize(getattr(native.window, name), finalized, identity)
         return native, references
 
+    def readable_geometry(native):
+        view = native.window
+
+        def box(widget):
+            return (
+                widget.winfo_rootx(),
+                widget.winfo_rooty(),
+                widget.winfo_rootx() + widget.winfo_width(),
+                widget.winfo_rooty() + widget.winfo_height(),
+            )
+
+        def inside(outer, inner):
+            return (
+                outer[0] <= inner[0] < inner[2] <= outer[2]
+                and outer[1] <= inner[1] < inner[3] <= outer[3]
+            )
+
+        # The old layout fails these content-based checks before any use of
+        # the new scrolling control: it assigned only part of one table row
+        # and almost no plan text height on this real Windows client size.
+        sizes = {
+            "table": [view.version_table.winfo_height(), view.version_table.winfo_reqheight()],
+            "plan_text": [view.plan_text.winfo_height(), view.plan_text.winfo_reqheight()],
+        }
+        assert all(actual >= requested for actual, requested in sizes.values()), sizes
+        view.body_canvas.yview_moveto(0.0)
+        native.pump()
+        viewport = box(view.body_canvas)
+        row = view.version_table.bbox(view.version_table.get_children()[0])
+        assert row and row[2] > 0 and row[3] > 0, "first actual Treeview row was not drawn"
+        table_box = box(view.version_table)
+        row_box = (
+            table_box[0] + row[0],
+            table_box[1] + row[1],
+            table_box[0] + row[0] + row[2],
+            table_box[1] + row[1] + row[3],
+        )
+        assert inside(viewport, row_box), (viewport, row_box)
+        fixed = {
+            "start": box(view.start_button),
+            "details": box(view.details_button),
+        }
+        assert all(inside(box(native.root), value) for value in fixed.values()), fixed
+        view.start_button.invoke()
+        native.wait()
+        assert native.controller.plan["action"] == "start"
+        assert str(view.confirm_button["state"]) == "normal"
+        assert inside(box(view.body_canvas), box(view.confirm_button)), (
+            box(view.body_canvas),
+            box(view.confirm_button),
+        )
+        review = {
+            "viewport": box(view.body_canvas),
+            "confirm": box(view.confirm_button),
+            "scroll_position": list(view.body_canvas.yview()),
+        }
+        assert review["scroll_position"][0] > 0, "review did not scroll into the visible area"
+        assert fixed == {"start": box(view.start_button), "details": box(view.details_button)}
+        native.controller.cancel_plan()
+        native.pump()
+        view.body_canvas.yview_moveto(0.25)
+        native.pump()
+        before_refresh = view.body_canvas.canvasy(0)
+        view.refresh_button.invoke()
+        native.wait()
+        assert abs(view.body_canvas.canvasy(0) - before_refresh) <= 1
+        return {
+            "scope": "actual_Windows_Tk_geometry_with_authored_service_and_carrier_footer",
+            "client_size": [native.root.winfo_width(), native.root.winfo_height()],
+            "screen_size": [native.root.winfo_screenwidth(), native.root.winfo_screenheight()],
+            "actual_dpi": native.root.winfo_fpixels("1i"),
+            "tk_scaling": float(native.root.tk.call("tk", "scaling")),
+            "allocated_and_requested_heights": sizes,
+            "first_row_box": row_box,
+            "initial_viewport": viewport,
+            "fixed_controls": fixed,
+            "prepared_review": review,
+            "refresh_preserved_scroll_offset": before_refresh,
+        }
+
     def exercise(native, *, negative_cases):
         view = native.window
+        readability = readable_geometry(native)
         if negative_cases:
+            native.service.entered.clear()
             native.service.block = threading.Event()
             assert native.controller.prepare_start()
             assert native.service.entered.wait(2)
@@ -266,6 +376,7 @@ def _exercise_tk(output: Path) -> None:
             "timers_before": len(before),
             "timers_after": len(after),
             "negative_cases": negative_cases,
+            "readability": readability,
         }
 
     def collect_in_new_worker(native):
