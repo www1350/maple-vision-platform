@@ -114,22 +114,11 @@ class OwnedWindow:
         self.native, self.child, self.original, self.gate = native, child, window, gate
         self.user, w = native.user, native.w
 
-        class MonitorInfo(ctypes.Structure):
-            _fields_ = [
-                ("size", w.DWORD),
-                ("monitor", w.RECT),
-                ("work", w.RECT),
-                ("flags", w.DWORD),
-            ]
-
-        self.monitor_info = MonitorInfo
         self.dwm = ctypes.WinDLL("dwmapi", use_last_error=True).DwmGetWindowAttribute
         self.dwm.argtypes, self.dwm.restype = [w.HWND, w.DWORD, ctypes.c_void_p, w.DWORD], w.LONG
         signatures = {
             "GetTopWindow": ([w.HWND], w.HWND),
             "GetWindow": ([w.HWND, w.UINT], w.HWND),
-            "MonitorFromWindow": ([w.HWND, w.DWORD], w.HANDLE),
-            "GetMonitorInfoW": ([w.HANDLE, ctypes.POINTER(MonitorInfo)], w.BOOL),
             "SetWindowPos": (
                 [w.HWND, w.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, w.UINT],
                 w.BOOL,
@@ -155,16 +144,10 @@ class OwnedWindow:
         return matches[0]
 
     def work_area(self):
-        window = self.current()
-        monitor = self.user.MonitorFromWindow(window["hwnd"], 2)
-        self.native.check(monitor, "identify manager monitor")
-        info = self.monitor_info()
-        info.size = ctypes.sizeof(info)
-        self.native.check(
-            self.user.GetMonitorInfoW(monitor, ctypes.byref(info)), "read monitor working area"
-        )
-        rect = info.work
-        return [rect.left, rect.top, rect.right, rect.bottom]
+        # Keep the shared observer's typed monitor binding and held-process
+        # checks. Rebinding its function to a second, same-layout ctypes
+        # Structure breaks subsequent screenshots because pointer types differ.
+        return self.native.geometry(self.child, self.current())["work_area"]
 
     def position_for_capture(self, work):
         window = self.current()

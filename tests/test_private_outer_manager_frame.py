@@ -1,3 +1,4 @@
+import ctypes
 import hashlib
 import json
 import struct
@@ -8,6 +9,89 @@ import pytest
 
 from scripts import verify_private_carrier_entry as gate
 from scripts.private_outer_installer import manager_frame as frame
+
+
+def test_shared_typed_monitor_reader_survives_manager_frame_observer(monkeypatch):
+    """Exercise actual ctypes pointer conversion across the two observer layers."""
+    from ctypes import wintypes as w
+
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [
+            ("size", w.DWORD),
+            ("monitor", w.RECT),
+            ("work", w.RECT),
+            ("flags", w.DWORD),
+        ]
+
+    monitor_reads = []
+
+    @ctypes.CFUNCTYPE(w.BOOL, w.HANDLE, ctypes.POINTER(MonitorInfo))
+    def read_monitor(handle, info):
+        monitor_reads.append(handle)
+        info.contents.monitor = w.RECT(0, 0, 1024, 768)
+        info.contents.work = w.RECT(0, 0, 1024, 728)
+        return 1
+
+    def rectangle(values):
+        def read(_handle, target):
+            ctypes.cast(target, ctypes.POINTER(w.RECT))[0] = w.RECT(*values)
+            return 1
+
+        return read
+
+    owner_pid = [67]
+
+    def owner(_handle, target):
+        ctypes.cast(target, ctypes.POINTER(w.DWORD))[0] = owner_pid[0]
+        return 71
+
+    def origin(_handle, target):
+        ctypes.cast(target, ctypes.POINTER(w.POINT))[0] = w.POINT(52, 42)
+        return 1
+
+    user = SimpleNamespace(
+        GetMonitorInfoW=read_monitor,
+        MonitorFromWindow=lambda *_: 3,
+        GetWindowThreadProcessId=owner,
+        GetWindowRect=rectangle((44, 11, 1024, 728)),
+        GetClientRect=rectangle((0, 0, 964, 678)),
+        ClientToScreen=origin,
+        GetDpiForWindow=lambda *_: 96,
+        GetTopWindow=lambda *_: 45,
+        GetWindow=lambda *_: 0,
+        SetWindowPos=lambda *_: 1,
+        IsIconic=lambda *_: False,
+    )
+    dwm = SimpleNamespace(DwmGetWindowAttribute=lambda *_: 0)
+    monkeypatch.setattr(frame.ctypes, "WinDLL", lambda *_args, **_kwargs: dwm, raising=False)
+    native = gate.Windows.__new__(gate.Windows)
+    native.w, native.user, native.monitor_type = w, user, MonitorInfo
+    native.exited = lambda _: False
+    window = {
+        "hwnd": 45,
+        "title": gate.TITLE,
+        "class": "TkTopLevel",
+        "rect": [44, 11, 1024, 728],
+    }
+    native.windows = lambda _: [window]
+    child = {"handle": 29, "identity": {"pid": 67}}
+    original_signature = tuple(read_monitor.argtypes)
+    before = native.geometry(child, window)
+
+    view = frame.OwnedWindow(native, child, window, gate)
+    # Previously OwnedWindow changed the shared pointer type to a different
+    # same-layout Structure, breaking the next real ctypes argument conversion.
+    after = native.geometry(child, window)
+    assert after == before
+    assert tuple(read_monitor.argtypes) == original_signature
+    assert view.work_area() == [0, 0, 1024, 728]
+    assert monitor_reads == [3, 3, 3]
+
+    # Reading the paint observer's work area must retain the held process check.
+    owner_pid[0] += 1
+    with pytest.raises(AssertionError, match="geometry window owner changed"):
+        view.work_area()
+    assert monitor_reads == [3, 3, 3]
 
 
 def rgb_png(rows):
