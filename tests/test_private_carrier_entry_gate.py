@@ -679,3 +679,145 @@ def test_real_non_windows_CLI_never_claims_native_execution(tmp_path):
     assert "requires actual Windows" in report["error"]["detail"]
     assert not (output / "temporary").exists()
     assert not (root / gate.LOCATION).exists()
+
+
+def authored_window_observer(tmp_path, monkeypatch, *, blocked=None):
+    """A clocked first-Map race; this does not execute any Win32 API."""
+    clock = [0.0]
+    monkeypatch.setattr(gate.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        gate.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+    )
+    early, fitted = [44, 51, 1024, 768], [44, 11, 1024, 728]
+
+    def windows(child):
+        if blocked == "missing":
+            return []
+        return [
+            {
+                "hwnd": 123,
+                "title": gate.TITLE,
+                "class": "TkTopLevel",
+                "rect": early if clock[0] < 0.2 or blocked == "outside" else fitted,
+            }
+        ]
+
+    def readiness(child, window, *, timeout_ms):
+        assert 1 <= timeout_ms <= 100
+        inside = window["rect"] == fitted
+        return {
+            "window": window,
+            "geometry": {
+                "frame": window["rect"],
+                "frame_inside_work_area": inside,
+                "client_inside_work_area": inside,
+                "work_area": [0, 0, 1024, 728],
+            },
+            "message_loop_responsive": clock[0] >= 0.4 and blocked != "unresponsive",
+            "pending_frame_paint": clock[0] < 0.5 or blocked == "painting",
+            "same_window_after_observation": blocked != "moving",
+        }
+
+    native = SimpleNamespace(exited=lambda _: False, windows=windows, readiness=readiness)
+    entry = gate.EntryProcess(native, tmp_path, tmp_path, "authored-window-readiness")
+    entry.child = {"handle": 12, "identity": {"pid": 34}}
+    entry.record["started_monotonic"] = 0.0
+    return entry, clock, early, fitted
+
+
+def test_first_title_before_map_fit_and_paint_is_not_accepted_as_capture_ready(
+    tmp_path, monkeypatch
+):
+    entry, clock, early, fitted = authored_window_observer(tmp_path, monkeypatch)
+    try:
+        window = entry.window(gate.TITLE)
+        assert window["rect"] == fitted and clock[0] >= 0.8
+        evidence = entry.record["window_readiness"]
+        assert evidence["first"]["window"]["rect"] == early
+        assert evidence["last"]["pending_frame_paint"] is False
+        assert evidence["last"]["message_loop_responsive"] is True
+        assert evidence["stable_samples"] >= 3 and evidence["stable_for_seconds"] >= 0.3
+        assert entry.record["windows"] == [window]
+        assert entry.record["passed"] is False  # A ready frame is not a passed entry gate.
+    finally:
+        entry.stdout.close()
+        entry.stderr.close()
+
+
+def test_final_readiness_probe_cannot_qualify_after_the_window_deadline(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "WINDOW_SECONDS", 1.0)
+    entry, clock, _, _ = authored_window_observer(tmp_path, monkeypatch)
+    original = entry.native.readiness
+
+    def late_probe(*args, **kwargs):
+        observed = original(*args, **kwargs)
+        if clock[0] >= 0.8:
+            clock[0] = 1.001
+        return observed
+
+    entry.native.readiness = late_probe
+    try:
+        with pytest.raises(TimeoutError):
+            entry.window(gate.TITLE)
+        assert entry.record["window_readiness"]["stable_samples"] >= 3
+        assert entry.record["window_readiness"]["stable_for_seconds"] >= 0.3
+        assert entry.record["windows"] == []
+    finally:
+        entry.stdout.close()
+        entry.stderr.close()
+
+
+@pytest.mark.parametrize("failure", ["child_exit", "geometry", "moved", "identity"])
+def test_capture_failure_preserves_original_png_and_after_error_before_raising(tmp_path, failure):
+    original = OSError("authored loss of owned window")
+    before = {"frame": [44, 11, 1024, 728], "owner_pid": 123}
+    window = {"hwnd": 456, "title": gate.TITLE, "rect": before["frame"]}
+    native = object.__new__(gate.Windows)
+
+    def windows(_):
+        if failure == "child_exit":
+            raise original
+        return [] if failure == "identity" else [window]
+
+    def geometry(*args):
+        if failure == "geometry":
+            raise original
+        return {**before, "frame": [44, 51, 1024, 768]} if failure == "moved" else before
+
+    native.windows, native.geometry = windows, geometry
+    png = b"authored inert PNG stand-in; this check does not capture a desktop"
+    output = tmp_path / "original.png"
+    output.write_bytes(png)
+    with pytest.raises((OSError, AssertionError)) as observed:
+        native.capture_receipt({}, window, output, before, png)
+    record = json.loads(output.with_suffix(".geometry.json").read_bytes())
+    assert output.read_bytes() == png
+    assert record["before"] == before and record["png"]["sha256"] == gate.digest(png)
+    if failure in {"child_exit", "geometry"}:
+        assert observed.value is original
+        assert record["after_capture_error"]["type"] == "OSError" and record["after"] is None
+        assert (record["windows_after"] is None) is (failure == "child_exit")
+    else:
+        assert record["after_capture_error"] is None
+        assert record["geometry_stable_during_capture"] is (failure != "moved")
+        assert record["same_window_after_capture"] is (failure != "identity")
+
+
+@pytest.mark.parametrize("blocked", ["missing", "outside", "unresponsive", "painting", "moving"])
+def test_window_never_ready_retains_failure_within_original_window_deadline(
+    tmp_path, monkeypatch, blocked
+):
+    # The test clock shortens wall time only; the production deadline remains 300 s.
+    monkeypatch.setattr(gate, "WINDOW_SECONDS", 1.0)
+    entry, clock, _, _ = authored_window_observer(tmp_path, monkeypatch, blocked=blocked)
+    try:
+        with pytest.raises(TimeoutError, match="not ready before the deadline"):
+            entry.window(gate.TITLE)
+        assert 1.0 <= clock[0] < 1.1
+        assert entry.record["windows"] == [] and entry.record["passed"] is False
+        assert entry.record["terminate_used"] is entry.record["kill_used"] is False
+        if blocked != "missing":
+            assert entry.record["window_readiness"]["last"] is not None
+    finally:
+        entry.stdout.close()
+        entry.stderr.close()

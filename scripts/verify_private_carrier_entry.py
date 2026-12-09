@@ -35,6 +35,8 @@ MAX_TOTAL = 768 * 1024 * 1024
 MAX_FILES = 18000
 WINDOW_SECONDS = 300
 EXIT_SECONDS = 120
+WINDOW_STABLE_SECONDS = 0.3
+WINDOW_STABLE_SAMPLES = 3
 
 
 def require(condition, message):
@@ -372,6 +374,16 @@ class Windows:
             ]
 
         self.entry_type = ProcessEntry
+
+        class MonitorInfo(ctypes.Structure):
+            _fields_ = [
+                ("size", w.DWORD),
+                ("monitor", w.RECT),
+                ("work", w.RECT),
+                ("flags", w.DWORD),
+            ]
+
+        self.monitor_type = MonitorInfo
         self.callback = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
         signatures = {
             "CreateToolhelp32Snapshot": ([w.DWORD, w.DWORD], w.HANDLE),
@@ -400,6 +412,24 @@ class Windows:
             "GetWindowTextW": ([w.HWND, w.LPWSTR, ctypes.c_int], ctypes.c_int),
             "GetClassNameW": ([w.HWND, w.LPWSTR, ctypes.c_int], ctypes.c_int),
             "GetWindowRect": ([w.HWND, ctypes.POINTER(w.RECT)], w.BOOL),
+            "GetClientRect": ([w.HWND, ctypes.POINTER(w.RECT)], w.BOOL),
+            "ClientToScreen": ([w.HWND, ctypes.POINTER(w.POINT)], w.BOOL),
+            "MonitorFromWindow": ([w.HWND, w.DWORD], w.HANDLE),
+            "GetMonitorInfoW": ([w.HANDLE, ctypes.POINTER(MonitorInfo)], w.BOOL),
+            "GetDpiForWindow": ([w.HWND], w.UINT),
+            "GetUpdateRect": ([w.HWND, ctypes.POINTER(w.RECT), w.BOOL], w.BOOL),
+            "SendMessageTimeoutW": (
+                [
+                    w.HWND,
+                    w.UINT,
+                    w.WPARAM,
+                    w.LPARAM,
+                    w.UINT,
+                    w.UINT,
+                    ctypes.POINTER(ctypes.c_size_t),
+                ],
+                ctypes.c_ssize_t,
+            ),
             "PostMessageW": ([w.HWND, w.UINT, w.WPARAM, w.LPARAM], w.BOOL),
         }
         for name, (arguments, result) in signatures.items():
@@ -519,6 +549,72 @@ class Windows:
         require(not self.exited(child["handle"]), "owned child exited during window observation")
         return result
 
+    def geometry(self, child, window):
+        """Observe one owned frame/client/work area in this driver's DPI context."""
+        require(not self.exited(child["handle"]), "owned child exited before geometry observation")
+        hwnd, pid = window["hwnd"], self.w.DWORD()
+        thread = self.user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        require(thread and pid.value == child["identity"]["pid"], "geometry window owner changed")
+        frame, client, origin = self.w.RECT(), self.w.RECT(), self.w.POINT()
+        monitor, info = self.user.MonitorFromWindow(hwnd, 2), self.monitor_type()
+        info.size = ctypes.sizeof(info)
+        self.check(
+            self.user.GetWindowRect(hwnd, ctypes.byref(frame))
+            and self.user.GetClientRect(hwnd, ctypes.byref(client))
+            and self.user.ClientToScreen(hwnd, ctypes.byref(origin))
+            and monitor
+            and self.user.GetMonitorInfoW(monitor, ctypes.byref(info)),
+            "read actual owned window geometry",
+        )
+
+        def rect(value):
+            return [value.left, value.top, value.right, value.bottom]
+
+        def contains(outer, inner):
+            return (
+                outer[0] <= inner[0] < inner[2] <= outer[2]
+                and outer[1] <= inner[1] < inner[3] <= outer[3]
+            )
+
+        outer, work = rect(frame), rect(info.work)
+        inner = [origin.x, origin.y, origin.x + client.right, origin.y + client.bottom]
+        return {
+            "coordinate_space": "current_driver_DPI_context_screen_coordinates",
+            "window_handle": hwnd,
+            "owner_pid": int(pid.value),
+            "owner_thread_id": int(thread),
+            "window_dpi": int(self.user.GetDpiForWindow(hwnd)),
+            "frame": outer,
+            "native_client": inner,
+            "monitor": rect(info.monitor),
+            "work_area": work,
+            "frame_inside_work_area": contains(work, outer),
+            "client_inside_work_area": contains(work, inner),
+            "window_moved_by_capture": False,
+        }
+
+    def readiness(self, child, window, *, timeout_ms):
+        # WM_NULL checks only this held child's message loop. It performs no
+        # product action; unlike a repaint request, it does not create pixels.
+        geometry = self.geometry(child, window)
+        require(type(timeout_ms) is int and 1 <= timeout_ms <= 100, "invalid readiness wait bound")
+        reply = ctypes.c_size_t()
+        responsive = bool(
+            self.user.SendMessageTimeoutW(
+                window["hwnd"], 0, 0, 0, 0x0002 | 0x0020, timeout_ms, ctypes.byref(reply)
+            )
+        )
+        pending_paint = bool(self.user.GetUpdateRect(window["hwnd"], None, False))
+        observed = self.windows(child)
+        return {
+            "window": window,
+            "geometry": geometry,
+            "message_loop_responsive": responsive,
+            "pending_frame_paint": pending_paint,
+            "same_window_after_observation": window in observed
+            and window["rect"] == geometry["frame"],
+        }
+
     def close_window(self, child, window):
         observed = self.windows(child)
         require(
@@ -527,9 +623,51 @@ class Windows:
         )
         self.check(self.user.PostMessageW(window["hwnd"], 0x0010, 0, 0), "close exact owned window")
 
+    def capture_receipt(self, child, window, output, geometry_before, png):
+        """Preserve the already-written original even if its window just disappeared."""
+        sidecar = output.with_suffix(".geometry.json")
+        record = {
+            "schema_version": 1,
+            "scope": "actual_carrier_desktop_capture_geometry",
+            "png": {"path": output.name, "bytes": len(png), "sha256": digest(png)},
+            "before": geometry_before,
+            "after": None,
+            "windows_after": None,
+            "geometry_stable_during_capture": None,
+            "same_window_after_capture": None,
+            "after_capture_error": None,
+        }
+        original_error = None
+        try:
+            record["windows_after"] = self.windows(child)
+            record["same_window_after_capture"] = window in record["windows_after"]
+            record["after"] = self.geometry(child, window)
+            record["geometry_stable_during_capture"] = geometry_before == record["after"]
+        except BaseException as error:
+            original_error = error
+            record["after_capture_error"] = {
+                "type": type(error).__name__,
+                "detail": str(error)[:2048],
+            }
+        try:
+            write(sidecar, record)
+        except BaseException as error:
+            if original_error is None:
+                raise
+            original_error.add_note("capture sidecar write failed: " + str(error)[:2048])
+        if original_error is not None:
+            raise original_error
+        require(record["same_window_after_capture"], "owned window changed during screenshot")
+        require(
+            record["geometry_stable_during_capture"], "owned geometry changed during screenshot"
+        )
+        return descriptor(sidecar)
+
     def screenshot(self, child, window, output):
         """Retain the actual desktop crop; do not synthesize a UI screenshot."""
         require(window in self.windows(child), "owned screenshot window identity changed")
+        geometry_before = self.geometry(child, window)
+        require(geometry_before["frame"] == window["rect"], "capture frame moved before screenshot")
         left, top, right, bottom = window["rect"]
         width, height = right - left, bottom - top
         require(0 < width <= 4096 and 0 < height <= 4096, "screenshot dimensions exceed budget")
@@ -608,7 +746,7 @@ class Windows:
             require(len(png) <= 16 * 1024 * 1024, "screenshot PNG exceeds budget")
             with output.open("xb") as held:
                 held.write(png)
-            require(window in self.windows(child), "owned window changed during screenshot")
+            geometry_receipt = self.capture_receipt(child, window, output, geometry_before, png)
             return {
                 "path": output.name,
                 "bytes": len(png),
@@ -616,6 +754,7 @@ class Windows:
                 "width": width,
                 "height": height,
                 "window": window,
+                "geometry_receipt": geometry_receipt,
                 "method": "actual_desktop_crop_at_verified_owned_window_bounds",
             }
         finally:
@@ -724,6 +863,17 @@ class EntryProcess:
         deadline = self.record["started_monotonic"] + WINDOW_SECONDS
         if self.child is None:
             self.attach_child(deadline)
+        stable, stable_since, stable_samples = None, None, 0
+        readiness = self.record.setdefault(
+            "window_readiness",
+            {
+                "samples": 0,
+                "first": None,
+                "last": None,
+                "required_stable_seconds": WINDOW_STABLE_SECONDS,
+                "required_stable_samples": WINDOW_STABLE_SAMPLES,
+            },
+        )
         while time.monotonic() < deadline:
             require(
                 not self.native.exited(self.child["handle"]),
@@ -742,9 +892,48 @@ class EntryProcess:
                     window["rect"][2] > window["rect"][0] and window["rect"][3] > window["rect"][1],
                     "owned window is empty",
                 )
-                self.record["windows"].append(window)
-                self.record["window_observed_monotonic"] = time.monotonic()
-                return window
+                remaining_ms = int((deadline - time.monotonic()) * 1000)
+                if remaining_ms <= 0:
+                    break
+                observed = self.native.readiness(
+                    self.child, window, timeout_ms=min(100, remaining_ms)
+                )
+                now = time.monotonic()
+                readiness["samples"] += 1
+                if readiness["first"] is None:
+                    readiness["first"] = observed
+                readiness["last"] = observed
+                eligible = (
+                    observed["message_loop_responsive"]
+                    and not observed["pending_frame_paint"]
+                    and observed["same_window_after_observation"]
+                    and (
+                        expected_title != TITLE
+                        or (
+                            observed["geometry"]["frame_inside_work_area"]
+                            and observed["geometry"]["client_inside_work_area"]
+                        )
+                    )
+                )
+                if not eligible:
+                    stable, stable_since, stable_samples = None, None, 0
+                elif stable != observed:
+                    stable, stable_since, stable_samples = observed, now, 1
+                else:
+                    stable_samples += 1
+                readiness["stable_samples"] = stable_samples
+                readiness["stable_for_seconds"] = 0 if stable_since is None else now - stable_since
+                if (
+                    eligible
+                    and now < deadline
+                    and stable_samples >= WINDOW_STABLE_SAMPLES
+                    and readiness["stable_for_seconds"] >= WINDOW_STABLE_SECONDS
+                ):
+                    self.record["windows"].append(window)
+                    self.record["window_observed_monotonic"] = now
+                    return window
+            else:
+                stable, stable_since, stable_samples = None, None, 0
             time.sleep(0.05)
         raise TimeoutError("owned visible window was not ready before the deadline")
 
