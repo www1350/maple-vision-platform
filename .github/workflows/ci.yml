@@ -203,7 +203,10 @@ jobs:
 
   workbench-browser:
     name: Actual Chromium workbench / ubuntu
-    runs-on: ubuntu-latest
+    # The 20261207.23 Ubuntu 26.04 image supplied no Ubuntu apt indices in
+    # run 48451810523, so fonts-noto-cjk failed before any browser test ran.
+    # Keep the complete browser gate on an explicit supported host image.
+    runs-on: ubuntu-24.04
     # Run 48398856443 used 954.49s for the passing Python suite, then passed
     # the isolated wheel and three browser scripts before the whole Linux
     # job exceeded 20m0s. The fourth script had no final report. Preserve that
