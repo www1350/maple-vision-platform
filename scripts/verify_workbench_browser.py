@@ -104,6 +104,22 @@ def verify_task_history_mobile(page: Page, screenshots: Path | None, original: d
     raw = response.body()
     record = json.loads(raw)
     expect(page.locator("#task-start-detail-content")).to_contain_text(record["request_id"])
+    projection = record["projection"]
+    assert projection["job_binding"] == "matched" and projection["job"] is not None
+    job = projection["job"]
+    outcome_label = {
+        "queued": "排队中",
+        "running": "运行中",
+        "finished": "已执行",
+        "cancelled": "已取消",
+        "interrupted": "已中断",
+        "error": "出错",
+        "completed": "目标完成",
+        "stopped": "已停止",
+        "failed": "目标失败",
+    }[job["outcome"] or job["state"]]
+    actual_job_text = job["id"][:8] + " · " + outcome_label
+    expect(page.locator("#task-start-detail-content > dl").first).to_contain_text(actual_job_text)
     after_read = task_history_layout(page, screenshots, "runs-mobile-history-detail")
     assert not after_read["overflow"], after_read
     if screenshots:
@@ -120,6 +136,8 @@ def verify_task_history_mobile(page: Page, screenshots: Path | None, original: d
             "request_id": record["request_id"],
             "response_bytes": len(raw),
             "response_sha256": hashlib.sha256(raw).hexdigest(),
+            "rendered_actual_job_text": actual_job_text,
+            "same_projection_rendered_before_screenshot": True,
         },
         "after_read": after_read,
     }

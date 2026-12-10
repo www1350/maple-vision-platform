@@ -204,6 +204,20 @@ async function fixedRead(h,value,status=200) {
   const read=h.last("task-starts/"+value.request_id,"GET");await h.reply(read,value,status);
   const list=h.last("task-starts","GET");if(list&&!list.answered)await h.reply(list,history([value]));await h.settle();
 }
+async function lostStart(h) {
+  await h.boot();await h.ready();
+  const pending=h.fire("task-start-confirm");await h.settle();
+  const cmd=commandFor(h);await h.reject(h.last("task-starts","POST"));await pending;
+  assert.match(h.el("task-preview-status").textContent,/开始结果不确定/);
+  return cmd;
+}
+function originalStartOnly(h,cmd) {
+  assert.equal(h.startPosts().length,1);assert.equal(h.allocatedIds(),1);
+  assert.deepEqual(commandFor(h),cmd);assert.deepEqual(h.chosen,[]);
+  const queries=h.requests.filter(r=>r.path.startsWith("/api/task-starts/"));
+  assert.ok(queries.length>0);
+  assert.ok(queries.every(r=>r.path==="/api/task-starts/"+cmd.request_id && (r.options.method||"GET")==="GET"));
+}
 
 await check("initial history read and historical details grant no new start authority",async()=>{
   const old=record(),h=harness();await h.boot([old]);confirmDisabled(h);
@@ -334,8 +348,87 @@ await check("a lost start response is coordinated only by the original request G
   const first=h.fire("task-start-reconcile");await h.settle();
   await h.reply(h.last("task-starts/"+cmd.request_id,"GET"),{detail:"not found"},404);await first;
   assert.equal(h.startPosts().length,1);assert.match(h.el("task-start-status").textContent,/未重新提交/);
+  assert.equal(h.el("task-start-reconcile").classList.contains("hidden"),false);
+  assert.match(h.el("task-preview-status").textContent,/开始结果不确定/);
   const next=h.fire("task-start-reconcile");await h.settle();await fixedRead(h,record(cmd));await next;
   assert.deepEqual(h.chosen,[]);confirmDisabled(h);assert.equal(h.startPosts().length,1);
+  assert.match(h.el("task-preview-status").textContent,/已读取原开始请求.*已提交调度/);
+  assert.ok(h.el("task-preview-status").textContent.includes(cmd.request_id.slice(0,8)));
+  assert.doesNotMatch(h.el("task-preview-status").textContent,/开始结果不确定/);
+  originalStartOnly(h,cmd);
+});
+await check("recovered refused, incomplete and unknown records keep their original outcome in the notice",async()=>{
+  for(const kind of ["refused","incomplete","unknown"]) {
+    const h=harness(),cmd=await lostStart(h);let value=record(cmd),expected;
+    if(kind==="refused") {
+      value=record(cmd,{result:{precheck:"rejected",dispatch:"not_attempted",code:"capacity_reached",
+        detail:"队列已满，开始记录已保存。",job_id:null,preview:null,preview_sha256:null},
+        projection:{job_binding:"absent",job:null}});expected=/前置检查拒绝.*未发起调度/;
+    } else if(kind==="incomplete") {
+      value=record(cmd,{record_state:"incomplete",result:null,
+        projection:{job_binding:"matched",job:{id:J,state:"interrupted",outcome:null,error:"shutdown"}}});
+      expected=/保存未完成.*原结果不确定/;
+    } else {
+      value.result.dispatch="unknown";value.result.code="dispatch_unknown";
+      value.result.detail="任务已留存，调度返回状态不确定。";value.projection.job.state="interrupted";
+      expected=/调度结果不确定/;
+    }
+    const query=h.fire("task-start-reconcile");await h.settle();await fixedRead(h,value);await query;
+    const notice=h.el("task-preview-status").textContent;
+    assert.match(notice,/已读取原开始请求/);assert.match(notice,expected);
+    assert.doesNotMatch(notice,/已提交调度/);assert.ok(notice.includes(cmd.request_id.slice(0,8)));
+    assert.equal(h.el("task-start-reconcile").classList.contains("hidden"),true);
+    originalStartOnly(h,cmd);confirmDisabled(h);
+  }
+});
+await check("editing during an original-request query preserves the current notice even after edit then restore",async()=>{
+  for(const restore of [false,true]) {
+    const h=harness(),cmd=await lostStart(h);
+    const query=h.fire("task-start-reconcile");await h.settle();
+    await h.edit("seed","9");if(restore)await h.edit("seed","0");
+    const notice=h.el("task-preview-status").textContent;assert.match(notice,/重新预览/);
+    await fixedRead(h,record(cmd));await query;
+    assert.equal(h.el("task-preview-status").textContent,notice);
+    assert.equal(h.el("seed").value,restore?"0":"9");
+    originalStartOnly(h,cmd);confirmDisabled(h);
+  }
+});
+await check("leaving during an original-request query cannot replace the page notice or restore approval",async()=>{
+  for(const returnBeforeReply of [false,true]) {
+    const h=harness(),cmd=await lostStart(h);
+    const query=h.fire("task-start-reconcile");await h.settle();h.navigate("keys");
+    const notice=h.el("task-preview-status").textContent;assert.match(notice,/已离开.*重新预览/);
+    if(returnBeforeReply)h.navigate("runs");
+    await fixedRead(h,record(cmd));await query;
+    assert.equal(h.el("task-preview-status").textContent,notice);
+    if(!returnBeforeReply)h.navigate("runs");
+    assert.equal(h.el("task-preview-status").textContent,notice);
+    originalStartOnly(h,cmd);confirmDisabled(h);
+  }
+});
+await check("an already prepared newer preview keeps its own content when the previous request is recovered",async()=>{
+  for(const changeConfig of [false,true]) {
+    const h=harness(),cmd=await lostStart(h);
+    if(changeConfig)await h.edit("seed","9");await h.ready();
+    const notice=h.el("task-preview-status").textContent,content=h.el("task-preview-content").textContent;
+    const posts=h.posts().length;assert.match(notice,/请核对以下内容/);confirmDisabled(h);
+    const query=h.fire("task-start-reconcile");await h.settle();await fixedRead(h,record(cmd));await query;
+    assert.equal(h.el("task-preview-status").textContent,notice);
+    assert.equal(h.el("task-preview-content").textContent,content);
+    assert.equal(h.posts().length,posts);assert.equal(h.el("task-start-confirm").classList.contains("hidden"),false);
+    originalStartOnly(h,cmd);
+  }
+});
+await check("a newer preview still in flight is not replaced by the original-request recovery notice",async()=>{
+  const h=harness(),cmd=await lostStart(h);await h.edit("seed","9");
+  const preview=await h.submit(),notice=h.el("task-preview-status").textContent;
+  assert.match(notice,/正在读取任务配置/);
+  const query=h.fire("task-start-reconcile");await h.settle();await fixedRead(h,record(cmd));await query;
+  assert.equal(h.el("task-preview-status").textContent,notice);confirmDisabled(h);
+  await h.reply(preview,previewDTO(JSON.parse(preview.options.body)));
+  assert.match(h.el("task-preview-status").textContent,/请核对以下内容/);
+  assert.equal(JSON.parse(preview.options.body).config.seed,9);
+  originalStartOnly(h,cmd);assert.equal(h.posts().length,3);
 });
 await check("incomplete history with an exactly matched job remains unknown and never retries dispatch",async()=>{
   const h=harness();await h.boot();await h.ready();const pending=h.fire("task-start-confirm");await h.settle();

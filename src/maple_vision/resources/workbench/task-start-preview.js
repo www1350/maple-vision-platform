@@ -60,7 +60,7 @@
   }
 
   function invalidate(message = "配置或键位确认已变化，请重新预览任务。") {
-    const wasVisible = !!current || previewBusy;
+    const wasVisible = !!current || previewBusy || !!pending;
     revision++;
     current = null;
     previewBusy = false;
@@ -338,12 +338,15 @@
 
   async function reconcile() {
     if (!pending || startBusy || !inside) return;
-    const request = pending; startBusy = true; updateButtons();
+    const request = pending, generation = revision; startBusy = true; updateButtons();
     try {
       const value = checkedRecord(await api("task-starts/" + request.command.request_id), request.command.request_id, request.command);
       if (pending === request) pending = null;
       if (inside) {
         showRecord(value); text("task-start-status", "已读取原请求；未再次提交开始。");
+        if (generation === revision && !current && !previewBusy && editorStillMatches(request.stamp)) {
+          text("task-preview-status", "已读取原开始请求 " + request.command.request_id.slice(0, 8) + "：" + recordSummary(value) + "。" + (value.result?.detail || "结果记录尚未完整保存，不会重新执行。"));
+        }
         await refreshHistory();
       }
     } catch (error) {
