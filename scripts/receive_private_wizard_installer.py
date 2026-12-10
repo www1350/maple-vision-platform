@@ -20,17 +20,17 @@ else:
 
 ARTIFACT = {
     "repository_id": 1469916625,
-    "run_id": 48396665071,
-    "id": 16332776325,
+    "run_id": 48467174510,
+    "id": 16365095746,
     "name": "offline-installer-engineering-attempt-1",
-    "head_sha": "f3edd6a3f9c49ba2bd663a0c4697af54da122d5c",
-    "bytes": 100084357,
-    "sha256": "d817ad39a25f994a6a4a1dfda8d52918bdfcebc8013e7b3991175c35761406d6",
+    "head_sha": "ff03c18e750d13047977f6c795261981f0c8d9b2",
+    "bytes": 100208431,
+    "sha256": "36725bd0de8d7ad819f2de3b4a6be6539171383c4595b6c3a809a3b263dd11a2",
 }
 EXE = {
     "filename": "MapleVision-Offline-Setup.exe",
-    "bytes": 99815091,
-    "sha256": "6e4810eb0a5c790dd8ee475a6fb8708dd5460f097bab36d823432e35bb7b76d7",
+    "bytes": 99942607,
+    "sha256": "48fff0fb0c9fe6d62e27ba4db8de9b7a20408b827488fe2c0245cc6d7150ce1e",
 }
 
 
