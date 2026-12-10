@@ -31,6 +31,9 @@ from .input_bindings import (
     InputBindingProfile,
     confirm_input_profile,
 )
+from .key_profile_history import MAX_REQUEST_BYTES as MAX_KEY_PROFILE_REQUEST_BYTES
+from .key_profile_history import KeyProfileError, KeyProfileHistory
+from .key_profile_history_api import register_key_profile_history
 from .lab import FAULTS
 from .map_pack import MAX_MAP_PACK_BYTES, parse_map_pack
 from .owned_desktop_api import register_owned_desktop_practice
@@ -612,8 +615,16 @@ def create_app(
         desktop_observations: DesktopObservationWorkbench | None = None
         owned_desktop_practice: OwnedDesktopWorkbench | None = None
         owned_desktop_feedback: OwnedDesktopFeedbackWorkbench | None = None
+        key_profiles: KeyProfileHistory | None = None
         try:
             app.state.manager = manager
+
+            def check_profile_owner() -> None:
+                if not manager.guard.in_transaction:
+                    raise KeyProfileError("storage_unavailable")
+
+            key_profiles = KeyProfileHistory(manager.root, owner_check=check_profile_owner)
+            app.state.key_profiles = key_profiles
             desktop_observations = desktop_observation_service or DesktopObservationWorkbench(
                 Path(root)
             )
@@ -682,23 +693,27 @@ def create_app(
             yield
         finally:
             try:
-                if owned_desktop_practice is not None:
-                    owned_desktop_practice.close()
+                if key_profiles is not None:
+                    await run_in_threadpool(key_profiles.close)
             finally:
                 try:
-                    if owned_desktop_feedback is not None:
-                        # Keep the workspace lease until already-admitted
-                        # feedback writes really return; leave the event loop
-                        # free while the synchronous worker completes.
-                        await run_in_threadpool(owned_desktop_feedback.close)
+                    if owned_desktop_practice is not None:
+                        owned_desktop_practice.close()
                 finally:
                     try:
-                        if desktop_observations is not None:
-                            desktop_observations.close()
+                        if owned_desktop_feedback is not None:
+                            # Keep the workspace lease until already-admitted
+                            # feedback writes really return; leave the event loop
+                            # free while the synchronous worker completes.
+                            await run_in_threadpool(owned_desktop_feedback.close)
                     finally:
-                        # Owned practice runs on this exact executor. The root
-                        # workspace lease is held until its actual work returns.
-                        manager.close()
+                        try:
+                            if desktop_observations is not None:
+                                desktop_observations.close()
+                        finally:
+                            # Owned practice runs on this exact executor. The root
+                            # workspace lease is held until its actual work returns.
+                            manager.close()
 
     api = FastAPI(
         title="Maple Vision Workbench",
@@ -719,6 +734,19 @@ def create_app(
         return service
 
     register_desktop_observation(api, desktop_observations)
+
+    def key_profiles() -> KeyProfileHistory:
+        service: KeyProfileHistory = api.state.key_profiles
+        return service
+
+    def profile_source_snapshot(
+        preview_id: str, expected_window_sha256: str, expected_png_sha256: str
+    ) -> tuple[dict[str, Any], bytes]:
+        return desktop_observations().fixed_preview_source(
+            preview_id, expected_window_sha256, expected_png_sha256
+        )
+
+    register_key_profile_history(api, key_profiles, profile_source_snapshot)
 
     def owned_desktop_practice() -> OwnedDesktopWorkbench:
         service: OwnedDesktopWorkbench = api.state.owned_desktop_practice
@@ -849,6 +877,8 @@ def create_app(
                     limit = MAX_MAP_PACK_BYTES
                 elif path == "/api/input-profile":
                     limit = MAX_INPUT_BINDINGS_BYTES
+                elif path in {"/api/key-profiles/sources", "/api/key-profiles/versions"}:
+                    limit = MAX_KEY_PROFILE_REQUEST_BYTES
                 elif re.fullmatch(
                     r"/api/acceptance/ledgers/[0-9a-f]{32}/user-(?:results|observations)", path
                 ):

@@ -705,6 +705,209 @@ def test_confirmed_preview_survives_copy_snapshot_restore_without_native_reads(
     assert backend.captures == 2
 
 
+def test_key_profile_sources_and_versions_survive_closed_copy_snapshot_restore(
+    storage_module, tmp_path, monkeypatch
+):
+    from uuid import uuid4
+
+    from PIL import Image
+
+    from maple_vision import desktop_observation_workbench, desktop_window
+    from maple_vision.catalog import canonical_json
+    from maple_vision.desktop_observation_workbench import DesktopObservationWorkbench
+    from maple_vision.desktop_window import WindowIdentity
+    from maple_vision.input_bindings import (
+        InputBindingProfile,
+        confirm_input_profile,
+        load_input_profile_confirmation,
+    )
+    from maple_vision.key_profile_history import KeyProfileHistory
+
+    class AuthoredDesktop:
+        identity = WindowIdentity(
+            71, 72, 73, 134413202275462011, "Authored", "Key history", (0, 0, 320, 192), 96
+        )
+        ns = 1_000_000_000
+        captures = 0
+
+        def clock(self):
+            return self.ns
+
+        def wait(self, seconds):
+            self.ns += round(seconds * 1_000_000_000)
+
+        def list_windows(self):
+            return (self.identity,)
+
+        def describe(self, handle):
+            assert handle == self.identity.handle
+            return self.identity
+
+        def foreground_handle(self):
+            return self.identity.handle
+
+        def capture(self, identity):
+            assert identity == self.identity
+            self.captures += 1
+            self.ns += 1_000_000
+            return Image.new("RGB", (320, 192), (self.captures, 15, 23))
+
+    source = tmp_path / "source"
+    backend = AuthoredDesktop()
+    observer = DesktopObservationWorkbench(
+        source, backend_factory=lambda: backend, clock=backend.clock, wait=backend.wait
+    )
+    history = KeyProfileHistory(source)
+    confirmations = []
+    versions = []
+    legacy = source / "legacy-confirmations"
+    legacy.mkdir()
+    try:
+        selected = observer.list_windows()["windows"][0]
+        pending = observer.preview(selected["selection_token"])
+        observer._worker.join(5)
+        assert not observer._worker.is_alive()
+        preview = observer.preview_detail(pending["id"])
+        original_png = observer.preview_image(preview["id"])
+        saved_source, created = history.save_source(
+            {
+                "request_id": uuid4().hex,
+                "preview_id": preview["id"],
+                "expected_window_sha256": preview["window_sha256"],
+                "expected_png_sha256": sha(original_png),
+                "confirmed": True,
+            },
+            observer.fixed_preview_source,
+        )
+        assert created and saved_source["image"]["png_sha256"] == sha(original_png)
+        image = {
+            "sha256": sha(original_png),
+            "bytes": len(original_png),
+            "media_type": "image/png",
+            "width": 320,
+            "height": 192,
+        }
+        grid = {
+            "schema_version": 1,
+            "row": "ASDFGHJKL",
+            "anchors": [{"key": "A", "x": 64, "y": 64}, {"key": "L", "x": 224, "y": 64}],
+            "algorithm_candidate_keys": ["A", "S"],
+            "confirmed_content_keys": ["A", "S", "D"],
+            "user_reviewed": True,
+        }
+        for revision, (key, review) in enumerate((("A", None), ("D", grid)), 1):
+            profile = InputBindingProfile.from_key_map("作者按键样例", {key: "普通攻击"})
+            confirmation = confirm_input_profile(
+                profile, "browser_selected_image_digest", image, review
+            )
+            raw = canonical_json(confirmation).encode("utf-8")
+            # Existing schema-1/2 files keep their original byte form and meaning.
+            legacy_file = legacy / f"schema-{revision}.json"
+            legacy_file.write_bytes(
+                (json.dumps(confirmation, ensure_ascii=False, indent=2) + "\n")
+                .replace("\n", "\r\n")
+                .encode("utf-8")
+            )
+            version, created = history.save_version(
+                {
+                    "request_id": uuid4().hex,
+                    "profile_id": None if not versions else versions[0]["profile_id"],
+                    "parent_revision": revision - 1,
+                    "source_id": saved_source["id"],
+                    "expected_source_sha256": saved_source["source_sha256"],
+                    "confirmation": confirmation,
+                    "context": {
+                        "role_label": profile.profile_id,
+                        "client_version": None,
+                        "layout_version": "作者布局",
+                    },
+                    "confirmed": True,
+                }
+            )
+            assert created and version["revision"] == revision
+            assert version["confirmation"] == confirmation
+            assert version["confirmation_sha256"] == sha(raw)
+            assert version["confirmation_bytes"] == len(raw)
+            assert confirmation["schema_version"] == revision
+            assert confirmation["source_image"]["image_bytes_uploaded"] is False
+            assert version["source_bytes_saved"] is True
+            assert history.confirmation(version["id"]) == raw
+            versions.append(version)
+            confirmations.append((profile, confirmation, raw, legacy_file.relative_to(source)))
+        catalog = history.catalog()
+        assert catalog["profiles"][0]["latest_revision"] == 2
+        assert versions[1]["parent_version_id"] == versions[0]["id"]
+        assert versions[1]["parent_version_sha256"] == versions[0]["version_sha256"]
+        assert backend.captures == 1
+    finally:
+        history.close()
+        assert observer.close()["closed"]
+
+    def retained_bytes(root):
+        return {
+            path.relative_to(root): path.read_bytes()
+            for directory in (root / "key-profile-library", root / "legacy-confirmations")
+            for path in directory.rglob("*")
+            if path.is_file()
+        }
+
+    original = retained_bytes(source)
+    service = storage_module.ManagerStorage(tmp_path / "manager")
+    copied = service.create_workspace(source)
+    snapshot = service.snapshot_workspace(copied["workspace_id"])
+    restored = service.restore_snapshot(snapshot["snapshot_id"])
+    copies = (
+        (service.workspace_path(copied["workspace_id"]), copied),
+        (service.snapshot_path(snapshot["snapshot_id"]), snapshot),
+        (service.workspace_path(restored["workspace_id"]), restored),
+    )
+    for destination, receipt in copies:
+        raw_receipt = (destination.parent / "receipt.json").read_bytes()
+        assert sha(raw_receipt) == receipt["manifest_sha256"]
+        recorded = json.loads(raw_receipt)
+        files = {row["path"]: (row["bytes"], row["sha256"]) for row in recorded["files"]}
+        assert len(files) == receipt["files"]
+        assert all(files[name.as_posix()] == (len(raw), sha(raw)) for name, raw in original.items())
+        assert receipt["tasks_automatically_started"] is False
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("historical key-profile access invoked a native backend or live owner check")
+
+    monkeypatch.setattr(desktop_window, "NativeWindowsBackend", forbidden)
+    monkeypatch.setattr(desktop_observation_workbench, "NativeWindowsBackend", forbidden)
+    # These are current-code storage copies; no old A program opens a newer workspace.
+    for destination, _receipt in copies:
+        assert retained_bytes(destination) == original
+        for name in original:
+            assert not (source / name).samefile(destination / name)
+            assert (destination / name).stat().st_nlink == 1
+        reopened_observer = DesktopObservationWorkbench(destination, backend_factory=forbidden)
+        reopened = KeyProfileHistory(destination, owner_check=forbidden)
+        try:
+            assert reopened_observer.catalog()["active_id"] is None
+            assert reopened.catalog() == catalog
+            assert reopened.source(saved_source["id"]) == saved_source
+            assert reopened.source_image(saved_source["id"]) == original_png
+            for version, (profile, confirmation, raw, legacy_name) in zip(
+                versions, confirmations, strict=True
+            ):
+                assert reopened.version(version["id"]) == version
+                assert reopened.confirmation(version["id"]) == raw
+                assert load_input_profile_confirmation(destination / legacy_name) == (
+                    profile,
+                    confirmation,
+                )
+            for document in (catalog, saved_source, *versions):
+                assert document["reference_only"] is True
+                assert document["execution_authorized"] is False
+        finally:
+            reopened.close()
+            assert reopened_observer.close()["closed"]
+        assert retained_bytes(destination) == original
+    assert retained_bytes(source) == original
+    assert backend.captures == 1
+
+
 @pytest.mark.parametrize("mutation", ["version", "table", "view", "different_owner_path"])
 def test_observation_owner_allowlist_rejects_unknown_schema_or_other_paths(
     storage_module, tmp_path, mutation

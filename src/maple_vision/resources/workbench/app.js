@@ -2703,6 +2703,7 @@ bind("keys-export-confirmation", "click", () => {
 let keyEditRevision = 0, keyImageRevision = 0, keyImageEvidence = null, keyImageBusy = false;
 let rowAnchors = null, rowReviewDraft = null, keyGridReview = null;
 bind("keys-row-start", "click", () => {
+  keyEditRevision++;
   rowAnchors = []; rowReviewDraft = null; keyGridReview = null;
   el("keys-row-crops").replaceChildren();
   show("keys-row-confirm", false);
@@ -2718,6 +2719,7 @@ function updateRowDraftStatus() {
 }
 bind("keys-row-confirm", "click", () => {
   if (!rowReviewDraft) return;
+  keyEditRevision++;
   keyGridReview = {
     schema_version:1,
     row:"ASDFGHJKL",
@@ -2780,6 +2782,7 @@ el("keys-image").addEventListener("click", event => {
     const key = cell.textContent.trim()[0];
     cell.classList.toggle("selected", rowReviewDraft.confirmed.has(key));
     cell.addEventListener("click", () => {
+      keyEditRevision++;
       keyGridReview = null;
       if (rowReviewDraft.confirmed.has(key)) rowReviewDraft.confirmed.delete(key);
       else rowReviewDraft.confirmed.add(key);
@@ -2851,7 +2854,10 @@ bind("keys-image-file", "change", async () => {
     text("keys-status", "截图已在浏览器内计算哈希；请人工核对技能和键位后保存。未自动识别技能。");
   } catch (error) {
     if (revision === keyImageRevision) { clearKeyImage(); text("keys-status", "截图读取失败：" + error.message); }
-  } finally { if (revision === keyImageRevision) keyImageBusy = false; }
+  } finally {
+    if (revision === keyImageRevision) keyImageBusy = false;
+    window.dispatchEvent(new Event("maple-key-editor-ready"));
+  }
 });
 bind("keys-import", "change", async () => {
   const input = el("keys-import");
@@ -2976,3 +2982,439 @@ bind("sim-key-history", "click", async () => {
   text("sim-key-log", rows.map(r => (r.profile_id ? r.profile_id + " · " : "") + "第 " + r.sequence + " 帧 · " + r.key_name + " → " + (r.skill || "未绑定") + " · " + keyResult(r) + " " + r.events.join("、")).join("\n") || "暂无按键记录");
   show("sim-key-log", true);
 });
+
+// Workspace key-profile history. Reads never restore execution authorization.
+(() => {
+  const node = name => el("keys-" + name);
+  const set = (name, value) => text("keys-" + name, value);
+  const reveal = (name, value) => show("keys-" + name, value);
+  const inView = () => location.hash === "#keys";
+  const id = value => typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
+  const digest = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+  const fixedReference = value => value?.schema_version === 1 && value.reference_only === true && value.execution_authorized === false;
+  const requestId = () => crypto.randomUUID().replaceAll("-", "");
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const jsonOrder = value => Array.isArray(value) ? value.map(jsonOrder) : value && typeof value === "object" ?
+    Object.fromEntries(Object.keys(value).sort().map(key => [key,jsonOrder(value[key])])) : value;
+  const sameJson = (left,right) => JSON.stringify(jsonOrder(left)) === JSON.stringify(jsonOrder(right));
+  const imageEvidence = source => ({sha256:source.image.png_sha256,bytes:source.image.bytes,
+    media_type:"image/png",width:source.image.width,height:source.image.height});
+  let library = null, parent = null, activeSource = null, selected = null, selectedImage = null;
+  let candidate = null, candidateImage = null, candidateUrl = "", detailUrl = "";
+  let generation = 0, historyGeneration = 0, detailGeneration = 0, sourceGeneration = 0, reading = false, saving = false, sourceSaving = false;
+  let imageIntent = 0, editorImageLoad = null;
+  let pendingVersion = null, pendingSource = null;
+  const editorStamp = () => JSON.stringify({revision:keyEditRevision,imageRevision:keyImageRevision,
+    role:node("character").value,bindings:node("list").value,image:keyImageEvidence,grid:keyGridReview,
+    client:node("client-version").value,layout:node("layout-version").value});
+  function newImageIntent() {
+    imageIntent++;
+    // Invalidate the old decode before the next request freezes its editor
+    // stamp. A late decode must not change that newer request's revision.
+    if (editorImageLoad?.revision === keyImageRevision) { clearKeyImage(); activeSource = null; }
+    editorImageLoad = null;
+    return imageIntent;
+  }
+
+  async function jsonRequest(path, body) {
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch("/api/" + path, {method:body === undefined ? "GET" : "POST",cache:"no-store",
+        credentials:"same-origin",signal:controller.signal,
+        ...(body === undefined ? {} : {headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
+      let data;
+      try { data = await response.json(); } catch { throw new Error("响应未能完整读取，请重新核对保存记录。"); }
+      if (!response.ok) {
+        const error = new Error(typeof data.detail === "string" ? data.detail : "请求未能完成。");
+        error.status = response.status; error.code = data.code; throw error;
+      }
+      return data;
+    } finally { clearTimeout(timeout); }
+  }
+  function validSource(source) {
+    const picture = source?.image, window = source?.window;
+    return fixedReference(source) && id(source.id) && source.kind === "desktop_preview_reference" &&
+      id(source.preview_id) && digest(source.source_sha256) && digest(source.window_sha256) &&
+      ["ready","expired","consumed"].includes(source.preview_state_at_save) &&
+      typeof source.captured_at_utc === "string" && typeof source.created_at_utc === "string" &&
+      window && typeof window.title === "string" && typeof window.process_started_100ns === "string" &&
+      /^(0|[1-9][0-9]{0,19})$/.test(window.process_started_100ns) && BigInt(window.process_started_100ns) < 2n ** 64n &&
+      Array.isArray(window.client_bounds) && window.client_bounds.length === 4 && window.client_bounds.every(Number.isSafeInteger) &&
+      picture && digest(picture.png_sha256) && digest(picture.rgb_sha256) && Number.isSafeInteger(picture.bytes) &&
+      picture.bytes > 0 && picture.bytes <= 8388608 && Number.isSafeInteger(picture.width) && Number.isSafeInteger(picture.height) &&
+      picture.width > 0 && picture.width <= 1920 && picture.height > 0 && picture.height <= 1080 &&
+      picture.width === window.client_bounds[2] - window.client_bounds[0] && picture.height === window.client_bounds[3] - window.client_bounds[1];
+  }
+  function validVersion(version) {
+    const receipt = version?.confirmation, profile = receipt?.profile;
+    return fixedReference(version) && id(version.id) && id(version.profile_id) && digest(version.version_sha256) &&
+      Number.isSafeInteger(version.revision) && version.revision > 0 && version.parent_revision === version.revision - 1 &&
+      typeof version.created_at_utc === "string" && version.context_provenance === "user_declared" &&
+      version.context && typeof version.context.role_label === "string" &&
+      [version.context.client_version,version.context.layout_version].every(value => value === null || typeof value === "string") &&
+      digest(version.confirmation_sha256) && Number.isSafeInteger(version.confirmation_bytes) && version.confirmation_bytes > 0 &&
+      version.confirmation_bytes <= 131072 && receipt?.kind === "user_confirmed_input_binding_profile" &&
+      receipt.scope === "manual_visible_comparison_only" && [1,2].includes(receipt.schema_version) &&
+      receipt.confirmation?.user_confirmed === true && receipt.recognition?.automatic_skill_recognition === false &&
+      profile?.schema_version === 1 && profile.profile_id === version.context.role_label && Array.isArray(profile.bindings) &&
+      profile.bindings.length > 0 && profile.bindings.length <= 128 &&
+      profile.bindings.every(item => typeof item.key === "string" && typeof item.skill === "string") &&
+      ((version.source_id === null && version.source_sha256 === null && version.source_bytes_saved === false) ||
+       (id(version.source_id) && digest(version.source_sha256) && version.source_bytes_saved === true));
+  }
+  function validCatalog(value) {
+    return fixedReference(value) && value.scope === "local_manual_key_profile_history" && value.available === true &&
+      Array.isArray(value.sources) && value.sources.length <= 32 && value.sources.every(validSource) &&
+      Array.isArray(value.profiles) && value.profiles.length <= 32 && value.profiles.every(profile =>
+        id(profile.id) && typeof profile.role_label === "string" && Number.isSafeInteger(profile.latest_revision) &&
+        profile.latest_revision > 0 && id(profile.latest_version_id) && digest(profile.latest_version_sha256) &&
+        Array.isArray(profile.versions) && profile.versions.length <= 128 && profile.versions.every(version =>
+          id(version.id) && Number.isSafeInteger(version.revision) && version.revision > 0 && digest(version.version_sha256))) &&
+      value.inventory && ["source_slots","version_slots","profile_count","total_bytes"].every(key =>
+        Number.isSafeInteger(value.inventory[key]) && value.inventory[key] >= 0) &&
+      Number.isSafeInteger(value.inventory.unknown_entries) && value.inventory.unknown_entries >= 0;
+  }
+  async function png(path, picture) {
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(path, {cache:"no-store",credentials:"same-origin",signal:controller.signal});
+      if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "image/png") throw new Error("来源原图不可读取。");
+      const length = response.headers.get("content-length");
+      if (length !== null && (!/^[0-9]+$/.test(length) || Number(length) !== picture.bytes)) throw new Error("来源原图大小不一致。");
+      const reader = response.body.getReader(), chunks = []; let count = 0;
+      try {
+        while (true) {
+          const next = await reader.read(); if (next.done) break;
+          count += next.value.byteLength;
+          if (count > picture.bytes || count > 8388608) { await reader.cancel(); throw new Error("来源原图超过保存的大小。"); }
+          chunks.push(next.value);
+        }
+      } finally { reader.releaseLock(); }
+      if (count !== picture.bytes) throw new Error("来源原图未能完整读取。");
+      const bytes = new Uint8Array(count); let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.length; }
+      const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(value => value.toString(16).padStart(2,"0")).join("");
+      if (hash !== picture.png_sha256) throw new Error("来源原图与保存摘要不一致。");
+      return new Blob([bytes], {type:"image/png"});
+    } finally { clearTimeout(timeout); }
+  }
+  function currentSource() {
+    return activeSource && activeSource.imageRevision === keyImageRevision &&
+      JSON.stringify(keyImageEvidence) === JSON.stringify(imageEvidence(activeSource.source)) ? activeSource.source : null;
+  }
+  function renderControls() {
+    node("library-save").disabled = saving || sourceSaving || keyImageBusy;
+    node("library-save").textContent = pendingVersion ? "重试上次保存（保留当前草稿）" : "确认并保存到工作区";
+    node("library-refresh").disabled = reading;
+    node("reference-read").disabled = sourceSaving;
+    node("reference-save").disabled = sourceSaving || !candidate || !candidateImage;
+    node("reference-save").textContent = pendingSource ? "重试保存这张参考图" : "保留这张参考图并用于核对";
+    node("library-load").disabled = saving || sourceSaving || !selected || (selected.source_id !== null && !selectedImage);
+  }
+  function renderCatalog() {
+    const list = node("library-list"); list.replaceChildren();
+    const sourceList = node("library-sources"); sourceList.replaceChildren();
+    for (const source of library.sources) {
+      const card = document.createElement("article"); card.className = "key-profile-card";
+      const label = document.createElement("p"); label.textContent = source.window.title + " · " + source.captured_at_utc;
+      const button = document.createElement("button"); button.type = "button"; button.className = "button subtle";
+      button.textContent = "将这张参考图载入编辑器"; button.dataset.sourceId = source.id;
+      button.addEventListener("click",() => openSource(source.id,source.source_sha256));
+      card.append(label,button); sourceList.append(card);
+    }
+    for (const profile of library.profiles) {
+      const card = document.createElement("article"); card.className = "key-profile-card";
+      const heading = document.createElement("h3"); heading.textContent = profile.role_label;
+      const note = document.createElement("p"); note.className = "field-help";
+      note.textContent = "档案 " + profile.id.slice(0,8) + " · 已保存 " + profile.latest_revision + " 个版本";
+      card.append(heading,note);
+      for (const version of [...profile.versions].sort((a,b) => b.revision - a.revision)) {
+        const button = document.createElement("button"); button.type = "button"; button.className = "button subtle";
+        button.textContent = "查看版本 " + version.revision; button.dataset.versionId = version.id;
+        button.addEventListener("click", () => showVersion(version.id));
+        card.append(button);
+      }
+      list.append(card);
+    }
+    set("library-status", library.profiles.length ? "保存记录已读取。请选择明确的版本查看或载入草稿。" : "还没有工作区角色档案。核对键位后点击“确认并保存到工作区”。");
+    const inventory = library.inventory;
+    set("library-capacity", "参考图 " + inventory.source_slots + "/32 · 版本 " + inventory.version_slots + "/128 · 已占用 " +
+      (inventory.total_bytes / 1048576).toFixed(2) + " MiB / 128 MiB" + (inventory.unknown_entries ?
+      "。另有 " + inventory.unknown_entries + " 项未完成或无法核验的记录，现场保留并计入容量。" : ""));
+  }
+  async function refreshLibrary() {
+    if (!inView()) return;
+    const epoch = generation, serial = ++historyGeneration;
+    reading = true; renderControls();
+    try {
+      const value = await jsonRequest("key-profiles");
+      if (epoch !== generation || serial !== historyGeneration || !inView()) return;
+      if (!validCatalog(value)) throw new Error("保存记录的格式或范围无法核验。");
+      library = value; renderCatalog();
+      if (pendingVersion) {
+        const pending = pendingVersion;
+        try {
+          const result = await jsonRequest("key-profiles/versions/" + pending.body.request_id);
+          if (epoch !== generation || serial !== historyGeneration || pendingVersion !== pending) return;
+          acceptSavedVersion(result,pending,false); pendingVersion = null;
+        } catch (error) {
+          if (epoch === generation && pendingVersion === pending && error.status !== 404) set("library-draft-status","上次保存仍未能核对：" + error.message);
+        }
+      }
+    } catch (error) { if (epoch === generation) set("library-status","读取失败：" + error.message); }
+    finally { if (serial === historyGeneration) reading = false; renderControls(); }
+  }
+  async function showVersion(versionId) {
+    if (!inView()) return;
+    const epoch = generation, serial = ++detailGeneration;
+    selected = null; selectedImage = null; reveal("library-detail",false); renderControls();
+    try {
+    const value = await jsonRequest("key-profiles/versions/" + versionId);
+    if (epoch !== generation || serial !== detailGeneration || !inView()) return;
+    if (!validVersion(value) || value.id !== versionId) throw new Error("该版本无法核验，未载入。");
+    let source = null, picture = null;
+    if (value.source_id !== null) {
+      source = await jsonRequest("key-profiles/sources/" + value.source_id);
+      if (!validSource(source) || source.id !== value.source_id || source.source_sha256 !== value.source_sha256 ||
+          JSON.stringify(imageEvidence(source)) !== JSON.stringify(Object.fromEntries(Object.keys(imageEvidence(source)).map(key => [key,value.confirmation.source_image?.[key]])))) {
+        throw new Error("版本与来源画面不一致，未载入。");
+      }
+      picture = await png("/api/key-profiles/sources/" + source.id + "/image.png",source.image);
+    }
+    if (epoch !== generation || serial !== detailGeneration || !inView()) return;
+    if (detailUrl) URL.revokeObjectURL(detailUrl); detailUrl = "";
+    reveal("library-detail-image",false); node("library-detail-image").removeAttribute("src");
+    if (picture) {
+      detailUrl = URL.createObjectURL(picture); node("library-detail-image").src = detailUrl;
+      await node("library-detail-image").decode();
+      if (epoch !== generation || serial !== detailGeneration || !inView()) return;
+      if (node("library-detail-image").naturalWidth !== source.image.width || node("library-detail-image").naturalHeight !== source.image.height) throw new Error("来源画面尺寸不一致。");
+      reveal("library-detail-image",true);
+    }
+    selected = value; selectedImage = source ? {source,blob:picture} : null;
+    set("library-detail-heading",value.context.role_label + " · 版本 " + value.revision);
+    set("library-detail-context","保存于 " + value.created_at_utc + " · 用户填写的客户端版本：" + (value.context.client_version || "未填写") +
+      " · 布局说明：" + (value.context.layout_version || "未填写"));
+    set("library-detail-source",source ? "来源窗口：“" + source.window.title + "” · 采集于 " + source.captured_at_utc +
+      " · " + source.image.width + " × " + source.image.height + "。这是历史参考图。" :
+      "这一版本没有保存来源图片原件；原人工确认记录和可能存在的浏览器图片摘要仍保留。");
+    set("library-detail-bindings",value.confirmation.profile.bindings.map(item => item.skill + " = " + item.key).join("\n") +
+      (value.confirmation.key_grid_review ? "\n\n九格人工复核：\n" + pretty(value.confirmation.key_grid_review.player_review) : ""));
+    node("library-download").href = "/api/key-profiles/versions/" + value.id + "/confirmation.json";
+    reveal("library-detail",true); renderControls();
+    } catch (error) {
+      if (epoch === generation && serial === detailGeneration && inView()) set("library-status",error.message);
+    }
+  }
+  async function useSource(source, blob, current) {
+    if (!current()) return false;
+    if (!validSource(source)) throw new Error("参考图来源无法核验。");
+    clearKeyImage(); keyEditRevision++;
+    const revision = keyImageRevision, role = node("character").value;
+    const load = {revision}; editorImageLoad = load;
+    keyImageBusy = true; activeSource = null; renderControls();
+    const image = node("image"); image.src = URL.createObjectURL(blob); reveal("image",true);
+    try {
+      await image.decode();
+      if (!current() || editorImageLoad !== load || revision !== keyImageRevision || role !== node("character").value) return false;
+      if (image.naturalWidth !== source.image.width || image.naturalHeight !== source.image.height) throw new Error("参考图尺寸无法核验。");
+      keyImageEvidence = imageEvidence(source);
+      activeSource = {source:clone(source),imageRevision:revision};
+      reveal("detail-toggle",true); reveal("row-start",true);
+      set("reference-status","已选用工作区参考图 · “" + source.window.title + "” · " + source.captured_at_utc +
+        "。它保留当时的画面，当前角色与键位仍需人工核对。");
+      set("status","参考图已载入，尚未确认或保存键位。");
+      return true;
+    } catch (error) {
+      if (!current() || editorImageLoad !== load || revision !== keyImageRevision) return false;
+      clearKeyImage(); throw error;
+    } finally {
+      if (editorImageLoad === load) { editorImageLoad = null; if (revision === keyImageRevision) keyImageBusy = false; }
+      renderControls();
+    }
+  }
+  async function openSource(sourceId, sourceHash) {
+    if (!inView() || sourceSaving || saving) return;
+    const intent = newImageIntent();
+    const epoch = generation, serial = ++sourceGeneration, stamp = editorStamp();
+    const current = () => epoch === generation && serial === sourceGeneration && intent === imageIntent && inView();
+    try {
+    const source = await jsonRequest("key-profiles/sources/" + sourceId);
+    if (!validSource(source) || source.id !== sourceId || source.source_sha256 !== sourceHash) throw new Error("参考图来源无法核验。");
+    const picture = await png("/api/key-profiles/sources/" + sourceId + "/image.png",source.image);
+    if (!current() || stamp !== editorStamp()) return;
+    await useSource(source,picture,current);
+    } catch (error) { if (current()) set("reference-status",error.message); }
+  }
+  async function readPreview() {
+    if (!inView() || sourceSaving) return;
+    newImageIntent();
+    const epoch = generation, serial = ++sourceGeneration;
+    candidate = null; candidateImage = null; pendingSource = null; reveal("reference-candidate",false); renderControls();
+    set("reference-status","正在读取已有预览；不会采集新画面…");
+    try {
+      const data = await jsonRequest("desktop-observation"), preview = data.preview;
+      if (epoch !== generation || serial !== sourceGeneration || !inView()) return;
+      if (!preview || !id(preview.id) || !["ready","expired","consumed"].includes(preview.state) || preview.busy !== false ||
+          preview.terminal !== true || !digest(preview.window_sha256) || !preview.image || !digest(preview.image.png_sha256) ||
+          !Number.isSafeInteger(preview.image.bytes) || preview.image.bytes <= 0 || preview.image.bytes > 8388608 ||
+          preview.input_enabled !== false || preview.recognition_enabled !== false || preview.model_calls !== 0 ||
+          typeof preview.window?.title !== "string") throw new Error("没有可保存的完整预览。请先到窗口观察明确选择窗口并读取一帧。");
+      const picture = await png("/api/desktop-observation/previews/" + preview.id + "/image.png",preview.image);
+      if (epoch !== generation || serial !== sourceGeneration || !inView()) return;
+      if (candidateUrl) URL.revokeObjectURL(candidateUrl); candidateUrl = URL.createObjectURL(picture);
+      node("reference-image").src = candidateUrl; await node("reference-image").decode();
+      if (epoch !== generation || serial !== sourceGeneration || !inView()) return;
+      if (node("reference-image").naturalWidth !== preview.image.width || node("reference-image").naturalHeight !== preview.image.height) throw new Error("预览尺寸不一致。");
+      candidate = clone(preview); candidateImage = picture;
+      set("reference-caption","窗口：“" + preview.window.title + "” · " + preview.captured_at_utc + " · " + preview.image.width + " × " + preview.image.height +
+        "。保存这张固定参考图不会确认当前窗口，也不会延长观察确认期限。");
+      reveal("reference-candidate",true); set("reference-status","请核对上面的画面，再决定是否保留为键位参考图。");
+    } catch (error) { if (epoch === generation && serial === sourceGeneration) set("reference-status",error.message); }
+    finally { renderControls(); }
+  }
+  async function saveSource() {
+    if (sourceSaving || !candidate || !candidateImage || !inView()) return;
+    const intent = newImageIntent();
+    const epoch = generation, serial = sourceGeneration, stamp = editorStamp();
+    const current = () => epoch === generation && serial === sourceGeneration && intent === imageIntent && inView();
+    const pending = pendingSource || {body:{request_id:requestId(),preview_id:candidate.id,
+      expected_window_sha256:candidate.window_sha256,expected_png_sha256:candidate.image.png_sha256,confirmed:true},blob:candidateImage};
+    pendingSource = pending; sourceSaving = true; renderControls();
+    try {
+      const source = await jsonRequest("key-profiles/sources",pending.body);
+      if (!validSource(source) || source.id !== pending.body.request_id || source.preview_id !== pending.body.preview_id ||
+          source.window_sha256 !== pending.body.expected_window_sha256 || source.image.png_sha256 !== pending.body.expected_png_sha256) throw new Error("参考图保存响应不匹配。");
+      pendingSource = null;
+      if (!current()) return;
+      if (stamp === editorStamp()) await useSource(source,pending.blob,current);
+      else set("reference-status","参考图已保存；编辑内容已变化，未替换当前核对图片。");
+      reveal("reference-candidate",false); candidate = null; candidateImage = null;
+      await refreshLibrary();
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) pendingSource = null;
+      if (current()) set("reference-status",pendingSource ? "保存结果未确认。可明确重试同一次保存，不会再次采集：" + error.message : "参考图未保存：" + error.message);
+    } finally { sourceSaving = false; renderControls(); }
+  }
+  function freezeDraft() {
+    if (keyImageBusy) throw new Error("参考图还在读取，请稍后再确认。");
+    const role = node("character").value.trim();
+    if (!role) throw new Error("请填写区服与角色名。");
+    const lines = node("list").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const bindings = lines.map(line => {
+      const split = line.indexOf("="), skill = line.slice(0,split).trim(), key = line.slice(split+1).trim();
+      if (split < 1 || !skill || !key) throw new Error("请按「技能名 = 键位」逐行填写。");
+      return {key,skill};
+    });
+    if (!bindings.length) throw new Error("工作区版本需要至少一项已核对的键位。空表不会覆盖历史。");
+    const request = {schema_version:keyGridReview ? 2 : 1,profile:{schema_version:1,profile_id:role,bindings},
+      comparison_source:keyImageEvidence ? "browser_selected_image_digest" : "live_window_manual_comparison",
+      source_image:keyImageEvidence ? clone(keyImageEvidence) : null,user_confirmed:true,automatic_skill_recognition:false};
+    if (keyGridReview) request.key_grid_review = clone(keyGridReview);
+    const context = {role_label:role,client_version:node("client-version").value.trim() || null,layout_version:node("layout-version").value.trim() || null};
+    return {stamp:editorStamp(),request,context,source:currentSource(),parent:parent?.role === role ? clone(parent) : null};
+  }
+  function acceptSavedVersion(value, pending, synchronize = true) {
+    if (!validVersion(value) || value.id !== pending.body.request_id ||
+        value.profile_id !== (pending.body.profile_id || pending.body.request_id) ||
+        !sameJson(value.confirmation,pending.body.confirmation) || !sameJson(value.context,pending.body.context) ||
+        value.source_id !== pending.body.source_id || value.source_sha256 !== pending.body.expected_source_sha256 ||
+        value.parent_revision !== pending.body.parent_revision) {
+      throw new Error("保存响应与提交的版本不一致，请重新读取记录。");
+    }
+    if (!synchronize) {
+      set("library-draft-status","上次保存已找到：版本 " + value.revision + "。此次读取没有覆盖或重新确认编辑器；可查看后载入草稿。");
+      return;
+    }
+    if (pending.stamp !== editorStamp()) {
+      set("library-draft-status","先前提交的版本 " + value.revision + " 已保存；当前编辑未被替换或确认。请先查看保存版本后再继续。");
+      return;
+    }
+    const profile = value.confirmation.profile;
+    localStorage.setItem("maple.keybindings.v1." + profile.profile_id,profile.bindings.map(item => item.skill + " = " + item.key).join("\n"));
+    localStorage.setItem(keyConfirmationId(profile.profile_id),JSON.stringify(value.confirmation));
+    parent = {id:value.profile_id,revision:value.revision,role:profile.profile_id};
+    set("library-draft-status","已保存工作区版本 " + value.revision + (value.source_bytes_saved ? "，原参考图已关联。" : "；这一版本未保存图片原件。") +
+      "此浏览器的手动确认记录也已同步；历史记录不授权操作窗口。");
+    set("status","已确认并保存 " + profile.bindings.length + " 项绑定到工作区版本 " + value.revision + "；未自动识别技能。");
+  }
+  async function saveVersion() {
+    if (saving || sourceSaving || !inView()) return;
+    const epoch = generation; saving = true; renderControls();
+    try {
+      if (!pendingVersion) {
+        const draft = freezeDraft();
+        const confirmation = await jsonRequest("input-profile/confirmation",draft.request);
+        if (epoch !== generation || !inView() || draft.stamp !== editorStamp()) {
+          if (inView()) set("library-draft-status","确认期间草稿已变化，本次未保存到工作区。请重新核对。");
+          return;
+        }
+        pendingVersion = {stamp:draft.stamp,body:{request_id:requestId(),profile_id:draft.parent?.id || null,
+          parent_revision:draft.parent?.revision || 0,source_id:draft.source?.id || null,expected_source_sha256:draft.source?.source_sha256 || null,
+          confirmation,context:draft.context,confirmed:true}};
+      }
+      const pending = pendingVersion;
+      const value = await jsonRequest("key-profiles/versions",pending.body);
+      if (epoch !== generation || !inView()) return;
+      acceptSavedVersion(value,pending); pendingVersion = null;
+      await refreshLibrary();
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) pendingVersion = null;
+      if (epoch === generation) {
+        const message = error.code === "revision_conflict" ? "档案已有新版本。请读取保存记录、载入需要的版本后重新核对，原草稿仍保留。" :
+          ({"input profile contains duplicate normalized keys":"同一个键位出现了两次，请核对。",
+            "input profile contains duplicate normalized skills":"同一个技能出现了两次，请核对。"}[error.message] || error.message);
+        set("library-draft-status",pendingVersion ? "保存结果尚未确认。可读取保存记录或明确重试上次请求；当前草稿不会被晚到响应替换。" : "未保存：" + message);
+      }
+    } finally { saving = false; renderControls(); }
+  }
+  async function loadDraft() {
+    if (!selected || saving || sourceSaving || !inView()) return;
+    const intent = newImageIntent(), epoch = generation;
+    const current = () => epoch === generation && intent === imageIntent && inView();
+    try {
+    const value = clone(selected), picture = selectedImage, profile = value.confirmation.profile;
+    const representable = value => value === value.trim() && !/[\r\n]/.test(value);
+    const lines = profile.bindings.map(item => item.skill + " = " + item.key).join("\n");
+    if (!representable(profile.profile_id) || profile.profile_id.length > node("character").maxLength || lines.length > node("list").maxLength ||
+        profile.bindings.some(item => !representable(item.skill) || item.skill.includes("=") || !representable(item.key))) throw new Error("此版本不能由当前编辑器完整表达，未载入。");
+    clearKeyImage(); keyEditRevision++;
+    node("character").value = profile.profile_id; node("list").value = lines;
+    node("client-version").value = value.context.client_version || ""; node("layout-version").value = value.context.layout_version || "";
+    parent = {id:value.profile_id,revision:value.revision,role:profile.profile_id}; activeSource = null;
+    if (picture) await useSource(picture.source,picture.blob,current);
+    if (!current() || node("character").value !== profile.profile_id || node("list").value !== lines ||
+        node("client-version").value !== (value.context.client_version || "") || node("layout-version").value !== (value.context.layout_version || "")) return;
+    set("library-draft-status","版本 " + value.revision + " 已载入草稿。请核对当前角色、来源和键位后重新确认；旧浏览器确认记录未被覆盖。");
+    set("status","已载入 " + profile.bindings.length + " 项历史草稿，尚未确认。所有旧版本继续保留。");
+    renderControls();
+    } catch (error) { if (current()) set("library-draft-status",error.message); }
+  }
+  node("library-refresh").addEventListener("click",() => refreshLibrary());
+  node("library-save").addEventListener("click",() => saveVersion());
+  node("reference-read").addEventListener("click",() => readPreview());
+  node("reference-save").addEventListener("click",() => saveSource());
+  node("library-load").addEventListener("click",() => loadDraft());
+  for (const name of ["character","list","client-version","layout-version","image-file","import"]) {
+    node(name).addEventListener(name === "image-file" || name === "import" ? "change" : "input",() => {
+      if (parent && parent.role !== node("character").value.trim()) parent = null;
+      set("library-draft-status","当前修改尚未保存到工作区；历史版本和先前确认记录继续保留。");
+      renderControls();
+      if (["character","image-file","import"].includes(name)) queueMicrotask(() => {
+        if (!currentSource()) set("reference-status","当前编辑器未关联工作区参考图。已有原图仍在保存记录中，可明确选择后载入。");
+        renderControls();
+      });
+    });
+  }
+  function navigate() {
+    newImageIntent();
+    generation++; historyGeneration++; detailGeneration++; sourceGeneration++; reading = false;
+    candidate = null; candidateImage = null; pendingSource = null;
+    reveal("reference-candidate",false); renderControls();
+    if (inView()) refreshLibrary();
+  }
+  window.addEventListener("hashchange",navigate);
+  window.addEventListener("maple-key-editor-ready",renderControls);
+  window.addEventListener("pagehide",() => { newImageIntent(); generation++; historyGeneration++; detailGeneration++; sourceGeneration++; });
+  navigate();
+})();

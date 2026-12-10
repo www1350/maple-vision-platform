@@ -499,13 +499,28 @@
               <label for="keys-list">每行一项：技能名 = 键位</label>
               <textarea id="keys-list" rows="7" maxlength="3000" aria-describedby="keys-help"></textarea>
               <p id="keys-help" class="field-help">照抄键帽名称，例如 Ctrl 或 Space。只填写看清的绑定。</p>
-              <button class="button primary full-width" type="submit">确认并保存此角色键位</button>
+              <fieldset class="key-profile-context"><legend>工作区档案说明</legend>
+                <label for="keys-client-version">客户端版本（可留空）</label><input id="keys-client-version" maxlength="100" placeholder="不知道时留空">
+                <label for="keys-layout-version">键位布局说明（可留空）</label><input id="keys-layout-version" maxlength="100" placeholder="例如：本次调整了跳跃键">
+                <p class="field-help">这些名称由你填写。保存记录不代表软件识别了角色或确认了当前窗口状态。</p>
+              </fieldset>
+              <button class="button primary full-width" id="keys-library-save" type="button">确认并保存到工作区</button>
+              <p id="keys-library-draft-status" class="field-help" role="status">工作区档案会随备份保留；重新载入后需要核对并确认。</p>
+              <button class="button subtle full-width" type="submit">仅确认并保存到此浏览器</button>
               <button class="button subtle" id="keys-export" type="button">导出已保存的键位 JSON</button>
               <button class="button subtle" id="keys-export-confirmation" type="button">导出键位确认凭证</button>
               <p id="keys-status" role="status"></p>
             </form>
-            <section class="panel"><h2>对照截图</h2>
-              <p class="field-help">可直接对照游戏窗口，也可选择一张键位截图。图片仅在本页预览，不上传；确认凭证保存图片哈希和尺寸，不会把人工核对写成自动识别。</p>
+            <section class="panel"><h2>键位参考图</h2>
+              <p class="field-help">在<a href="#desktop-observation">窗口观察</a>读取一帧键位设置画面后，可在这里保留这张参考图。查看和保存参考图不会再次采集，也不会开始观察。</p>
+              <button id="keys-reference-read" class="button subtle" type="button">查看窗口观察中的预览</button>
+              <div id="keys-reference-candidate" class="key-reference hidden">
+                <p id="keys-reference-caption" class="field-help"></p>
+                <img id="keys-reference-image" alt="待保存的窗口预览参考图">
+                <button id="keys-reference-save" class="button subtle" type="button" disabled>保留这张参考图并用于核对</button>
+              </div>
+              <p id="keys-reference-status" class="field-help" role="status">尚未选用工作区参考图。</p>
+              <p class="field-help">也可直接对照窗口，或选择本机截图。本机选择的图片只在浏览器预览，工作区版本仅保留它的摘要；窗口参考图会在本机工作区保留原 PNG。</p>
               <input id="keys-image-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="选择键位截图">
               <label id="keys-detail-toggle" class="hidden"><input type="checkbox" id="keys-detail"> 原图尺寸核对键帽与技能图标</label>
               <div id="keys-image-viewport"><img id="keys-image" class="hidden" alt="当前角色的键位设置截图"></div>
@@ -515,6 +530,23 @@
               <div id="keys-row-crops"></div>
             </section>
           </div>
+          <section class="panel key-profile-library" aria-labelledby="keys-library-heading">
+            <div class="panel-heading"><h2 id="keys-library-heading">工作区角色档案</h2><button id="keys-library-refresh" class="button subtle" type="button">读取保存记录</button></div>
+            <p id="keys-library-status" role="status">正在读取保存记录…</p>
+            <p id="keys-library-capacity" class="field-help"></p>
+            <details><summary>已保留的参考图</summary><div id="keys-library-sources" class="key-profile-list"></div></details>
+            <div id="keys-library-list" class="key-profile-list"></div>
+            <section id="keys-library-detail" class="key-profile-detail hidden" aria-labelledby="keys-library-detail-heading">
+              <h3 id="keys-library-detail-heading">保存的版本</h3>
+              <p id="keys-library-detail-context" class="field-help"></p>
+              <p id="keys-library-detail-source" class="field-help"></p>
+              <div class="key-reference"><img id="keys-library-detail-image" class="hidden" alt="历史键位版本的固定来源画面"></div>
+              <pre id="keys-library-detail-bindings" class="json-view" tabindex="0"></pre>
+              <button id="keys-library-load" class="button subtle" type="button" disabled>将这一版本载入为草稿</button>
+              <a id="keys-library-download" class="button subtle" download="input-binding-confirmation.json">下载这一版本的确认记录</a>
+              <p class="field-help">历史只用于回看。载入草稿不会覆盖此浏览器已确认的键位；请核对当前角色和布局，再明确保存。</p>
+            </section>
+          </section>
         </section>
         <section id="view-content" class="view hidden"><div class="page-title"><div><h1>内容与模型</h1><p class="subtitle">这里列出当前工作台登记的职业、地图、模型和证据输入。</p></div></div><div id="content-cards" class="content-grid"></div><section class="panel"><div class="panel-heading"><h2>工作台能力与配置</h2></div><pre id="bootstrap-json" class="json-view" tabindex="0"></pre></section></section>
       </main>
