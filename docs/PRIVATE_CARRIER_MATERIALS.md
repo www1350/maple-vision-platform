@@ -14,9 +14,33 @@
 分支最新提交、名称相似的工件、API 的 `success` 或自己生成的报告批准新字节。
 完整原始 ZIP 的长度和 SHA256 是第一层字节身份；API 来源是另一项必要检查。
 
-### 当前工作区定位修复应用材料
+### 当前任务预览与历史记录应用材料
 
-当前锁采用 [Windows 私有离线安装 run 48383922539](https://github.com/www1350/maple-vision-platform/actions/runs/48383922539)，job `148589089869`、attempt `1`、准确源提交 `c17767827d07d762e71df9b3f34086d0567edc98`，tree `c6fb87b299c657a5575c97502fa3e51688d2bae1`。原 checkout 为干净状态。该次执行实际完成离线安装、正常停止、保留数据重开、程序移除和同代码重新安装，三个工作台实例均正常退出，独立驱动退出码 `0`，未请求 terminate/kill。
+当前锁采用 [Windows 私有离线安装 run 48452715713](https://github.com/www1350/maple-vision-platform/actions/runs/48452715713)，job `148832752478`、attempt `1`、准确应用源码 `429f6e426f651c7d81c44e0dc27a79dccfa4e237`，tree `aec671155af092cc587cb29b3ad741d84897680d`。这次更新将已实现的角色键位历史、离线任务预览、明确开始记录及开始响应丢失后的原请求查询带入安装材料。原应用 ZIP 完整复制，载体提交不会改变其中的应用身份。
+
+| 原件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| artifact `16357987619` | 56,231,845 | `7a6fdb2bec4c8416b0d600511488c664727e4bcd19e186239eddf0b06f34a6ef` |
+| 完整原应用 ZIP | 1,107,675 | `72ce77e21f0a7320ef3745a61b99a61993e766d0be772685d3b6e4852b7f0bc5` |
+| 应用 manifest | 6,938 | `2574007de8fd1f0eb1e299ec66eb6854138f8f80d635aa67e77af3ae7cd0f5c4` |
+| `0.16.0` 应用 wheel | 937,191 | `7bad9d50340d1bc1c826b1b7d54c3fb1173974d2f0a25ba0f7a37e9bfb3a314c` |
+| 离线依赖 manifest | 41,917 | `445e68758968e46aac6184c9a8284f1deb68a6b23730331c5bb38c5dcea7512e` |
+
+完整 artifact 的 4,151 个文件、68,699,180 展开字节已核对原 ZIP 长度、SHA、CRC 和成员清单。应用 wheel 的 144 个成员与完整 RECORD 均通过；139 个包文件全部绑定到冻结 Git 源码，其中 123 个原字节相同，16 个符合 Windows checkout 的 CRLF 规则。独立的 Windows installed-wheel smoke 实际完成全部 26 组，耗时 150.914 秒。
+
+原生流程实际完成离线安装、正常停止、保留数据重开、只移除程序和同代码重装。三个正式工作台实例以及两个安装检查进程各有自然退出码 `0` 的原始收据；持有原生驱动进程的观察器在 861.656 秒后读到退出码 `0`，没有请求 terminate/kill。`unknown_descendants=true` 保留，不据此推断未知后代进程的状态。4,041 个 manager 原件逐项核验，两个 SQLite 原件的 62 条事件链及九个 completed 操作相符；数据库范围仍是逐数据库已提交快照，不声称跨数据库原子一致。
+
+三张 964×678 原生管理器截图已检查安装确认、只卸程序保留数据、重装后的记录及停止状态。应用 ZIP 内六张 PNG 和 GIF 的五帧也按原生 manifest 核对文件及像素摘要。这些结果属于当前私有应用流程；载体中文入口、外层 EXE、向导以及激活后实际快捷方式重开仍须从各自新产物取得证据。
+
+23 项 selected material 均从本次原 artifact 重新计算。与下述 c177 锁相比，实际改变的成员只有 `application.zip` 和 `wheelhouse-source/wheelhouse.json`；其余 21 项在新原件中逐字节相同。完整 artifact 的来源、run/job/head/tree、字节数、SHA 及全 inventory 均改为本次实际值。固定 95b runtime 的五项材料和原始 3,350 B raw source-lock 沿用已核验身份，`producer_raw_artifact_recovered=false` 保持不变。
+
+应用准确源码的完整 CI 和原件审查见 [PR153](https://github.com/www1350/maple-vision-platform/pull/153)。材料锁与被动组装结果不能替代该源码门禁，也不能替代后续载体、EXE 和向导门禁。各最终提交的资格收据保存在对应 PR，不回写同一已冻结应用包。完整 v8 / 22 章及全部实际用户用例保持原范围，UA01–UA15 为 `not_run`，`ready_for_user_acceptance=false`。
+
+### 历史 c177 工作区定位修复应用材料
+
+以下保留前一批准应用及当时取得的结果。旧 c177 应用与后继 cb319 载体、f3edd EXE、34bc 向导分别保留其原身份，不作为当前应用的入口资格。
+
+前一锁采用 [Windows 私有离线安装 run 48383922539](https://github.com/www1350/maple-vision-platform/actions/runs/48383922539)，job `148589089869`、attempt `1`、准确源提交 `c17767827d07d762e71df9b3f34086d0567edc98`，tree `c6fb87b299c657a5575c97502fa3e51688d2bae1`。原 checkout 为干净状态。该次执行实际完成离线安装、正常停止、保留数据重开、程序移除和同代码重新安装，三个工作台实例均正常退出，独立驱动退出码 `0`，未请求 terminate/kill。
 
 | 原件 | 字节数 | SHA-256 |
 | --- | ---: | --- |
