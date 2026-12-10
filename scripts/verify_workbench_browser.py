@@ -24,6 +24,125 @@ from maple_vision.recording_evaluation import review_events, summarize_recording
 from maple_vision.scene import ImageFrame
 
 
+def task_history_layout(page: Page, screenshots: Path | None, name: str) -> dict:
+    """Keep original geometry and pixels before a mobile layout assertion can fail."""
+    geometry = page.evaluate(
+        """() => {
+          const describe = element => {
+            if (!element) return null;
+            const box = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return {tag: element.tagName, id: element.id, className: element.className,
+              left: box.left, right: box.right, top: box.top, bottom: box.bottom,
+              width: box.width, height: box.height, clientWidth: element.clientWidth,
+              scrollWidth: element.scrollWidth, scrollLeft: element.scrollLeft,
+              position: style.position, overflow: style.overflow, clip: style.clip,
+              inset: style.inset, offsetParent: element.offsetParent?.tagName || null};
+          };
+          const elements = Object.fromEntries([
+            '#task-start-history', '#task-start-history .table-scroll',
+            '#task-start-table', '#task-start-table th:last-child',
+            '#task-start-table th:last-child span'
+          ].map(selector => [selector, describe(document.querySelector(selector))]));
+          return {innerWidth, root: describe(document.documentElement),
+            body: describe(document.body), elements,
+            overflow: document.documentElement.scrollWidth > innerWidth,
+            outsideViewport: [...document.querySelectorAll('#view-runs *')]
+              .filter(element => { const b = element.getBoundingClientRect();
+                return b.width && b.height && (b.right > innerWidth || b.left < 0); })
+              .slice(0, 80).map(describe)};
+        }"""
+    )
+    if screenshots:
+        target = screenshots / (name + ".json")
+        assert not target.exists(), "preserve original layout evidence"
+        target.write_text(
+            json.dumps(geometry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        page.screenshot(path=str(screenshots / (name + ".png")), full_page=True)
+    return geometry
+
+
+def verify_task_history_mobile(page: Page, screenshots: Path | None, original: dict) -> dict:
+    """Compare only the old header markup, then use the actual scrollable history."""
+    header = page.locator("#task-start-table th:last-child")
+    original_html = header.inner_html()
+    assert original_html == "记录"
+    try:
+        header.evaluate(
+            "element => { element.innerHTML = '<span class=\"sr-only\">查看记录</span>'; }"
+        )
+        legacy = task_history_layout(page, screenshots, "runs-mobile-authored-old-header")
+    finally:
+        header.evaluate("(element, html) => { element.innerHTML = html; }", original_html)
+    restored = task_history_layout(page, screenshots, "runs-mobile-restored-header")
+    assert header.inner_html() == original_html
+    assert legacy["overflow"], "authored old header did not reproduce the proposed mechanism"
+    assert not restored["overflow"], restored
+    wrapper = page.locator("#task-start-history .table-scroll")
+    wrapper.evaluate("element => { element.scrollLeft = element.scrollWidth; }")
+    button = page.locator("#task-start-list tr").first.locator("button")
+    button.scroll_into_view_if_needed()
+    visible = button.evaluate(
+        """element => {
+          const button = element.getBoundingClientRect();
+          const wrapper = element.closest('.table-scroll');
+          const box = wrapper.getBoundingClientRect();
+          return {left: button.left, right: button.right, wrapperLeft: box.left,
+            wrapperRight: box.right, scrollLeft: wrapper.scrollLeft};
+        }"""
+    )
+    assert visible["scrollLeft"] > 0
+    assert visible["left"] >= visible["wrapperLeft"]
+    assert visible["right"] <= visible["wrapperRight"]
+    with page.expect_response(
+        lambda response: "/api/task-starts/" in response.url and response.request.method == "GET"
+    ) as pending:
+        button.click()
+    response = pending.value
+    assert response.status == 200
+    raw = response.body()
+    record = json.loads(raw)
+    expect(page.locator("#task-start-detail-content")).to_contain_text(record["request_id"])
+    projection = record["projection"]
+    assert projection["job_binding"] == "matched" and projection["job"] is not None
+    job = projection["job"]
+    outcome_label = {
+        "queued": "排队中",
+        "running": "运行中",
+        "finished": "已执行",
+        "cancelled": "已取消",
+        "interrupted": "已中断",
+        "error": "出错",
+        "completed": "目标完成",
+        "stopped": "已停止",
+        "failed": "目标失败",
+    }[job["outcome"] or job["state"]]
+    actual_job_text = job["id"][:8] + " · " + outcome_label
+    expect(page.locator("#task-start-detail-content > dl").first).to_contain_text(actual_job_text)
+    after_read = task_history_layout(page, screenshots, "runs-mobile-history-detail")
+    assert not after_read["overflow"], after_read
+    if screenshots:
+        (screenshots / "runs-mobile-history-response.json").write_bytes(raw)
+    return {
+        "scope": "real_history_with_authored_old_header_only_dom_comparison",
+        "fixed_original": original,
+        "authored_old_header": legacy,
+        "restored_original": restored,
+        "right_edge_button": visible,
+        "actual_get": {
+            "url": response.url,
+            "status": response.status,
+            "request_id": record["request_id"],
+            "response_bytes": len(raw),
+            "response_sha256": hashlib.sha256(raw).hexdigest(),
+            "rendered_actual_job_text": actual_job_text,
+            "same_projection_rendered_before_screenshot": True,
+        },
+        "after_read": after_read,
+    }
+
+
 def recording_window(root: Path, name: str, start: int, pts: list[int], truncated: bool) -> Path:
     session = root / name
     frames = session / "frames"
@@ -787,6 +906,8 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         page.select_option("#map-select", "three-map-fixture")
         page.select_option("#fault-select", "persistent_dropout")
         page.click("#submit-run")
+        expect(page.locator("#task-start-confirm")).to_be_enabled()
+        page.click("#task-start-confirm")
         expect(page.locator("#detail-status")).to_have_text("已停止", timeout=30000)
         expect(page.locator("#replay-frame")).to_be_visible()
         page.click("#frame-next")
@@ -813,6 +934,8 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         page.select_option("#fault-select", "none")
         page.select_option("#mission-select", "talk-then-clear")
         page.click("#submit-run")
+        expect(page.locator("#task-start-confirm")).to_be_enabled()
+        page.click("#task-start-confirm")
         expect(page.locator("#detail-status")).to_have_text("目标完成", timeout=30000)
         page.click('[data-evidence="summary"]')
         expect(page.locator("#evidence-json")).to_contain_text("mission_evidence")
@@ -970,6 +1093,8 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         page.select_option("#mission-select", "dead-forest-hunt")
         page.fill("#run-profile", "示例区 / 一号")
         page.click("#submit-run")
+        expect(page.locator("#task-start-confirm")).to_be_enabled()
+        page.click("#task-start-confirm")
         expect(page.locator("#detail-status")).to_have_text("目标完成", timeout=30000)
         expect(page.locator("#evidence-json")).to_contain_text("input_dispatch_summary")
         expect(page.locator("#evidence-json")).to_contain_text("input_confirmation")
@@ -1003,8 +1128,12 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         page.set_viewport_size({"width": 390, "height": 844})
         page.click('[data-view="runs"]')
         expect(page.locator("#view-runs")).to_be_visible()
+        expect(page.locator("#task-start-table")).to_be_visible()
+        mobile_history_original = task_history_layout(page, screenshots, "runs-mobile-original")
         overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
         assert not overflow and not errors, (overflow, errors)
+        mobile_history = verify_task_history_mobile(page, screenshots, mobile_history_original)
+        assert not errors, errors
         result = {
             "chromium": browser.version,
             "player_metronome": verify_player_metronome(browser, url, screenshots),
@@ -1035,6 +1164,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             "separated_trial_evidence_lanes": 4,
             "mobile_width": 390,
             "horizontal_overflow": overflow,
+            "task_start_history_mobile": mobile_history,
             "page_errors": errors,
         }
         browser.close()

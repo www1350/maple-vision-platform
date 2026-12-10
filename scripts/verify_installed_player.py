@@ -1053,6 +1053,7 @@ def verify_workbench(executable, workspace, output, environment):
             for path in (
                 "/",
                 "/static/app.js",
+                "/static/task-start-preview.js",
                 "/static/app.css",
                 "/static/desktop-observation.js",
                 "/static/owned-desktop-practice.js",
@@ -1062,6 +1063,10 @@ def verify_workbench(executable, workspace, output, environment):
                 require(bool(raw), f"installed workbench served an empty asset: {path}")
                 if path == "/":
                     require(b'id="saved-results-workspace"' in raw, "saved-result UI is missing")
+                    require(
+                        b'id="task-start-confirm"' in raw and b'id="task-start-history"' in raw,
+                        "explicit task preview and start history UI are missing",
+                    )
                     require(b'id="acceptance-form"' in raw, "acceptance UI is missing")
                     require(
                         b'id="acceptance-environment-capture"' in raw

@@ -111,6 +111,21 @@ def submit(page: Page, url: str, kind: str, source: str | None = None) -> dict:
         expect(page.locator(f'#source-select option[value="{source}"]')).to_have_count(1)
         page.select_option("#source-select", source)
     expect(page.locator("#submit-run")).to_be_enabled()
+    if kind == "run":
+        page.click("#submit-run")
+        expect(page.locator("#task-start-confirm")).to_be_enabled()
+        with page.expect_response(
+            lambda response: (
+                response.url == url + "/api/task-starts" and response.request.method == "POST"
+            )
+        ) as pending_start:
+            page.click("#task-start-confirm")
+        record = decoded(pending_start.value)
+        require(record["result"]["dispatch"] == "accepted", "explicit start was not accepted")
+        require(record["projection"]["job_binding"] == "matched", "start has no bound actual job")
+        identity = record["result"]["job_id"]
+        require(record["projection"]["job"]["id"] == identity, "start job identity mismatch")
+        return wait_job(page, url, identity)
     with page.expect_response(
         lambda response: response.url == url + "/api/jobs" and response.request.method == "POST"
     ) as pending:
