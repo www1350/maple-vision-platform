@@ -15,6 +15,7 @@ from typing import Any
 
 from .catalog import canonical_json, strict_json
 from .local_files import read_regular
+from .offline_stop import MAX_STOP_BYTES, STOP_CONTROL_FILE, STOP_REQUEST_FILE, load_stop_evidence
 
 MAX_MANIFEST_BYTES = 1 << 20
 MAX_SUMMARY_BYTES = 4 << 20
@@ -121,6 +122,8 @@ def capture_saved_run(
         if not isinstance(digest, str) or _DIGEST.fullmatch(digest) is None:
             raise ValueError("saved run manifest has an invalid digest")
         limit = MAX_TRACE_BYTES if relative == "trace.jsonl" else MAX_RUN_FILE_BYTES
+        if relative in {STOP_REQUEST_FILE, STOP_CONTROL_FILE}:
+            limit = MAX_STOP_BYTES
         raw = _run_file(root, relative, limit)
         if _sha(raw) != digest:
             raise SavedRunEvidenceConflict("saved run file differs from its source manifest")
@@ -140,6 +143,7 @@ def capture_saved_run(
         raise ValueError("saved run trace exceeds its row limit or contains blank rows")
     for line in lines:
         _strict_object(line, "trace row")
+    load_stop_evidence(root, manifest, summary, attempt_id=attempt_id, captured=captured)
     if read_regular(root / "manifest.json", MAX_MANIFEST_BYTES, "run manifest") != manifest_raw:
         raise SavedRunEvidenceConflict("saved run manifest changed during registration")
     if frame_sequences != sorted(set(frame_sequences)):

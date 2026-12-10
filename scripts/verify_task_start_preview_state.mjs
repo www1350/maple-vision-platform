@@ -243,6 +243,21 @@ await check("old derived-operation form keeps its /jobs request and never gains 
   const post=h.last("jobs","POST");assert.deepEqual(JSON.parse(post.options.body),{kind:"replay",source:"saved-source"});
   await h.reply(post,{id:J});assert.deepEqual(h.chosen,[J]);assert.equal(h.last("task-preview","POST"),undefined);
 });
+await check("new running-stop capability is explained while an old false preview keeps its original meaning",async()=>{
+  const h=harness();await h.boot();
+  const value=previewValue({config:config(),role_label:null},{cancellation:{queued:true,running:true},
+    end_conditions:["mission_complete","step_budget_exhausted","supervisor_terminated","operator_stop","execution_error"]});
+  await h.ready({preview:value});
+  assert.match(h.el("task-preview-content").textContent,/运行中可在执行证据中请求停止/);
+  assert.match(h.el("task-preview-content").textContent,/明确请求停止/);
+  assert.match(h.el("task-preview-content").textContent,/保存记录后才显示已停止/);
+  assert.doesNotMatch(h.el("task-preview-content").textContent,/不支持运行中手动取消/);
+  assert.equal(h.startPosts().length,0);assert.equal(h.allocatedIds(),0);
+  assert.equal(h.posts().filter(r=>r.path.endsWith("/stop")).length,0);
+  const old=harness();await old.boot();await old.ready();
+  assert.match(old.el("task-preview-content").textContent,/不支持运行中手动取消/);
+  assert.doesNotMatch(old.el("task-preview-content").textContent,/运行中可在执行证据中请求停止/);
+});
 await check("each actual run field invalidates a displayed preview",async()=>{
   for(const [id,value] of Object.entries({"class-select":"cleric","map-select":"changed-map","mission-select":"branch",
     "model-select":"model-2","seed":"7","max-steps":"300","fault-select":"stuck","run-profile":"another-role","run-kind":"replay"})) {

@@ -1054,6 +1054,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "/",
                 "/static/app.js",
                 "/static/task-start-preview.js",
+                "/static/offline-run-stop.js",
                 "/static/app.css",
                 "/static/desktop-observation.js",
                 "/static/owned-desktop-practice.js",
@@ -1066,6 +1067,12 @@ def verify_workbench(executable, workspace, output, environment):
                     require(
                         b'id="task-start-confirm"' in raw and b'id="task-start-history"' in raw,
                         "explicit task preview and start history UI are missing",
+                    )
+                    require(
+                        b'id="offline-run-stop-request"' in raw
+                        and b'id="offline-run-stop-status"' in raw
+                        and b'id="offline-run-stop-read"' in raw,
+                        "cooperative offline task stop UI is missing",
                     )
                     require(b'id="acceptance-form"' in raw, "acceptance UI is missing")
                     require(
