@@ -298,6 +298,9 @@ await check("unavailable, closing and full storage retain read-only history", as
       terminal:true, state:"finished", counts:zero, reason:"cancelled_before_start"}));
     await h.ready(catalog(changes.available === false || changes.closing ? entries.slice(0,1) : entries, changes));
     assert.equal(h.el("start").disabled, true); assert.equal(h.el("availability").classList.contains("hidden"), false);
+    assert.match(h.el("status").textContent, /不能开始/);
+    assert.doesNotMatch(h.el("status").textContent, /可以明确开始/);
+    assert.match(h.el("status").textContent, /已有记录/);
     assert.ok(h.el("history").children.length > 0); assert.equal(h.posts().length, 0);
   }
 });
@@ -311,6 +314,7 @@ await check("unknown residuals and saved sessions share the actual eight-job cap
     assert.equal(h.el("start").disabled, true);
     assert.equal(h.el("availability").classList.contains("hidden"), false);
     assert.match(h.el("availability").textContent, /练习记录与未完成残留.*8 次保存上限/);
+    assert.match(h.el("status").textContent, /不能开始/);
     assert.equal(h.el("history").children.length, saved);
     await h.fire("start"); assert.equal(h.posts().length, 0);
   }
@@ -324,6 +328,7 @@ await check("a combined total below capacity still permits a new explicit start"
     await h.ready(catalog(entries, {unknown_entries:unknown}));
     assert.equal(h.el("start").disabled, false);
     assert.equal(h.el("availability").classList.contains("hidden"), true);
+    assert.match(h.el("status").textContent, /可以明确开始/);
     assert.equal(h.el("history").children.length, saved); assert.equal(h.posts().length, 0);
   }
 });

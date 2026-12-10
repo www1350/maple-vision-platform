@@ -1073,6 +1073,7 @@ async function ownedFeedbackExportUsesOnlyJustConfirmedReceipt() {
   for(const change of changes) {
     const h=harness();installOwnedFeedback(h);const preview=ownedPreview();h.assign("currentOwnedPreview",preview);
     h.run("feedbackPreview=currentOwnedPreview;feedbackViewedFiles=new Set(currentOwnedPreview.files.map(file=>file.file_id));");
+    h.el("feedback-status").textContent="本地预览已生成；尚未导出或发送。";
     h.el("feedback-confirm").checked=true;
     const pending=h.run("exportFeedback()");assert.equal(h.requests.length,1);
     assert.deepEqual(JSON.parse(JSON.stringify(h.requests[0].body)),{preview_id:preview.preview_id,expected_preview_sha256:preview.preview_sha256,confirmed:true});
@@ -1081,7 +1082,42 @@ async function ownedFeedbackExportUsesOnlyJustConfirmedReceipt() {
       sha256:"8".repeat(64),bytes:100,download_url:path,scope:"selected_saved_evidence_projection_not_complete_original",external_upload:false,ready_for_user_acceptance:false};
     if(change)change(receipt);h.requests[0].resolve(receipt);await pending;
     assert.deepEqual(h.downloads,change?[]:[path]);assert.equal(h.requests.length,1);assert.equal(h.el("feedback-confirm").checked,false);
-    if(change)assert.match(h.el("feedback-export-status").textContent,/不一致/);
+    if(change) {
+      assert.match(h.el("feedback-export-status").textContent,/不一致/);
+      assert.match(h.el("feedback-status").textContent,/尚未导出/);
+    } else {
+      assert.match(h.el("feedback-status").textContent,/反馈包已在本机生成/);
+      assert.doesNotMatch(h.el("feedback-status").textContent,/尚未导出/);
+      assert.match(h.el("feedback-status").textContent,/没有上传或发送/);
+    }
+  }
+}
+
+async function everyFeedbackScopeReportsOnlyItsOwnConfirmedExport() {
+  for(const mode of ["ledger","practice","case"]) {
+    const h=harness(),data=practiceInventory(),session=caseSession("a".repeat(32),"b".repeat(32),2,data.practice_id);
+    if(mode==="ledger")installFeedback(h);
+    else if(mode==="practice")installPractice(h,data);
+    else installFeedbackCase(h,session,data);
+    const value=mode==="ledger"?preview():practicePreview(data);
+    h.assign("feedbackPreview",value);h.run("feedbackViewedFiles=new Set(feedbackPreview.files.map(file=>file.file_id));");
+    h.el("feedback-status").textContent="本地预览已生成；尚未导出或发送。";
+    h.el("feedback-confirm").checked=true;
+    const pending=h.run("exportFeedback()");assert.equal(h.requests.length,1);
+    assert.match(h.el("feedback-status").textContent,/尚未导出/);
+    const path=mode==="ledger"?"/api/acceptance/ledgers/authored-a/feedback/exports/one":
+      mode==="practice"?"/api/feedback-practice/sessions/"+data.practice_id+"/exports/one":
+      "/api/acceptance/ledgers/"+session.ledger_id+"/case-sessions/"+session.case_session_id+"/exports/one";
+    const result={download_url:path,filename:"confirmed.zip"};
+    h.requests[0].resolve(mode==="case"?{case_session:{...session,revision:3},result}:result);await pending;
+    assert.deepEqual(h.downloads,[path]);assert.equal(h.requests.length,1);
+    assert.match(h.el("feedback-status").textContent,/反馈包已在本机生成/);
+    assert.doesNotMatch(h.el("feedback-status").textContent,/尚未导出/);
+    assert.match(h.el("feedback-status").textContent,/没有上传或发送/);
+    h.run("feedbackDraftEdited()");
+    assert.doesNotMatch(h.el("feedback-status").textContent,/反馈包已在本机生成/);
+    assert.equal(h.el("feedback-confirm").checked,false);assert.equal(h.el("feedback-export").disabled,true);
+    assert.deepEqual(h.downloads,[path]);assert.equal(h.requests.length,1);
   }
 }
 
@@ -1120,7 +1156,8 @@ const tests = [currentHostResourcesKeepUnknownZeroAndExactByteCountsDistinct,
   ownedFeedbackRejectsTypedIdentityAndDecimalSubstitutions,ownedFeedbackPreviewBindsProjectionAndNeverWritesLedger,
   ownedFeedbackPreviewKeepsUnknownAndExactOmissions,ownedFeedbackSixteenLimitPreservesChoicesWithoutDispatch,
   ownedFeedbackRoutesAndExportsCannotCrossScope,ownedFeedbackRejectsUnboundReviewAndSourceScope,
-  ownedFeedbackRejectsDuplicateOrMissingOutputIdentity,ownedFeedbackExportUsesOnlyJustConfirmedReceipt];
+  ownedFeedbackRejectsDuplicateOrMissingOutputIdentity,ownedFeedbackExportUsesOnlyJustConfirmedReceipt,
+  everyFeedbackScopeReportsOnlyItsOwnConfirmedExport];
 const results = [];
 for (const test of tests) { await test(); results.push({test:test.name,passed:true}); }
 console.log(JSON.stringify({source:appPath,scope:"authored_ui_state_only",ready_for_user_acceptance:false,tests:results}, null, 2));

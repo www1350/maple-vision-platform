@@ -114,6 +114,7 @@ jobs:
           node --check src/maple_vision/resources/workbench/app.js
           node --check src/maple_vision/resources/workbench/task-start-preview.js
           node --check src/maple_vision/resources/workbench/offline-run-stop.js
+          node --check src/maple_vision/resources/workbench/saved-run-events.js
           node --check src/maple_vision/resources/workbench/desktop-observation.js
           node --check src/maple_vision/resources/workbench/owned-desktop-practice.js
           node scripts/verify_recording_result_playback.mjs
@@ -123,6 +124,7 @@ jobs:
           node scripts/verify_key_profile_history_state.mjs
           node scripts/verify_task_start_preview_state.mjs
           node scripts/verify_offline_run_stop_state.mjs
+          node scripts/verify_saved_run_events_state.mjs
       - name: Native Windows desktop acceptance in isolated processes
         if: runner.os == 'Windows'
         run: python scripts/verify_native_pytest_isolation.py

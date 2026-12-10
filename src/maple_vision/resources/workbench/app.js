@@ -179,6 +179,7 @@ function chooseView(view) {
   if (activeView === "runs" && view !== "runs") el("player-environment").open = false;
   if (activeView === "runs" && view !== "runs") window.MapleTaskStartPreview?.leave();
   if (activeView === "runs" && view !== "runs") window.MapleOfflineRunStop?.leave();
+  if (activeView === "runs" && view !== "runs") window.MapleSavedRunEvents?.leave();
   const nextPracticeId = practiceRoute || "", nextFeedbackMode = ownedRoute ? "owned_desktop" : caseRoute ? "case" : practiceRoute ? "practice" : "ledger";
   const nextScope = ownedRoute ? "owned_desktop:" + ownedRoute : caseRoute ? "case:" + caseRoute.ledger_id + ":" + caseRoute.case_session_id : nextFeedbackMode + ":" + (practiceRoute || acceptanceLedgerId);
   if (activeView === "feedback" && (view !== "feedback" || feedbackScopeKey() !== nextScope)) leaveFeedbackView();
@@ -191,6 +192,7 @@ function chooseView(view) {
   activeView = view; stopPlay(); stopRecordingPlay(); stopSavedResultPlay();
   if (view === "runs") window.MapleTaskStartPreview?.enter();
   if (view === "runs") window.MapleOfflineRunStop?.enter();
+  if (view === "runs") window.MapleSavedRunEvents?.enter();
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
   document.querySelectorAll("[data-view]").forEach(e=>e.classList.toggle("active", e.dataset.view===view));
@@ -2060,7 +2062,9 @@ async function exportFeedback() {
     const path = mode === "owned_desktop" ? validatedFeedbackOwnedExport(result, preview, identity) : mode === "case" ? safeFeedbackCaseDownload(result.download_url, caseLedger, caseSession) : mode === "practice" ? safeFeedbackPracticeDownload(result.download_url, identity) : safeFeedbackDownload(result.download_url, identity);
     const link = acceptanceNode("a", "下载已确认的反馈包", "acceptance-export-link");
     link.href = path; link.download = result.filename || "maple-feedback.zip";
-    text("feedback-export-status", "反馈包已在本机生成，包含刚才检查的实际文件和打包清单。没有上传或发送。");
+    const message = "反馈包已在本机生成，包含刚才检查的实际文件和打包清单。没有上传或发送。";
+    text("feedback-status", message); el("feedback-status").classList.remove("error");
+    text("feedback-export-status", message);
     el("feedback-export-status").append(document.createElement("br"), link); link.click();
   } catch (error) { if (feedbackCurrent(request, scope) && revision === feedbackPreviewRevision) feedbackError(error, "feedback-export-status"); }
   finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; el("feedback-confirm").checked = false; updateFeedbackControls(); } }
@@ -2146,12 +2150,13 @@ async function refresh() {
 async function chooseJob(id) {
   selected=id; detail=null; selectionRevision++; traceOffset=0; evidence="summary"; stopPlay();
   window.MapleOfflineRunStop?.reset();
+  window.MapleSavedRunEvents?.reset();
   el("frame-range").value=0; await loadJob();
 }
-async function loadJob() {
+async function loadJob(shouldApply = () => true) {
   const id=selected, version=selectionRevision;
   const data=await api("jobs/"+id);
-  if (id!==selected || version!==selectionRevision) return;
+  if (id!==selected || version!==selectionRevision || !shouldApply()) return;
   detail=data; show("run-detail",true); text("detail-status",label(data.outcome || data.state));
   text("detail-heading",label(data.kind)+" · "+id.slice(0,8)); show("cancel-job",data.state==="queued");
   const result=data.result || {}, box=el("result-metrics"); box.replaceChildren();
@@ -2181,7 +2186,12 @@ async function drawEvidence() {
     const active=b.dataset.evidence===tab; b.classList.toggle("active",active); b.setAttribute("aria-selected",active);
   });
   show("trace-controls",tab==="trace");
+  const events = tab === "events";
+  show("saved-run-events",events); show("evidence-json",!events);
+  el("run-evidence-grid").classList.toggle("events-active",events);
+  if (!events) window.MapleSavedRunEvents?.leave();
   if (!detail) return;
+  if (events) { stopPlay(); await window.MapleSavedRunEvents?.inspect(detail); return; }
   if (tab==="trace") {
     const rows=await api("jobs/"+id+"/trace?offset="+offset);
     if (id!==selected || evidence!==tab || traceOffset!==offset) return;

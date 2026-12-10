@@ -33,6 +33,7 @@ from verify_task_start_preview_browser import (
     screenshot,
     sha,
 )
+from verify_workbench_browser import verify_saved_run_events
 
 from maple_vision import lab
 
@@ -49,6 +50,9 @@ INPUTS = tuple(
             "src/maple_vision/runtime_pipeline.py",
             "src/maple_vision/simulation.py",
             "src/maple_vision/resources/workbench/offline-run-stop.js",
+            "src/maple_vision/resources/workbench/saved-run-events.js",
+            "src/maple_vision/saved_run_events.py",
+            "scripts/verify_workbench_browser.py",
             "scripts/verify_offline_run_stop_browser.py",
         )
     )
@@ -380,6 +384,10 @@ def stopped_flow(
             result["actual_stop_posts"] = len(report["posts"]) - before_posts
             require(result["actual_stop_posts"] == 1, "post-release query repeated stop")
             result["projection"] = sealed
+            if not lost:
+                result["saved_run_events"] = verify_saved_run_events(
+                    page, origin, directory, "operator-stop", manager.root, stopped=True
+                )
             return result
         finally:
             release.set()

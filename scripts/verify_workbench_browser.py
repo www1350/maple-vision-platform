@@ -120,6 +120,9 @@ def verify_task_history_mobile(page: Page, screenshots: Path | None, original: d
     }[job["outcome"] or job["state"]]
     actual_job_text = job["id"][:8] + " · " + outcome_label
     expect(page.locator("#task-start-detail-content > dl").first).to_contain_text(actual_job_text)
+    exact_row = page.locator(f'#task-start-list tr[data-request-id="{record["request_id"]}"]')
+    expect(exact_row).to_have_count(1)
+    expect(exact_row.locator("td").nth(3)).to_have_text(actual_job_text)
     after_read = task_history_layout(page, screenshots, "runs-mobile-history-detail")
     assert not after_read["overflow"], after_read
     if screenshots:
@@ -138,8 +141,313 @@ def verify_task_history_mobile(page: Page, screenshots: Path | None, original: d
             "response_sha256": hashlib.sha256(raw).hexdigest(),
             "rendered_actual_job_text": actual_job_text,
             "same_projection_rendered_before_screenshot": True,
+            "same_projection_in_exact_history_row_before_screenshot": True,
         },
         "after_read": after_read,
+    }
+
+
+def verify_saved_run_events(
+    page: Page,
+    origin: str,
+    screenshots: Path | None,
+    name: str,
+    workspace: Path | None,
+    *,
+    stopped: bool = False,
+) -> dict:
+    """Inspect an existing finished ordinary run; never submit another producer job."""
+    selected = page.evaluate("() => ({id:selected, job:detail})")
+    identity, job = selected["id"], selected["job"]
+    assert job["id"] == identity and job["kind"] == "run" and job["state"] == "finished"
+    registration = job["evidence_registration"]
+    assert registration["state"] == "registered" and registration["attempt_id"] == identity
+    receipt = registration["receipt"]
+    assert receipt["attempt_id"] == receipt["source_job_id"] == identity
+    prefix = origin + "/api/saved-run-evidence/" + identity + "/events"
+    destination = screenshots / ("saved-events-" + name) if screenshots else None
+    if destination:
+        destination.mkdir(parents=True, exist_ok=False)
+    inventory = {item["path"]: item for item in receipt["files"]}
+    requests: list[dict] = []
+    responses = []
+    reads: list[dict] = []
+    pictures: list[dict] = []
+    selected_events: list[dict] = []
+    filters: list[dict] = []
+    layouts: list[dict] = []
+
+    def archive(response, label: str) -> bytes:
+        raw = response.body()
+        row = {
+            "url": response.url,
+            "status": response.status,
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "file": label,
+        }
+        reads.append(row)
+        if destination:
+            assert not (destination / label).exists()
+            (destination / label).write_bytes(raw)
+        assert response.status == 200, row
+        return raw
+
+    def files() -> dict:
+        if workspace is None:
+            return {}
+        root = workspace / identity
+        return {
+            str(path.relative_to(root)).replace("\\", "/"): {
+                "bytes": path.stat().st_size,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+            for path in sorted(root.rglob("*"))
+            if path.is_file()
+        }
+
+    def header(value: dict) -> None:
+        assert value["attempt_id"] == identity
+        assert value["registration_sha256"] == receipt["registration_sha256"]
+        assert value["producer"] == receipt["producer"]
+        assert value["source_manifest"] == receipt["source_manifest"]
+        assert value["trace_sha256"] == inventory["trace.jsonl"]["sha256"]
+        assert value["summary_sha256"] == inventory["summary.json"]["sha256"]
+        assert value["read_only"] is True
+        assert all(
+            type(number) is int and number == 0 for number in value["operations_performed"].values()
+        )
+
+    def change_category(category: str, *, initial: bool = False) -> dict:
+        path = prefix + "?offset=0&limit=16&category=" + category
+        with page.expect_response(lambda response: response.url == path) as pending:
+            if initial:
+                page.click('[data-evidence="events"]')
+            else:
+                page.select_option("#saved-events-category", category)
+        value = json.loads(archive(pending.value, "catalog-" + category + ".json"))
+        header(value)
+        assert value["page"]["category"] == category
+        assert value["trace_rows"] == receipt["trace"]["rows"]
+        assert value["event_count"] == value["trace_rows"] + 1
+        expect(page.locator("#saved-events-list button")).to_have_count(value["page"]["returned"])
+        expect(page.locator("#saved-events-source")).to_contain_text(identity)
+        expect(page.locator("#saved-events-status")).to_contain_text(
+            str(value["trace_rows"]) + " 个动作 + 1 个终态"
+        )
+        filters.append(
+            {
+                "category": category,
+                "matching_events": value["page"]["matching_events"],
+                "returned": value["page"]["returned"],
+            }
+        )
+        return value
+
+    def select(entry: dict, label: str) -> dict:
+        event_id = entry["event_id"]
+        path = prefix + "/" + event_id + "?registration_sha256=" + receipt["registration_sha256"]
+        with page.expect_response(lambda response: response.url == path) as pending:
+            page.locator(f'#saved-events-list button[data-event-id="{event_id}"]').click()
+        value = json.loads(archive(pending.value, label + "-detail.json"))
+        header(value)
+        assert value["event"] == entry
+        expect(page.locator("#saved-event-status")).to_contain_text("已读取原事件 " + event_id)
+        for side in ("before", "after"):
+            data, selector = value[side], "#saved-event-" + side
+            frame = data["frame"]
+            if not frame["available"]:
+                expect(page.locator(selector + "-image")).to_be_hidden()
+                expected = (
+                    "not_saved" if frame["reason"] == "not_saved" else "没有另存停止请求瞬间的画面"
+                )
+                expect(page.locator(selector + "-empty")).to_contain_text(expected)
+                missing_url = prefix + "/" + event_id + "/frames/" + side
+                assert not any(row["url"].startswith(missing_url) for row in requests)
+                continue
+            picture = page.locator(selector + "-image")
+            expect(picture).to_be_visible()
+            expect(picture).to_have_attribute("data-attempt-id", identity)
+            expect(picture).to_have_attribute("data-event-id", event_id)
+            expect(picture).to_have_attribute("data-sha256", frame["sha256"])
+            page.wait_for_function(
+                "selector => { const image=document.querySelector(selector); "
+                "return image.complete && image.naturalWidth > 0; }",
+                arg=selector + "-image",
+            )
+            observed = picture.evaluate("""async image => {
+              const canvas = document.createElement('canvas');
+              canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+              const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+              const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
+              const rgb = new Uint8Array(canvas.width * canvas.height * 3);
+              for (let i=0, j=0; i<rgba.length; i+=4) {
+                rgb[j++]=rgba[i]; rgb[j++]=rgba[i+1]; rgb[j++]=rgba[i+2];
+              }
+              const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', rgb));
+              return {width:canvas.width, height:canvas.height,
+                rgb_sha256:[...digest].map(b => b.toString(16).padStart(2,'0')).join(''),
+                attempt_id:image.dataset.attemptId, event_id:image.dataset.eventId,
+                encoded_sha256:image.dataset.sha256, src_is_blob:image.src.startsWith('blob:')};
+            }""")
+            assert observed["width"] > 0 and observed["height"] > 0 and observed["src_is_blob"]
+            assert observed["rgb_sha256"] == frame["rgb_sha256"]
+            frame_url = (
+                prefix
+                + "/"
+                + event_id
+                + "/frames/"
+                + side
+                + "?registration_sha256="
+                + receipt["registration_sha256"]
+            )
+            original = next(
+                response for response in reversed(responses) if response.url == frame_url
+            )
+            raw = archive(original, label + "-" + side + ".png")
+            assert len(raw) == frame["bytes"] and hashlib.sha256(raw).hexdigest() == frame["sha256"]
+            assert inventory[frame["path"]]["sha256"] == frame["sha256"]
+            pictures.append(
+                {"event_id": event_id, "side": side, "source_path": frame["path"], **observed}
+            )
+        if entry["event_type"] == "action":
+            for field, selector in (
+                ("decision", "#saved-event-decision"),
+                ("execution", "#saved-event-execution"),
+            ):
+                action = value[field]["action" if field == "decision" else "applied_action"]
+                expect(page.locator(selector)).to_contain_text("（" + action["kind"] + "）")
+            if entry["visual_effect"] in (None, "unknown"):
+                expect(page.locator("#saved-event-effect")).to_contain_text("未知（unknown）")
+            expect(page.locator("#saved-event-before-meta")).to_contain_text(
+                "动作边界 " + str(entry["sequence"])
+            )
+            observation = value["before"]["observation"]
+            if observation:
+                expect(page.locator("#saved-event-before-meta")).to_contain_text(
+                    "原观察序号 " + str(observation["sequence"])
+                )
+        else:
+            assert value["execution"] is None and value["raw_trace_row"] is None
+            expect(page.locator("#saved-event-execution")).to_contain_text("没有额外派发")
+            if stopped:
+                assert (
+                    value["terminal"]["status"] == "stopped" and value["stop_evidence"] is not None
+                )
+                expect(page.locator("#saved-event-terminal-facts")).to_contain_text("operator_stop")
+                expect(page.locator("#saved-event-terminal-note")).to_contain_text(
+                    "请求瞬间没有另行截图"
+                )
+        selected_events.append(
+            {
+                "event_id": event_id,
+                "category": entry["category"],
+                "decision_kind": entry["action_kind"],
+                "visual_effect": entry["visual_effect"],
+                "before": value["before"]["frame"],
+                "after": value["after"]["frame"],
+            }
+        )
+        return value
+
+    def screenshot(label: str) -> None:
+        layout = page.evaluate("""() => ({width:innerWidth,
+          root_width:document.documentElement.scrollWidth,
+          cards:[...document.querySelectorAll('.saved-event-frame-card')].map(element => {
+            const box=element.getBoundingClientRect();
+            return {left:box.left,right:box.right,width:box.width};})})""")
+        if destination:
+            (destination / (label + "-layout.json")).write_text(
+                json.dumps(layout, indent=2) + "\n", encoding="utf-8"
+            )
+            page.screenshot(path=str(destination / (label + ".png")), full_page=True)
+        assert layout["root_width"] <= layout["width"], layout
+        assert len(layout["cards"]) == 2 and all(
+            card["width"] > 0 and card["left"] >= 0 and card["right"] <= layout["width"]
+            for card in layout["cards"]
+        ), layout
+        layouts.append({"name": label, **layout})
+
+    def request_seen(request) -> None:
+        requests.append({"url": request.url, "method": request.method})
+
+    def response_seen(response) -> None:
+        if response.url.startswith(prefix):
+            responses.append(response)
+
+    before_files = files()
+    jobs_before = json.loads(archive(page.request.get(origin + "/api/jobs"), "jobs-before.json"))
+    catalog_before = json.loads(
+        archive(page.request.get(origin + "/api/saved-run-evidence"), "saved-runs-before.json")
+    )
+    archive(page.request.get(origin + "/api/jobs/" + identity), "selected-job.json")
+    page.on("request", request_seen)
+    page.on("response", response_seen)
+    viewport = page.viewport_size
+    complete = False
+    try:
+        first = change_category("all", initial=True)
+        if first["events"] and first["events"][0]["event_type"] == "action":
+            select(first["events"][0], "first-action")
+            screenshot("first-action-desktop")
+        if not stopped:
+            if first["trace_rows"] > 8:
+                seventh = next(entry for entry in first["events"] if entry["sequence"] == 7)
+                select(seventh, "exact-missing-before")
+                expect(page.locator("#saved-event-before-empty")).to_contain_text("not_saved")
+                expect(page.locator("#saved-event-after-image")).to_be_visible()
+                screenshot("exact-missing-before-desktop")
+            for category in ("attack", "navigation", "other"):
+                filtered = change_category(category)
+                assert all(entry["category"] == category for entry in filtered["events"])
+                if filtered["events"]:
+                    select(filtered["events"][0], category)
+                    if category == "attack":
+                        screenshot("attack-desktop")
+                        page.set_viewport_size({"width": 390, "height": 844})
+                        screenshot("attack-mobile")
+                        if viewport:
+                            page.set_viewport_size(viewport)
+        terminal = change_category("terminal")
+        assert len(terminal["events"]) == 1 and terminal["events"][0]["event_id"] == "terminal"
+        select(terminal["events"][0], "terminal")
+        screenshot("terminal-desktop")
+        page.set_viewport_size({"width": 390, "height": 844})
+        screenshot("terminal-mobile")
+        assert all(row["method"] == "GET" for row in requests), requests
+        jobs_after = json.loads(archive(page.request.get(origin + "/api/jobs"), "jobs-after.json"))
+        catalog_after = json.loads(
+            archive(page.request.get(origin + "/api/saved-run-evidence"), "saved-runs-after.json")
+        )
+        assert jobs_after == jobs_before and catalog_after == catalog_before
+        assert files() == before_files
+        if destination and workspace:
+            shutil.copytree(workspace / identity, destination / "source-job")
+        complete = True
+    finally:
+        page.remove_listener("request", request_seen)
+        page.remove_listener("response", response_seen)
+        if complete and viewport:
+            page.set_viewport_size(viewport)
+        if complete:
+            page.click('[data-evidence="summary"]')
+    return {
+        "scope": "real_get_only_event_view_of_existing_ordinary_run",
+        "attempt_id": identity,
+        "registration_sha256": receipt["registration_sha256"],
+        "source_manifest": receipt["source_manifest"],
+        "complete_trace_rows": receipt["trace"]["rows"],
+        "catalog_filters": filters,
+        "selected_events": selected_events,
+        "actual_http": reads,
+        "rendered_originals": pictures,
+        "layouts": layouts,
+        "browser_requests": requests,
+        "posts": 0,
+        "jobs_and_saved_run_catalog_unchanged": True,
+        "original_files_before_after": before_files,
+        "original_files_unchanged": True,
+        "source_copy_retained": bool(destination and workspace),
     }
 
 
@@ -843,7 +1151,9 @@ def verify_boss_timer(browser: Browser, url: str, screenshots: Path | None) -> d
         return {"channels": [3, 6], "retained_records": len(receipts), "latest_countdowns": 1}
 
 
-def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[str, object]:
+def verify(
+    url: str, executable: str, screenshots: Path | None = None, workspace: Path | None = None
+) -> dict[str, object]:
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True,
@@ -1098,6 +1408,9 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
         expect(page.locator("#detail-status")).to_have_text("目标完成", timeout=30000)
         expect(page.locator("#evidence-json")).to_contain_text("input_dispatch_summary")
         expect(page.locator("#evidence-json")).to_contain_text("input_confirmation")
+        saved_run_events = verify_saved_run_events(
+            page, url, screenshots, "ordinary", workspace
+        )
         page.click('[data-view="simulator"]')
         page.select_option("#sim-class", "dragon_knight")
         page.click("#sim-create")
@@ -1165,6 +1478,7 @@ def verify(url: str, executable: str, screenshots: Path | None = None) -> dict[s
             "mobile_width": 390,
             "horizontal_overflow": overflow,
             "task_start_history_mobile": mobile_history,
+            "saved_run_events": saved_run_events,
             "page_errors": errors,
         }
         browser.close()
@@ -1269,7 +1583,7 @@ def main() -> None:
                         time.sleep(0.1)
                 else:
                     raise RuntimeError("workbench did not start")
-                report = verify(url, args.browser, args.screenshots)
+                report = verify(url, args.browser, args.screenshots, root)
             finally:
                 service.terminate()
                 service.wait(timeout=30)
