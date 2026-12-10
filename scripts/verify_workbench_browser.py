@@ -120,6 +120,9 @@ def verify_task_history_mobile(page: Page, screenshots: Path | None, original: d
     }[job["outcome"] or job["state"]]
     actual_job_text = job["id"][:8] + " · " + outcome_label
     expect(page.locator("#task-start-detail-content > dl").first).to_contain_text(actual_job_text)
+    exact_row = page.locator(f'#task-start-list tr[data-request-id="{record["request_id"]}"]')
+    expect(exact_row).to_have_count(1)
+    expect(exact_row.locator("td").nth(3)).to_have_text(actual_job_text)
     after_read = task_history_layout(page, screenshots, "runs-mobile-history-detail")
     assert not after_read["overflow"], after_read
     if screenshots:
@@ -138,6 +141,7 @@ def verify_task_history_mobile(page: Page, screenshots: Path | None, original: d
             "response_sha256": hashlib.sha256(raw).hexdigest(),
             "rendered_actual_job_text": actual_job_text,
             "same_projection_rendered_before_screenshot": True,
+            "same_projection_in_exact_history_row_before_screenshot": True,
         },
         "after_read": after_read,
     }

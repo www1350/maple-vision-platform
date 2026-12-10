@@ -563,6 +563,239 @@ await check("complete historical detail requires its original config instead of 
   confirmDisabled(h);assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);
 });
 
+function historyRow(h,identity) {
+  const row=h.el("task-start-list").children.find(value=>value.dataset.requestId===identity);
+  assert.ok(row,"Expected the exact request's visible row");return row;
+}
+async function openHistory(h,identity) {
+  const button=h.descendants(historyRow(h,identity)).find(value=>value.tagName==="button");
+  const pending=h.fireElement(button);await h.settle();return {pending,request:h.last("task-starts/"+identity,"GET")};
+}
+function terminalRecord(identity=R,job=J,outcome="completed") {
+  const value=record(command({request_id:identity}));value.result.job_id=job;
+  value.projection={job_binding:"matched",job:{id:job,state:"finished",outcome,error:null}};return value;
+}
+await check("a current fixed-ID detail updates only its own history projection without writes or new authority",async()=>{
+  const siblingId=R.slice(0,8)+"3".repeat(24),old=record(),other=record(command({request_id:siblingId}));
+  other.result.job_id="b".repeat(32);other.projection.job.id=other.result.job_id;
+  const h=harness();await h.boot([old,other]);const untouched=historyRow(h,siblingId).textContent;
+  assert.equal(historyRow(h,R).children[0].textContent,historyRow(h,siblingId).children[0].textContent);
+  const read=await openHistory(h,R);await h.reply(read.request,terminalRecord());await read.pending;
+  assert.match(historyRow(h,R).children[3].textContent,/22222222.*目标完成/);
+  assert.match(h.el("task-start-detail-content").textContent,/22222222.*目标完成/);
+  assert.equal(historyRow(h,siblingId).textContent,untouched);assert.equal(h.el("task-start-count").textContent,"2");
+  assert.equal(h.requests.length,2);assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);confirmDisabled(h);
+});
+await check("a list begun before the fixed GET cannot regress it but a later explicit list retains its own facts",async()=>{
+  const old=record(),done=terminalRecord(),h=harness();await h.boot([old]);
+  const listPending=h.fire("task-start-refresh");await h.settle();const oldList=h.last("task-starts","GET");
+  const read=await openHistory(h,R);await h.reply(read.request,done);await read.pending;
+  await h.reply(oldList,history([old]));await listPending;
+  assert.match(historyRow(h,R).children[3].textContent,/目标完成/);
+  assert.match(h.el("task-start-detail-content").textContent,/目标完成/);
+  const later={...done,projection:{job_binding:"unavailable",job:null}};
+  const next=h.fire("task-start-refresh");await h.settle();await h.reply(h.last("task-starts","GET"),history([later]));await next;
+  assert.match(historyRow(h,R).children[3].textContent,/暂时无法核对任务/);
+  assert.match(h.el("task-start-detail-content").textContent,/目标完成/);
+  assert.equal(h.posts().length,0);assert.equal(h.allocatedIds(),0);confirmDisabled(h);
+});
+await check("per-request observations preserve two independently read rows against one older catalog",async()=>{
+  const secondJob="b".repeat(32),oldA=record(),oldB=record(command({request_id:OTHER}));
+  oldB.result.job_id=secondJob;oldB.projection.job.id=secondJob;
+  const h=harness();await h.boot([oldA,oldB]);const pending=h.fire("task-start-refresh");await h.settle();const list=h.last("task-starts","GET");
+  const first=await openHistory(h,R);await h.reply(first.request,terminalRecord());await first.pending;
+  const second=await openHistory(h,OTHER);await h.reply(second.request,terminalRecord(OTHER,secondJob,"stopped"));await second.pending;
+  await h.reply(list,history([oldA,oldB]));await pending;
+  assert.match(historyRow(h,R).children[3].textContent,/目标完成/);assert.match(historyRow(h,OTHER).children[3].textContent,/已停止/);
+  assert.match(h.el("task-start-detail-content").textContent,new RegExp(OTHER));assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);
+});
+await check("a late deselected detail cannot update either the new detail or the old row",async()=>{
+  const h=harness(),secondJob="b".repeat(32),a=record(),b=terminalRecord(OTHER,secondJob,"stopped");
+  await h.boot([a,b]);const before=historyRow(h,R).textContent;
+  const first=await openHistory(h,R),second=await openHistory(h,OTHER);
+  await h.reply(second.request,b);await second.pending;await h.reply(first.request,terminalRecord());await first.pending;
+  assert.equal(historyRow(h,R).textContent,before);assert.match(h.el("task-start-detail-content").textContent,new RegExp(OTHER));
+  assert.equal(h.posts().length,0);confirmDisabled(h);
+});
+await check("a fixed GET crossing leave and return cannot update retained rows or restore permission",async()=>{
+  const h=harness();await h.boot([record()]);const before=historyRow(h,R).textContent,read=await openHistory(h,R);
+  h.navigate("content");h.navigate("runs");await h.reply(read.request,terminalRecord());await read.pending;
+  assert.equal(historyRow(h,R).textContent,before);assert.equal(h.el("task-start-detail").classList.contains("hidden"),true);
+  assert.equal(h.posts().length,0);confirmDisabled(h);
+});
+await check("a contradictory immutable command or job binding cannot replace an already displayed row",async()=>{
+  for(const mutate of [value=>{value.command_sha256="b".repeat(64);},
+    value=>{value.created_at="2026-12-10T02:00:01+00:00";},
+    value=>{value.expected_preview_sha256="b".repeat(64);value.result.preview_sha256=value.expected_preview_sha256;},
+    value=>{value.role_label="another original role";},
+    value=>{value.result.detail="a different original saved result";},
+    value=>{value.result.job_id=OTHER;value.projection.job.id=OTHER;}]) {
+    const h=harness();await h.boot([record()]);const before=historyRow(h,R).textContent,value=terminalRecord();mutate(value);
+    const read=await openHistory(h,R);await h.reply(read.request,value);await read.pending;
+    assert.equal(historyRow(h,R).textContent,before);assert.equal(h.el("task-start-detail").classList.contains("hidden"),true);
+    assert.match(h.el("task-start-status").textContent,/不一致|不匹配/);assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);
+  }
+});
+await check("an older catalog with a contradictory binding is rejected without discarding the explicit GET",async()=>{
+  const h=harness();await h.boot([record()]);const listing=h.fire("task-start-refresh");await h.settle();const list=h.last("task-starts","GET");
+  const read=await openHistory(h,R);await h.reply(read.request,terminalRecord());await read.pending;
+  const conflicting=record();conflicting.command_sha256="b".repeat(64);await h.reply(list,history([conflicting]));await listing;
+  assert.match(historyRow(h,R).children[3].textContent,/目标完成/);assert.match(h.el("task-start-detail-content").textContent,/目标完成/);
+  assert.match(h.el("task-start-status").textContent,/读取失败/);assert.equal(h.el("task-start-count").textContent,"1");assert.equal(h.posts().length,0);
+});
+await check("projection refresh preserves incomplete result and refused request meanings and inventory",async()=>{
+  const partial=record(command(),{record_state:"incomplete",result:null}),rejected=record(command({request_id:OTHER}),{
+    result:{precheck:"rejected",dispatch:"not_attempted",code:"stale_preview",detail:"原预览变化",job_id:null,preview:null,preview_sha256:null},
+    projection:{job_binding:"absent",job:null}}),h=harness();await h.boot([partial,rejected]);
+  const oldResult=historyRow(h,R).children[2].textContent,oldRefusal=historyRow(h,OTHER).textContent;
+  const changed={...partial,projection:{job_binding:"matched",job:{id:J,state:"finished",outcome:"stopped",error:null}}};
+  const read=await openHistory(h,R);await h.reply(read.request,changed);await read.pending;
+  assert.match(historyRow(h,R).children[3].textContent,/已停止/);assert.equal(historyRow(h,R).children[2].textContent,oldResult);
+  assert.equal(historyRow(h,OTHER).textContent,oldRefusal);assert.equal(h.el("task-start-count").textContent,"2");
+  assert.match(h.el("task-start-status").textContent,/完整记录 1 条；未完成 1 条/);assert.equal(h.posts().length,0);confirmDisabled(h);
+});
+await check("catalog identity and digest fields reject coercible arrays before displaying or merging any row",async()=>{
+  for(const mutate of [
+    value=>{value.command_sha256=[value.command_sha256];},
+    value=>{value.expected_preview_sha256=[value.expected_preview_sha256];value.result.preview_sha256=value.expected_preview_sha256;},
+    value=>{value.request_id=[value.request_id];},
+    value=>{value.result.job_id=[value.result.job_id];value.projection={job_binding:"unavailable",job:null};},
+    value=>{value.result.dispatch="unknown";value.result.job_id=null;value.projection.job.id=[value.projection.job.id];},
+    value=>{value.record_state="incomplete";value.result=null;value.command_sha256=[value.command_sha256];value.projection={job_binding:"unavailable",job:null};},
+  ]) {
+    const h=harness(),value=record();await h.boot([record()]);const before=h.el("task-start-list").textContent;
+    mutate(value);const pending=h.fire("task-start-refresh");await h.settle();await h.reply(h.last("task-starts","GET"),history([value]));await pending;
+    assert.equal(h.el("task-start-list").textContent,before);assert.equal(h.el("task-start-count").textContent,"1");
+    assert.match(h.el("task-start-status").textContent,/读取失败/);assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);confirmDisabled(h);
+  }
+});
+await check("duplicate catalog request IDs cannot create two rows backed by one projection entry",async()=>{
+  const h=harness();await h.boot([record()]);const before=h.el("task-start-list").textContent;
+  const pending=h.fire("task-start-refresh");await h.settle();await h.reply(h.last("task-starts","GET"),history([record(),terminalRecord()]));await pending;
+  assert.equal(h.el("task-start-list").textContent,before);assert.equal(h.el("task-start-count").textContent,"1");
+  assert.match(h.el("task-start-status").textContent,/读取失败/);assert.equal(h.posts().length,0);confirmDisabled(h);
+});
+await check("a newly completed original result requires a catalog read before changing the old row publication state",async()=>{
+  for(const missingMetadata of [false,true]) {
+    const partial=record(command(),{record_state:"incomplete",result:null});
+    if(missingMetadata)Object.assign(partial,{created_at:null,command_sha256:null,expected_preview_sha256:null,config:null,
+      projection:{job_binding:"unavailable",job:null}});
+    const h=harness();await h.boot([partial]);const before=historyRow(h,R).textContent;
+    const read=await openHistory(h,R),done=terminalRecord();await h.reply(read.request,done);await read.pending;
+    assert.equal(historyRow(h,R).textContent,before);assert.match(h.el("task-start-detail-status").textContent,/前置检查通过/);
+    assert.match(h.el("task-start-detail-content").textContent,/目标完成/);
+    assert.match(h.el("task-start-status").textContent,/完整记录 0 条；未完成 1 条/);
+    const next=h.fire("task-start-refresh");await h.settle();await h.reply(h.last("task-starts","GET"),history([done]));await next;
+    assert.match(historyRow(h,R).children[2].textContent,/前置检查通过/);assert.match(historyRow(h,R).children[3].textContent,/目标完成/);
+    assert.match(h.el("task-start-status").textContent,/完整记录 1 条；未完成 0 条/);assert.equal(h.posts().length,0);confirmDisabled(h);
+  }
+});
+await check("a delayed accepted start POST cannot steal a later explicit history selection or choose a job",async()=>{
+  const h=harness();await h.boot([record()]);await h.ready();const starting=h.fire("task-start-confirm");await h.settle();
+  const cmd=commandFor(h),read=await openHistory(h,R);await h.reply(read.request,terminalRecord());await read.pending;
+  const currentDetail=h.el("task-start-detail-content").textContent,value=terminalRecord(cmd.request_id,OTHER);
+  await h.reply(h.last("task-starts","POST"),value,201);
+  const list=h.last("task-starts","GET");if(list&&!list.answered)await h.reply(list,history([record(),value]));await starting;
+  assert.equal(h.el("task-start-detail-content").textContent,currentDetail);assert.deepEqual(h.chosen,[]);
+  assert.equal(h.startPosts().length,1);confirmDisabled(h);
+});
+await check("a pending lost-start recovery cannot replace a history selection made after that query",async()=>{
+  const h=harness();await h.boot([record()]);await h.ready();const starting=h.fire("task-start-confirm");await h.settle();
+  const cmd=commandFor(h);await h.reject(h.last("task-starts","POST"));await starting;
+  const recovery=h.fire("task-start-reconcile");await h.settle();const query=h.last("task-starts/"+cmd.request_id,"GET");
+  const read=await openHistory(h,R);await h.reply(read.request,terminalRecord());await read.pending;
+  const currentDetail=h.el("task-start-detail-content").textContent,value=terminalRecord(cmd.request_id,OTHER);
+  await h.reply(query,value);const list=h.last("task-starts","GET");if(list&&!list.answered)await h.reply(list,history([record(),value]));await recovery;
+  assert.equal(h.el("task-start-detail-content").textContent,currentDetail);assert.deepEqual(h.chosen,[]);
+  assert.match(h.el("task-preview-status").textContent,/已读取原开始请求/);assert.equal(h.startPosts().length,1);confirmDisabled(h);
+});
+await check("a late original-request query failure names that request without relabelling the newer selected detail",async()=>{
+  for(const status of [404,503]) {
+    const h=harness();await h.boot([record()]);await h.ready();const starting=h.fire("task-start-confirm");await h.settle();
+    const cmd=commandFor(h);await h.reject(h.last("task-starts","POST"));await starting;
+    const recovery=h.fire("task-start-reconcile");await h.settle();const query=h.last("task-starts/"+cmd.request_id,"GET");
+    const read=await openHistory(h,R);await h.reply(read.request,terminalRecord());await read.pending;
+    const currentDetail=h.el("task-start-detail-content").textContent,currentRow=historyRow(h,R).textContent;
+    await h.reply(query,{error:"authored original request lookup failure"},status);await recovery;
+    assert.equal(h.el("task-start-detail-content").textContent,currentDetail);assert.equal(historyRow(h,R).textContent,currentRow);
+    assert.match(h.el("task-start-status").textContent,new RegExp(cmd.request_id.slice(0,8)));
+    assert.equal(h.el("task-start-reconcile").classList.contains("hidden"),false);assert.deepEqual(h.chosen,[]);
+    assert.equal(h.startPosts().length,1);confirmDisabled(h);
+  }
+});
+await check("an unavailable fixed GET cannot erase the already learned job binding of an incomplete request",async()=>{
+  const unavailable=record(command(),{record_state:"incomplete",result:null,projection:{job_binding:"unavailable",job:null}});
+  const first={...unavailable,projection:{job_binding:"matched",job:{id:J,state:"running",outcome:null,error:null}}};
+  const h=harness();await h.boot([unavailable]);
+  let read=await openHistory(h,R);await h.reply(read.request,first);await read.pending;
+  assert.match(historyRow(h,R).children[3].textContent,/22222222.*运行中/);
+  read=await openHistory(h,R);await h.reply(read.request,unavailable);await read.pending;
+  const detail=h.el("task-start-detail-content").textContent,row=historyRow(h,R).textContent;
+  assert.match(detail,/暂时无法核对任务/);assert.match(row,/暂时无法核对任务/);
+  const contradictory={...first,projection:{job_binding:"matched",job:{id:OTHER,state:"finished",outcome:"completed",error:null}}};
+  read=await openHistory(h,R);await h.reply(read.request,contradictory);await read.pending;
+  assert.equal(h.el("task-start-detail-content").textContent,detail);assert.equal(historyRow(h,R).textContent,row);
+  assert.match(h.el("task-start-status").textContent,/不一致|不匹配/);
+  assert.equal(h.descendants(h.el("task-start-detail-content")).filter(value=>value.tagName==="button").length,0);
+  assert.equal(h.requests.length,4);
+  const recovered={...first,projection:{job_binding:"matched",job:{id:J,state:"finished",outcome:"stopped",error:null}}};
+  read=await openHistory(h,R);await h.reply(read.request,recovered);await read.pending;
+  assert.match(historyRow(h,R).children[3].textContent,/22222222.*已停止/);
+  assert.match(h.el("task-start-detail-content").textContent,/22222222.*已停止/);
+  assert.equal(h.requests.length,5);assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);confirmDisabled(h);
+});
+await check("missing later detail and catalog metadata cannot erase learned command or original result facts",async()=>{
+  const failures=[];
+  for(const [name,mutate] of [
+    ["command metadata",value=>{value.command_sha256="b".repeat(64);}],
+    ["original result",value=>{value.result.detail="a different original saved result";}],
+    ["remaining command field in incomplete metadata",value=>{Object.assign(value,{record_state:"incomplete",result:null,
+      created_at:null,expected_preview_sha256:null,config:null,role_label:null,command_sha256:"b".repeat(64),
+      projection:{job_binding:"unavailable",job:null}});}],
+  ]) {
+    const h=harness(),first=terminalRecord();await h.boot([first]);
+    let read=await openHistory(h,R);await h.reply(read.request,first);await read.pending;
+    const missing=record(command(),{record_state:"incomplete",result:null,created_at:null,command_sha256:null,
+      expected_preview_sha256:null,config:null,role_label:null,projection:{job_binding:"unavailable",job:null}});
+    read=await openHistory(h,R);await h.reply(read.request,missing);await read.pending;
+    const listing=h.fire("task-start-refresh");await h.settle();await h.reply(h.last("task-starts","GET"),history([missing]));await listing;
+    const detail=h.el("task-start-detail-content").textContent,row=historyRow(h,R).textContent;
+    assert.match(detail,/暂时无法核对任务/);assert.match(row,/保存未完成/);
+    const contradictory=terminalRecord();mutate(contradictory);
+    read=await openHistory(h,R);await h.reply(read.request,contradictory);await read.pending;
+    try {
+      assert.equal(h.el("task-start-detail-content").textContent,detail);assert.equal(historyRow(h,R).textContent,row);
+      assert.match(h.el("task-start-status").textContent,/不一致|不匹配/);
+    } catch(error) {failures.push(name+": "+error.message);}
+    assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);confirmDisabled(h);
+  }
+  assert.deepEqual(failures,[]);
+});
+await check("a catalog-learned incomplete job identity survives an unavailable detail before a contradictory catalog",async()=>{
+  const first=record(command(),{record_state:"incomplete",result:null}),h=harness();await h.boot([first]);
+  const unavailable={...first,projection:{job_binding:"unavailable",job:null}};
+  const read=await openHistory(h,R);await h.reply(read.request,unavailable);await read.pending;
+  const detail=h.el("task-start-detail-content").textContent,row=historyRow(h,R).textContent;
+  const contradictory={...first,projection:{job_binding:"matched",job:{id:OTHER,state:"finished",outcome:"completed",error:null}}};
+  const listing=h.fire("task-start-refresh");await h.settle();await h.reply(h.last("task-starts","GET"),history([contradictory]));await listing;
+  assert.equal(h.el("task-start-detail-content").textContent,detail);assert.equal(historyRow(h,R).textContent,row);
+  assert.match(h.el("task-start-status").textContent,/读取失败/);assert.equal(h.el("task-start-count").textContent,"1");
+  assert.equal(h.requests.length,3);assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);confirmDisabled(h);
+});
+await check("binding memory rejects a new identity beyond 128 without discarding still-known request rows",async()=>{
+  const rows=Array.from({length:128},(_,index)=>{
+    const identity=(index+1).toString(16).padStart(32,"0"),job=(index+1001).toString(16).padStart(32,"0");
+    return terminalRecord(identity,job);
+  });
+  const h=harness();await h.boot(rows);const before=h.el("task-start-list").textContent;
+  assert.equal(h.el("task-start-list").children.length,128);
+  const extra=terminalRecord("f".repeat(32),"e".repeat(32));
+  const listing=h.fire("task-start-refresh");await h.settle();await h.reply(h.last("task-starts","GET"),history([rows[0],extra]));await listing;
+  assert.equal(h.el("task-start-list").textContent,before);assert.equal(h.el("task-start-count").textContent,"128");
+  assert.match(h.el("task-start-status").textContent,/读取失败/);assert.equal(h.requests.length,2);
+  assert.equal(h.posts().length,0);assert.deepEqual(h.chosen,[]);confirmDisabled(h);
+});
+
 const failed=checks.filter(check=>check.status!=="passed");
 console.log(JSON.stringify({scope:"authored_dom_and_http_for_complete_shipped_task_start_javascript",
   passed:failed.length===0,checks,passed_checks:checks.length-failed.length,failed_checks:failed.length,
