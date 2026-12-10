@@ -15,7 +15,7 @@
   const available = value => value === null || value === undefined ? "未提供" : String(value);
   const phaseNames = {fight:"战斗", collect:"拾取", talk:"对话", navigate:"导航", visit:"到访"};
   const endNames = {mission_complete:"任务目标完成", step_budget_exhausted:"模拟步数预算耗尽",
-    supervisor_terminated:"监督器终止任务", execution_error:"执行发生异常"};
+    supervisor_terminated:"监督器终止任务", execution_error:"执行发生异常", operator_stop:"明确请求停止"};
   const precheckNames = {accepted:"前置检查通过", rejected:"前置检查拒绝", unknown:"前置结果不确定"};
   const dispatchNames = {accepted:"已提交调度", not_attempted:"未发起调度", unknown:"调度结果不确定"};
   const conditionNames = {always:"无条件", loot_visible:"观察到可拾取物", no_loot_visible:"未观察到可拾取物"};
@@ -145,7 +145,9 @@
     const end = section(parent, "何时结束");
     const list = node("ul", undefined, "task-preview-end");
     for (const condition of value.end_conditions) list.append(node("li", endNames[condition] || condition));
-    end.append(list, node("p", "排队时可取消。这个离线任务目前不支持运行中手动取消。", "field-help"));
+    end.append(list, node("p", value.cancellation?.running === true
+      ? "排队时可取消。运行中可在执行证据中请求停止；当前操作结束并保存记录后才显示已停止。"
+      : "这份预览声明：排队时可取消，不支持运行中手动取消。", "field-help"));
     details(parent, "查看配置与预览摘要", {preview_sha256:hash, preview:value});
   }
 

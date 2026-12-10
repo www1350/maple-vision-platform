@@ -7,6 +7,7 @@
   <title>Maple · 离线验证工作台</title>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
+  <script src="/static/offline-run-stop.js" defer></script>
   <script src="/static/task-start-preview.js" defer></script>
   <script src="/static/desktop-observation.js" defer></script>
   <script src="/static/owned-desktop-practice.js" defer></script>
@@ -93,6 +94,10 @@
           </section>
           <section id="run-detail" class="panel detail-panel hidden" aria-labelledby="detail-heading">
             <div class="panel-heading"><h2 id="detail-heading">执行证据</h2><span id="detail-status" class="badge"></span><button id="cancel-job" class="button subtle hidden" type="button">取消排队</button></div>
+            <div id="offline-run-stop" class="offline-run-stop hidden">
+              <p id="offline-run-stop-status" role="status" aria-live="polite"></p>
+              <div class="button-row"><button id="offline-run-stop-request" class="button subtle hidden" type="button" disabled>停止这个离线任务</button><button id="offline-run-stop-read" class="button subtle hidden" type="button">查询停止结果</button></div>
+            </div>
             <div class="detail-grid">
               <div class="replay-area"><div class="frame-stage"><img id="replay-frame" alt="所选运行的实际记录帧" class="hidden"><div id="frame-empty" class="frame-placeholder">选择一帧查看实际画面</div><span id="frame-caption" class="frame-caption"></span></div><div class="timeline-controls"><button id="frame-prev" class="icon-button" type="button" aria-label="上一帧">‹</button><button id="frame-play" class="icon-button" type="button" aria-label="播放记录帧">▷</button><input id="frame-range" type="range" min="0" max="0" value="0" aria-label="记录帧时间轴"><button id="frame-next" class="icon-button" type="button" aria-label="下一帧">›</button></div><p id="frame-note" class="field-help">原始运行包保留采样帧；分层回放包保留全部 N+1 帧。</p></div>
               <div class="result-area"><dl id="result-metrics" class="result-metrics"></dl><div class="evidence-tabs" role="tablist" aria-label="证据类型"><button class="tab active" data-evidence="summary" role="tab" aria-selected="true" type="button">结果摘要</button><button class="tab" data-evidence="trace" role="tab" aria-selected="false" type="button">动作与观测</button><button class="tab" data-evidence="config" role="tab" aria-selected="false" type="button">运行配置</button></div><pre id="evidence-json" class="json-view" tabindex="0"></pre><div class="trace-controls hidden" id="trace-controls"><button id="trace-prev" class="button subtle" type="button">上一页</button><span id="trace-page"></span><button id="trace-next" class="button subtle" type="button">下一页</button></div></div>

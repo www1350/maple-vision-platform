@@ -178,6 +178,7 @@ function chooseView(view) {
   if (activeView === "acceptance" && view !== "acceptance") leaveAcceptanceView();
   if (activeView === "runs" && view !== "runs") el("player-environment").open = false;
   if (activeView === "runs" && view !== "runs") window.MapleTaskStartPreview?.leave();
+  if (activeView === "runs" && view !== "runs") window.MapleOfflineRunStop?.leave();
   const nextPracticeId = practiceRoute || "", nextFeedbackMode = ownedRoute ? "owned_desktop" : caseRoute ? "case" : practiceRoute ? "practice" : "ledger";
   const nextScope = ownedRoute ? "owned_desktop:" + ownedRoute : caseRoute ? "case:" + caseRoute.ledger_id + ":" + caseRoute.case_session_id : nextFeedbackMode + ":" + (practiceRoute || acceptanceLedgerId);
   if (activeView === "feedback" && (view !== "feedback" || feedbackScopeKey() !== nextScope)) leaveFeedbackView();
@@ -189,6 +190,7 @@ function chooseView(view) {
   }
   activeView = view; stopPlay(); stopRecordingPlay(); stopSavedResultPlay();
   if (view === "runs") window.MapleTaskStartPreview?.enter();
+  if (view === "runs") window.MapleOfflineRunStop?.enter();
   if (view!=="recordings") clearRecordingTarget("加载画面后可选定目标。");
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("hidden", e.id !== "view-"+view));
   document.querySelectorAll("[data-view]").forEach(e=>e.classList.toggle("active", e.dataset.view===view));
@@ -2143,6 +2145,7 @@ async function refresh() {
 }
 async function chooseJob(id) {
   selected=id; detail=null; selectionRevision++; traceOffset=0; evidence="summary"; stopPlay();
+  window.MapleOfflineRunStop?.reset();
   el("frame-range").value=0; await loadJob();
 }
 async function loadJob() {
@@ -2159,6 +2162,7 @@ async function loadJob() {
   }
   el("frame-range").max=Math.max(0,data.frames.length-1);
   drawFrame(); await drawEvidence();
+  if (id===selected && version===selectionRevision) await window.MapleOfflineRunStop?.inspect(data);
 }
 function stopPlay(){ clearInterval(playTimer); playTimer=null; text("frame-play","▷"); }
 function drawFrame() {

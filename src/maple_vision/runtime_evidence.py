@@ -10,6 +10,7 @@ from typing import Any
 
 from .catalog import strict_json
 from .class_package import ClassPackage
+from .offline_stop import load_stop_evidence
 from .runtime_pipeline import MAX_RUNTIME_CONFIG_BYTES, RuntimeConfig
 from .sim_types import SimAction
 from .task_runtime import ActionIntent
@@ -55,6 +56,7 @@ def load_run_runtime(
         raise ValueError("runtime summary schema disagrees with manifest")
     path = output / "runtime-config.json"
     files = manifest["files"]
+    stop_evidence = load_stop_evidence(output, manifest, summary)
     if schema == 1:
         if (
             "runtime" in manifest
@@ -97,13 +99,20 @@ def load_run_runtime(
             raise ValueError("runtime terminal policy evidence is missing")
         if terminal["interruption"] is not None:
             raise ValueError("runtime policy termination has unexpected interruption")
-    elif cause in {"supervisor", "step_budget_exhausted"}:
+    elif cause in {"supervisor", "step_budget_exhausted", "operator_stop"}:
         if (
             terminal["policy_evaluated"]
             or terminal["decision"] is not None
             or not isinstance(terminal["interruption"], dict)
         ):
             raise ValueError("runtime terminal falsely claims an evaluated policy")
+        if cause == "operator_stop" and (
+            stop_evidence is None
+            or terminal["interruption"].get("state") != "stopped"
+            or terminal["interruption"].get("reason") != "operator_stop"
+            or terminal["state"].get("state") != "stopped"
+        ):
+            raise ValueError("runtime terminal does not acknowledge the recorded operator stop")
     else:
         raise ValueError("unsupported structured runtime terminal cause")
     return runtime

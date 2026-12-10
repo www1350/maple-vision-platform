@@ -10,6 +10,7 @@ import shutil
 import time
 from collections import Counter
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,13 @@ from .navigation_graph import (
     PlatformGeometry,
     PlatformGraph,
     build_platform_graph,
+)
+from .offline_stop import (
+    MAX_STOP_BYTES,
+    STOP_CONTROL_FILE,
+    STOP_REQUEST_FILE,
+    OfflineStopController,
+    load_stop_evidence,
 )
 from .onnx_detector import OnnxDetector
 from .profiles import LoadedClassProfile, parse_loaded_class_profile
@@ -232,6 +240,7 @@ def run_episode(
     class_package: ClassPackage | None = None,
     input_profile: InputBindingProfile | None = None,
     input_confirmation: dict[str, Any] | None = None,
+    stop_controller: OfflineStopController | None = None,
 ) -> dict[str, Any]:
     return _execute_episode(
         output,
@@ -246,6 +255,7 @@ def run_episode(
         class_package=class_package,
         input_profile=input_profile,
         input_confirmation=input_confirmation,
+        stop_controller=stop_controller,
     )
 
 
@@ -356,9 +366,14 @@ def _execute_episode(
     class_package: ClassPackage | None = None,
     input_profile: InputBindingProfile | None = None,
     input_confirmation: dict[str, Any] | None = None,
+    stop_controller: OfflineStopController | None = None,
 ) -> dict[str, Any]:
     if runtime is not None and type(runtime) is not RuntimeConfig:
         raise ValueError("runtime must be a structured RuntimeConfig or None")
+    if stop_controller is not None and (
+        type(stop_controller) is not OfflineStopController or runtime is None
+    ):
+        raise ValueError("offline stop control requires the structured runtime")
     if class_package is not None and (
         type(class_package) is not ClassPackage or class_profile is not None or runtime is None
     ):
@@ -489,85 +504,106 @@ def _execute_episode(
     }
     for _ in range(config.max_steps):
         before = simulator.snapshot()
-        visited.add(before.map_id)
-        cleared[before.map_id] = not before.monsters and not before.drops
-        guard = supervisor.inspect(observation, before.timestamp_ms)
-        if guard.state == "stopped":
-            if isinstance(policy, TaskRuntime):
+        with stop_controller.action_boundary() if stop_controller is not None else nullcontext():
+            if stop_controller is not None and stop_controller.consume_at_boundary(
+                before.sequence, before.timestamp_ms
+            ):
+                assert isinstance(policy, TaskRuntime)
                 runtime_interruption = policy.interrupt(
-                    guard.reason, before.timestamp_ms, terminal=True
+                    "operator_stop", before.timestamp_ms, terminal=True
                 )
                 runtime_decision = None
                 runtime_policy_evaluated = False
-            status, reason = "stopped", guard.reason
-            terminal = {"cause": "supervisor", "guard": asdict(guard), "decision": None}
-            break
-        if guard.state == "paused":
-            paused_steps += 1
-            if isinstance(policy, TaskRuntime):
-                runtime_decision = policy.interrupt(guard.reason, before.timestamp_ms)
-                decision = AgentDecision(
-                    runtime_decision.action,
-                    runtime_decision.task,
-                    runtime_decision.state,
-                    runtime_decision.reason,
-                )
-            else:
-                decision = AgentDecision(SimAction(), policy.phase, "paused", guard.reason)
-            runtime_policy_evaluated = False
-        else:
-            if isinstance(policy, TaskRuntime):
-                assert belief is not None
-                runtime_decision = policy.decide(belief, before.timestamp_ms)
-                decision = AgentDecision(
-                    runtime_decision.action,
-                    runtime_decision.task,
-                    runtime_decision.state,
-                    runtime_decision.reason,
-                )
-                runtime_policy_evaluated = True
-            else:
-                decision = policy.decide(observation)
-        if decision.state in {"failed", "completed", "stopped"}:
-            status, reason = decision.state, decision.reason
-            terminal = {
-                "cause": "policy",
-                "guard": asdict(guard),
-                "decision": asdict(decision),
-            }
-            break
-        action = decision.action
-        dispatch = None
-        authorized_action = action
-        if isinstance(policy, TaskRuntime):
-            assert runtime_decision is not None
-            authorized_action = SimAction()
-            if runtime_decision.intent is not None:
-                dispatch = policy.scheduler.dispatch(runtime_decision.intent, before.timestamp_ms)
-                if dispatch.accepted:
-                    authorized_action = dispatch.action
+                status, reason = "stopped", "operator_stop"
+                terminal = {"cause": "operator_stop", "guard": None, "decision": None}
+                break
+            visited.add(before.map_id)
+            cleared[before.map_id] = not before.monsters and not before.drops
+            guard = supervisor.inspect(observation, before.timestamp_ms)
+            if guard.state == "stopped":
+                if isinstance(policy, TaskRuntime):
+                    runtime_interruption = policy.interrupt(
+                        guard.reason, before.timestamp_ms, terminal=True
+                    )
+                    runtime_decision = None
+                    runtime_policy_evaluated = False
+                status, reason = "stopped", guard.reason
+                terminal = {"cause": "supervisor", "guard": asdict(guard), "decision": None}
+                if stop_controller is not None:
+                    stop_controller.terminal_selected()
+                break
+            if guard.state == "paused":
+                paused_steps += 1
+                if isinstance(policy, TaskRuntime):
+                    runtime_decision = policy.interrupt(guard.reason, before.timestamp_ms)
+                    decision = AgentDecision(
+                        runtime_decision.action,
+                        runtime_decision.task,
+                        runtime_decision.state,
+                        runtime_decision.reason,
+                    )
                 else:
-                    policy.interrupt(f"dispatch_denied:{dispatch.reason}", before.timestamp_ms)
-        input_action = authorized_action
-        input_dispatch = None
-        if input_profile is not None:
-            input_action, input_dispatch = input_profile.dispatch(
-                authorized_action, config.job, class_package
+                    decision = AgentDecision(SimAction(), policy.phase, "paused", guard.reason)
+                runtime_policy_evaluated = False
+            else:
+                if isinstance(policy, TaskRuntime):
+                    assert belief is not None
+                    runtime_decision = policy.decide(belief, before.timestamp_ms)
+                    decision = AgentDecision(
+                        runtime_decision.action,
+                        runtime_decision.task,
+                        runtime_decision.state,
+                        runtime_decision.reason,
+                    )
+                    runtime_policy_evaluated = True
+                else:
+                    decision = policy.decide(observation)
+            if decision.state in {"failed", "completed", "stopped"}:
+                status, reason = decision.state, decision.reason
+                terminal = {
+                    "cause": "policy",
+                    "guard": asdict(guard),
+                    "decision": asdict(decision),
+                }
+                if stop_controller is not None:
+                    stop_controller.terminal_selected()
+                break
+            action = decision.action
+            dispatch = None
+            authorized_action = action
+            if isinstance(policy, TaskRuntime):
+                assert runtime_decision is not None
+                authorized_action = SimAction()
+                if runtime_decision.intent is not None:
+                    dispatch = policy.scheduler.dispatch(
+                        runtime_decision.intent, before.timestamp_ms
+                    )
+                    if dispatch.accepted:
+                        authorized_action = dispatch.action
+                    else:
+                        policy.interrupt(f"dispatch_denied:{dispatch.reason}", before.timestamp_ms)
+            input_action = authorized_action
+            input_dispatch = None
+            if input_profile is not None:
+                input_action, input_dispatch = input_profile.dispatch(
+                    authorized_action, config.job, class_package
+                )
+                if input_dispatch is not None:
+                    input_dispatch_reasons[input_dispatch["reason"]] += 1
+                    input_dispatch_accepted += int(input_dispatch["accepted"])
+            applied = (
+                SimAction()
+                if config.fault == "freeze_input" and before.sequence >= 20
+                else input_action
             )
-            if input_dispatch is not None:
-                input_dispatch_reasons[input_dispatch["reason"]] += 1
-                input_dispatch_accepted += int(input_dispatch["accepted"])
-        applied = (
-            SimAction()
-            if config.fault == "freeze_input" and before.sequence >= 20
-            else input_action
-        )
-        actions[action.kind] += 1
-        if output and before.sequence % config.record_stride == 0:
-            (output / "frames" / f"{before.sequence:06d}.png").write_bytes(frame.png_bytes())
-            if len(previews) < 600:
-                previews.append(frame.to_image())
-        outcome = simulator.step(applied)
+            actions[action.kind] += 1
+            if output and before.sequence % config.record_stride == 0:
+                (output / "frames" / f"{before.sequence:06d}.png").write_bytes(frame.png_bytes())
+                if len(previews) < 600:
+                    previews.append(frame.to_image())
+            outcome = simulator.step(applied)
+            if stop_controller is not None:
+                stop_controller.advanced(outcome.snapshot.sequence, outcome.snapshot.timestamp_ms)
         receipt: dict[str, Any] | None = None
         if isinstance(policy, TaskRuntime) and dispatch is not None and dispatch.accepted:
             policy.record_execution(
@@ -631,10 +667,21 @@ def _execute_episode(
         observation, frame = following, following_frame
         if estimator is not None:
             belief = estimator.update(following, simulator.timestamp_ms)
-    if isinstance(policy, TaskRuntime) and terminal["cause"] == "step_budget_exhausted":
-        runtime_interruption = policy.interrupt(reason, simulator.timestamp_ms, terminal=True)
-        runtime_decision = None
-        runtime_policy_evaluated = False
+    if terminal["cause"] == "step_budget_exhausted":
+        with stop_controller.action_boundary() if stop_controller is not None else nullcontext():
+            if stop_controller is not None and stop_controller.consume_at_boundary(
+                simulator.snapshot().sequence, simulator.timestamp_ms
+            ):
+                status, reason = "stopped", "operator_stop"
+                terminal = {"cause": "operator_stop", "guard": None, "decision": None}
+            elif stop_controller is not None:
+                stop_controller.terminal_selected()
+            if isinstance(policy, TaskRuntime):
+                runtime_interruption = policy.interrupt(
+                    reason, simulator.timestamp_ms, terminal=True
+                )
+                runtime_decision = None
+                runtime_policy_evaluated = False
     final = simulator.snapshot()
     visited.add(final.map_id)
     cleared[final.map_id] = not final.monsters and not final.drops
@@ -741,7 +788,17 @@ def _execute_episode(
         summary["input_confirmation"] = _input_confirmation_summary(normalized_confirmation)
     if map_pack is not None:
         summary["map_pack"] = map_pack.manifest()
+    stop_evidence = (
+        None if stop_controller is None else stop_controller.evidence(summary["final_state_sha256"])
+    )
+    if stop_evidence is not None:
+        summary["stop_control"] = stop_evidence.control
     if output:
+        if stop_evidence is not None:
+            with (output / STOP_REQUEST_FILE).open("xb") as stream:
+                stream.write(stop_evidence.request_raw)
+            with (output / STOP_CONTROL_FILE).open("xb") as stream:
+                stream.write(stop_evidence.control_json + b"\n")
         trace_path = output / "trace.jsonl"
         with trace_path.open("x", encoding="utf-8") as stream:
             for row in trace:
@@ -774,6 +831,8 @@ def _execute_episode(
         }
         if runtime is not None:
             manifest["runtime"] = runtime.manifest()
+        if stop_evidence is not None:
+            manifest["stop_control"] = stop_evidence.control
         _write_json(output / "manifest.json", manifest)
         summary["output"] = str(output)
     return summary
@@ -801,6 +860,8 @@ def _read_run_evidence(output: Path, relative: str) -> bytes:
         "class-package.json": MAX_CLASS_PACKAGE_BYTES * 2,
         "input-bindings.json": MAX_INPUT_BINDINGS_BYTES,
         "input-binding-confirmation.json": MAX_INPUT_CONFIRMATION_BYTES,
+        STOP_REQUEST_FILE: MAX_STOP_BYTES,
+        STOP_CONTROL_FILE: MAX_STOP_BYTES,
     }
     budget = budgets.get(relative)
     if relative.startswith("animation_objects/"):
@@ -814,6 +875,8 @@ def _read_run_evidence(output: Path, relative: str) -> bytes:
         "class-package.json": "class package",
         "input-bindings.json": "input bindings",
         "input-binding-confirmation.json": "input binding confirmation",
+        STOP_REQUEST_FILE: "stop request",
+        STOP_CONTROL_FILE: "stop control",
     }.get(relative, "animation source")
     if (output / relative).is_symlink():
         raise ValueError(f"invalid run {label} evidence")
@@ -1251,6 +1314,7 @@ def verify_perception(
     manifest = strict_json(manifest_bytes.decode("utf-8"))
     summary = strict_json(_run_evidence_path(output, "summary.json").read_text(encoding="utf-8"))
     runtime = load_run_runtime(output, manifest, summary)
+    stop_evidence = load_stop_evidence(output, manifest, summary)
     evidence = summary.get("perception_evidence")
     if (
         not isinstance(evidence, dict)
@@ -1344,6 +1408,9 @@ def verify_perception(
             class_package=class_package,
             input_profile=input_profile,
             input_confirmation=input_confirmation,
+            stop_controller=None
+            if stop_evidence is None
+            else OfflineStopController.replay(stop_evidence),
         )
         if stream.readline():
             raise ValueError("perception replay terminated before all recorded steps")
@@ -1382,6 +1449,7 @@ def verify_perception(
         "class_profile",
         "map_pack",
         "runtime_evidence",
+        "stop_control",
         "animation",
         "class_package",
         "input_profile",

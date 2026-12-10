@@ -36,6 +36,7 @@ from .lab import (
     verify_perception,
     verify_run,
 )
+from .offline_stop import load_stop_evidence
 from .recordings import _VIDEO_LOCK
 from .scene import ImageFrame, SceneRenderer
 from .sim_types import SimAction
@@ -282,6 +283,7 @@ def _source(root: Path) -> _Source:
         evidence["terminal"], {"cause", "guard", "decision", "observation"}, "terminal evidence"
     )
     cause = terminal["cause"]
+    stop_evidence = load_stop_evidence(root, manifest, summary)
     completion_overridden = False
     if cause == "step_budget_exhausted":
         if terminal["guard"] is not None or terminal["decision"] is not None:
@@ -291,6 +293,9 @@ def _source(root: Path) -> _Source:
         config = _object(summary.get("config"), None, "run configuration")
         if type(config.get("max_steps")) is not int or config["max_steps"] != steps:
             raise ValueError("budget termination does not occur at the actual budget")
+    elif cause == "operator_stop":
+        if stop_evidence is None:
+            raise ValueError("operator stop is missing its bound control evidence")
     elif cause == "supervisor":
         guard = _object(terminal["guard"], {"state", "reason"}, "terminal supervisor")
         if (

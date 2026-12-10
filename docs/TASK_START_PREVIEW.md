@@ -18,7 +18,7 @@
 - 服务端从实际 mission 配置投影的阶段、导航目标和条件分支。条件分支按条件显示，不串成必经全部地图。
 - 本次登记的感知方式、随机种子、模拟步数预算和故障样例。
 - 明确选择的角色、已确认绑定与确认摘要。未选角色保持可选语义；填写角色却缺少有效确认是可读的阻断原因。历史草稿不会自动替代当前确认。
-- 任务达到目标、步数预算耗尽、监督器终止或执行异常等现有结束条件；排队时可取消。普通离线任务目前不支持运行中手动取消，不展示虚假的停止按钮，也不把模拟步数换算成墙钟时长。
+- 任务达到目标、步数预算耗尽、监督器终止或执行异常等现有结束条件；排队时可取消。后继[运行中停止](OFFLINE_RUN_STOP.md)仅在真实 controller 可用时显示明确操作，并把请求接受和完成停止分开；不把模拟步数换算成墙钟时长。
 
 初始位置和资源只展示实际静态样例配置能给出的值，明确标为样例设定。未取得的值保持未知，当前游戏资源显示未读取。内置职业的简略 catalog 没有完整技能数组时，不能据此写成无技能；投影应来自实际职业定义。
 
@@ -127,8 +127,8 @@
 | `parameters` | `{seed, max_steps, fault, model, model_file_qualification:"not_checked", wall_clock_duration:null}` |
 | `input` | `{role_label:string或null, profile:object或null, confirmation:object或null, receipt_sha256:string或null}` |
 | `initial_state` | `{scope:"static_synthetic_fixture", map_id, x:number或null, y:number或null, hp:number或null, mp:number或null, ammo:number或null, current_game_resources:"not_read"}` |
-| `end_conditions` | `["mission_complete","step_budget_exhausted","supervisor_terminated","execution_error"]` |
-| `cancellation` | `{queued:true,running:false}` |
+| `end_conditions` | 新预览为 `["mission_complete","step_budget_exhausted","supervisor_terminated","operator_stop","execution_error"]`；历史原件保留当时的结束条件。 |
+| `cancellation` | 新预览为 `{queued:true,running:true}`；历史原件保留当时的 false，不据此授予当前控制权限。 |
 | `ready_for_user_acceptance` | `false` |
 
 ### 单条开始记录

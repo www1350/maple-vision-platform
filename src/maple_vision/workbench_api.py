@@ -36,6 +36,7 @@ from .key_profile_history import KeyProfileError, KeyProfileHistory
 from .key_profile_history_api import register_key_profile_history
 from .lab import FAULTS
 from .map_pack import MAX_MAP_PACK_BYTES, parse_map_pack
+from .offline_stop import StopPersistenceError
 from .owned_desktop_api import register_owned_desktop_practice
 from .owned_desktop_feedback_workbench import OwnedDesktopFeedbackWorkbench
 from .owned_desktop_workbench import OwnedDesktopWorkbench
@@ -73,6 +74,10 @@ MAX_WORKBENCH_COVERAGE_REPORTS = 64
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class OfflineRunStopInput(StrictModel):
+    """The selected job supplies the single immutable stop request identity."""
 
 
 class RecordingResultReloadInput(StrictModel):
@@ -1029,6 +1034,7 @@ def create_app(
             "owned-desktop-practice.js": "text/javascript",
             "map-studio.js": "text/javascript",
             "task-start-preview.js": "text/javascript",
+            "offline-run-stop.js": "text/javascript",
         }
         if name not in types:
             raise HTTPException(404)
@@ -1621,6 +1627,18 @@ def create_app(
     def cancel(identity: Identifier) -> dict[str, str]:
         manager().cancel(identity)
         return {"state": "cancelled"}
+
+    @api.get("/api/jobs/{identity}/stop")
+    def read_offline_run_stop(identity: Identifier) -> dict[str, Any]:
+        return manager().stop_projection(identity)
+
+    @api.post("/api/jobs/{identity}/stop")
+    def stop_offline_run(identity: Identifier, config: OfflineRunStopInput) -> JSONResponse:
+        try:
+            created, result = manager().request_stop(identity)
+        except StopPersistenceError:
+            return JSONResponse(manager().stop_projection(identity), status_code=503)
+        return JSONResponse(result, status_code=202 if created else 200)
 
     @api.get("/api/jobs/{identity}/frames/{name}")
     def frame(identity: Identifier, name: str) -> FileResponse:

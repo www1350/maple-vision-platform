@@ -19,7 +19,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid4
 
-from .catalog import canonical_json
+from .catalog import canonical_json, strict_json
 from .class_package import ClassPackage, load_class_package
 from .failure_bundle import export_failure_bundle, verify_failure_bundle
 from .input_bindings import (
@@ -28,9 +28,18 @@ from .input_bindings import (
     verify_input_profile_confirmation,
 )
 from .lab import CapabilityRunConfig, RunConfig, run_episode, verify_perception, verify_run
+from .local_files import read_regular
 from .map_pack import MapPack, load_map_pack
 from .mission_program import MissionProgram, load_mission_program
 from .navigation_graph import WorldMapGraph, load_world_graph
+from .offline_stop import (
+    STOP_REQUEST_FILE,
+    OfflineStopController,
+    StopPersistenceError,
+    StopUnavailable,
+    load_stop_evidence,
+    read_stop_request,
+)
 from .onnx_detector import OnnxDetector
 from .owned_route_evidence import (
     OwnedRouteEvidenceConflict,
@@ -171,12 +180,13 @@ class Workbench:
             self.guard.close()
             raise
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="maple-lab")
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.registration_lock = threading.Lock()
         self._owned_desktop_practice_owner: object | None = None
         self._prepared_owner = object()
         self._task_start_owners: list[Any] = []
         self._closed = False
+        self._run_stops: dict[str, OfflineStopController] = {}
 
     @contextmanager
     def db(self) -> Iterator[sqlite3.Connection]:
@@ -383,9 +393,10 @@ class Workbench:
                 "mission_complete",
                 "step_budget_exhausted",
                 "supervisor_terminated",
+                "operator_stop",
                 "execution_error",
             ],
-            "cancellation": {"queued": True, "running": False},
+            "cancellation": {"queued": True, "running": True},
             "ready_for_user_acceptance": False,
         }
         return PreparedRun(canonical_json(config), canonical_json(preview), self._prepared_owner)
@@ -482,18 +493,146 @@ class Workbench:
             raise ValueError("the recorded model is not registered")
         return None if path is None else OnnxDetector(path / "model.onnx", path / "manifest.json")
 
-    def execute(self, identity: str) -> None:
-        with self.db() as db:
-            if not db.execute(
-                "UPDATE jobs SET state='running' WHERE id=? AND state='queued'", (identity,)
-            ).rowcount:
-                return
-        try:
+    def stop_projection(self, identity: str) -> dict[str, Any]:
+        """Read this exact job; never recreate a controller or resume execution."""
+        with self.lock:
             row = self.job(identity)
-            config = row["config"]
-            location = self.root / identity
-            location.mkdir()
-            kind = row["kind"]
+            controller = self._run_stops.get(identity)
+            closing = self._closed
+        active = None if controller is None else controller.snapshot()
+        can_request = (
+            row["kind"] == "run"
+            and row["state"] == "running"
+            and not closing
+            and active is not None
+            and active["can_request_stop"]
+        )
+        path = self.root / identity / STOP_REQUEST_FILE
+        request = None
+        request_hash = None
+        request_state = "absent"
+        stop_state = "not_requested"
+        detail = "尚未请求停止。"
+        if row["kind"] != "run" or (row["state"] == "running" and controller is None):
+            request_state = "unavailable"
+            detail = "当前没有可接受停止请求的离线运行控制器。"
+        if path.exists() or path.is_symlink():
+            can_request = False
+            try:
+                raw, request = read_stop_request(path, identity)
+                request_hash = hashlib.sha256(raw).hexdigest()
+                # A complete JSON alone does not prove that flush/fsync returned.
+                accepted = (
+                    active is not None
+                    and active["accepted_raw"] == raw
+                    and active["fault"] is None
+                    and row["state"] == "running"
+                )
+                sealed = False
+                if (
+                    row["kind"] == "run"
+                    and row["state"] == "finished"
+                    and row["outcome"] == "stopped"
+                ):
+                    run = path.parent / "run"
+                    manifest_raw = read_regular(run / "manifest.json", 1 << 20, "run manifest")
+                    summary_raw = read_regular(run / "summary.json", 4 << 20, "run summary")
+                    manifest, summary = (
+                        strict_json(manifest_raw.decode("utf-8")),
+                        strict_json(summary_raw.decode("utf-8")),
+                    )
+                    if (
+                        not isinstance(manifest, dict)
+                        or not isinstance(summary, dict)
+                        or manifest.get("files", {}).get("summary.json")
+                        != hashlib.sha256(summary_raw).hexdigest()
+                    ):
+                        raise ValueError("stopped run summary does not match its manifest")
+                    evidence = load_stop_evidence(run, manifest, summary, attempt_id=identity)
+                    sealed = evidence is not None and evidence.request_raw == raw
+                    if not sealed:
+                        raise ValueError("stopped run does not bind this original stop request")
+                if sealed:
+                    request_state, stop_state = "recorded", "stopped"
+                    detail = "原离线任务已停止，已发生的步骤及停止边界已封存。"
+                elif accepted:
+                    request_state, stop_state = "recorded", "requested"
+                    detail = "已接受停止请求，不再派发后续动作；正在完成当前操作和证据封存。"
+                else:
+                    request_state, stop_state = "incomplete", "unconfirmed"
+                    detail = "保留的请求无法证明已持久接受并完成停止；不会重放该请求。"
+            except (OSError, ValueError, UnicodeError, KeyError, TypeError):
+                request_state, stop_state = "incomplete", "unconfirmed"
+                detail = "停止请求或封存证据不完整；原文件保留，不会自动重写或重放。"
+        elif active is not None and (
+            active["fault"] is not None or active["accepted_raw"] is not None
+        ):
+            can_request = False
+            request_state, stop_state = "incomplete", "unconfirmed"
+            detail = "停止请求的保存结果不确定；动作入口已关闭，尚不能报告已停止。"
+        if request_state in {"recorded", "incomplete"} and row["state"] in {"error", "interrupted"}:
+            stop_state = row["state"]
+            detail = (
+                "原任务执行出错；保留请求和已有文件，不将结果改写为已停止。"
+                if row["state"] == "error"
+                else "原任务已中断；保留请求和已有文件，重开不会恢复或重放执行。"
+            )
+        return {
+            "schema_version": 1,
+            "job_id": identity,
+            "can_request_stop": bool(can_request),
+            "request_state": request_state,
+            "request": request,
+            "request_sha256": request_hash,
+            "job": {key: row[key] for key in ("id", "kind", "state", "outcome", "error")},
+            "stop_state": stop_state,
+            "detail": detail,
+        }
+
+    def request_stop(self, identity: str) -> tuple[bool, dict[str, Any]]:
+        with self.lock:
+            row = self.job(identity)
+            controller = self._run_stops.get(identity)
+            closing = self._closed
+        if row["kind"] != "run":
+            raise Conflict("only ordinary offline runs support a running stop")
+        if controller is None or closing or row["state"] != "running":
+            projection = self.stop_projection(identity)
+            if projection["request_state"] == "recorded":
+                return False, projection
+            if projection["request_state"] == "incomplete":
+                raise StopPersistenceError(
+                    "existing stop request is unconfirmed; it will not be rewritten"
+                )
+            raise Conflict("only an active running offline job can accept a stop request")
+        try:
+            created = controller.request()
+        except StopUnavailable as exc:
+            raise Conflict(str(exc)) from exc
+        return created, self.stop_projection(identity)
+
+    def execute(self, identity: str) -> None:
+        controller = None
+        try:
+            # Publish the running claim and its live controller together, before
+            # model construction. Queued cancellation still races only the SQL
+            # conditional claim, and never manufactures a run directory.
+            with self.lock, self.db() as db:
+                if not db.execute(
+                    "UPDATE jobs SET state='running' WHERE id=? AND state='queued'", (identity,)
+                ).rowcount:
+                    return
+                # Keep the successful claim even if mkdir fails. Rolling it
+                # back would reopen queued cancellation before the error write.
+                db.commit()
+                row = db.execute("SELECT * FROM jobs WHERE id=?", (identity,)).fetchone()
+                config = json.loads(row["config"])
+                location = self.root / identity
+                location.mkdir()
+                kind = row["kind"]
+                if kind == "run":
+                    controller = OfflineStopController(identity, location / STOP_REQUEST_FILE)
+                    self._run_stops[identity] = controller
             if kind == "run":
                 if "_task_start_intent" in config:
                     # New explicit starts execute the class bytes reviewed before queueing.
@@ -547,6 +686,7 @@ class Workbench:
                     if config.get("input_profile") is not None
                     else None,
                     input_confirmation=config.get("input_confirmation"),
+                    stop_controller=controller,
                 )
             else:
                 source = self.job(config["source"])
@@ -576,11 +716,21 @@ class Workbench:
                     # Completion and evidence registration are deliberately separate states.
                     pass
         except Exception as exc:
+            if controller is not None:
+                # Model construction, following-frame inference and sealing run
+                # outside the action gate. Select their error terminal under
+                # that same gate before publishing it to the job database.
+                controller.worker_finished()
             with self.db() as db:
                 db.execute(
-                    "UPDATE jobs SET state='error',error=? WHERE id=?",
+                    "UPDATE jobs SET state='error',error=? WHERE id=? AND state='running'",
                     (f"{type(exc).__name__}: {exc}"[:1000], identity),
                 )
+        finally:
+            if controller is not None:
+                controller.worker_finished()
+                with self.lock:
+                    self._run_stops.pop(identity, None)
 
     def register_run_evidence(self, identity: str) -> dict[str, Any]:
         # The owner database lock guarantees one Workbench process. Serialize the
