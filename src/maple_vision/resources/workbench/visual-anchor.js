@@ -119,6 +119,12 @@
     return 0.4*(h+v)+0.2*support/ref.context.samples.length;
   }
 
+  // A second, non-overlapping detail must move by the *same* translation.
+  // Do not match two independent maxima or let one strong patch hide a miss.
+  function shifted(check, dx, dy) {
+    return {...check, x:check.x+dx, y:check.y+dy};
+  }
+
   function find(frame, profile, previousRect) {
     try {
       if (!validFrame(frame)) return unknown(badFrame);
@@ -129,47 +135,98 @@
       const {x,y,width,height} = previousRect;
       const radius = max(36,min(80,max(width,height)));
       const endX = min(frame.width-width,x+radius), endY = min(frame.height-height,y+radius);
-      let best = 0, runnerUp = 0, rect;
+      const check = profile.check;
+      if (check && !validRect(frame,shifted(check,x-profile.rect.x,y-profile.rect.y)))
+        return unknown(badProfile);
+      const dx = check ? check.x - profile.rect.x : 0;
+      const dy = check ? check.y - profile.rect.y : 0;
+      const offset = 4*(dy*frame.width+dx);
+      let best = 0, runnerUp = 0, rect, score, checkScore;
       for (let top = max(0,y-radius); top <= endY; top++) {
         for (let left = max(0,x-radius); left <= endX; left++) {
-          const score = similarity(frame.data,4*(top*frame.width+left),ref);
-          if (score > best) {
+          if (check && (left+dx < 0 || top+dy < 0 ||
+              left+dx+check.width > frame.width || top+dy+check.height > frame.height)) continue;
+          const origin = 4*(top*frame.width+left);
+          const primary = similarity(frame.data,origin,ref.first);
+          if (!primary) continue;
+          const secondary = check ? similarity(frame.data,origin+offset,ref.second) : null;
+          const joint = check ? min(primary,secondary) : primary;
+          if (joint > best) {
             runnerUp = best;
-            best = score;
+            best = joint;
+            score = primary;
+            checkScore = secondary;
             rect = {x:left,y:top,width,height};
-          } else if (score > runnerUp) runnerUp = score;
+          } else if (joint > runnerUp) runnerUp = joint;
         }
       }
-      if (best < minScore) return unknown(absent);
+      if (best < minScore) return unknown(check ?
+        "两处图案未能同时匹配，请检查遮挡或相对位置变化。" : absent);
       if (runnerUp >= minScore || best-runnerUp < minGap) return unknown(ambiguous);
       if (!opaque(frame,rect)) return unknown(transparent);
-      return {ok:true,rect,score:best};
+      if (!check) return {ok:true,rect,score};
+      const checkRect = shifted(check,rect.x-profile.rect.x,rect.y-profile.rect.y);
+      if (!opaque(frame,checkRect)) return unknown(transparent);
+      return {ok:true,rect,score,checkRect,checkScore};
+    } catch { return unknown(badFrame); }
+  }
+
+  function describe(frame, region) {
+    if (!validFrame(frame)) return unknown(badFrame);
+    if (!validRect(frame,region)) return unknown(badRect);
+    const {x,y,width,height} = region;
+    const rect = Object.freeze({x,y,width,height});
+    if (!opaque(frame,rect)) return unknown(transparent);
+    const horizontal = edges(frame,rect,true), vertical = edges(frame,rect,false);
+    const minimum = max(4,Math.ceil(Math.sqrt(width*height)/5));
+    if (min(horizontal.length,vertical.length) < minimum) return unknown(texture);
+    return {ok:true,rect,features:{horizontal,vertical,context:context(frame,rect)}};
+  }
+
+  // Validate the first selection, even if it is ambiguous by itself. No
+  // profile (or pixels) is returned until both regions are in the same frame.
+  function beginPair(frame, rect) {
+    try {
+      const part = describe(frame,rect);
+      return part.ok ? {ok:true,rect:part.rect} : part;
     } catch { return unknown(badFrame); }
   }
 
   function learn(frame, rect) {
+    return prepare(frame,rect,false);
+  }
+
+  function learnPair(frame, rect, check) {
+    return prepare(frame,rect,true,check);
+  }
+
+  function prepare(frame, rect, paired, check) {
     try {
-      if (!validFrame(frame)) return unknown(badFrame);
-      if (!validRect(frame,rect)) return unknown(badRect);
-      const {x,y,width,height} = rect;
-      if (!opaque(frame,rect)) return unknown(transparent);
-      const horizontal = edges(frame,rect,true), vertical = edges(frame,rect,false);
-      const minimum = max(4,Math.ceil(Math.sqrt(width*height)/5));
-      if (min(horizontal.length,vertical.length) < minimum) return unknown(texture);
-      // Only sampled colors and relative offsets are retained. Neither a live
-      // ImageData reference nor a movable/serializable template is exposed.
-      const profile = Object.freeze({rect:Object.freeze({x,y,width,height})});
-      references.set(profile,{
-        width:frame.width,height:frame.height,horizontal,vertical,context:context(frame,rect)
-      });
-      const first = find(frame,profile,profile.rect);
+      const first = describe(frame,rect);
       if (!first.ok) return first;
-      if (first.rect.x !== x || first.rect.y !== y) return unknown(ambiguous);
+      const second = paired ? describe(frame,check) : null;
+      if (paired) {
+        if (!second.ok) return second;
+        const a = first.rect, b = second.rect;
+        const dx = abs(a.x+a.width/2-b.x-b.width/2);
+        const dy = abs(a.y+a.height/2-b.y-b.height/2);
+        if (dx < (a.width+b.width)/2 && dy < (a.height+b.height)/2)
+          return unknown("目标和复核框不能重叠。");
+        if (max(dx,dy) > 192) return unknown("两框相距太远，请选取同一目标的相邻细节。");
+      }
+      const profile = Object.freeze(paired ?
+        {rect:first.rect,check:second.rect} : {rect:first.rect});
+      references.set(profile,{
+        width:frame.width,height:frame.height,first:first.features,second:second?.features
+      });
+      const match = find(frame,profile,profile.rect);
+      if (!match.ok) return match;
+      if (match.rect.x !== profile.rect.x || match.rect.y !== profile.rect.y) return unknown(ambiguous);
       return {ok:true,profile};
     } catch { return unknown(badFrame); }
   }
 
-  const api = Object.freeze({learn,find});
+  const api = Object.freeze({learn,find,beginPair,learnPair});
   if (typeof window !== "undefined") window.MapleVisualAnchor = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

@@ -65,6 +65,8 @@
 .hud-inline small{max-width:178px;color:#586e62;line-height:1.6;font-size:11px}
 .hud-follow p,.hud-follow-log p{line-height:1.6;color:#52685e;margin:6px 0 12px;overflow-wrap:anywhere}
 .hud-follow p.problem,#hud-target-state.problem,#hud-map-state.problem{color:#a14230;font-weight:600}
+.hud-picks{display:flex;gap:5px;flex-wrap:wrap}
+#hud-pair[aria-pressed=true]{background:#683c81;border-color:#683c81;color:white}
 #hud-target[aria-pressed=true]{background:#135e64;border-color:#135e64;color:white}
 #hud-map[aria-pressed=true]{background:#75520f;border-color:#75520f;color:white}
 #hud-follow-reset{border:none;background:none;text-decoration:underline;color:#205743;padding:4px 0;font-size:12px}

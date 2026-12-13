@@ -7,7 +7,7 @@ import vm from "node:vm";
 const file = join(process.argv[2] || ".", "src/maple_vision/resources/workbench/visual-anchor.js");
 const browser = {window:{}};
 vm.runInNewContext(readFileSync(file,"utf8"),browser);
-const {learn,find} = browser.window.MapleVisualAnchor;
+const {learn,find,beginPair,learnPair} = browser.window.MapleVisualAnchor;
 const cases = [];
 function check(name, test) {
   test();
@@ -148,5 +148,94 @@ check("bounds, template dimensions and camera size must agree",()=>{
   paint(hd,1006,532,34,18,[229,85,103]);
   const anchor = success(learn(hd,box)).profile;
   matched(find(hd,anchor,box),box);
+});
+
+const badge = {x:20,y:128,width:18,height:12};
+function badgeAt(image,x=20,y=128,tint=0) {
+  paint(image,x,y,18,12,[245,157+tint,82]);
+  return paint(image,x+5,y+2,3,7,[19,12+tint,57]);
+}
+function pair(image,dx=0,dy=0,tint=0) {
+  return badgeAt(sprite(image,body.x+dx,body.y+dy),badge.x+dx,badge.y+dy,tint);
+}
+const paired = success(learnPair(pair(frame()),body,badge)).profile;
+
+check("two ambiguous patches can share exactly one translation",()=>{
+  const crowded = badgeAt(sprite(pair(frame()),50),42);
+  unknown(learn(crowded,body));
+  unknown(learn(crowded,badge));
+  const pending = success(beginPair(crowded,body));
+  assert.deepEqual(Object.keys(pending).sort(),["ok","rect"]);
+  assert.ok(Object.isFrozen(pending.rect));
+  unknown(find(crowded,pending,body));
+  const selected = success(learnPair(crowded,pending.rect,badge)).profile;
+  const moved = badgeAt(sprite(pair(frame(),6,-8),56,138),48,120);
+  const result = find(moved,selected,body);
+  const next = matched(result,{...body,x:30,y:138});
+  assert.deepEqual({...result.checkRect},{...badge,x:26,y:120});
+  assert.equal(result.checkScore,1);
+  const later = find(pair(frame(),40,-40),selected,next);
+  matched(later,{...body,x:64,y:106});
+  assert.deepEqual({...later.checkRect},{...badge,x:60,y:88});
+});
+
+check("a missing, transparent or independently displaced patch invalidates the pair",()=>{
+  for (const image of [frame(),sprite(frame()),badgeAt(frame()),
+        badgeAt(sprite(frame()),21,128),badgeAt(sprite(frame()),20,127)]) {
+    unknown(find(image,paired,body));
+  }
+  for (const rect of [body,badge]) {
+    const image = pair(frame());
+    image.data[4*(rect.y*image.width+rect.x)+3] = 254;
+    unknown(learnPair(image,body,badge));
+    unknown(find(image,paired,body));
+  }
+});
+
+check("identical pairs and close runners-up never resolve by scan order",()=>{
+  const twins = pair(pair(frame()),26);
+  unknown(learnPair(twins,body,badge));
+  unknown(find(twins,paired,body));
+  // Only the badge changes. Tint 20 clears the floor, 23 falls just below it.
+  const best = success(find(pair(frame(),0,0,20),paired,body));
+  assert.equal(best.score,1);
+  assert.ok(best.checkScore >= 0.83 && best.checkScore < 0.9);
+  unknown(find(pair(frame(),0,0,23),paired,body));
+  for (const [a,b] of [[0,20],[20,0],[20,23],[23,20]]) {
+    unknown(find(pair(pair(frame(),0,0,a),26,0,b),paired,body));
+  }
+});
+
+check("pair bounds constrain both rectangles and the distance between their centers",()=>{
+  unknown(beginPair(null,body));
+  unknown(beginPair(frame(),body));
+  for (const invalid of [null,{},body,{...badge,width:7},{...badge,x:-1},{...badge,y:129.5}]) {
+    unknown(learnPair(pair(frame()),body,invalid));
+  }
+  success(learnPair(badgeAt(sprite(frame()),20,134),body,{...badge,y:134}));
+  success(learnPair(badgeAt(sprite(frame()),214),body,{...badge,x:214}));
+  unknown(learnPair(badgeAt(sprite(frame()),215),body,{...badge,x:215}));
+  const edge = find(pair(frame(),-20,24),paired,body);
+  matched(edge,{...body,x:4,y:170});
+  assert.deepEqual({...edge.checkRect},{...badge,x:0,y:152});
+  unknown(find(pair(frame()),paired,{...body,x:0}));
+  unknown(find(sprite(frame(),0),paired,body));
+  unknown(find(pair(frame(),37),paired,body));
+  unknown(find(pair(frame(321,192)),paired,body));
+});
+
+check("paired profiles detach from caller data and cannot be recreated from geometry",()=>{
+  const source = pair(frame()), first = {...body}, second = {...badge};
+  const selected = success(learnPair(source,first,second)).profile;
+  assert.ok([selected,selected.rect,selected.check].every(Object.isFrozen));
+  assert.deepEqual(Object.keys(selected).sort(),["check","rect"]);
+  first.x = second.x = 0;
+  source.data.fill(0);
+  const fresh = pair(frame());
+  matched(find(fresh,selected,body),body);
+  assert.deepEqual({...selected.check},badge);
+  unknown(find(fresh,{...selected},body));
+  unknown(find(fresh,JSON.parse(JSON.stringify(selected)),body));
+  unknown(find(fresh,selected,badge));
 });
 console.log(JSON.stringify({scope:"visual_anchor_generated_patterns",cases,passed:cases.length},null,2));

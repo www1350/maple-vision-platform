@@ -224,7 +224,7 @@ async function runPlaybackCase(code, scenario) {
     hp: {x: 84, y: 48, width: 400, height: 16}, mp: {x: 84, y: 96, width: 400, height: 16}};
   const doc = {getElementById: get, createElement: type => type === "video" ? video : makeElement()};
   const win = {MapleVisualFollow: {reset:noop,controls:noop,draw:noop,update:noop,
-    interrupt:noop,active:()=>false}, MapleHudMeter: {calibrate: (pixels, rect) => ({ok: true, profile: {rect}}),
+    interrupt:noop,pairing:()=>false,firstLoss:()=>null,active:()=>false}, MapleHudMeter: {calibrate: (pixels, rect) => ({ok: true, profile: {rect}}),
     measure: () => ({ok: true, percent: 80})}, addEventListener: noop};
   const nav = {mediaDevices: {getDisplayMedia: async () => stream}};
   new Function("document", "window", "location", "navigator", "localStorage", "performance",
@@ -252,9 +252,18 @@ async function runPlaybackCase(code, scenario) {
       await first;
       return snapshot();
     }
-    if (scenario === "audio current rejection") {
+    if (scenario === "audio retry" || scenario === "audio retry after other message") {
       devices[0].reject(Error("current")); await first;
+      const retry = toggle(true);
+      if (scenario.endsWith("other message")) el("message").textContent="新操作的提示";
+      devices[1].resolve(); await retry;
       return snapshot();
+    }
+    if (scenario === "audio current rejection") {
+      el("limit-hp").onchange();
+      const starting = el("notice").textContent;
+      devices[0].reject(Error("current")); await first;
+      return {...snapshot(),starting};
     }
     if (scenario === "audio close rejection") {
       el("close").onclick();
@@ -344,15 +353,23 @@ console.log(JSON.stringify({scope: "authored_hud_playback_interleavings", cases:
 function audioPass(name,result) {
   const actual = result.after ?? result;
   if (result.before) return JSON.stringify(result.before) === JSON.stringify(actual);
+  if (name.startsWith("audio retry")) {
+    return actual.checked && actual.sounds===1 && actual.states.join()==="closed,running" &&
+      actual.notice.includes("提示音已开启") &&
+      actual.message===(name.endsWith("other message")?"新操作的提示":"");
+  }
   if (name === "audio disabled success") {
     return !actual.checked && actual.sounds === 0 && actual.states.join() === "closed";
   }
   return !actual.checked && actual.sounds === 0 &&
     actual.states.every(state=>state === "closed") &&
+    (name !== "audio current rejection" || actual.starting.includes("正在启动")) &&
+    actual.notice.includes("未开启声音") &&
     actual.message === "当前无法播放提示音，仍可使用页面提示。";
 }
 const audioCases = ["audio old rejection","audio old success","audio close rejection",
-  "audio disabled success","audio current rejection","audio constructor rejection"];
+  "audio disabled success","audio current rejection","audio constructor rejection",
+  "audio retry","audio retry after other message"];
 for (const name of audioCases) {
   const result = await runPlaybackCase(playbackSource,name);
   assert.equal(audioPass(name,result),true,name+": "+JSON.stringify(result));
