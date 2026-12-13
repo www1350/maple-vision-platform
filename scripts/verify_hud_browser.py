@@ -250,6 +250,53 @@ def exercise(page: Page, output: Path, report: dict[str, Any]) -> None:
     report["cases"].append("390px layout, pointer selection and clear on leave")
 
 
+def check_playback_races(page: Page, report: dict[str, Any]) -> None:
+    """Settle authored play promises out of order on the real loopback page."""
+    page.locator("#hud-share").click()
+    expect(page.locator("#hud-mode")).to_contain_text("定格预览")
+    drag_bar(page, "hp", 48)
+    amounts(page, "90%", "—")
+    result = page.evaluate("""async () => {
+        const button = document.querySelector("#hud-play");
+        const proto = HTMLVideoElement.prototype;
+        const nativePlay = proto.play;
+        const nativeRequest = proto.requestVideoFrameCallback;
+        const pending = [];
+        let requests = 0;
+        proto.play = function() {
+            if (!this.srcObject) return nativePlay.call(this);
+            return new Promise((resolve, reject) => pending.push({resolve, reject}));
+        };
+        proto.requestVideoFrameCallback = function(callback) {
+            if (this.srcObject) requests++;
+            return nativeRequest.call(this, callback);
+        };
+        async function race(rejectOld) {
+            const start = pending.length, before = requests;
+            button.click(); button.click(); button.click();
+            if (pending.length !== start + 2) throw Error("Expected two pending play calls");
+            pending[start + 1].resolve();
+            await Promise.resolve();
+            if (rejectOld) pending[start].reject(Error("superseded play"));
+            else pending[start].resolve();
+            await Promise.resolve();
+            const result = {registered: requests - before, playing: button.textContent === "暂停读数"};
+            if (result.playing) button.click();
+            return result;
+        }
+        try {
+            return [await race(false), await race(true)];
+        } finally {
+            proto.play = nativePlay;
+            proto.requestVideoFrameCallback = nativeRequest;
+        }
+    }""")
+    assert result == [{"registered": 1, "playing": True}] * 2, result
+    page.locator("#hud-close").click()
+    assert page.evaluate("source.tracks.every(t => t.readyState === 'ended')")
+    report["cases"].append("superseded play success and rejection cannot affect current reader")
+
+
 def check_window(page: Page, report: dict[str, Any]) -> None:
     """Use a browser canvas stream. This never opens the OS chooser or a real window."""
 
@@ -325,6 +372,7 @@ def check_window(page: Page, report: dict[str, Any]) -> None:
         "controlled window, low alert, stall, threshold change, recovery, pause and CSV"
     )
 
+    check_playback_races(page, report)
     hud("share").click()
     expect(hud("mode")).to_contain_text("定格预览")
     page.evaluate("source.tracks.at(-1).dispatchEvent(new Event('mute'))")

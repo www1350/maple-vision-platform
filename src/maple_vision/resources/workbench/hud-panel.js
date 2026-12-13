@@ -166,6 +166,8 @@
   }
   function halt(s=current) {
     if (!s) return;
+    // Invalidate pending play promises and already queued frame/watch callbacks.
+    s.playGeneration++;
     clearTimeout(s.timer); clearInterval(s.watch);
     if (s.callback!=null) s.video?.cancelVideoFrameCallback?.(s.callback);
     s.callback=null; s.playing=false;
@@ -191,7 +193,7 @@
   }
   function begin(kind,name) {
     clear("");
-    current={kind,index:0,position:0,playing:false,loading:true};
+    current={kind,index:0,position:0,playing:false,loading:true,playGeneration:0};
     text("source-name",name); controls();
     return current;
   }
@@ -386,19 +388,21 @@
       frame(s,v,v.videoWidth,v.videoHeight,Math.round(t*1000)/1000);
     } catch { clear("浏览器无法读取当前视频画面，已停止。",true); }
   }
-  function watchFrames(s) {
+  function watchFrames(s,generation) {
     const v=s.video;
+    const watching=()=>present(s) && s.playing && s.playGeneration===generation;
     function next() {
-      if(!present(s) || !s.playing) return;
+      if(!watching()) return;
       s.callback=v.requestVideoFrameCallback(()=>{
-        if (!present(s) || !s.playing) return;
+        if (!watching()) return;
+        s.callback=null;
         if (performance.now()-s.lastFrame>=220) takeVideo(s);
         next();
       });
     }
     next();
     s.watch=setInterval(()=>{
-      if(!present(s) || !s.playing || performance.now()-s.lastFrame<2000 || s.stale===true) return;
+      if(!watching() || performance.now()-s.lastFrame<2000 || s.stale===true) return;
       s.stale=true;
       s.position=live(s)? Math.round(performance.now()-s.started)/1000:v.currentTime;
       assess(true,"未收到新帧，请检查画面是否还在更新。");
@@ -495,6 +499,7 @@
     if(!s || !present(s) || s.loading)return;
     if (s.playing) {halt(s);message(live(s)?"已暂停分析。窗口仍在共享，点“停止并清空”可完全结束。":"已暂停。");return;}
     if(live(s) && !profiles.hp && !profiles.mp) {pauseForSelection();return;}
+    const generation=++s.playGeneration;
     s.playing=true;controls();
     if(!s.video) {
       if(s.index===count(s)-1)slide(s,0); else slide(s,s.index+1);
@@ -502,8 +507,11 @@
     }
     if(s.video.ended && !live(s))s.video.currentTime=0;
     try {await s.video.play();}
-    catch { if(present(s)){halt(s);message("无法播放当前视频。",true);}return; }
-    if(!present(s) || !s.playing)return;
+    catch {
+      if(present(s) && s.playing && s.playGeneration===generation){halt(s);message("无法播放当前视频。",true);}
+      return;
+    }
+    if(!present(s) || !s.playing || s.playGeneration!==generation)return;
     s.lastFrame=performance.now();
     if(live(s)){
       s.stale="waiting";
@@ -511,7 +519,7 @@
       controls();
       message("正在本地读取。停止共享或切换工作台页面会清空本次记录，需保留读数请先导出。");
     }
-    watchFrames(s);
+    watchFrames(s,generation);
   };
   function seek(value) {
     const s=current;

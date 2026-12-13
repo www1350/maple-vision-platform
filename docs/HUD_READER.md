@@ -21,7 +21,7 @@
 
 ## 工程验证范围
 
-运行 `node scripts/verify_hud_meter.mjs` 检查颜色、填充边界和未知条件。用安装了工作台依赖和 Playwright 的环境运行以下命令，第二项还需要支持 VP8 的 FFmpeg。
+运行 `node scripts/verify_hud_meter.mjs` 检查颜色、填充边界和未知条件，以及人为控制的快速开始／暂停／重新开始时旧播放响应、帧回调和超时检查的交错。真实浏览器检查另含在工作台页面上对旧播放成功／拒绝的延迟响应回归。用安装了工作台依赖和 Playwright 的环境运行以下命令，第二项还需要支持 VP8 的 FFmpeg。
 
 ```bash
 python scripts/verify_hud_browser.py --chromium /path/to/chrome --output artifacts/hud
