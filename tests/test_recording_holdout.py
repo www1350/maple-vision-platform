@@ -391,3 +391,21 @@ def test_cli_requires_one_binding_per_source_and_hides_private_paths(mp4_case):
         failed = subprocess.run(invalid, env=env, capture_output=True)
         assert failed.returncode == 2 and not failed.stdout
         assert b"private" not in failed.stderr
+
+
+def test_video_snapshot_matches_descriptor_and_rejects_replacement(tmp_path):
+    # A header-only authored byte fixture exercises file identity, not decoding.
+    path = tmp_path / "recording.mp4"
+    raw = b"\x00\x00\x00\x10ftypisom0000"
+    path.write_bytes(raw)
+    snapshot = holdout._video_snapshot(path)
+    with path.open("rb") as stream:
+        assert holdout._descriptor_identity(stream.fileno()) == snapshot
+    assert holdout._verify_video(path, sha(raw), snapshot) == len(raw)
+
+    replacement = tmp_path / "replacement.mp4"
+    replacement.write_bytes(raw)
+    os.utime(replacement, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns))
+    replacement.replace(path)
+    with pytest.raises(ValueError, match="changed before reading"):
+        holdout._verify_video(path, sha(raw), snapshot)

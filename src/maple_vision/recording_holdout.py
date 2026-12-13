@@ -7,6 +7,7 @@ import hashlib
 import os
 import re
 import stat
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -91,38 +92,106 @@ def _video_identity(info: os.stat_result) -> tuple[int, ...]:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def _video_flags() -> int:
+    return (
+        os.O_RDONLY
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+
+
+def _descriptor_identity(descriptor: int) -> tuple[int, ...]:
+    if sys.platform != "win32":
+        return _video_identity(os.fstat(descriptor))
+
+    # Windows path stat and CRT fstat need not report the same identity fields.
+    # Use the same native handle information for both snapshots and hashing.
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class FileInformation(ctypes.Structure):
+        _fields_ = [
+            ("attributes", wintypes.DWORD),
+            ("creation", wintypes.FILETIME),
+            ("access", wintypes.FILETIME),
+            ("write", wintypes.FILETIME),
+            ("volume", wintypes.DWORD),
+            ("size_high", wintypes.DWORD),
+            ("size_low", wintypes.DWORD),
+            ("links", wintypes.DWORD),
+            ("index_high", wintypes.DWORD),
+            ("index_low", wintypes.DWORD),
+        ]
+
+    query = ctypes.WinDLL("kernel32", use_last_error=True).GetFileInformationByHandle
+    query.argtypes = [wintypes.HANDLE, ctypes.POINTER(FileInformation)]
+    query.restype = wintypes.BOOL
+    info = FileInformation()
+    if not query(msvcrt.get_osfhandle(descriptor), ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    size = (info.size_high << 32) | info.size_low
+    index = (info.index_high << 32) | info.index_low
+    if (
+        not stat.S_ISREG(os.fstat(descriptor).st_mode)
+        or info.attributes & 0x410  # DIRECTORY or REPARSE_POINT
+        or info.links != 1
+        or not index
+        or not 12 <= size <= MAX_VIDEO_BYTES
+    ):
+        raise ValueError("expected an unlinked regular MP4 within the video size limit")
+    return (
+        info.volume,
+        index,
+        size,
+        (info.write.dwHighDateTime << 32) | info.write.dwLowDateTime,
+        (info.creation.dwHighDateTime << 32) | info.creation.dwLowDateTime,
+    )
+
+
 def _video_snapshot(path: Path) -> tuple[int, ...]:
     absolute = path.absolute()
     if absolute.suffix.lower() != ".mp4" or any(
         part.is_symlink() or part.is_junction() for part in (absolute, *absolute.parents)
     ):
         raise ValueError("MP4 bindings cannot use links or junctions")
-    return _video_identity(absolute.lstat())
+    if sys.platform != "win32":
+        return _video_identity(absolute.lstat())
+    before = _video_identity(absolute.lstat())
+    descriptor = os.open(absolute, _video_flags())
+    try:
+        stamp = _descriptor_identity(descriptor)
+        if _video_identity(absolute.lstat()) != before or any(
+            part.is_symlink() or part.is_junction() for part in (absolute, *absolute.parents)
+        ):
+            raise ValueError("MP4 input changed before reading")
+        return stamp
+    finally:
+        os.close(descriptor)
 
 
 def _verify_video(path: Path, expected: str, before: tuple[int, ...]) -> int:
     """Hash one bounded descriptor. No demuxing or frame decoding."""
     digest = hashlib.sha256()
-    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    flags |= getattr(os, "O_NONBLOCK", 0)
-    with os.fdopen(os.open(path, flags), "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if _video_identity(info) != before:
+    with os.fdopen(os.open(path, _video_flags()), "rb") as stream:
+        if _descriptor_identity(stream.fileno()) != before:
             raise ValueError("MP4 input changed before reading")
-        remaining = info.st_size
+        size = before[2]
+        remaining = size
         while remaining:
             block = stream.read(min(1024 * 1024, remaining))
             if not block:
                 raise ValueError("MP4 truncated during verification")
-            if remaining == info.st_size and block[4:8] != b"ftyp":
+            if remaining == size and block[4:8] != b"ftyp":
                 raise ValueError("invalid MP4 header")
             digest.update(block)
             remaining -= len(block)
-        if stream.read(1) or _video_identity(os.fstat(stream.fileno())) != before:
+        if stream.read(1) or _descriptor_identity(stream.fileno()) != before:
             raise ValueError("MP4 input changed while reading")
     if _video_snapshot(path) != before or digest.hexdigest() != expected:
         raise ValueError("MP4 source SHA-256 mismatch or file changed")
-    return info.st_size
+    return size
 
 
 def preflight_recording_holdout(
