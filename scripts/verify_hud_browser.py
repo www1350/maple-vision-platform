@@ -25,17 +25,18 @@ import uvicorn
 from PIL import Image, ImageDraw
 from playwright.sync_api import Page, Route, expect, sync_playwright
 
-from maple_vision.workbench_api import create_app
+from maple_vision import workbench_api
 
-ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "src/maple_vision/resources/workbench"
+# Use the practice catalog from the same package as the served assets. The
+# verifier also runs from a separate directory against a non-editable wheel.
+PRACTICE = Path(workbench_api.__file__).resolve().with_name("resources") / "practice"
 SIZE = (640, 320)
 KEY = "maple.hud.rectangles.v1"
 
 
 @contextmanager
 def serve(workspace: Path) -> Iterator[str]:
-    app = create_app(workspace, ASSETS.parent / "practice")
+    app = workbench_api.create_app(workspace, PRACTICE)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         server = uvicorn.Server(
