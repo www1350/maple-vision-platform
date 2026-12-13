@@ -126,7 +126,10 @@ def exercise(page: Page, output: Path, report: dict[str, Any]) -> None:
     hud("play").click()
     expect(hud("position")).to_have_text("4 / 4")
     expect(hud("next")).to_be_disabled()
-    report["cases"].append("four demo readings with next, previous, play and limits")
+    hud("minimum").click()
+    expect(hud("position")).to_have_text("3 / 4")
+    amounts(page, "24%", "77%")
+    report["cases"].append("four demo readings, previous, play, limits and lowest sampled HP")
 
     first = fixture(1, 80, 60)
     hud("file").set_input_files([fixture(3, None, 17), first, fixture(2, 25, 40)])
@@ -267,6 +270,10 @@ def check_window(page: Page, report: dict[str, Any]) -> None:
                 ctx.fillStyle="#19383b"; ctx.fillRect(0,0,640,320);
                 ctx.fillStyle="#e64e6a"; ctx.fillRect(84,48,this.width,20);
                 ctx.fillStyle="#4889e8"; ctx.fillRect(84,96,300,20);
+                const x=this.x??160;
+                ctx.fillStyle="#45daee"; ctx.fillRect(x,190,28,32);
+                ctx.fillStyle="#fdfdfd"; ctx.fillRect(x+4,194,6,6);
+                ctx.fillStyle="#19383b"; ctx.fillRect(x+8,210,16,6);
             }
         };
         Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", {value: async options => {
@@ -327,6 +334,42 @@ def check_window(page: Page, report: dict[str, Any]) -> None:
 
     hud("share").click()
     expect(hud("mode")).to_contain_text("定格预览")
+    hud("target").click()
+    stage = hud("display")
+    stage.scroll_into_view_if_needed()
+    box = stage.bounding_box()
+    assert box
+    sx, sy = box["width"] / 640, box["height"] / 320
+    page.mouse.move(box["x"] + 160 * sx, box["y"] + 190 * sy)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 188 * sx, box["y"] + 222 * sy, steps=6)
+    page.mouse.up()
+    expect(hud("target-state")).to_have_text("手动选定")
+    # A person takes longer than a normal sample interval to choose the target.
+    page.evaluate("source.x=168")
+    page.wait_for_timeout(1150)
+    hud("play").click()
+    expect(hud("target-state")).to_have_text("外观相符")
+    expect(hud("target-note")).to_contain_text("中心 (182, 206)")
+    page.evaluate("source.frozen=true")
+    expect(hud("mode")).to_have_text("未收到新帧")
+    expect(hud("target-note")).not_to_contain_text("中心")
+    page.evaluate("source.frozen=false")
+    expect(hud("mode")).to_have_text("正在读取")
+    expect(hud("target-state")).to_have_text("未知 · 已停止")
+    expect(hud("target-note")).not_to_contain_text("中心")
+    with page.expect_download() as pending:
+        hud("follow-export").click()
+    lines = list(csv.reader(io.StringIO(pending.value.path().read_text("utf-8-sig"))))
+    assert lines[0][0] == "共享经过秒数"
+    assert lines[-1][1] == "未知" and lines[-1][2:5] == ["", "", ""] and "中断" in lines[-1][-1]
+    hud("close").click()
+    assert page.evaluate(stopped)
+    expect(hud("follow-export")).to_be_disabled()
+    report["cases"].append("manual window target, delayed start, no silent recovery after stall")
+
+    hud("share").click()
+    expect(hud("mode")).to_contain_text("定格预览")
     page.evaluate("source.tracks.at(-1).dispatchEvent(new Event('mute'))")
     assert page.evaluate(stopped)
     expect(hud("message")).to_contain_text("中断")
@@ -372,7 +415,14 @@ def verify(executable: str, output: Path, temp: Path, report: dict[str, Any]) ->
             policy = response.headers["content-security-policy"]
             assert "default-src 'self'" in policy and "media-src 'self' blob:" in policy
             report["policy"] = policy
-            for asset in ("hud-meter.js", "hud-panel.js", "hud-panel.css"):
+            for asset in (
+                "hud-meter.js",
+                "hud-panel.js",
+                "hud-panel.css",
+                "map-reference.js",
+                "visual-anchor.js",
+                "visual-follow.js",
+            ):
                 assert "/static/" + asset in report["gets"]
             try:
                 exercise(page, output, report)

@@ -16,6 +16,9 @@
   <script src="/static/metronome.js" defer></script>
   <script src="/static/boss-timer.js" defer></script>
   <script src="/static/hud-meter.js" defer></script>
+  <script src="/static/map-reference.js" defer></script>
+  <script src="/static/visual-anchor.js" defer></script>
+  <script src="/static/visual-follow.js" defer></script>
   <script src="/static/hud-panel.js" defer></script>
 </head>
 <body>
@@ -25,7 +28,7 @@
       
       <nav>
         <button class="nav-item active" data-view="runs" type="button"><span aria-hidden="true">▤</span> 任务与回放</button>
-        <button class="nav-item" data-view="hud" type="button"><span aria-hidden="true">▥</span> 血蓝读数</button>
+        <button class="nav-item" data-view="hud" type="button"><span aria-hidden="true">▥</span> 跟随观察与血蓝</button>
         <button class="nav-item" data-view="desktop-observation" type="button"><span aria-hidden="true">▣</span> 窗口观察</button>
         <button class="nav-item" data-view="owned-desktop-practice" type="button"><span aria-hidden="true">▷</span> 自有窗口练习</button>
         <button class="nav-item" data-view="recordings" type="button"><span aria-hidden="true">▶</span> 真实录像复核</button>
@@ -48,7 +51,7 @@
         <section id="view-runs" class="view">
           <div class="page-title"><div><h1>任务与回放</h1><p class="subtitle">启动任务，查看实际结果，并回放观测、动作与状态。</p></div><span class="scope-pill">独立模拟器</span></div>
           <nav class="maple-quick" aria-label="常用功能">
-            <a href="#hud"><strong>读血量和蓝量</strong><span>截图、录像或共享窗口</span></a>
+            <a href="#hud"><strong>只读跟随观察</strong><span>目标位置、地图参照与血蓝读数</span></a>
             <a href="#owned-desktop-practice"><strong>自有窗口练习</strong><span>练习与慢放回看</span></a>
             <a href="#player-tools"><strong>玩家工具</strong><span>节拍器与 BOSS 分线计时</span></a>
           </nav>
@@ -524,16 +527,17 @@
           </div>
         </section>
         <section id="view-hud" class="view hidden">
-          <div class="page-title"><div><h1>血蓝读数</h1><p class="subtitle">框选横向状态条，按颜色估算剩余比例。只在此浏览器处理，画面不上传。</p></div><span class="scope-pill">只读 · 不发按键</span></div>
+          <div class="page-title"><div><h1>只读跟随观察</h1><p class="subtitle">观察你框选的目标、地图参照和血蓝条。画面只在此浏览器内处理。</p></div><span class="scope-pill">只读 · 不发按键</span></div>
           <div class="panel hud-source">
             <input id="hud-file" type="file" class="hidden" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/webm">
             <button id="hud-open" class="button primary" type="button">选截图或录像</button>
             <button id="hud-share" class="button subtle" type="button">共享一个窗口</button>
-            <button id="hud-demo" class="button subtle" type="button">看读数示例</button>
+            <button id="hud-follow-demo" class="button subtle" type="button">看跟随示例</button>
+            <button id="hud-demo" class="button subtle" type="button">看血蓝示例</button>
             <span id="hud-source-name" class="hud-meta">也可粘贴截图或拖入文件</span>
             <button id="hud-close" class="button" type="button" disabled>停止并清空</button>
           </div>
-          <p id="hud-message" role="status" aria-live="polite">先打开一张状态条清晰的截图，或选一段录像。可多选同一尺寸的截图，按文件名排序。</p>
+          <p id="hud-message" role="status" aria-live="polite">打开录像、连续截图或共享窗口。选择要观察的内容，在预览上拖动框选。</p>
           <div class="hud-layout">
             <section class="panel hud-surface" aria-label="画面与选区">
               <div class="panel-heading"><h2>选取读数位置</h2><span id="hud-size" class="hud-meta"></span>
@@ -541,7 +545,7 @@
                 <button class="button subtle" type="button" id="hud-zoom" disabled>放大选区</button></div>
               <div id="hud-stage">
                 <div id="hud-empty"><strong>把画面拖到这里</strong><p>PNG、JPG、WebP 图片或 MP4、WebM 视频</p>
-                  <p>第一次使用可点「看读数示例」，不用启动游戏。</p></div>
+                  <p>没有素材时可点「看跟随示例」，观察目标移动、遮挡与停止。</p></div>
                 <canvas id="hud-display" class="hidden" aria-label="原始画面预览，在条形区域拖动选框"></canvas>
               </div>
               <div class="hud-toolbar" id="hud-controls">
@@ -551,10 +555,23 @@
                 <button id="hud-next" type="button" class="button subtle" disabled>下一张</button>
                 <output id="hud-position">未载入</output>
               </div>
-              <div class="hud-help">先框生命 HP，再框魔法 MP。拖动框住<strong>整条色槽的内部</strong>，包括空白段。避开边框、图标和文字，最好在接近满值时选取。点「当前估算」下的 HP 或 MP 可以单独重选。</div>
+              <div class="hud-help">选择「框选目标」后，紧贴明显且独特的名字或图案框选。地图参照建议选择位置固定的地图标题。选 HP 或 MP 时框住<strong>整条色槽的内部</strong>，包括空白段。各项可单独使用。</div>
+              <div class="hud-follow-log">
+                <div class="hud-inline"><strong>本次跟随记录</strong><button id="hud-follow-export" type="button" class="button subtle" disabled>导出位置 CSV</button></div>
+                <p id="hud-follow-count">未选目标</p>
+                <div id="hud-follow-events"></div>
+              </div>
             </section>
-            <section class="panel hud-side" aria-label="生命和魔法估算">
-              <div class="panel-heading"><h2>当前估算</h2><span id="hud-mode" class="count">等待画面</span></div>
+            <section class="panel hud-side" aria-label="跟随观察与生命和魔法估算">
+              <div class="panel-heading"><h2>画面参照</h2><span id="hud-mode" class="count">等待画面</span></div>
+              <div class="hud-follow">
+                <div class="hud-inline"><button id="hud-target" type="button" class="button" aria-pressed="false" disabled>框选目标</button><strong id="hud-target-state">未选目标</strong></div>
+                <p id="hud-target-note" role="status">选择角色名字或独特图案。</p>
+                <div class="hud-inline"><button id="hud-map" type="button" class="button" aria-pressed="false" disabled>地图参照</button><strong id="hud-map-state">未选参照</strong></div>
+                <p id="hud-map-note" role="status">选择固定的地图标题或图标。</p>
+                <div class="hud-inline"><small>只匹配外观，无法确认角色身份或地图名称。</small><button id="hud-follow-reset" type="button" disabled>清空跟随</button></div>
+              </div>
+              <div class="panel-heading"><h2>血蓝读数</h2><span class="hud-meta">按颜色估算</span></div>
               <div class="hud-readings">
                 <button type="button" class="hud-reading hud-hp" id="hud-hp" aria-pressed="true" disabled>
                   <span>生命 HP</span><strong id="hud-hp-value">—</strong><progress id="hud-hp-fill" max="100" value="0" aria-label="生命比例"></progress><small id="hud-hp-note">等待选区</small>
@@ -567,7 +584,7 @@
                   <button id="hud-apply" class="button subtle" type="button" disabled>套用选区</button>
                   <button id="hud-reset" class="button subtle" type="button" disabled>重选</button>
                 </div>
-                <div class="hud-saved"><span id="hud-memory" class="hud-meta">只记位置与分辨率</span><button id="hud-forget" type="button" disabled>忘记</button></div>
+                <div class="hud-saved"><span id="hud-memory" class="hud-meta">只记血蓝位置与分辨率</span><button id="hud-forget" type="button" disabled>忘记</button></div>
               </div>
               <div class="hud-alerts">
                 <label><input id="hud-beep" type="checkbox">低值提示音</label>
@@ -579,11 +596,14 @@
           </div>
           <section class="panel hud-history">
             <div class="panel-heading"><h2>本次读数变化</h2><span id="hud-stats" class="hud-meta">暂无读数</span>
+              <button type="button" class="button subtle" id="hud-minimum" disabled>跳至最低血量</button>
               <button type="button" class="button subtle" id="hud-export" disabled>导出 CSV</button></div>
             <canvas id="hud-plot" width="1200" height="140" aria-label="最近 120 个样本，红线为生命，蓝线为魔法，缺口为未知"></canvas>
             <p>图中显示最近 120 个样本，缺口代表未知。最多保留最近 3,600 个样本。更换来源、重选色槽或离开本页会清空本次记录，导出只包含数值与位置。</p>
           </section>
           <details class="hud-faq"><summary>哪些情况可能读不准？</summary>
+            <p>跟随只在上一位置附近比较外观。遮挡、压缩失真、相似图案、动作变化、快速移动和镜头切换可能造成误选或失联。中断后需要重新框选。地图参照只检查框内图案，无法发现框外变化。相似度只反映画面特征的接近程度。</p>
+            <p>跟随记录仅包含本次选择的时间或序号、位置、相似度和状态，最多保留最近 3,600 条。重设目标、清空或离开前请先导出。不会记住目标和地图图案。</p>
             <p>仅适用于从左向右填充的单色横条。数字遮挡、渐变、压缩或同色背景都可能造成误读。读数只反映选区内的像素，不表示角色身份或技能命中。</p>
             <p>共享时只选获准观察的单个窗口，确认预览后再点“开始读数”。不会录制声音。共享最长 10 分钟，切换工作台页面会停止共享。浏览器在后台可能延迟或暂停，不能依赖提醒保障角色安全。</p>
           </details>

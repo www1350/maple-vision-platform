@@ -1,7 +1,7 @@
-"""Check the local workbench with real Chromium decoding of a generated WebM.
+"""Check the local workbench with real Chromium decoding of generated WebM and AV1 MP4.
 
 Run python scripts/verify_hud_media.py --chromium /path/to/chrome with the
-player dependencies, Playwright, and ffmpeg (with the libvpx VP8 encoder).
+player dependencies, Playwright, and ffmpeg (libvpx and libaom-av1 encoders).
 No screen capture or external media is required.
 """
 
@@ -15,11 +15,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from playwright.sync_api import Page, Route, expect, sync_playwright
+from playwright.sync_api import Page, Response, Route, expect, sync_playwright
 from verify_hud_browser import amounts, drag_bar, fixture, serve
 
 
-def render(ffmpeg: str, movie: Path) -> None:
+def render(ffmpeg: str, movie: Path, *, av1: bool = False) -> None:
     # At 10 fps, these four plateaus put each integer second inside a stable
     # region, away from decoder-dependent rounding at a frame boundary.
     frames = b"".join(
@@ -44,7 +44,8 @@ def render(ffmpeg: str, movie: Path) -> None:
             "-pix_fmt",
             "yuv420p",
             "-c:v",
-            "libvpx",
+            "libaom-av1" if av1 else "libvpx",
+            *(["-cpu-used", "8", "-movflags", "faststart"] if av1 else []),
             "-g",
             "10",
             "-b:v",
@@ -124,9 +125,102 @@ def exercise(page: Page, movie: Path, output: Path) -> int:
     return len(rows)
 
 
+def seek_checks(page: Page, movie: Path) -> None:
+    """Reproduce direct jumps to the last AV1 frame and a decoder stall."""
+
+    def hud(name: str):
+        return page.locator("#hud-" + name)
+
+    hud("file").set_input_files(movie)
+    expect(hud("size")).to_have_text("640 × 320")
+    drag_bar(page, "hp", 48)
+    drag_bar(page, "mp", 96)
+    # Select the corner of the fixed decoration. Seeking must interrupt
+    # visual continuity even though the pattern survives at both endpoints.
+    hud("target").click()
+    hud("display").scroll_into_view_if_needed()
+    box = hud("display").bounding_box()
+    assert box
+    sx, sy = box["width"] / 640, box["height"] / 320
+    page.mouse.move(box["x"] + 73 * sx, box["y"] + 199 * sy)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 136 * sx, box["y"] + 233 * sy, steps=5)
+    page.mouse.up()
+    expect(hud("target-state")).to_have_text("手动选定")
+    for _ in range(3):
+        amounts(page, "80%", "60%")
+        hud("seek").press("End")
+        amounts(page, "20%", "60%")
+        expect(hud("target-state")).to_have_text("未知 · 已停止")
+        expect(hud("target-note")).to_contain_text("已跳转录像时间")
+        expect(hud("next")).to_be_disabled()
+        hud("seek").press("Home")
+    amounts(page, "80%", "60%")
+    hud("seek").press("End")
+    amounts(page, "20%", "60%")
+    hud("play").click()
+    expect(hud("play")).to_have_text("暂停")
+    amounts(page, "60%", "60%")
+    hud("play").click()
+    hud("seek").press("Home")
+    amounts(page, "80%", "60%")
+
+    # A late rejection for the first play must not tear down the new session.
+    page.evaluate("""() => {
+        const proto = HTMLVideoElement.prototype, play = proto.play;
+        proto.play = function() {
+            proto.play = play;
+            return new Promise((resolve, reject) => { window.rejectOldPlay = reject; });
+        };
+        const button = document.querySelector("#hud-play");
+        button.click(); button.click(); button.click();
+        window.rejectOldPlay(new Error("old play aborted"));
+    }""")
+    expect(hud("play")).to_have_text("暂停")
+    amounts(page, "60%", "60%")
+    hud("play").click()
+    hud("seek").press("Home")
+    amounts(page, "80%", "60%")
+
+    # Keep the real seeked event, but report a stale callback with the first
+    # frame's timestamp and then suppress all fresh presentation callbacks.
+    # With a seeked-only implementation this would publish a false result.
+    page.evaluate("""() => {
+        const proto = HTMLVideoElement.prototype;
+        const original = proto.requestVideoFrameCallback;
+        let first = true;
+        proto.requestVideoFrameCallback = function(callback) {
+            if (!first) return original.call(this, () => {});
+            first = false;
+            return original.call(this, (now,meta) => {
+                callback(now, {...meta, mediaTime:0});
+                document.body.dataset.staleCallback = "delivered";
+            });
+        };
+    }""")
+    hud("seek").press("End")
+    expect(page.locator("body")).to_have_attribute("data-stale-callback", "delivered")
+    amounts(page, "未知", "未知")
+    expect(hud("play")).to_be_disabled()
+    expect(hud("notice")).not_to_contain_text("生命偏低")
+    assert (
+        hud("display").evaluate("el => el.getContext('2d').getImageData(100,52,1,1).data[3]") == 0
+    )
+    hud("limit-hp").fill("90")
+    hud("limit-hp").press("Tab")
+    amounts(page, "未知", "未知")
+    expect(hud("notice")).not_to_contain_text("生命偏低")
+    expect(hud("message")).to_contain_text("跳转后未收到对应画面", timeout=8000)
+    expect(hud("empty")).to_be_visible()
+    expect(hud("export")).to_be_disabled()
+    amounts(page, "—", "—")
+
+
 def verify(executable: str, ffmpeg: str, temp: Path, output: Path) -> None:
     movie = temp / "generated.webm"
     render(ffmpeg, movie)
+    av1 = temp / "generated.mp4"
+    render(ffmpeg, av1, av1=True)
     output.mkdir(parents=True, exist_ok=True)
     problems: list[str] = []
     with serve(temp / "workspace") as origin, sync_playwright() as driver:
@@ -135,6 +229,12 @@ def verify(executable: str, ffmpeg: str, temp: Path, output: Path) -> None:
             page = browser.new_page(viewport={"width": 1440, "height": 1040})
             page.set_default_timeout(7000)
             page.on("pageerror", lambda error: problems.append(str(error)))
+
+            def check_asset(response: Response) -> None:
+                if response.url.startswith(origin + "/static/") and not response.ok:
+                    problems.append(f"HTTP {response.status} {response.url}")
+
+            page.on("response", check_asset)
 
             def guard(route: Route) -> None:
                 req = route.request
@@ -150,13 +250,24 @@ def verify(executable: str, ffmpeg: str, temp: Path, output: Path) -> None:
             assert "media-src 'self' blob:" in response.headers["content-security-policy"]
             try:
                 samples = exercise(page, movie, output)
+                seek_checks(page, av1)
                 assert not problems, problems
             except Exception as exc:
                 if problems:
                     exc.add_note(f"Browser errors or unexpected requests: {problems}")
                 page.screenshot(path=output / "video-failure.png", full_page=True)
                 raise
-            print(json.dumps({"webm": "VP8", "chromium": browser.version, "samples": samples}))
+            print(
+                json.dumps(
+                    {
+                        "webm": "VP8",
+                        "mp4": "AV1",
+                        "stale_timeout": True,
+                        "chromium": browser.version,
+                        "samples": samples,
+                    }
+                )
+            )
         finally:
             browser.close()
 

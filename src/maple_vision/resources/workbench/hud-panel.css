@@ -57,3 +57,17 @@
 .hud-faq summary{color:var(--green);cursor:pointer}
 @media(max-width:1100px){.hud-layout{grid-template-columns:1fr}.hud-readings{grid-template-columns:1fr 1fr}.hud-saved{grid-column:1/-1}}
 @media(max-width:760px){.maple-quick{gap:7px;grid-template-columns:1fr}.maple-quick a{padding:11px 12px;grid-template-columns:auto 1fr;align-items:center;gap:12px}.maple-quick span{text-align:right;font-size:11px}.hud-layout{grid-template-columns:minmax(0,1fr)}#view-hud .page-title{flex-wrap:wrap;gap:8px}.hud-source,.hud-toolbar{padding:10px;gap:7px}#hud-source-name{order:4;flex-basis:100%}#hud-position{flex-basis:100%}#hud-stage{min-height:165px}.hud-readings{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;padding:10px}.hud-reading{grid-template-columns:1fr;padding:9px}#view-hud .button{padding:7px 9px}#hud-stats{order:4;width:100%}}
+.hud-follow,.hud-follow-log{padding:13px 16px;border-bottom:1px solid var(--line);font-size:12px}
+.hud-follow-log{border-top:1px solid var(--line);border-bottom:none}
+.hud-inline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#view-hud .hud-inline .button{padding:6px 11px}
+.hud-inline strong{font-weight:650;font-variant-numeric:tabular-nums}
+.hud-inline small{max-width:178px;color:#586e62;line-height:1.6;font-size:11px}
+.hud-follow p,.hud-follow-log p{line-height:1.6;color:#52685e;margin:6px 0 12px;overflow-wrap:anywhere}
+.hud-follow p.problem,#hud-target-state.problem,#hud-map-state.problem{color:#a14230;font-weight:600}
+#hud-target[aria-pressed=true]{background:#135e64;border-color:#135e64;color:white}
+#hud-map[aria-pressed=true]{background:#75520f;border-color:#75520f;color:white}
+#hud-follow-reset{border:none;background:none;text-decoration:underline;color:#205743;padding:4px 0;font-size:12px}
+#hud-follow-events{display:grid;gap:6px;max-height:11em;overflow:auto}
+#hud-follow-events div{padding:8px 10px;background:#eff6f3;border-radius:6px;line-height:1.65;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#hud-follow-events div.problem{background:#fff2ea;color:#893b26}

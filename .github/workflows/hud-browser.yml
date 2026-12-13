@@ -4,13 +4,16 @@ on:
   push:
     branches:
       - main
-      - feature/owned-desktop-workbench-usable-20261213
+      - 'feature/owned-desktop-workbench-*'
     paths:
       - 'src/maple_vision/resources/workbench/**'
       - 'src/maple_vision/workbench_api.py'
       - 'scripts/verify_hud_browser.py'
       - 'scripts/verify_hud_media.py'
       - 'scripts/verify_hud_meter.mjs'
+      - 'scripts/verify_visual_anchor.mjs'
+      - 'scripts/verify_map_reference.mjs'
+      - 'scripts/verify_visual_follow.py'
       - '.github/workflows/hud-browser.yml'
       - 'requirements-*.txt'
       - 'pyproject.toml'
@@ -21,6 +24,9 @@ on:
       - 'scripts/verify_hud_browser.py'
       - 'scripts/verify_hud_media.py'
       - 'scripts/verify_hud_meter.mjs'
+      - 'scripts/verify_visual_anchor.mjs'
+      - 'scripts/verify_map_reference.mjs'
+      - 'scripts/verify_visual_follow.py'
       - '.github/workflows/hud-browser.yml'
       - 'requirements-*.txt'
       - 'pyproject.toml'
@@ -41,7 +47,10 @@ jobs:
         with:
           node-version: '22'
       - name: Check pixel measurement and unknown readings
-        run: node scripts/verify_hud_meter.mjs
+        run: |
+          node scripts/verify_hud_meter.mjs
+          node scripts/verify_map_reference.mjs
+          node scripts/verify_visual_anchor.mjs
       - name: Install the player dependencies and browser driver
         run: |
           python -m pip install -r requirements-player.txt playwright==1.62.0
@@ -52,6 +61,7 @@ jobs:
           chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
           "$chrome" --version
           python scripts/verify_hud_browser.py --chromium "$chrome" --output artifacts/hud
+          python scripts/verify_visual_follow.py --chromium "$chrome" --output artifacts/hud
           if ! command -v ffmpeg; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends ffmpeg
