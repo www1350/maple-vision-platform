@@ -1,5 +1,9 @@
 # 原始 v8 总纲与当前实现对照
 
+## 2026-12-13 源码工作台使用改进
+
+源码启动器与首页提供 D01 的直接入口。独立的[血蓝读数](HUD_READER.md)覆盖 B02 的手动选区、只读像素比例估算和未知值处理。它不接入动作决策。D06 的[自有窗口回看](OWNED_DESKTOP_WORKBENCH.md)增加直接定位施放和慢速播放。工程样本与实机识别、正式测试和用户验收分别记录，本轮不改变完整交付状态。
+
 ## 2026-12-03 自有窗口练习与反馈增量
 
 第 16、19、20、22 章在已有离线及 owned-route 来源之外，增加了[原生桌面视觉有限执行](OWNED_DESKTOP_LOOP.md)、[普通工作台的明确开始／停止和原帧回看](OWNED_DESKTOP_WORKBENCH.md)，以及[同源本地反馈](OWNED_DESKTOP_FEEDBACK.md)。这些工程入口推动 D04／D05／D06／D08／D09 的自有窗口范围；原生、HTTP、浏览器、安装与完整维护分别以其准确源码的运行和原件判断，不能互借资格。前两项的发布和资格记录分别见 [PR144](https://github.com/www1350/maple-vision-platform/pull/144) 和 [PR145](https://github.com/www1350/maple-vision-platform/pull/145)，实际通过及合并状态以各自准确源码收据为准。

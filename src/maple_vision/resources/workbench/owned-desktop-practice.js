@@ -51,7 +51,7 @@
   let catalogRevision = 0, catalogReader = null, pollTimer = null;
   let selectedId = "", selectionRevision = 0, historySignature = "";
   let review = null, reviewRevision = 0, reviewReader = null, reviewAttemptId = "", reviewMessage = "";
-  let frameRevision = 0, stepIndex = 0;
+  let stepIndex = 0, framePair = null, playing = false, playbackTimer = null;
   let startAttempt = null, stopAttempt = null;
   let feedbackAttempt = null, feedbackMessage = "";
   const stopAcknowledged = new Set();
@@ -232,9 +232,12 @@
     clearTimeout(pollTimer); pollTimer = null;
   }
   function clearReview() {
-    reviewRevision++; frameRevision++; reviewReader?.abort(); reviewReader = null;
+    pausePlayback(); framePair = null;
+    reviewRevision++; reviewReader?.abort(); reviewReader = null;
     review = null; reviewAttemptId = ""; reviewMessage = ""; stepIndex = 0;
-    visible("review", false); visible("step-detail", false);
+    visible("review", false); visible("step-detail", false); visible("player", false);
+    visible("jump-cast", false); visible("mp", false); setText("mp", "");
+    for (const name of ["jump-cast", "play", "first"]) control(name).disabled = true;
     control("step").replaceChildren(); control("step").disabled = true;
     control("step-prev").disabled = true; control("step-next").disabled = true;
     for (const side of ["before", "after"]) control(side + "-frame").replaceChildren();
@@ -307,10 +310,74 @@
       review = null; reviewMessage = "未能读取完整且匹配的回看记录。请重新读取状态；不会替换画面或重新执行练习。"; renderSelected();
     } finally { if (serial === reviewRevision) reviewReader = null; }
   }
-  function renderFrame(side, number, serial, id) {
+  // Use the selected step's two exact, already loaded PNGs. The owned
+  // scene.py fixture paints a 100 x 5 bar. Reject gradients, gaps, scaling,
+  // transparent pixels or an inconsistent row. Never modify saved effects.
+  function mpLength(image) {
+    if (image.naturalWidth !== 320 || image.naturalHeight !== 192) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 320; canvas.height = 192;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(image, 0, 0);
+    const rgb = ctx.getImageData(0, 0, 320, 27).data;
+    const same = (x, y, r, g, b) => {
+      const p = (320 * y + x) * 4;
+      return rgb[p] === r && rgb[p + 1] === g && rgb[p + 2] === b && rgb[p + 3] === 255;
+    };
+    if (!same(3, 3, 17, 23, 36) || !same(115, 26, 17, 23, 36)) return null;
+    let length = 0;
+    while (length < 100 && same(8 + length, 15, 80, 140, 255)) length++;
+    for (let y = 15; y < 20; y++) {
+      for (let x = 8; x < 108; x++) {
+        if (x < 8 + length ? !same(x, y, 80, 140, 255) : !same(x, y, 35, 42, 60)) return null;
+      }
+    }
+    return length;
+  }
+  function castIndex() {
+    if (review?.counts.cast !== 1) return -1;
+    return review.steps.findIndex(step => step.action_kind === "cast" && step.disposition === "applied");
+  }
+  function showBarChange(pair) {
+    if (castIndex() !== stepIndex) return;
+    try {
+      const before = mpLength(pair.before), after = mpLength(pair.after);
+      if (before === null || after === null) return;
+      setText("mp", "原帧中的魔法条长度 " + before + "% → " + after + "%。仅凭魔法条无法判断命中或伤害。");
+      visible("mp", true);
+    } catch {
+      // Canvas readback may be unavailable. Keep the original frames and verdict.
+    }
+  }
+  function pausePlayback(message = "") {
+    clearTimeout(playbackTimer); playbackTimer = null; playing = false;
+    const last = review && stepIndex === review.steps.length - 1;
+    setText("play", last ? "从头播放" : "慢速播放");
+    setText("playback", message);
+  }
+  function isCurrent(pair) {
+    return framePair === pair && pair.id === selectedId && inView();
+  }
+  function scheduleStep(pair) {
+    if (!playing || !isCurrent(pair)) return;
+    if (pair.failed) { pausePlayback("本步画面不完整，已暂停。可手动切换步骤。"); return; }
+    if (!pair.before || !pair.after) {
+      setText("playback", "正在读取本步的两张原图…"); return;
+    }
+    if (stepIndex + 1 >= review.steps.length) { pausePlayback("播放结束，已停在最后一步。"); return; }
+    setText("playback", "正在播放已保存画面，每步停留 1.2 秒。");
+    clearTimeout(playbackTimer);
+    playbackTimer = setTimeout(() => {
+      if (!playing || !isCurrent(pair)) return;
+      stepIndex++; renderStep();
+    }, 1200);
+  }
+  function renderFrame(side, number, pair) {
     const area = control(side + "-frame"), note = document.createElement("p");
     area.replaceChildren(note);
     if (number === null) {
+      pair.failed = true;
       if (side === "after" && observationReason(review.steps[stepIndex])) {
         setText("after-caption", "没有动作后画面"); note.textContent = "这一步没有发送动作，只保存了动作前的画面。"; return;
       }
@@ -319,33 +386,55 @@
     setText(side + "-caption", "保存帧 " + number); note.textContent = "正在读取这张保存画面…";
     const image = document.createElement("img"); image.alt = "第 " + (review.steps[stepIndex].sequence + 1) + " 步的动作" + (side === "before" ? "前" : "后") + "保存画面，帧 " + number;
     image.width = 320; image.height = 192;
+    function failed(message) {
+      if (!isCurrent(pair)) return;
+      pair.failed = true; note.textContent = message;
+      scheduleStep(pair);
+    }
     image.addEventListener("load", () => {
-      if (serial !== frameRevision || selectedId !== id || !inView()) return;
-      if (image.naturalWidth !== 320 || image.naturalHeight !== 192) { note.textContent = "保存画面的尺寸不匹配，未显示。"; return; }
-      area.replaceChildren(image);
+      if (!isCurrent(pair)) return;
+      if (image.naturalWidth !== 320 || image.naturalHeight !== 192) {
+        failed("保存画面的尺寸不匹配，未显示。"); return;
+      }
+      area.replaceChildren(image); pair[side] = image;
+      if (pair.before && pair.after && !pair.failed) showBarChange(pair);
+      scheduleStep(pair);
     });
-    image.addEventListener("error", () => {
-      if (serial === frameRevision && selectedId === id && inView()) note.textContent = "这张原始画面缺失或未通过读取校验，没有替代画面。";
-    });
+    image.addEventListener("error", () => failed("这张原始画面缺失或未通过读取校验，没有替代画面。"));
     // The session and exact sequence, never a response-supplied URL or path, choose the image.
-    image.src = base + sessionPath(id) + "/frames/" + number;
+    image.src = base + sessionPath(pair.id) + "/frames/" + number;
   }
   function renderStep() {
     const step = review?.steps[stepIndex];
+    visible("player", Boolean(step));
     control("step").disabled = !review?.steps.length;
     control("step-prev").disabled = !step || stepIndex === 0;
     control("step-next").disabled = !step || stepIndex + 1 >= review.steps.length;
     visible("steps-empty", Boolean(review && !review.steps.length)); visible("step-detail", Boolean(step));
     if (!step) return;
-    const serial = ++frameRevision, id = selectedId;
+    control("step").value = String(stepIndex);
+    control("first").disabled = stepIndex === 0;
+    control("play").disabled = review.steps.length < 2;
+    setText("position", "第 " + (stepIndex + 1) + " / " + review.steps.length + " 步");
+    const cast = castIndex();
+    visible("jump-cast", cast >= 0); control("jump-cast").disabled = cast < 0;
+    if (cast >= 0) {
+      const target = review.steps[cast];
+      setText("jump-cast", "查看施放 · 第 " + (target.sequence + 1) + " 步" + (target.skill === "lucky_seven" ? " 双飞斩" : ""));
+    }
+    if (!playing) pausePlayback(review.steps.length > 1 ? "慢速播放只切换保存的画面，不会再次执行动作。" : "只保存了这一步。");
+    visible("mp", false); setText("mp", "");
+    const pair = framePair = {id:selectedId, before:null, after:null, failed:false};
     setText("intent", actionLabel(step)); setText("execution", dispositions[step.disposition]);
     setText("effect", step.visual_effect_status === null ? "没有保存的画面结论" : effectNames[step.visual_effect_status]);
     const fallback = step.disposition === "applied" ? "执行确认仅记录动作执行情况，画面效果需单独判断。" : "本步骤未获得完整的执行与画面确认。";
     setText("step-reason", observationReason(step) || (Object.hasOwn(reasons, step.reason) ? reasons[step.reason] : fallback));
-    renderFrame("before", step.before_frame, serial, id); renderFrame("after", step.after_frame, serial, id);
+    renderFrame("before", step.before_frame, pair); renderFrame("after", step.after_frame, pair);
+    scheduleStep(pair);
   }
   control("start").addEventListener("click", async () => {
     if (control("start").disabled || !inView()) return;
+    if (playing) pausePlayback("已暂停回看。");
     cancelCatalog(); actionError = "";
     const attempt = {inFlight:true, acceptedId:null, beforeIds:new Set(catalog.sessions.map(item => item.id)), selectionRevision};
     startAttempt = attempt; render(); schedulePoll(0);
@@ -415,14 +504,26 @@
   });
   control("refresh").addEventListener("click", manualRefresh);
   document.getElementById("refresh")?.addEventListener("click", manualRefresh);
-  control("step").addEventListener("change", () => {
-    const index = Number(control("step").value);
-    if (!Number.isSafeInteger(index) || index < 0 || index >= (review?.steps.length || 0)) return;
-    stepIndex = index; renderStep();
+  function chooseStep(index) {
+    if (!inView() || !Number.isSafeInteger(index) || index < 0 || index >= (review?.steps.length || 0)) return;
+    pausePlayback(); stepIndex = index; renderStep();
+  }
+  control("step").addEventListener("change", () => chooseStep(Number(control("step").value)));
+  control("jump-cast").addEventListener("click", () => chooseStep(castIndex()));
+  control("first").addEventListener("click", () => chooseStep(0));
+  control("play").addEventListener("click", () => {
+    if (!inView() || !review || review.steps.length < 2 || !framePair) return;
+    if (playing) { pausePlayback("已暂停回看。"); return; }
+    playing = true; setText("play", "暂停播放");
+    if (stepIndex + 1 >= review.steps.length) { stepIndex = 0; renderStep(); }
+    else scheduleStep(framePair);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && playing) pausePlayback("已暂停回看。");
   });
   for (const [name, delta] of [["step-prev", -1], ["step-next", 1]]) control(name).addEventListener("click", () => {
     if (control(name).disabled) return;
-    stepIndex += delta; control("step").value = String(stepIndex); renderStep();
+    chooseStep(stepIndex + delta);
   });
   function enterOrLeave() {
     cancelCatalog(); clearReview();

@@ -407,9 +407,17 @@
 .owned-practice-metrics dt{font-size:10px;color:var(--muted)}
 .owned-practice-metrics dd{margin:7px 0 0;font-size:19px;line-height:1.5;color:var(--green);font-variant-numeric:tabular-nums}
 .owned-practice-effect{font-size:12px;padding:12px 14px;border-radius:6px;background:var(--soft);line-height:1.8}
-.owned-practice-step-controls{display:grid;gap:8px;margin-top:20px;font-size:12px}
+.owned-practice-player{margin:14px 0 10px}
+.owned-practice-toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.owned-practice-toolbar .button{font-size:13px;min-height:40px;white-space:normal;flex:1 0 auto;max-width:100%}
+.owned-practice-toolbar .subtle{color:var(--green)}
+.owned-practice-step-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:14px;font-size:12px}
 .owned-practice-step-controls>div{display:flex;align-items:center;gap:8px}
-.owned-practice-step-controls select{min-width:0;flex:1}
+.owned-practice-step-controls select{min-width:0;flex:1;height:40px;font-size:13px}
+.owned-practice-step-controls .icon-button{width:40px;height:40px;font-size:23px}
+.owned-practice-position{justify-content:space-between;color:var(--green);font-weight:600;font-variant-numeric:tabular-nums}
+.owned-practice-step-controls p{margin:0;color:var(--muted);line-height:1.6}
+.owned-practice-mp{margin:10px 0;padding:10px 12px;border-left:3px solid #508cff;background:#f0f6ff;color:#254b79;font-size:13px;line-height:1.7;font-variant-numeric:tabular-nums}
 .owned-practice-action{display:grid;gap:10px;margin:20px 0 10px}
 .owned-practice-action>div{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:12px;line-height:1.8}
 .owned-practice-action dt{color:var(--muted)}

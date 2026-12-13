@@ -1,0 +1,47 @@
+name: Windows source checkout start
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'feature/owned-desktop-workbench-usable-20261213'
+    paths:
+      - Start-Maple.cmd
+      - scripts/start_source.py
+      - tests/test_source_launcher.py
+      - requirements-player.txt
+      - requirements-runtime.txt
+      - requirements-workbench.txt
+      - src/maple_vision/workbench_api.py
+      - .github/workflows/windows-source-start.yml
+  pull_request:
+    paths:
+      - Start-Maple.cmd
+      - scripts/start_source.py
+      - tests/test_source_launcher.py
+      - .github/workflows/windows-source-start.yml
+permissions:
+  contents: read
+jobs:
+  source:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13.2']
+    name: Source launcher / Python ${{ matrix.python }}
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          architecture: x64
+      - name: Install test harness outside the empty project environment
+        run: python -m pip install pytest==8.4.2
+      - name: First setup through CMD, localhost checks, duplicate launch, stop and offline restart
+        env:
+          MAPLE_SOURCE_WINDOWS_SMOKE: '1'
+        run: python -m pytest --noconftest -q tests/test_source_launcher.py

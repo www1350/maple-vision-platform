@@ -1,5 +1,6 @@
 # Preserve the retrieved plan's UTF-8/LF byte identity on every checkout platform.
 MASTER_SPEC.md text eol=lf
+Start-Maple.cmd text eol=crlf
 docs/source-plan/* text eol=lf
 
 # Recording protocols bind full source and evidence bytes. Preserve their

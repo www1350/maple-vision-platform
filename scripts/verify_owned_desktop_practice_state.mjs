@@ -61,7 +61,10 @@ function harness(hash = "#owned-desktop-practice") {
     element.className = /\bclass="([^"]*)"/.exec(match[2])?.[1] || ""; nodes.set(match[3], element);
   }
   const location = {hash};
-  const context = vm.createContext({document:{getElementById:key => nodes.get(key) || null, createElement:tag => new Element(tag)},
+  const doc = new Element("document");
+  doc.getElementById = key => nodes.get(key) || null;
+  doc.createElement = tag => new Element(tag);
+  const context = vm.createContext({document:doc,
     window:{addEventListener(type, handler) { windowHandlers.set(type, [...(windowHandlers.get(type) || []), handler]); },
       focus() { throw new Error("No UI focus operation"); }}, location, AbortController,
     Option:class extends Element { constructor(title, value) { super("option"); this.textContent = title; this.value = value; } },
@@ -101,7 +104,7 @@ function harness(hash = "#owned-desktop-practice") {
   function imageEvent(image, type, width = 320, height = 192) {
     image.naturalWidth = width; image.naturalHeight = height; return event(image, type);
   }
-  return {el, nodes, requests, images, reply, settle, fire, event, windowEvent, advance, location, last, posts, ready, select, imageEvent};
+  return {el, doc, nodes, requests, images, reply, settle, fire, event, windowEvent, advance, location, last, posts, ready, select, imageEvent};
 }
 
 const checks = [];
@@ -241,6 +244,62 @@ await check("saved review separates execution from UNKNOWN and uses exact local 
   assert.equal(h.posts().length, 0); assert.doesNotMatch(h.el("review").textContent, /999|PRIVATE|oracle/);
 });
 
+await check("slow playback waits for both originals, pauses and stops at the cast", async () => {
+  const h = harness(); await h.ready(catalog([finished()]));
+  await h.reply(h.last("/sessions/" + id + "/review"), review());
+  assert.match(h.el("jump-cast").textContent, /查看施放.*第 2 步.*双飞斩/);
+  assert.equal(h.el("first").disabled, true);
+  await h.fire("play"); await h.imageEvent(h.images[0], "load"); await h.advance(1800);
+  assert.equal(h.el("step").value, "0"); assert.match(h.el("playback").textContent, /读取/);
+  await h.imageEvent(h.images[1], "load"); await h.advance(1199);
+  assert.equal(h.el("step").value, "0"); await h.fire("play");
+  assert.match(h.el("playback").textContent, /已暂停/); await h.advance(1300);
+  assert.equal(h.el("step").value, "0");
+  await h.fire("play"); await h.advance(1200);
+  assert.equal(h.el("position").textContent, "第 2 / 2 步");
+  await h.imageEvent(h.images[3], "load"); await h.imageEvent(h.images[2], "load");
+  assert.match(h.el("playback").textContent, /播放结束/); assert.equal(h.el("play").textContent, "从头播放");
+  assert.equal(h.el("mp").textContent, "", "Canvas-unavailable environments never infer bar readings");
+  await h.advance(1400); assert.equal(h.images.length, 4);
+  await h.fire("play"); assert.equal(h.el("step").value, "0");
+  await h.fire("jump-cast"); assert.equal(h.el("step").value, "1");
+  await h.fire("first"); assert.equal(h.el("step").value, "0");
+  assert.equal(h.posts().length, 0);
+});
+
+await check("no stale autoplay across new steps, history, hidden tab, refresh or navigation", async () => {
+  for (const change of ["jump", "history", "hidden", "refresh", "hash", "pagehide", "select"]) {
+    const h = harness(); await h.ready(catalog([finished(), finished({id:otherId})]));
+    await h.reply(h.last("/sessions/" + id + "/review"), review());
+    await h.imageEvent(h.images[0], "load"); await h.imageEvent(h.images[1], "load");
+    await h.fire("play"); await h.advance(800);
+    if (change === "jump") { await h.fire("jump-cast"); await h.fire("first"); }
+    if (change === "history") { await h.select(otherId); await h.reply(h.last("/sessions/" + otherId + "/review"), review({id:otherId})); }
+    if (change === "hidden") { h.doc.hidden = true; await h.event(h.doc, "visibilitychange"); }
+    if (change === "refresh") await h.fire("refresh");
+    if (change === "hash") { h.location.hash = "#runs"; h.windowEvent("hashchange"); }
+    if (change === "pagehide") h.windowEvent("pagehide");
+    if (change === "select") await h.fire("step", "change");
+    const before = h.images.length; await h.advance(1500);
+    assert.equal(h.images.length, before, change); assert.equal(h.posts().length, 0);
+    assert.notEqual(h.el("play").textContent, "暂停播放");
+  }
+});
+
+await check("missing or wrong-sized frames pause playback, absent casts have no shortcut", async () => {
+  for (const event of ["error", "load", "missing"]) {
+    const data = review(); data.steps[1].action_kind = "move";
+    if (event === "missing") data.steps[0].after_frame = null;
+    const h = harness(); await h.ready(catalog([finished()]));
+    await h.reply(h.last("/sessions/" + id + "/review"), data);
+    assert.equal(h.el("jump-cast").classList.contains("hidden"), true);
+    await h.fire("play"); await h.imageEvent(h.images[0], "load");
+    if (event !== "missing") await h.imageEvent(h.images[1], event, 319);
+    await h.advance(1500); assert.match(h.el("playback").textContent, /画面不完整/);
+    assert.equal(h.el("step").value, "0"); assert.equal(h.posts().length, 0);
+  }
+});
+
 await check("a first-frame stop explains only the saved observation reason and never replays", async () => {
   const stopped = {reason:"observation_unavailable", result_status:"stopped", counts:{...zero, frames:1, capture_attempts:1}};
   for (const [reason, expected] of [
@@ -258,6 +317,7 @@ await check("a first-frame stop explains only the saved observation reason and n
     await h.reply(h.last("/sessions/" + id + "/review"), review({...stopped, frames:review().frames.slice(0,1),
       cast_effect_statuses:[], steps:[step]}));
     assert.equal(h.el("execution").textContent, "未发送执行请求");
+    assert.equal(h.el("play").disabled, true); assert.equal(h.el("jump-cast").disabled, true);
     assert.equal(h.el("move").textContent, "0"); assert.equal(h.el("cast").textContent, "0");
     assert.equal(h.el("frames").textContent, "1");
     assert.deepEqual(h.images.map(image => image.src), [base + "/sessions/" + id + "/frames/0"]);

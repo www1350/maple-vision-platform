@@ -937,7 +937,7 @@ def create_app(
         response.headers["Cache-Control"] = "no-store"
         if "Content-Security-Policy" not in response.headers:
             response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; img-src 'self' data: blob:; "
+                "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
                 "frame-ancestors 'none'; base-uri 'none'"
             )
         return response
@@ -1030,6 +1030,9 @@ def create_app(
             "app.js": "text/javascript",
             "metronome.js": "text/javascript",
             "boss-timer.js": "text/javascript",
+            "hud-meter.js": "text/javascript",
+            "hud-panel.js": "text/javascript",
+            "hud-panel.css": "text/css",
             "desktop-observation.js": "text/javascript",
             "owned-desktop-practice.js": "text/javascript",
             "map-studio.js": "text/javascript",

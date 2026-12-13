@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
   <title>Maple · 离线验证工作台</title>
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/hud-panel.css">
   <script src="/static/app.js" defer></script>
   <script src="/static/offline-run-stop.js" defer></script>
   <script src="/static/saved-run-events.js" defer></script>
@@ -14,6 +15,8 @@
   <script src="/static/owned-desktop-practice.js" defer></script>
   <script src="/static/metronome.js" defer></script>
   <script src="/static/boss-timer.js" defer></script>
+  <script src="/static/hud-meter.js" defer></script>
+  <script src="/static/hud-panel.js" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -22,6 +25,7 @@
       
       <nav>
         <button class="nav-item active" data-view="runs" type="button"><span aria-hidden="true">▤</span> 任务与回放</button>
+        <button class="nav-item" data-view="hud" type="button"><span aria-hidden="true">▥</span> 血蓝读数</button>
         <button class="nav-item" data-view="desktop-observation" type="button"><span aria-hidden="true">▣</span> 窗口观察</button>
         <button class="nav-item" data-view="owned-desktop-practice" type="button"><span aria-hidden="true">▷</span> 自有窗口练习</button>
         <button class="nav-item" data-view="recordings" type="button"><span aria-hidden="true">▶</span> 真实录像复核</button>
@@ -43,6 +47,11 @@
         <div id="global-error" class="notice error hidden" role="alert"></div>
         <section id="view-runs" class="view">
           <div class="page-title"><div><h1>任务与回放</h1><p class="subtitle">启动任务，查看实际结果，并回放观测、动作与状态。</p></div><span class="scope-pill">独立模拟器</span></div>
+          <nav class="maple-quick" aria-label="常用功能">
+            <a href="#hud"><strong>读血量和蓝量</strong><span>截图、录像或共享窗口</span></a>
+            <a href="#owned-desktop-practice"><strong>自有窗口练习</strong><span>练习与慢放回看</span></a>
+            <a href="#player-tools"><strong>玩家工具</strong><span>节拍器与 BOSS 分线计时</span></a>
+          </nav>
           <details id="player-environment" class="panel acceptance-panel-body acceptance-technical">
             <summary>开始前检查</summary>
             <p id="player-environment-status" role="status"></p>
@@ -223,18 +232,30 @@
                 <h3 class="owned-practice-subheading">结束后确认的计数</h3>
                 <dl class="owned-practice-metrics"><div><dt>移动</dt><dd id="owned-desktop-practice-move">待确认</dd></div><div><dt>施放</dt><dd id="owned-desktop-practice-cast">待确认</dd></div><div><dt>保存画面</dt><dd id="owned-desktop-practice-frames">待确认</dd></div><div><dt>执行未确认</dt><dd id="owned-desktop-practice-unconfirmed">待确认</dd></div><div><dt>采集尝试</dt><dd id="owned-desktop-practice-capture-attempts">待确认</dd></div></dl>
                 <p id="owned-desktop-practice-review-status" class="field-help" role="status"></p>
-                <div class="button-row"><button id="owned-desktop-practice-feedback" class="button subtle" type="button" disabled>选择本次练习的反馈素材</button><span id="owned-desktop-practice-feedback-status" class="field-help" role="status" aria-live="polite"></span></div>
                 <div id="owned-desktop-practice-review" class="hidden">
+                  <div id="owned-desktop-practice-player" class="owned-practice-player hidden">
+                    <div class="owned-practice-toolbar">
+                      <button id="owned-desktop-practice-jump-cast" type="button" class="button primary hidden" disabled>查看施放</button>
+                      <button id="owned-desktop-practice-play" type="button" class="button subtle" disabled>慢速播放</button>
+                      <button id="owned-desktop-practice-first" type="button" class="button subtle" disabled>回到第一步</button>
+                    </div>
+                    <div class="owned-practice-step-controls">
+                      <div class="owned-practice-position"><label for="owned-desktop-practice-step">逐动作回看</label><span id="owned-desktop-practice-position"></span></div>
+                      <div><button id="owned-desktop-practice-step-prev" class="icon-button" type="button" aria-label="上一个已保存动作" disabled>‹</button><select id="owned-desktop-practice-step" aria-label="选择已保存动作" disabled></select><button id="owned-desktop-practice-step-next" class="icon-button" type="button" aria-label="下一个已保存动作" disabled>›</button></div>
+                      <p id="owned-desktop-practice-playback" role="status"></p>
+                    </div>
+                  </div>
                   <p id="owned-desktop-practice-cast-effect" class="owned-practice-effect" role="status"></p>
-                  <div class="owned-practice-step-controls"><label for="owned-desktop-practice-step">逐动作回看</label><div><button id="owned-desktop-practice-step-prev" class="icon-button" type="button" aria-label="上一个已保存动作" disabled>‹</button><select id="owned-desktop-practice-step" aria-label="选择已保存动作" disabled></select><button id="owned-desktop-practice-step-next" class="icon-button" type="button" aria-label="下一个已保存动作" disabled>›</button></div></div>
                   <p id="owned-desktop-practice-steps-empty" class="field-help hidden">本次没有已保存的动作步骤。</p>
                   <div id="owned-desktop-practice-step-detail" class="hidden">
                     <dl class="owned-practice-action"><div><dt>动作请求</dt><dd id="owned-desktop-practice-intent"></dd></div><div><dt>执行确认</dt><dd id="owned-desktop-practice-execution"></dd></div><div><dt>画面效果</dt><dd id="owned-desktop-practice-effect"></dd></div></dl>
                     <p id="owned-desktop-practice-step-reason" class="field-help"></p>
+                    <p id="owned-desktop-practice-mp" class="owned-practice-mp hidden" role="status"></p>
                     <div class="owned-practice-frame-pair"><figure><figcaption>动作前 · <span id="owned-desktop-practice-before-caption"></span></figcaption><div id="owned-desktop-practice-before-frame" class="owned-practice-frame"></div></figure><figure><figcaption>动作后 · <span id="owned-desktop-practice-after-caption"></span></figcaption><div id="owned-desktop-practice-after-frame" class="owned-practice-frame"></div></figure></div>
                   </div>
                 </div>
                 <p class="field-help">这里展示保存的实际窗口帧。执行确认与画面效果分别记录；看不到足够变化时，效果仍为“尚未确认”。</p>
+                <div class="button-row"><button id="owned-desktop-practice-feedback" class="button subtle" type="button" disabled>选择本次练习的反馈素材</button><span id="owned-desktop-practice-feedback-status" class="field-help" role="status" aria-live="polite"></span></div>
               </div>
             </section>
           </div>
@@ -501,6 +522,71 @@
             <section class="panel setup-panel"><div class="panel-heading"><h2>场景配置</h2></div><form id="sim-form"><label for="sim-class">职业</label><select id="sim-class"></select><label for="sim-map">地图</label><select id="sim-map"></select><label for="sim-seed">随机种子</label><input id="sim-seed" type="number" min="0" max="4294967295" value="0"><button id="sim-create" class="button primary full-width" type="submit">创建单步会话</button></form><p class="field-help">会话仅在明确的单步请求时推进。每步为 50ms 模拟时间。</p><div id="sim-controls" class="hidden"><hr><h3>键位试放</h3><label for="sim-profile">已确认的区服与角色名</label><input id="sim-profile" maxlength="100" autocomplete="off"><p class="field-help">与「角色键位」中的名称一致。点击下方试放区，再按一个键。内置龙骑士支持「普通攻击」和「模拟范围攻击」，外部职业使用内容页的技能 ID。</p><button type="button" id="sim-key" class="button subtle">在此按键试放</button><p id="sim-key-status" role="status"></p><button type="button" id="sim-key-history" class="button subtle">查看最近按键回执</button><pre id="sim-key-log" class="json-view hidden"></pre><hr><label for="sim-action">动作</label><select id="sim-action"><option value="idle">等待</option><option value="move">移动</option><option value="jump">跳跃</option><option value="attack">普通攻击</option><option value="cast">注册技能</option><option value="climb">攀爬</option><option value="loot">拾取</option><option value="potion_hp">HP 药品</option><option value="potion_mp">MP 药品</option><option value="interact">NPC 交互</option><option value="portal">使用传送门</option><option value="heal">旧职业治疗</option><option value="buff">旧职业 Buff</option><option value="jump_attack">旧职业跳标</option></select><div class="field-row"><div><label for="sim-direction">方向（移动和跳跃）</label><select id="sim-direction"><option value="1">右 / 下</option><option value="0">保持</option><option value="-1">左 / 上</option></select></div><div><label for="sim-skill">技能 ID</label><input id="sim-skill" autocomplete="off" placeholder="选择动作后输入技能 ID"></div></div><label for="sim-target">交互目标 ID</label><input id="sim-target" autocomplete="off" placeholder="NPC 或传送门 ID；普通动作留空"><div class="button-row"><button id="sim-step" class="button primary" type="button">执行一步 →</button><button id="sim-reset" class="button subtle" type="button">重置</button><button id="sim-save" class="button subtle" type="button">保存状态</button><button id="sim-restore" class="button subtle" type="button">恢复存档</button></div></div></section>
             <section class="panel simulator-panel"><div class="panel-heading"><h2>独立场景</h2><span id="sim-clock" class="count">尚未创建</span></div><div class="frame-stage large"><img id="sim-frame" alt="单步模拟器的实际渲染画面" class="hidden"><div id="sim-empty" class="frame-placeholder">创建会话以查看场景</div></div><div id="sim-outcome" class="notice hidden"></div><div class="evidence-tabs" role="tablist" aria-label="模拟器信息"><button class="tab active" data-sim-evidence="observation" role="tab" aria-selected="true" type="button">视觉观测</button><button class="tab" data-sim-evidence="ground_truth" role="tab" aria-selected="false" type="button">验证真值</button></div><p id="sim-evidence-note" class="field-help">视觉观测由实际渲染帧产生。</p><pre id="sim-json" class="json-view" tabindex="0"></pre></section>
           </div>
+        </section>
+        <section id="view-hud" class="view hidden">
+          <div class="page-title"><div><h1>血蓝读数</h1><p class="subtitle">框选横向状态条，按颜色估算剩余比例。只在此浏览器处理，画面不上传。</p></div><span class="scope-pill">只读 · 不发按键</span></div>
+          <div class="panel hud-source">
+            <input id="hud-file" type="file" class="hidden" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/webm">
+            <button id="hud-open" class="button primary" type="button">选截图或录像</button>
+            <button id="hud-share" class="button subtle" type="button">共享一个窗口</button>
+            <button id="hud-demo" class="button subtle" type="button">看读数示例</button>
+            <span id="hud-source-name" class="hud-meta">也可粘贴截图或拖入文件</span>
+            <button id="hud-close" class="button" type="button" disabled>停止并清空</button>
+          </div>
+          <p id="hud-message" role="status" aria-live="polite">先打开一张状态条清晰的截图，或选一段录像。可多选同一尺寸的截图，按文件名排序。</p>
+          <div class="hud-layout">
+            <section class="panel hud-surface" aria-label="画面与选区">
+              <div class="panel-heading"><h2>选取读数位置</h2><span id="hud-size" class="hud-meta"></span>
+                <button class="button subtle hidden" type="button" id="hud-pan" aria-pressed="false">拖动画面</button>
+                <button class="button subtle" type="button" id="hud-zoom" disabled>放大选区</button></div>
+              <div id="hud-stage">
+                <div id="hud-empty"><strong>把画面拖到这里</strong><p>PNG、JPG、WebP 图片或 MP4、WebM 视频</p>
+                  <p>第一次使用可点「看读数示例」，不用启动游戏。</p></div>
+                <canvas id="hud-display" class="hidden" aria-label="原始画面预览，在条形区域拖动选框"></canvas>
+              </div>
+              <div class="hud-toolbar" id="hud-controls">
+                <button id="hud-play" type="button" class="button primary" disabled>播放</button>
+                <button id="hud-prev" type="button" class="button subtle" disabled>上一张</button>
+                <input id="hud-seek" type="range" min="0" max="1" step="1" value="0" disabled aria-label="切换截图或定位录像时间">
+                <button id="hud-next" type="button" class="button subtle" disabled>下一张</button>
+                <output id="hud-position">未载入</output>
+              </div>
+              <div class="hud-help">先框生命 HP，再框魔法 MP。拖动框住<strong>整条色槽的内部</strong>，包括空白段。避开边框、图标和文字，最好在接近满值时选取。点「当前估算」下的 HP 或 MP 可以单独重选。</div>
+            </section>
+            <section class="panel hud-side" aria-label="生命和魔法估算">
+              <div class="panel-heading"><h2>当前估算</h2><span id="hud-mode" class="count">等待画面</span></div>
+              <div class="hud-readings">
+                <button type="button" class="hud-reading hud-hp" id="hud-hp" aria-pressed="true" disabled>
+                  <span>生命 HP</span><strong id="hud-hp-value">—</strong><progress id="hud-hp-fill" max="100" value="0" aria-label="生命比例"></progress><small id="hud-hp-note">等待选区</small>
+                </button>
+                <button type="button" class="hud-reading hud-mp" id="hud-mp" aria-pressed="false" disabled>
+                  <span>魔法 MP</span><strong id="hud-mp-value">—</strong><progress id="hud-mp-fill" max="100" value="0" aria-label="魔法比例"></progress><small id="hud-mp-note">等待选区</small>
+                </button>
+                <div class="hud-saved">
+                  <button id="hud-save" class="button subtle" type="button" disabled>记住选区</button>
+                  <button id="hud-apply" class="button subtle" type="button" disabled>套用选区</button>
+                  <button id="hud-reset" class="button subtle" type="button" disabled>重选</button>
+                </div>
+                <div class="hud-saved"><span id="hud-memory" class="hud-meta">只记位置与分辨率</span><button id="hud-forget" type="button" disabled>忘记</button></div>
+              </div>
+              <div class="hud-alerts">
+                <label><input id="hud-beep" type="checkbox">低值提示音</label>
+                <label>HP ≤ <input id="hud-limit-hp" type="number" step="1" min="1" max="99" value="30" aria-label="生命提醒百分比">%</label>
+                <label>MP ≤ <input id="hud-limit-mp" type="number" step="1" min="1" max="99" value="20" aria-label="魔法提醒百分比">%</label>
+                <div id="hud-notice" role="status">未选区或读数未知时不触发低值提醒。</div>
+              </div>
+            </section>
+          </div>
+          <section class="panel hud-history">
+            <div class="panel-heading"><h2>本次读数变化</h2><span id="hud-stats" class="hud-meta">暂无读数</span>
+              <button type="button" class="button subtle" id="hud-export" disabled>导出 CSV</button></div>
+            <canvas id="hud-plot" width="1200" height="140" aria-label="最近 120 个样本，红线为生命，蓝线为魔法，缺口为未知"></canvas>
+            <p>图中显示最近 120 个样本，缺口代表未知。最多保留最近 3,600 个样本。更换来源、重选色槽或离开本页会清空本次记录，导出只包含数值与位置。</p>
+          </section>
+          <details class="hud-faq"><summary>哪些情况可能读不准？</summary>
+            <p>仅适用于从左向右填充的单色横条。数字遮挡、渐变、压缩或同色背景都可能造成误读。读数只反映选区内的像素，不表示角色身份或技能命中。</p>
+            <p>共享时只选获准观察的单个窗口，确认预览后再点“开始读数”。不会录制声音。共享最长 10 分钟，切换工作台页面会停止共享。浏览器在后台可能延迟或暂停，不能依赖提醒保障角色安全。</p>
+          </details>
         </section>
         <section id="view-player-tools" class="view hidden">
           <div class="page-title"><h1>玩家工具</h1></div>

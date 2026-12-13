@@ -1,0 +1,553 @@
+// Standalone local measurements. This view has no network or task/dispatch interface.
+"use strict";
+(() => {
+  const el = id => document.getElementById("hud-" + id);
+  const meter = window.MapleHudMeter;
+  if (!el("display") || !meter) return;
+  const active = () => location.hash === "#hud";
+  const screen = el("display"), ctx = screen.getContext("2d");
+  const raw = document.createElement("canvas"), buffer = raw.getContext("2d", {willReadFrequently:true});
+  const channels = ["hp","mp"], labels = {hp:"生命",mp:"魔法"};
+  const colors = {hp:"#eb5367",mp:"#3788e6"};
+  const key = "maple.hud.rectangles.v1";
+  const MAX_ROWS = 3600, MAX_PIXELS = 4096 * 2304;
+  let current = null, profiles = {}, rows = [], selected = "hp", drag = null, pixels = null;
+  let audio = null, previousLow = {}, zoom = false;
+  const text = (id, value) => { el(id).textContent = value; };
+  const visible = (id, value) => el(id).classList.toggle("hidden", !value);
+  const message = (value, issue = false) => {
+    text("message", value);
+    el("message").classList.toggle("problem", issue);
+  };
+  const present = source => current === source && active();
+  const live = s => s?.kind === "window";
+  const count = s => s?.files?.length || (s?.kind === "demo" ? 4 : 1);
+  const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
+  const sizeOK = (w,h) => w >= 20 && h >= 3 && w <= 8192 && h <= 8192 && w*h <= MAX_PIXELS;
+  const clock = t => Math.floor(t/60) + ":" + String(Math.floor(t%60)).padStart(2,"0") +
+    "." + Math.floor(t*10)%10;
+  function saved() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(key));
+      if (!obj || obj.version !== 1 || !Number.isSafeInteger(obj.w) || !Number.isSafeInteger(obj.h) ||
+          !sizeOK(obj.w,obj.h) || !channels.some(k => obj[k])) return null;
+      return obj;
+    } catch { return null; }
+  }
+  function controls() {
+    const s = current, ready = !!pixels && !s?.loading, player = s?.kind === "video";
+    const playing = s?.playing, multiple = count(s)>1, has = !!(profiles.hp || profiles.mp);
+    el("close").disabled = !s;
+    el("beep").disabled = !s;
+    el("zoom").disabled = !ready;
+    text("zoom", zoom ? "适应宽度" : "放大选区");
+    visible("pan",zoom);
+    const panning = screen.classList.contains("panning");
+    text("pan",panning ? "返回框选" : "拖动画面");
+    el("pan").setAttribute("aria-pressed",String(panning));
+    el("play").disabled = !ready || (!player && !multiple && !live(s)) || !!drag;
+    text("play", live(s) ? (playing ? "暂停读数" : "开始读数") : (playing ? "暂停" : "播放"));
+    text("prev",player ? "退 1 秒" : "上一张");
+    text("next",player ? "进 1 秒" : "下一张");
+    for (const name of ["prev","next","seek"]) {
+      visible(name,!live(s));
+      el(name).disabled = !ready || (!player && !multiple);
+    }
+    const position = player ? (s.video?.currentTime ?? 0) : s?.index || 0;
+    const end = player ? (s.video?.duration ?? NaN) : count(s)-1;
+    if (!player || Number.isFinite(end)) {
+      el("seek").max = String(end || 1);
+      el("seek").step = player ? "0.1" : "1";
+      el("seek").value = String(position);
+      el("prev").disabled ||= position<=0;
+      el("next").disabled ||= position>=end;
+    }
+    text("position", !s ? "未载入" : s.loading ? "载入中" : live(s) ? "只读共享" :
+      player ? clock(position)+" / "+clock(end) : (position+1)+" / "+count(s));
+    text("mode", !s ? "等待画面" : s.loading ? "载入中" : s.stale ? "未收到新帧" : playing ? "正在读取" :
+      live(s) ? "共享中 · 定格预览" : s.kind === "demo" ? "示例" : "当前帧");
+    for (const id of channels) {
+      el(id).disabled = !ready || !!s?.stale;
+      el(id).setAttribute("aria-pressed",String(id === selected));
+    }
+    const m = saved();
+    text("memory",m ? "已记住 "+m.w+" × "+m.h+" 的位置" : "只记位置与分辨率");
+    el("forget").disabled = !m;
+    el("save").disabled = !ready || !has || s.kind === "demo";
+    el("apply").disabled = !ready || !m || s.stale || s.kind === "demo" || m.w!==raw.width || m.h!==raw.height;
+    el("reset").disabled = !ready || !has || !!s?.stale;
+  }
+  function draw() {
+    if (!pixels) return;
+    ctx.clearRect(0,0,screen.width,screen.height);
+    ctx.drawImage(raw,0,0);
+    const scale = Math.max(1,raw.width / Math.max(1,screen.clientWidth));
+    for (const id of channels) {
+      const r = drag && selected===id ? drag.rect : profiles[id]?.rect;
+      if (!r) continue;
+      ctx.strokeStyle = colors[id]; ctx.lineWidth = 1.5 * scale;
+      ctx.strokeRect(r.x-scale,r.y-scale,r.width+2*scale,r.height+2*scale);
+    }
+  }
+  function graph() {
+    const plot = el("plot"), pen = plot.getContext("2d"), w = plot.width;
+    const last = rows.slice(-120);
+    pen.clearRect(0,0,w,plot.height);
+    pen.lineWidth = 1; pen.strokeStyle = "#e2eae5";
+    pen.fillStyle = "#647d73"; pen.font = "15px sans-serif";
+    for (const tick of [0,50,100]) {
+      const y=121-tick;
+      pen.fillText(tick+"%",12,y+5);
+      pen.beginPath(); pen.moveTo(64,y); pen.lineTo(w-15,y); pen.stroke();
+    }
+    for (const id of channels) {
+      pen.lineWidth=2.5;
+      pen.strokeStyle=pen.fillStyle=colors[id];
+      let prev=null;
+      last.forEach((row,i)=>{
+        if (row[id]===null) {prev=null;return;}
+        const x=65+i*(w-85)/Math.max(1,last.length-1),y=121-row[id];
+        if (prev) { pen.beginPath(); pen.moveTo(...prev); pen.lineTo(x,y); pen.stroke(); }
+        pen.beginPath(); pen.arc(x,y,3,0,Math.PI*2); pen.fill();
+        prev=[x,y];
+      });
+    }
+    const stats = channels.filter(k=>profiles[k]).map(k=>{
+      const a=rows.map(r=>r[k]).filter(Number.isFinite);
+      return k.toUpperCase()+" 最低 "+(a.length? Math.min(...a)+"%":"未知");
+    });
+    text("stats",rows.length ? [rows.length+" 个样本",...stats].join(" · ") : "暂无读数");
+    el("export").disabled=!rows.length;
+  }
+  function silence() {
+    if (audio && audio.state !== "closed") audio.close().catch(()=>{});
+    audio=null; el("beep").checked=false;
+  }
+  function playBeep() {
+    if (!audio || audio.state !== "running") return;
+    const tone=audio.createOscillator(), volume=audio.createGain(), t=audio.currentTime;
+    tone.frequency.value=640; volume.gain.setValueAtTime(0.075,t);
+    volume.gain.exponentialRampToValueAtTime(0.001,t+0.24);
+    tone.connect(volume).connect(audio.destination);
+    tone.start(t); tone.stop(t+0.25);
+  }
+  function assess(record = false, missing = "") {
+    const s=current;
+    if (s?.stale && !missing) missing="未收到新帧，请检查画面是否还在更新。";
+    const entry={position:s?.position??0,hp:null,mp:null};
+    const low=[];
+    let sound=false;
+    for (const id of channels) {
+      const p=profiles[id], result=missing ? {reason:missing} : p && pixels && meter.measure(pixels,p);
+      const valid = !!p && !!result?.ok;
+      const limit = el("limit-"+id);
+      if (valid) entry[id]=result.percent;
+      text(id+"-value",valid ? result.percent+"%" : p ? "未知" : "—");
+      el(id+"-fill").value=valid? result.percent:0;
+      text(id+"-note",!p ? "点此选择，再框住色槽" : !valid ? result?.reason||"等待清晰画面" :
+        "已选 "+p.rect.width+" × "+p.rect.height+" 像素");
+      if (valid && limit.validity.valid && result.percent<=limit.valueAsNumber) {
+        low.push(labels[id]+"偏低");
+        if (!previousLow[id] && record) sound=true;
+        previousLow[id]=true;
+      } else if (valid) previousLow[id]=false;
+    }
+    if (sound) playBeep();
+    const unknown = channels.some(k=>profiles[k] && entry[k]===null);
+    if (unknown) low.push("有未知读数，未按零值处理");
+    text("notice",low.join(" · ") || (audio?"提示音已开启，进入低值时提醒一次。":"未开启声音，低值将在此显示。"));
+    el("notice").classList.toggle("problem",low.length>0);
+    if (record && (profiles.hp || profiles.mp)) {
+      if (rows.at(-1)?.position===entry.position) rows.pop();
+      rows.push(entry);
+      if (rows.length>MAX_ROWS) rows.shift();
+    }
+    graph();
+  }
+  function halt(s=current) {
+    if (!s) return;
+    clearTimeout(s.timer); clearInterval(s.watch);
+    if (s.callback!=null) s.video?.cancelVideoFrameCallback?.(s.callback);
+    s.callback=null; s.playing=false;
+    if (s.kind==="video") s.video.pause();
+    controls();
+  }
+  function clear(messageText="本次画面与读数已清空。",error=false) {
+    const s=current;
+    current=null; drag=null; pixels=null; profiles={}; rows=[]; previousLow={}; selected="hp";
+    if (s) {
+      halt(s); clearTimeout(s.deadline); clearTimeout(s.loadTimer);
+      stopTracks(s.stream);
+      if(s.video) {
+        s.video.pause(); s.video.srcObject=null; s.video.removeAttribute("src"); s.video.load();
+      }
+      if (s.url) URL.revokeObjectURL(s.url);
+    }
+    zoom=false; screen.classList.remove("zoomed","panning");
+    raw.width=screen.width=1; raw.height=screen.height=1;
+    visible("empty",true);visible("display",false);silence();
+    text("size",""); text("source-name","也可粘贴截图或拖入文件");
+    assess();controls();message(messageText,error);
+  }
+  function begin(kind,name) {
+    clear("");
+    current={kind,index:0,position:0,playing:false,loading:true};
+    text("source-name",name); controls();
+    return current;
+  }
+  function frame(s, image, w, h, position) {
+    if (!present(s)) return;
+    if (!sizeOK(w,h)) return clear("画面尺寸不支持，请使用不超过 4096 × 2304 像素总量的画面。",true);
+    if (s.size && (s.size.w!==w || s.size.h!==h)) {
+      clear("画面尺寸变化，已停止读取并清空选区。请重新选择同一分辨率的画面。",true); return;
+    }
+    if (!s.size) {
+      s.size={w,h}; raw.width=screen.width=w; raw.height=screen.height=h;
+      text("size",w+" × "+h);
+    }
+    buffer.clearRect(0,0,w,h); buffer.drawImage(image,0,0,w,h);
+    pixels=buffer.getImageData(0,0,w,h);
+    visible("empty",false);visible("display",true);
+    s.loading=false; s.position=position; s.lastFrame=performance.now(); s.stale=false;
+    clearTimeout(s.loadTimer);
+    draw();assess(true);controls();
+  }
+  function pauseForSelection() {
+    halt();drag=null;
+    screen.classList.remove("panning");
+    message("在预览画面中拖动，框住整条"+labels[selected]+"色槽的内部。");
+  }
+  function replaceProfiles(next) {
+    profiles=next; previousLow={};rows=[];
+    selected=profiles.hp && !profiles.mp ? "mp" : "hp";
+    draw();assess(true);controls();
+  }
+  function calibrate(rect) {
+    const other = selected==="hp"?"mp":"hp";
+    const b=profiles[other]?.rect;
+    if (b && rect.x < b.x+b.width && b.x < rect.x+rect.width &&
+        rect.y < b.y+b.height && b.y < rect.y+rect.height) {
+      return message("生命与魔法选区不能重叠，请重新框选。",true);
+    }
+    const out=meter.calibrate(pixels,rect);
+    if (!out.ok) return message(out.reason,true);
+    const label=labels[selected];
+    replaceProfiles({...profiles,[selected]:out.profile});
+    const prompt=!profiles[other] ? "请继续框选"+labels[other]+"条，或直接观察已选区域。" :
+      "两条选区都已就绪。";
+    message(label+"条已选取。"+prompt+(live(current)?" 点击“开始读数”可跟随共享画面。":""));
+  }
+  function point(e) {
+    const box=screen.getBoundingClientRect();
+    const axis=(n,span,size)=>Math.max(0,Math.min(size,Math.round(n*size/span)));
+    return {x:axis(e.clientX-box.left,box.width,raw.width),y:axis(e.clientY-box.top,box.height,raw.height)};
+  }
+  let pan=null;
+  screen.addEventListener("pointerdown",e=>{
+    if(screen.classList.contains("panning")) {
+      if(e.isPrimary && e.button===0) {
+        screen.setPointerCapture(e.pointerId);
+        pan={id:e.pointerId,x:e.clientX+el("stage").scrollLeft,y:e.clientY+el("stage").scrollTop};
+      }
+      return;
+    }
+    if (!pixels || !e.isPrimary || e.button!==0 || current.loading || current.stale) return;
+    pauseForSelection();
+    screen.setPointerCapture(e.pointerId);
+    drag={pointer:e.pointerId,from:point(e)}; controls();
+  });
+  function resize(e) {
+    if(pan?.id===e.pointerId) {
+      el("stage").scrollTo(pan.x-e.clientX,pan.y-e.clientY);
+      return;
+    }
+    if (!drag || drag.pointer!==e.pointerId) return;
+    const a=drag.from,b=point(e);
+    drag.rect={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)};
+    draw();
+  }
+  screen.addEventListener("pointermove",resize);
+  screen.addEventListener("pointerup",e=>{
+    if(!drag || drag.pointer!==e.pointerId) return;
+    resize(e);
+    const {rect}=drag;drag=null;
+    calibrate(rect); draw();controls();
+  });
+  function cancelDrag(){pan=null;if(drag){drag=null;draw();controls();}}
+  screen.addEventListener("lostpointercapture",cancelDrag);
+  screen.addEventListener("pointercancel",cancelDrag);
+  for (const k of channels) {
+    el(k).onclick=()=>{selected=k;pauseForSelection();draw();controls();};
+    el("limit-"+k).onchange=()=>assess();
+  }
+  el("zoom").onclick=()=>{
+    screen.classList.remove("panning");
+    zoom=!zoom;screen.classList.toggle("zoomed",zoom);draw();controls();
+  };
+  el("pan").onclick=()=>{
+    cancelDrag();screen.classList.toggle("panning");controls();
+    message(screen.classList.contains("panning") ?
+      "拖动画面查看其他区域，点“返回框选”继续选择状态条。" : "可以在画面中框选状态条了。");
+  };
+  el("save").onclick=()=>{
+    const rects={version:1,w:raw.width,h:raw.height};
+    for (const k of channels) if(profiles[k]) rects[k]=profiles[k].rect;
+    try {
+      localStorage.setItem(key,JSON.stringify(rects));controls();
+      message("已在此浏览器记住选区。下次打开同尺寸画面后，点“套用选区”重新取色。");
+    } catch {message("浏览器不允许记住选区，本次仍可使用。",true);}
+  };
+  el("forget").onclick=()=>{
+    try {localStorage.removeItem(key); controls();message("已忘记保存在此浏览器里的选区。");}
+    catch {message("浏览器无法清除保存的选区。",true);}
+  };
+  el("apply").onclick=()=>{
+    const m=saved(), next={};
+    if(!m || m.w!==raw.width || m.h!==raw.height) return message("选区与当前尺寸不符。",true);
+    halt();
+    for(const k of channels) if(m[k]) {
+      const result=meter.calibrate(pixels,m[k]);
+      if(!result.ok) return message(labels[k]+"选区无法套用。"+result.reason,true);
+      next[k]=result.profile;
+    }
+    replaceProfiles(next); message("已按当前画面重新取色，请核对框线是否与色槽对齐。");
+  };
+  el("reset").onclick=()=>{halt();replaceProfiles({});pauseForSelection();};
+  el("beep").onchange=async()=>{
+    if (!el("beep").checked) {silence();assess();return;}
+    try {
+      const device=new AudioContext(); audio=device;
+      await device.resume();
+      if(audio===device){playBeep();assess();}
+    } catch {silence();message("当前无法播放提示音，仍可使用页面提示。",true);}
+  };
+
+  function demo(s) {
+    const card=document.createElement("canvas");
+    card.width=640;card.height=320;
+    const c=card.getContext("2d"), pair=[[100,100],[100,97],[24,77],[74,90]][s.index];
+    c.fillStyle="#162b2a";c.fillRect(0,0,640,320);
+    c.fillStyle="#bdd6cc";c.font="16px sans-serif";
+    c.fillText("状态条示例   /   "+(s.index+1)+"  ·  4",52,57);
+    channels.forEach((id,i)=>{
+      const y=109+i*83;
+      c.fillStyle="#ffffff";c.font="bold 21px sans-serif";c.fillText(id.toUpperCase(),52,y+21);
+      c.fillStyle="#334448";c.fillRect(120,y,380,26);
+      c.fillStyle=colors[id];c.fillRect(120,y,Math.round(380*pair[i]/100),26);
+      c.fillStyle="#ffffff";c.fillText(pair[i]+"%",520,y+21);
+    });
+    c.fillStyle="#b9d5c9";c.font="15px sans-serif";
+    c.fillText("本地演示画面    ·    可播放或逐张切换",52,279);
+    frame(s,card,640,320,s.index+1);
+    if (!s.initialized) {
+      s.initialized=true;
+      const next={};
+      channels.forEach((id,i)=>{
+        const item=meter.calibrate(pixels,{x:120,y:109+83*i,width:380,height:26});
+        if(item.ok) next[id]=item.profile;
+      });
+      replaceProfiles(next);
+    }
+  }
+  function scheduleSlide(s) {
+    clearTimeout(s.timer);
+    if(!s.playing) return;
+    if(s.index===count(s)-1) {halt(s);return;}
+    s.timer=setTimeout(()=>{ if(present(s) && s.playing) slide(s,s.index+1); },1250);
+  }
+  async function slide(s,index) {
+    if(!present(s)) return;
+    const ticket=++s.ticket;
+    s.index=index;
+    if(s.kind==="demo") { demo(s); scheduleSlide(s); return; }
+    const file=s.files[index];
+    text("source-name",file.name);
+    s.loading=true;controls();
+    let bmp;
+    try {
+      bmp=await createImageBitmap(file);
+      if(!present(s) || ticket!==s.ticket) return;
+      frame(s,bmp,bmp.width,bmp.height,index+1);
+      if(present(s))scheduleSlide(s);
+    } catch {
+      if(present(s) && ticket===s.ticket) clear("图片解码失败。请选择可正常打开的 PNG、JPEG 或 WebP。",true);
+    } finally { bmp?.close(); }
+  }
+  function takeVideo(s) {
+    if(!present(s) || s.video.readyState<2 || s.video.seeking || drag) return;
+    const v=s.video;
+    if(live(s) && !permitted(s.stream)) return clear("共享已结束或来源发生变化。",true);
+    if(!live(s) && (!Number.isFinite(v.duration) || v.duration<=0)) {
+      clear("录像缺少有效时长，请选择可定位时间的 MP4 或 WebM。",true);
+      return;
+    }
+    const t=live(s)? (performance.now()-s.started)/1000 : v.currentTime;
+    try {
+      frame(s,v,v.videoWidth,v.videoHeight,Math.round(t*1000)/1000);
+    } catch { clear("浏览器无法读取当前视频画面，已停止。",true); }
+  }
+  function watchFrames(s) {
+    const v=s.video;
+    function next() {
+      if(!present(s) || !s.playing) return;
+      s.callback=v.requestVideoFrameCallback(()=>{
+        if (!present(s) || !s.playing) return;
+        if (performance.now()-s.lastFrame>=220) takeVideo(s);
+        next();
+      });
+    }
+    next();
+    s.watch=setInterval(()=>{
+      if(!present(s) || !s.playing || performance.now()-s.lastFrame<2000 || s.stale===true) return;
+      s.stale=true;
+      s.position=live(s)? Math.round(performance.now()-s.started)/1000:v.currentTime;
+      assess(true,"未收到新帧，请检查画面是否还在更新。");
+      controls();
+    },500);
+  }
+  function media(s) {
+    const v=s.video=document.createElement("video");
+    v.playsInline=true;v.muted=true;v.preload="auto";
+    if (typeof v.requestVideoFrameCallback!=="function") {
+      clear("当前浏览器无法逐帧读取视频，请改用新版 Edge、Chrome 或打开静态截图。",true);
+      return;
+    }
+    s.loadTimer=setTimeout(()=>{if(present(s))clear("等待第一帧超时，已停止读取。",true);},15000);
+    v.onerror=()=>{if(present(s))clear("当前浏览器无法解码这段录像，请换用其他编码或导入截图。",true);};
+    v.onloadeddata=()=>{
+      if(!present(s)) return;
+      takeVideo(s);
+      if(present(s)) message(live(s)?"请核对定格预览并框选色槽。点击“开始读数”后才会连续分析，点“停止并清空”可结束共享。":
+        "请暂停在状态条清晰时框选。点播放可查看估算随画面变化。");
+    };
+    v.onseeked=()=>{ if(present(s) && !live(s)) takeVideo(s); };
+    v.onended=()=>{
+      if(!present(s))return;
+      if(live(s))clear("窗口共享已结束。");
+      else {halt(s);takeVideo(s);message("录像播放完毕，可拖动进度条或导出读数。");}
+    };
+    if(live(s)) {
+      v.srcObject=s.stream;
+      v.play().catch(()=>{if(present(s))clear("无法打开共享预览，已停止共享。",true);});
+    } else v.src=s.url;
+  }
+  function openFiles(list) {
+    if (!active())return;
+    const files=Array.from(list || []);
+    if(!files.length) return;
+    const movie=files.length===1 && ["video/webm","video/mp4"].includes(files[0].type);
+    if(movie) {
+      if(files[0].size>2*1024**3) return message("请选取不超过 2 GB 的录像。",true);
+      const s=begin("video",files[0].name);
+      s.url=URL.createObjectURL(files[0]);media(s);
+      return;
+    }
+    if(files.length>120 || files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type) || f.size>24*1024**2)) {
+      message("请选择一段 MP4 或 WebM，或最多 120 张 PNG、JPEG、WebP，每张不超过 24 MB。",true);
+      return;
+    }
+    const s=begin("images","正在打开截图…");
+    s.ticket=0;
+    s.files=files.sort((a,b)=>a.name.localeCompare(b.name,"zh-CN",{numeric:true}));
+    message("请用鼠标框住生命条，不要漏掉色槽的空白部分。也可以先点魔法 MP。");
+    slide(s,0);
+  }
+  function permitted(stream) {
+    const track=stream?.getVideoTracks()[0];
+    return track?.readyState==="live" && stream.getTracks().length===1 &&
+      track.getSettings?.()?.displaySurface==="window";
+  }
+  el("share").onclick=async()=>{
+    if(!active())return;
+    if(!navigator.mediaDevices?.getDisplayMedia) {
+      message("当前浏览器不提供窗口共享。可在电脑的本机工作台中使用新版 Edge 或 Chrome。",true);return;
+    }
+    const s=begin("window","等待选择窗口");
+    message("请选择单个窗口。选择屏幕或浏览器标签页会立即结束共享。");
+    try {
+      const stream=await navigator.mediaDevices.getDisplayMedia({
+        video:{displaySurface:"window",frameRate:{ideal:8,max:12}},audio:false,
+        monitorTypeSurfaces:"exclude",selfBrowserSurface:"exclude",surfaceSwitching:"exclude"
+      });
+      if(!present(s)) {stopTracks(stream);return;}
+      s.stream=stream;
+      if(!permitted(stream)) return clear("需要选择单个窗口，已结束本次共享。",true);
+      const track=stream.getVideoTracks()[0];
+      track.onended=()=>{if(present(s))clear("窗口共享已结束。");};
+      track.onmute=()=>{if(present(s))clear("共享画面中断，已停止。请重新选择窗口。",true);};
+      s.started=performance.now();
+      s.deadline=setTimeout(()=>{if(present(s))clear("已到 10 分钟上限，共享已停止。");},600000);
+      text("source-name","窗口共享中 · 最长 10 分钟");
+      media(s);
+    } catch {
+      if(present(s))clear("未获得窗口画面。可以重新选择窗口或使用本地截图。",true);
+    }
+  };
+  el("file").onchange=e=>{openFiles(e.target.files);e.target.value="";};
+  el("open").onclick=()=>el("file").click();
+  el("demo").onclick=()=>{
+    const s=begin("demo","示例 · 4 张本地生成的状态条");s.ticket=0;
+    slide(s,0); message("示例已框好。点“播放”观察两条读数，第三张会触发生命低值提示。");
+  };
+  el("close").onclick=()=>clear();
+  el("play").onclick=async()=>{
+    const s=current;
+    if(!s || !present(s) || s.loading)return;
+    if (s.playing) {halt(s);message(live(s)?"已暂停分析。窗口仍在共享，点“停止并清空”可完全结束。":"已暂停。");return;}
+    if(live(s) && !profiles.hp && !profiles.mp) {pauseForSelection();return;}
+    s.playing=true;controls();
+    if(!s.video) {
+      if(s.index===count(s)-1)slide(s,0); else slide(s,s.index+1);
+      return;
+    }
+    if(s.video.ended && !live(s))s.video.currentTime=0;
+    try {await s.video.play();}
+    catch { if(present(s)){halt(s);message("无法播放当前视频。",true);}return; }
+    if(!present(s) || !s.playing)return;
+    s.lastFrame=performance.now();
+    if(live(s)){
+      s.stale="waiting";
+      assess(false,"等待共享窗口的新画面。");
+      controls();
+      message("正在本地读取。停止共享或切换工作台页面会清空本次记录，需保留读数请先导出。");
+    }
+    watchFrames(s);
+  };
+  function seek(value) {
+    const s=current;
+    if(!s || s.loading || live(s))return;
+    halt(s);cancelDrag();
+    if(s.kind==="video") {
+      const t=Math.max(0,Math.min(s.video.duration,value));
+      if(t===s.video.currentTime)return;
+      s.loading=true;controls();
+      s.video.currentTime=t;
+    } else slide(s,Math.min(count(s)-1,Math.max(0,Math.round(value))));
+  }
+  el("prev").onclick=()=>seek(Number(el("seek").value)-1);
+  el("next").onclick=()=>seek(Number(el("seek").value)+1);
+  el("seek").onpointerdown=()=>{if(current?.playing)halt();};
+  el("seek").onchange=e=>seek(e.target.valueAsNumber);
+  el("export").onclick=()=>{
+    if(!rows.length || !current)return;
+    const unit=live(current)?"共享经过秒数":current.video?"录像秒数":"图片序号";
+    const cells=[unit+",HP百分比,MP百分比",...rows.map(row=>[row.position,row.hp,row.mp].join(","))];
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob(["\uFEFF"+cells.join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
+    link.download="Maple-HUD-"+Date.now()+".csv";
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  window.addEventListener("paste",e=>{
+    if(active() && e.clipboardData?.files.length){e.preventDefault();openFiles(e.clipboardData.files);}
+  });
+  const panel=document.getElementById("view-hud");
+  panel.addEventListener("dragover",e=>{e.preventDefault();el("stage").classList.add("hover");});
+  panel.addEventListener("dragleave",()=>el("stage").classList.remove("hover"));
+  panel.addEventListener("drop",e=>{
+    e.preventDefault();el("stage").classList.remove("hover");openFiles(e.dataTransfer.files);
+  });
+  window.addEventListener("hashchange",()=>{if(!active())clear("选择图片、录像或一个窗口开始读数。");});
+  window.addEventListener("pagehide",()=>clear("已停止读数，请重新选择画面。"));
+  window.addEventListener("resize",draw);
+  controls();graph();
+})();

@@ -34,6 +34,9 @@ SOURCE_FILES = (
     "src/maple_vision/resources/workbench/index.html",
     "src/maple_vision/resources/workbench/app.js",
     "src/maple_vision/resources/workbench/app.css",
+    "src/maple_vision/resources/workbench/hud-meter.js",
+    "src/maple_vision/resources/workbench/hud-panel.js",
+    "src/maple_vision/resources/workbench/hud-panel.css",
     "scripts/verify_owned_desktop_practice_state.mjs",
     "scripts/verify_owned_desktop_practice_browser.py",
 )
@@ -74,12 +77,16 @@ def finished(identity: str = FIRST, **changes: Any) -> dict[str, Any]:
     )
 
 
-def authored_png(identity: str, sequence: int) -> tuple[bytes, str]:
+def authored_png(identity: str, sequence: int, *, bar: int | None = None) -> tuple[bytes, str]:
     image = Image.new("RGB", (320, 192), (24, 43 if identity == FIRST else 68, 60))
     draw = ImageDraw.Draw(image)
     draw.text((12, 12), "AUTHORED UI FIXTURE - NOT NATIVE", fill=(237, 245, 223))
     draw.rectangle((20 + sequence * 35, 95, 42 + sequence * 35, 165), fill=(48, 196, 219))
     draw.line((0, 168, 319, 168), fill=(160, 175, 96), width=2)
+    if bar is not None:
+        draw.rectangle((3, 3, 115, 26), fill=(17, 23, 36))
+        draw.rectangle((8, 15, 107, 19), fill=(35, 42, 60))
+        draw.rectangle((8, 15, 7 + bar, 19), fill=(80, 140, 255))
     stream = io.BytesIO()
     image.save(stream, format="PNG")
     return stream.getvalue(), hashlib.sha256(image.tobytes()).hexdigest()
@@ -452,6 +459,9 @@ def static_server(repository: Path) -> Iterator[str]:
             "owned-desktop-practice.js",
             "metronome.js",
             "boss-timer.js",
+            "hud-meter.js",
+            "hud-panel.js",
+            "hud-panel.css",
         )
     }
 
@@ -604,6 +614,40 @@ def check_pixels(page: Page, fixture: Fixture, identity: str, side: str, sequenc
 
 def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots: Path) -> None:
     fixture = Fixture()
+    fixture.sessions[FIRST] = finished()
+    # The response carries no resource readings. Both original loaded PNGs
+    # are required, and no amount of MP change can turn UNKNOWN into a hit.
+    fixture.frames[FIRST, 2] = authored_png(FIRST, 2, bar=100)
+    fixture.frames[FIRST, 3] = authored_png(FIRST, 3, bar=97)
+    with browser_case(
+        browser, origin, fixture, report, "slow-playback-cast-and-bar", screenshots
+    ) as page:
+        jump = page.locator("#owned-desktop-practice-jump-cast")
+        play = page.locator("#owned-desktop-practice-play")
+        bar = page.locator("#owned-desktop-practice-mp")
+        expect(jump).to_have_text("查看施放 · 第 2 步 双飞斩")
+        jump.click()
+        check_pixels(page, fixture, FIRST, "before", 2)
+        check_pixels(page, fixture, FIRST, "after", 3)
+        expect(bar).to_be_visible()
+        expect(bar).to_contain_text("100% → 97%")
+        expect(page.locator("#owned-desktop-practice-effect")).to_have_text("画面效果尚未确认")
+        page.locator("#owned-desktop-practice-first").click()
+        expect(bar).to_be_hidden()
+        expect(bar).to_have_text("")
+        check_pixels(page, fixture, FIRST, "before", 0)
+        play.click()
+        expect(play).to_have_text("暂停播放")
+        play.click()
+        expect(page.locator("#owned-desktop-practice-playback")).to_contain_text("已暂停")
+        play.click()
+        expect(page.locator("#owned-desktop-practice-playback")).to_contain_text("播放结束")
+        expect(page.locator("#owned-desktop-practice-position")).to_have_text("第 2 / 2 步")
+        expect(bar).to_contain_text("100% → 97%")
+        expect(play).to_have_text("从头播放")
+        assert not fixture.posts()
+
+    fixture = Fixture()
     fixture.start_mode = "pending"
     with browser_case(
         browser, origin, fixture, report, "pending-start-independent-stop", screenshots
@@ -755,6 +799,11 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         check_pixels(page, fixture, FIRST, "before", 0)
         page.locator("#owned-desktop-practice-step-next").click()
         expect(page.locator("#owned-desktop-practice-effect")).to_have_text("画面效果尚未确认")
+        check_pixels(page, fixture, FIRST, "after", 3)
+        expect(page.locator("#owned-desktop-practice-mp")).to_be_hidden()
+        page.locator("#owned-desktop-practice-first").click()
+        page.locator("#owned-desktop-practice-jump-cast").click()
+        expect(page.locator("#owned-desktop-practice-step")).to_have_value("1")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.locator('[data-view="runs"]').click()
         expect(page.locator("#view-owned-desktop-practice")).to_be_hidden()
