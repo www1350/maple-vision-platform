@@ -33,6 +33,7 @@ from verify_task_start_preview_browser import (
     screenshot,
     sha,
 )
+from verify_workbench_browser import verify_saved_run_events
 
 from maple_vision import lab
 
@@ -49,6 +50,9 @@ INPUTS = tuple(
             "src/maple_vision/runtime_pipeline.py",
             "src/maple_vision/simulation.py",
             "src/maple_vision/resources/workbench/offline-run-stop.js",
+            "src/maple_vision/resources/workbench/saved-run-events.js",
+            "src/maple_vision/saved_run_events.py",
+            "scripts/verify_workbench_browser.py",
             "scripts/verify_offline_run_stop_browser.py",
         )
     )
@@ -115,10 +119,27 @@ def following_frame_hold(report: dict[str, Any], name: str):
 def observe(page: Page, origin: str, report: dict[str, Any]) -> None:
     page.on("pageerror", lambda error: report["page_errors"].append(str(error)))
 
+    # Saved PNGs are displayed via URL.createObjectURL. Only a Chromium
+    # object image from this server instance is an in-memory read.
+    image_url = re.compile(
+        re.escape(f"blob:{origin}/")
+        + r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    )
+
     def request_seen(request):
-        row = {"url": request.url, "method": request.method, "body": request.post_data}
+        row = {
+            "url": request.url,
+            "method": request.method,
+            "body": request.post_data,
+            "resource_type": request.resource_type,
+        }
         report["browser_requests"].append(row)
-        if not request.url.startswith(origin + "/"):
+        local_image = (
+            request.method == "GET"
+            and request.resource_type == "image"
+            and image_url.fullmatch(request.url) is not None
+        )
+        if not request.url.startswith(origin + "/") and not local_image:
             report["unexpected_external_requests"].append(request.url)
         if request.method == "POST":
             report["posts"].append(row)
@@ -380,6 +401,10 @@ def stopped_flow(
             result["actual_stop_posts"] = len(report["posts"]) - before_posts
             require(result["actual_stop_posts"] == 1, "post-release query repeated stop")
             result["projection"] = sealed
+            if not lost:
+                result["saved_run_events"] = verify_saved_run_events(
+                    page, origin, directory, "operator-stop", manager.root, stopped=True
+                )
             return result
         finally:
             release.set()

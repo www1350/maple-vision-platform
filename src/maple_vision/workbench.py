@@ -48,6 +48,7 @@ from .owned_route_evidence import (
     validate_owned_route_registration,
 )
 from .runtime_pipeline import RuntimeConfig
+from .saved_run_events import project_event_catalog, project_event_detail, read_event_frame
 from .saved_run_evidence import (
     SavedRunEvidenceConflict,
     capture_saved_run,
@@ -1031,6 +1032,40 @@ class Workbench:
             "derived_jobs_increase_denominator": False,
             "ready_for_user_acceptance": False,
         }
+
+    def _saved_event_source(self, identity: str) -> tuple[Path, dict[str, Any]]:
+        job = self.job(identity)
+        if job["kind"] != "run" or job["state"] != "finished":
+            raise Conflict("event viewing requires a finished ordinary offline run")
+        registration = self.evidence_registration(identity)
+        if registration["state"] != "registered" or registration["attempt_id"] != identity:
+            raise Conflict("saved run event registration is unavailable")
+        receipt = registration.get("receipt")
+        if (
+            not isinstance(receipt, dict)
+            or receipt.get("attempt_id") != identity
+            or receipt.get("source_job_id") != identity
+        ):
+            raise Conflict("saved run event receipt differs from the requested job")
+        return self.root / identity / "run", receipt
+
+    def saved_run_events(
+        self, identity: str, *, offset: int = 0, limit: int = 16, category: str = "all"
+    ) -> dict[str, Any]:
+        root, receipt = self._saved_event_source(identity)
+        return project_event_catalog(root, receipt, offset=offset, limit=limit, category=category)
+
+    def saved_run_event(
+        self, identity: str, event_id: str, registration_sha256: str
+    ) -> dict[str, Any]:
+        root, receipt = self._saved_event_source(identity)
+        return project_event_detail(root, receipt, event_id, registration_sha256)
+
+    def saved_run_event_frame(
+        self, identity: str, event_id: str, side: str, registration_sha256: str
+    ) -> bytes:
+        root, receipt = self._saved_event_source(identity)
+        return read_event_frame(root, receipt, event_id, side, registration_sha256)
 
     def saved_run_projection(
         self,

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
   <script src="/static/offline-run-stop.js" defer></script>
+  <script src="/static/saved-run-events.js" defer></script>
   <script src="/static/task-start-preview.js" defer></script>
   <script src="/static/desktop-observation.js" defer></script>
   <script src="/static/owned-desktop-practice.js" defer></script>
@@ -98,9 +99,43 @@
               <p id="offline-run-stop-status" role="status" aria-live="polite"></p>
               <div class="button-row"><button id="offline-run-stop-request" class="button subtle hidden" type="button" disabled>停止这个离线任务</button><button id="offline-run-stop-read" class="button subtle hidden" type="button">查询停止结果</button></div>
             </div>
-            <div class="detail-grid">
+            <div id="run-evidence-grid" class="detail-grid">
               <div class="replay-area"><div class="frame-stage"><img id="replay-frame" alt="所选运行的实际记录帧" class="hidden"><div id="frame-empty" class="frame-placeholder">选择一帧查看实际画面</div><span id="frame-caption" class="frame-caption"></span></div><div class="timeline-controls"><button id="frame-prev" class="icon-button" type="button" aria-label="上一帧">‹</button><button id="frame-play" class="icon-button" type="button" aria-label="播放记录帧">▷</button><input id="frame-range" type="range" min="0" max="0" value="0" aria-label="记录帧时间轴"><button id="frame-next" class="icon-button" type="button" aria-label="下一帧">›</button></div><p id="frame-note" class="field-help">原始运行包保留采样帧；分层回放包保留全部 N+1 帧。</p></div>
-              <div class="result-area"><dl id="result-metrics" class="result-metrics"></dl><div class="evidence-tabs" role="tablist" aria-label="证据类型"><button class="tab active" data-evidence="summary" role="tab" aria-selected="true" type="button">结果摘要</button><button class="tab" data-evidence="trace" role="tab" aria-selected="false" type="button">动作与观测</button><button class="tab" data-evidence="config" role="tab" aria-selected="false" type="button">运行配置</button></div><pre id="evidence-json" class="json-view" tabindex="0"></pre><div class="trace-controls hidden" id="trace-controls"><button id="trace-prev" class="button subtle" type="button">上一页</button><span id="trace-page"></span><button id="trace-next" class="button subtle" type="button">下一页</button></div></div>
+              <div class="result-area">
+                <dl id="result-metrics" class="result-metrics"></dl>
+                <div class="evidence-tabs" role="tablist" aria-label="证据类型"><button class="tab active" data-evidence="summary" role="tab" aria-selected="true" type="button">结果摘要</button><button id="saved-events-tab" class="tab" data-evidence="events" role="tab" aria-selected="false" aria-controls="saved-run-events" type="button">事件查看</button><button class="tab" data-evidence="trace" role="tab" aria-selected="false" type="button">动作与观测</button><button class="tab" data-evidence="config" role="tab" aria-selected="false" type="button">运行配置</button></div>
+                <section id="saved-run-events" class="saved-run-events hidden" role="tabpanel" aria-labelledby="saved-events-tab">
+                  <p class="field-help">查看这次普通离线运行已保存的动作与终态。内容来自项目自有合成场景；打开事件只读取原记录。</p>
+                  <div class="saved-events-toolbar">
+                    <label for="saved-events-category">按决策动作分类<select id="saved-events-category" disabled><option value="all">全部事件</option><option value="attack">攻击 / 技能</option><option value="navigation">移动 / 换层</option><option value="other">其他动作</option><option value="terminal">终态</option></select></label>
+                    <button id="saved-events-refresh" class="button subtle" type="button">刷新原记录</button>
+                  </div>
+                  <p id="saved-events-status" role="status" aria-live="polite"></p>
+                  <p id="saved-events-source" class="field-help saved-event-source"></p>
+                  <div class="saved-events-layout">
+                    <div class="saved-events-navigation">
+                      <div id="saved-events-list" class="saved-events-list" role="group" aria-label="已保存事件"></div>
+                      <div class="saved-events-pagination"><button id="saved-events-prev" class="button subtle" type="button" disabled>上一页</button><span id="saved-events-page"></span><button id="saved-events-next" class="button subtle" type="button" disabled>下一页</button></div>
+                    </div>
+                    <div class="saved-event-reading">
+                      <p id="saved-event-status" role="status" aria-live="polite">选择一项查看对应的观察、决策和结果。</p>
+                      <article id="saved-event-detail" class="hidden" aria-labelledby="saved-event-title">
+                        <h3 id="saved-event-title">选择一个已保存事件</h3>
+                        <div class="saved-event-frame-pair">
+                          <section class="saved-event-frame-card" aria-labelledby="saved-event-before-title"><h4 id="saved-event-before-title">动作前</h4><p id="saved-event-before-meta" class="saved-event-meta"></p><div class="frame-stage"><img id="saved-event-before-image" alt="所选事件前的原始保存画面" class="hidden"><div id="saved-event-before-empty" class="frame-placeholder">尚未选择事件</div></div><p id="saved-event-before-verification" class="field-help"></p><p id="saved-event-before-observation" class="saved-event-observation"></p></section>
+                          <section class="saved-event-frame-card" aria-labelledby="saved-event-after-title"><h4 id="saved-event-after-title">动作后</h4><p id="saved-event-after-meta" class="saved-event-meta"></p><div class="frame-stage"><img id="saved-event-after-image" alt="所选事件后的原始保存画面" class="hidden"><div id="saved-event-after-empty" class="frame-placeholder">尚未选择事件</div></div><p id="saved-event-after-verification" class="field-help"></p><p id="saved-event-after-observation" class="saved-event-observation"></p></section>
+                        </div>
+                        <div class="saved-event-facts-grid"><section><h4>决策与原因</h4><dl id="saved-event-decision" class="saved-event-facts"></dl></section><section><h4>实际模拟动作</h4><dl id="saved-event-execution" class="saved-event-facts"></dl></section></div>
+                        <section class="saved-event-effect"><h4>观察到的效果</h4><p id="saved-event-effect"></p><p class="field-help">决策动作不等于已经执行；模拟器接受也不等于命中或到达。技能分类还可能包含治疗和增益。</p></section>
+                        <section id="saved-event-terminal" class="notice hidden"><h4>原运行终态</h4><dl id="saved-event-terminal-facts" class="saved-event-facts"></dl><p id="saved-event-terminal-note"></p></section>
+                        <button id="saved-event-previous" class="button subtle hidden" type="button" disabled>打开此前最后一个实际动作</button>
+                        <details class="saved-event-original"><summary>查看原始字段与来源摘要</summary><pre id="saved-event-raw" class="json-view" tabindex="0"></pre></details>
+                      </article>
+                    </div>
+                  </div>
+                </section>
+                <pre id="evidence-json" class="json-view" tabindex="0"></pre><div class="trace-controls hidden" id="trace-controls"><button id="trace-prev" class="button subtle" type="button">上一页</button><span id="trace-page"></span><button id="trace-next" class="button subtle" type="button">下一页</button></div>
+              </div>
             </div>
           </section>
         </section>

@@ -1035,6 +1035,7 @@ def create_app(
             "map-studio.js": "text/javascript",
             "task-start-preview.js": "text/javascript",
             "offline-run-stop.js": "text/javascript",
+            "saved-run-events.js": "text/javascript",
         }
         if name not in types:
             raise HTTPException(404)
@@ -1605,6 +1606,33 @@ def create_app(
             trace_offset=trace_offset,
             trace_limit=trace_limit,
             frame_sequences=() if frame_sequence is None else frame_sequence,
+        )
+
+    @api.get("/api/saved-run-evidence/{identity}/events")
+    def saved_run_event_catalog(
+        identity: Identifier,
+        offset: Annotated[int, Query(ge=0, le=2502)] = 0,
+        limit: Annotated[int, Query(ge=1, le=32)] = 16,
+        category: Literal["all", "attack", "navigation", "other", "terminal"] = "all",
+    ) -> dict[str, Any]:
+        return manager().saved_run_events(identity, offset=offset, limit=limit, category=category)
+
+    @api.get("/api/saved-run-evidence/{identity}/events/{event_id}")
+    def saved_run_event_detail(
+        identity: Identifier, event_id: str, registration_sha256: RecordingIdentifier
+    ) -> dict[str, Any]:
+        return manager().saved_run_event(identity, event_id, registration_sha256)
+
+    @api.get("/api/saved-run-evidence/{identity}/events/{event_id}/frames/{side}")
+    def saved_run_event_image(
+        identity: Identifier,
+        event_id: str,
+        side: Literal["before", "after"],
+        registration_sha256: RecordingIdentifier,
+    ) -> Response:
+        return Response(
+            manager().saved_run_event_frame(identity, event_id, side, registration_sha256),
+            media_type="image/png",
         )
 
     @api.post("/api/owned-route-evidence/import", status_code=201)

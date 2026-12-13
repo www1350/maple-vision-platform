@@ -12,6 +12,7 @@ import json
 import os
 import platform
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -87,6 +88,159 @@ def wait_job(origin, identity, process):
         require(result["state"] in {"queued", "running"}, f"unexpected task state: {result}")
         time.sleep(0.05)
     raise RuntimeError("installed workbench task did not finish within 90 seconds")
+
+
+def verify_installed_saved_events(origin, workspace, identity, process, ledger_id):
+    """GET the existing installed run's original events; do not create another attempt."""
+    registration_url = "/api/saved-run-evidence/" + identity
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        require(process.poll() is None, "installed service exited before event registration")
+        registered = request_json(origin, registration_url)
+        if registered["state"] == "registered":
+            break
+        require(registered["state"] != "error", "installed saved event registration failed")
+        time.sleep(0.01)
+    else:
+        raise ValueError("installed saved event registration did not finish")
+    receipt = registered["receipt"]
+    require(receipt["attempt_id"] == identity, "installed event attempt identity differs")
+    root = workspace / identity / "run"
+
+    def originals():
+        return {
+            str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in root.rglob("*")
+            if path.is_file()
+        }
+
+    def database():
+        connection = sqlite3.connect(
+            (workspace / "sessions.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+        )
+        try:
+            return tuple(connection.iterdump())
+        finally:
+            connection.close()
+
+    trace_raw = (root / "trace.jsonl").read_bytes()
+    rows = [json.loads(line) for line in trace_raw.splitlines()]
+    summary = json.loads((root / "summary.json").read_bytes())
+    require(len(rows) > 8, "installed event verification requires its original multi-frame route")
+    original_files = originals()
+    database_before = database()
+    attempts = request_json(origin, "/api/saved-run-evidence")
+    ledger_url = "/api/acceptance/ledgers/" + ledger_id
+    ledger = request_json(origin, ledger_url)["ledger"]
+    base = registration_url + "/events"
+    query = "?registration_sha256=" + receipt["registration_sha256"]
+    catalog = request_json(origin, base + "?limit=32")
+    require(
+        catalog["read_only"] is True
+        and catalog["attempt_id"] == identity
+        and catalog["registration_sha256"] == receipt["registration_sha256"]
+        and catalog["source_manifest"] == receipt["source_manifest"]
+        and catalog["trace_rows"] == len(rows)
+        and catalog["event_count"] == len(rows) + 1
+        and catalog["trace_sha256"] == hashlib.sha256(trace_raw).hexdigest()
+        and all(value == 0 for value in catalog["operations_performed"].values()),
+        "installed event catalog lost its original source or attempt denominator",
+    )
+    samples = []
+    for event_id, side, filename in [
+        ("action-000000", "before", "frames/000000.png"),
+        ("action-000007", "after", "frames/000008.png"),
+        (f"action-{len(rows) - 1:06d}", "after", "final.png"),
+        ("terminal", "after", "final.png"),
+    ]:
+        detail = request_json(origin, base + "/" + event_id + query)
+        require(
+            detail["attempt_id"] == identity
+            and detail["registration_sha256"] == receipt["registration_sha256"]
+            and detail["event"]["event_id"] == event_id,
+            "installed event detail crossed a source or selected event",
+        )
+        if event_id != "terminal":
+            position = int(event_id.removeprefix("action-"))
+            row = rows[position]
+            following = (
+                rows[position + 1]["observation"]
+                if position + 1 < len(rows)
+                else summary["perception_evidence"]["terminal"]["observation"]
+            )
+            require(
+                detail["raw_trace_row"] == row
+                and detail["decision"] == row["decision"]
+                and detail["execution"] == row["execution"]
+                and detail["before"]["observation"] == row["observation"]
+                and detail["after"]["observation"] == following
+                and detail["event"]["visual_effect"] == row["visual_effect"],
+                "installed event view replaced its original action, observation or effect",
+            )
+        else:
+            require(
+                detail["execution"] is None
+                and detail["before"]["frame"]
+                == {"available": False, "reason": "no_additional_action"}
+                and detail["previous_action_event_id"] == f"action-{len(rows) - 1:06d}"
+                and detail["stop_evidence"] is None,
+                "installed ordinary terminal invented an additional action or stop",
+            )
+        frame = detail[side]["frame"]
+        with urlopen(
+            origin + base + "/" + event_id + "/frames/" + side + query, timeout=5
+        ) as response:
+            raw = response.read()
+            require(
+                response.headers.get_content_type() == "image/png",
+                "installed event image media type differs",
+            )
+        require(
+            frame["available"] is True
+            and frame["path"] == filename
+            and raw == (root / filename).read_bytes()
+            and len(raw) == frame["bytes"]
+            and hashlib.sha256(raw).hexdigest() == frame["sha256"],
+            "installed event image does not match the exact saved source",
+        )
+        samples.append({"event": detail["event"], "side": side, "original_frame": frame})
+    for path in ["/action-000000/frames/after", "/terminal/frames/before"]:
+        try:
+            request_json(origin, base + path + query)
+        except HTTPError as error:
+            require(error.code == 404, "installed absent event frame did not remain missing")
+        else:
+            raise ValueError("installed missing event frame was substituted")
+    require(originals() == original_files, "installed event GET changed original files")
+    require(database() == database_before, "installed event GET changed jobs or registrations")
+    require(
+        request_json(origin, ledger_url)["ledger"] == ledger,
+        "installed event GET changed the ledger",
+    )
+    require(
+        request_json(origin, "/api/saved-run-evidence") == attempts,
+        "installed event GET changed the execution denominator",
+    )
+    return {
+        "passed": True,
+        "scope": "read_only_existing_installed_synthetic_run_events",
+        "attempt_id": identity,
+        "registration_sha256": receipt["registration_sha256"],
+        "source_manifest": receipt["source_manifest"],
+        "trace_sha256": catalog["trace_sha256"],
+        "summary_sha256": catalog["summary_sha256"],
+        "trace_rows": len(rows),
+        "event_count": len(rows) + 1,
+        "sampled_events": samples,
+        "missing_before_and_after_frames_remain_404": True,
+        "original_files_unchanged": True,
+        "database_semantics_unchanged": True,
+        "ledger_unchanged": True,
+        "execution_denominator_unchanged": True,
+        "new_attempts_created_by_event_read": 0,
+        "browser_clicks_tested": False,
+        "ready_for_user_acceptance": False,
+    }
 
 
 def verify_installed_acceptance(origin, workspace):
@@ -1055,6 +1209,7 @@ def verify_workbench(executable, workspace, output, environment):
                 "/static/app.js",
                 "/static/task-start-preview.js",
                 "/static/offline-run-stop.js",
+                "/static/saved-run-events.js",
                 "/static/app.css",
                 "/static/desktop-observation.js",
                 "/static/owned-desktop-practice.js",
@@ -1270,6 +1425,9 @@ def verify_workbench(executable, workspace, output, environment):
                 and all(item["profile_id"] == profile["profile_id"] for item in casts),
                 "installed route dispatch lost the confirmed profile binding",
             )
+            saved_events = verify_installed_saved_events(
+                origin, workspace, identity, process, environment_case["ledger_id"]
+            )
             replay_id = request_json(origin, "/api/jobs", {"kind": "replay", "source": identity})[
                 "id"
             ]
@@ -1314,6 +1472,7 @@ def verify_workbench(executable, workspace, output, environment):
                     "ready_for_user_acceptance": False,
                 },
                 "saved_recording_result_viewer_available": True,
+                "saved_run_event_viewer": saved_events,
                 "acceptance_and_feedback": acceptance,
                 "saved_recording_feedback": recording_feedback,
                 "packaged_feedback_practice": practice_feedback,
