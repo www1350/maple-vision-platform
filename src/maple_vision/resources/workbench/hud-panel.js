@@ -342,11 +342,16 @@
   el("reset").onclick=()=>{halt();replaceProfiles({});pauseForSelection();};
   el("beep").onchange=async()=>{
     if (!el("beep").checked) {silence();assess();return;}
+    let device;
     try {
-      const device=new AudioContext(); audio=device;
+      device=new AudioContext(); audio=device;
       await device.resume();
       if(audio===device){playBeep();assess();}
-    } catch {silence();message("当前无法播放提示音，仍可使用页面提示。",true);}
+    } catch {
+      // A rejected resume from an earlier toggle or source is obsolete.
+      if(device && audio!==device)return;
+      silence();message("当前无法播放提示音，仍可使用页面提示。",true);
+    }
   };
 
   function demo(s) {
