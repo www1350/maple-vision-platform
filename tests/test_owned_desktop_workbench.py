@@ -225,6 +225,27 @@ def test_result_saved_before_function_returns_is_still_not_terminal(harness, mon
     assert service.detail(identity)["terminal"]
 
 
+def test_initial_failure_is_not_hidden_by_missing_start_receipt(harness, monkeypatch):
+    _, service, loops = harness
+
+    def reject_start(loop):
+        loop.close_error = True
+        raise ValueError("owned readiness PID differs from the held child PID")
+
+    monkeypatch.setattr(ControlledLoop, "start", reject_start)
+    identity = service.start()["id"]
+    service._jobs[identity].future.result(timeout=5)
+    assert loops[-1].closed == 1
+    assert loops[-1].stepped == 0
+    for detail in (service.detail(identity), service.catalog()["sessions"][0]):
+        assert detail["state"] == "failed" and detail["reason"] == "start_failed"
+        assert detail["counts"] is None and not detail["review_available"]
+    directory = service.root / identity
+    for stage in ("execution", "seal"):
+        assert json.loads((directory / f"failure-{stage}.json").read_bytes())["stage"] == stage
+    assert not (directory / "evidence/start.json").exists()
+
+
 @pytest.mark.parametrize("unknown_query", [False, True])
 def test_failed_close_keeps_root_lease_until_held_work_is_observably_gone(harness, unknown_query):
     manager, service, loops = harness

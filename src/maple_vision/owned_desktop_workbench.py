@@ -569,21 +569,25 @@ class OwnedDesktopWorkbench:
             if cancelled:
                 result = self._failed(job, "cancelled_before_start", cancelled=True)
             else:
+                failure_stage = "start_failed"
                 try:
                     started = True
                     job.loop.start()
+                    failure_stage = "execution_failed"
                     self._set_state(job, "running")
                     while job.loop.active:
                         job.loop.step()
                 except Exception as exc:
-                    error = "execution_failed"
+                    error = failure_stage
                     self._save_failure(job, "execution", exc)
                 finally:
                     self._set_state(job, "finalizing")
                     try:
                         job.loop.close()
                     except Exception as exc:
-                        error = "seal_failed"
+                        # A rejected ready message can also prevent sealing.
+                        # Keep both private diagnostics and surface the first error.
+                        error = error or "seal_failed"
                         self._save_failure(job, "seal", exc)
                     # A failed close is not permission to release the root
                     # workspace lease. Wait for the actual held work only;

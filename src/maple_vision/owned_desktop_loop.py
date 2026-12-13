@@ -57,6 +57,34 @@ from .task_runtime import TaskRuntime as VisualTaskRuntime
 from .vision import PixelPerception, VisualObservation
 
 
+def _child_interpreter(environment: dict[str, str]) -> str:
+    """Launch the actual Python process, retaining the current Windows venv."""
+    if sys.platform != "win32":
+        return sys.executable
+    environment.pop("__PYVENV_LAUNCHER__", None)
+    if sys.prefix == sys.base_prefix:
+        return sys.executable
+
+    # A Windows venv's python.exe may be a redirector with a different PID.
+    # Follow CPython multiprocessing (bpo-35797). Only use the running
+    # interpreter's own paths, never a command from the workspace or PATH.
+    base = getattr(sys, "_base_executable", None)
+    launcher = Path(sys.executable)
+    if (
+        not isinstance(base, str)
+        or not Path(base).is_absolute()
+        or not launcher.is_absolute()
+        or not launcher.is_file()
+        or not Path(base).is_file()
+        or not Path(base).parent.samefile(sys.base_prefix)
+        or not launcher.parent.parent.samefile(sys.prefix)
+        or not (Path(sys.prefix) / "pyvenv.cfg").is_file()
+    ):
+        raise ValueError("cannot verify the current Windows virtual environment")
+    environment["__PYVENV_LAUNCHER__"] = sys.executable
+    return base
+
+
 def _write_json(path: Path, value: object) -> None:
     with path.open("xb") as stream:
         stream.write(canonical(value) + b"\n")
@@ -271,9 +299,10 @@ class OwnedDesktopLoop:
             environment["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent)
             environment["PYTHONIOENCODING"] = "utf-8"
             environment.pop("PYTHONINSPECT", None)
+            interpreter = _child_interpreter(environment)
             self._process = subprocess.Popen(
                 [
-                    sys.executable,
+                    interpreter,
                     "-u",
                     "-m",
                     "maple_vision.owned_desktop_child",
@@ -310,10 +339,10 @@ class OwnedDesktopLoop:
             }:
                 raise ValueError("invalid owned readiness fields")
             self._message_identity(ready)
+            if type(ready["pid"]) is not int or ready["pid"] != self._process.pid:
+                raise ValueError("owned readiness PID differs from the held child PID")
             if (
                 ready["event"] != "ready"
-                or type(ready["pid"]) is not int
-                or ready["pid"] != self._process.pid
                 or ready["pid"] == os.getpid()
                 or type(ready["width"]) is not int
                 or ready["width"] != 320

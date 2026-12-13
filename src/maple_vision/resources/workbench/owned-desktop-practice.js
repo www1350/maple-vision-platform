@@ -29,6 +29,8 @@
     service_closed:"工作台已请求停止本次练习。", service_closing:"工作台已请求停止本次练习。",
     service_restarted:"上次练习没有完整结束记录，不会自动恢复。",
     process_interrupted:"上次练习没有完整结束记录，不会自动恢复。",
+    start_failed:"练习窗口启动或身份核对失败。请查看本次练习目录中的 failure-execution.json（如已保存）。",
+    execution_failed:"练习执行失败。请查看本次练习目录中的 failure-execution.json（如已保存）。",
     seal_failed:"本次记录未能完整保存，已有现场已保留。",
     observed_directional_movement:"前后画面中观察到了对应方向的移动。",
     effect_not_yet_observed:"目前的画面不足以确认动作效果。",
