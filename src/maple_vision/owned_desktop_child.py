@@ -21,6 +21,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from .desktop_window import physical_desktop_pixels
 from .owned_desktop_protocol import (
     MAX_CASTS,
     MAX_CONFIGURATION_BYTES,
@@ -322,6 +323,7 @@ def _present_initial_surface(
     return ready_ns
 
 
+@physical_desktop_pixels()
 def _child(configuration: dict[str, Any], oracle_path: Path) -> int:
     if sys.platform != "win32":
         raise OSError("owned native desktop execution is available only on Windows")

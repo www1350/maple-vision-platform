@@ -5,11 +5,40 @@ from __future__ import annotations
 import hashlib
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
 from PIL import Image, ImageGrab
+
+
+@contextmanager
+def physical_desktop_pixels() -> Iterator[None]:
+    """Use one physical coordinate space for the owned Tk surface and its crop.
+
+    Only the calling thread changes. In particular, an executor thread must
+    regain its previous context before it can be reused for any other task.
+    """
+    if sys.platform != "win32":
+        yield
+        return
+    import ctypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    switch = user32.SetThreadDpiAwarenessContext
+    switch.argtypes = [ctypes.c_void_p]
+    switch.restype = ctypes.c_void_p
+    # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE. Keep the 320x192 client
+    # area in desktop pixels even when the user's display is scaled.
+    previous = switch(-3)
+    if not previous:
+        raise OSError("cannot establish physical coordinates for the owned window")
+    try:
+        yield
+    finally:
+        if not switch(previous):
+            raise OSError("cannot restore the previous desktop DPI context")
 
 
 @dataclass(frozen=True)

@@ -11,6 +11,17 @@
   const effectNames = {SUCCESS:"画面变化已确认", LIKELY_SUCCESS:"画面变化可能符合预期", UNKNOWN:"画面效果尚未确认",
     FAILED:"画面效果未达到预期", TIMEOUT:"未在时限内确认画面效果"};
   const dispositions = {applied:"执行已确认", rejected:"执行被拒绝", unconfirmed:"执行结果尚未确认", not_dispatched:"未发送执行请求"};
+  const observationReasons = {
+    unknown_observation:"画面识别未通过。需要同时识别出唯一的角色、右上角地图标记、左上角生命条和魔法条。",
+    stale_observation:"检查画面时，距开始采集已超过 250 毫秒。",
+    ambiguous_player:"无法确认画面中只有一个角色。",
+    unknown_resources:"未能同时读出生命值和魔法值。",
+    player_dead:"画面显示角色的生命值为零。",
+    clock_rollback:"本次检查的时钟读数早于上一次检查。",
+    future_observation:"画面时间晚于本次检查时间。",
+    duplicate_or_reordered_observation:"画面序号重复或顺序有误。",
+    observation_timestamp_rollback:"画面时间早于上次确认的画面。"
+  };
   const reasons = {
     cast_budget_reached:"已达到本次一次施放的上限，练习片段已保存。",
     move_budget_reached:"已达到本次移动上限。", capture_budget_reached:"已达到本次画面采集上限。",
@@ -123,14 +134,26 @@
       return await response.json();
     } finally { clearTimeout(timeout); }
   }
+  function observationReason(step) {
+    if (review?.reason !== "observation_unavailable" || step?.disposition !== "not_dispatched" ||
+        step.action_kind !== null || step.before_frame === null || step.after_frame !== null ||
+        step.visual_effect_status !== null || !Object.hasOwn(observationReasons, step.reason)) return "";
+    return observationReasons[step.reason];
+  }
   function reasonLabel(item) {
-    return reasons[item.reason] || (item.state === "interrupted" ? "上次练习没有完整结束记录，现场已保留，不会自动恢复。" :
+    if (review?.id === item.id && review.reason === item.reason) {
+      const reason = observationReason(review.steps.at(-1));
+      if (reason) return reason + "练习已停止。";
+    }
+    if (Object.hasOwn(reasons, item.reason)) return reasons[item.reason];
+    return item.state === "interrupted" ? "上次练习没有完整结束记录，现场已保留，不会自动恢复。" :
       item.state === "failed" ? "本次练习未能完成，已有现场已保留。" :
-      item.result_status === "prefix_saved" ? "本次有界练习片段已保存。" : "本次练习已结束。");
+      item.result_status === "prefix_saved" ? "本次有界练习片段已保存。" : "本次练习已结束。";
   }
   function actionLabel(step) {
     if (step.action_kind === "move") return step.direction === 1 ? "向右移动" : step.direction === -1 ? "向左移动" : "移动请求";
     if (step.action_kind === "cast") return step.skill === "lucky_seven" ? "施放双飞斩" : step.skill === "basic" ? "施放基础技能" : "施放请求";
+    if (observationReason(step)) return "检查画面时停止，未生成动作请求";
     return "没有可执行动作请求";
   }
   function renderControls() {
@@ -288,6 +311,9 @@
     const area = control(side + "-frame"), note = document.createElement("p");
     area.replaceChildren(note);
     if (number === null) {
+      if (side === "after" && observationReason(review.steps[stepIndex])) {
+        setText("after-caption", "没有动作后画面"); note.textContent = "这一步没有发送动作，只保存了动作前的画面。"; return;
+      }
       setText(side + "-caption", "没有保存的新帧"); note.textContent = "本步骤没有对应的保存画面。"; return;
     }
     setText(side + "-caption", "保存帧 " + number); note.textContent = "正在读取这张保存画面…";
@@ -314,7 +340,8 @@
     const serial = ++frameRevision, id = selectedId;
     setText("intent", actionLabel(step)); setText("execution", dispositions[step.disposition]);
     setText("effect", step.visual_effect_status === null ? "没有保存的画面结论" : effectNames[step.visual_effect_status]);
-    setText("step-reason", reasons[step.reason] || (step.disposition === "applied" ? "执行确认仅记录动作执行情况，画面效果需单独判断。" : "本步骤未获得完整的执行与画面确认。"));
+    const fallback = step.disposition === "applied" ? "执行确认仅记录动作执行情况，画面效果需单独判断。" : "本步骤未获得完整的执行与画面确认。";
+    setText("step-reason", observationReason(step) || (Object.hasOwn(reasons, step.reason) ? reasons[step.reason] : fallback));
     renderFrame("before", step.before_frame, serial, id); renderFrame("after", step.after_frame, serial, id);
   }
   control("start").addEventListener("click", async () => {

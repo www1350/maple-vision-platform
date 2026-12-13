@@ -241,6 +241,39 @@ await check("saved review separates execution from UNKNOWN and uses exact local 
   assert.equal(h.posts().length, 0); assert.doesNotMatch(h.el("review").textContent, /999|PRIVATE|oracle/);
 });
 
+await check("a first-frame stop explains only the saved observation reason and never replays", async () => {
+  const stopped = {reason:"observation_unavailable", result_status:"stopped", counts:{...zero, frames:1, capture_attempts:1}};
+  for (const [reason, expected] of [
+    ["unknown_observation", /唯一的角色.*右上角地图标记.*左上角生命条和魔法条/],
+    ["stale_observation", /超过 250 毫秒/], ["player_dead", /生命值为零/],
+    ["ambiguous_player", /只有一个角色/], ["unknown_resources", /生命值和魔法值/],
+    ["future_observation", /晚于本次检查/], ["duplicate_or_reordered_observation", /序号重复/],
+    ["observation_timestamp_rollback", /早于上次确认/], ["clock_rollback", /时钟读数/],
+    [null, null], ["PRIVATE", null], ["constructor", null]
+  ]) {
+    const h = harness(); await h.ready(catalog([finished(stopped)]));
+    assert.match(h.el("result").textContent, /本次画面无法支持继续执行/);
+    const step = {sequence:0, action_kind:null, direction:null, skill:null, disposition:"not_dispatched",
+      reason, visual_effect_status:null, before_frame:0, after_frame:null};
+    await h.reply(h.last("/sessions/" + id + "/review"), review({...stopped, frames:review().frames.slice(0,1),
+      cast_effect_statuses:[], steps:[step]}));
+    assert.equal(h.el("execution").textContent, "未发送执行请求");
+    assert.equal(h.el("move").textContent, "0"); assert.equal(h.el("cast").textContent, "0");
+    assert.equal(h.el("frames").textContent, "1");
+    assert.deepEqual(h.images.map(image => image.src), [base + "/sessions/" + id + "/frames/0"]);
+    if (expected) {
+      assert.match(h.el("result").textContent, expected); assert.match(h.el("step-reason").textContent, expected);
+      assert.match(h.el("intent").textContent, /未生成动作请求/);
+      assert.match(h.el("after-frame").textContent, /只保存了动作前的画面/);
+    } else {
+      assert.match(h.el("result").textContent, /本次画面无法支持继续执行/);
+      assert.equal(h.el("step-reason").textContent, "本步骤未获得完整的执行与画面确认。");
+      assert.equal(h.el("intent").textContent, "没有可执行动作请求");
+    }
+    await h.advance(2000); assert.equal(h.posts().length, 0);
+  }
+});
+
 await check("late review and late frame events cannot cross history or step selection", async () => {
   const h = harness(); await h.ready(catalog([finished(), finished({id:otherId})])); const stale = h.last("/sessions/" + id + "/review");
   await h.select(otherId); await h.reply(h.last("/sessions/" + otherId + "/review"), review({id:otherId}));

@@ -53,12 +53,29 @@ class ObservedNativeBackend(NativeWindowsBackend):
         self.frames: list[dict[str, Any]] = []
 
     def capture(self, identity: WindowIdentity):
+        # Test both sides of the real HWND boundary. At 100% scale an unaware
+        # crop can appear correct, so pixel success alone cannot check this.
+        pointer = self.ctypes.c_void_p
+        active_context = self.user32.GetThreadDpiAwarenessContext
+        active_context.argtypes = []
+        active_context.restype = pointer
+        window_context = self.user32.GetWindowDpiAwarenessContext
+        window_context.argtypes = [self.wintypes.HWND]
+        window_context.restype = pointer
+        awareness = self.user32.GetAwarenessFromDpiAwarenessContext
+        awareness.argtypes = [pointer]
+        awareness.restype = self.ctypes.c_int
+        worker_dpi = awareness(active_context())
+        child_dpi = awareness(window_context(identity.handle))
+        assert worker_dpi == child_dpi == 2  # DPI_AWARENESS_PER_MONITOR_AWARE
         started = time.monotonic_ns()
         captured = super().capture(identity)
         self.frames.append(
             {
                 "capture_started_ns": started,
                 "native_returned_ns": time.monotonic_ns(),
+                "worker_dpi_awareness": worker_dpi,
+                "child_dpi_awareness": child_dpi,
                 "identity": identity.manifest(),
                 "rgb_sha256": hashlib.sha256(captured.tobytes()).hexdigest(),
                 "width": captured.width,
@@ -284,6 +301,8 @@ class NativeHTTPCase:
         assert ended["pid"] == loop.process.pid
         assert ended["normal_exit"] is True and ended["returncode"] == 0
         assert ended["forced_termination"] is False and ended["reader_alive"] is False
+        first_capture = self.backend.frames[0]["capture_started_ns"]
+        assert first_capture - summary["started_ns"] >= 1_500_000_000
         self.report["child_summary"] = summary
         self.report["actual_child_pid"] = loop.process.pid
         self.write()

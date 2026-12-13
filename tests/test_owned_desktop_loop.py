@@ -276,3 +276,83 @@ def test_mutating_returned_step_does_not_rewrite_retained_trace(attempt):
     assert loop._steps[0]["intent"]["action"]["direction"] == original
     saved = json.loads((loop.output / "trace.jsonl").read_text().splitlines()[0])
     assert saved == loop._steps[0]
+
+
+def test_stop_during_first_frame_hold_does_not_sample_or_dispatch(attempt, monkeypatch):
+    loop, _, _ = attempt
+    loop._first_capture_not_before_ns = time.monotonic_ns() + 1_500_000_000
+
+    def interrupt(seconds):
+        assert 0 < seconds <= 1.5 and loop._capture_attempts == 0
+        loop.stop("manual_takeover")
+        return True
+
+    monkeypatch.setattr(loop._stop_event, "wait", interrupt)
+    assert loop.step() is None
+    assert loop._stop_reason == "manual_takeover" and loop._capture_attempts == 0
+    assert not loop._frames and not commands(loop)
+
+
+def test_first_frame_hold_precedes_freshness_and_does_not_retry_bad_crop(attempt, monkeypatch):
+    loop, source, _ = attempt
+    original = source.capture
+    waited = []
+
+    def wait(seconds):
+        assert 0 < seconds <= 1.5 and not loop._capture_attempts
+        waited.append(seconds)
+        loop._first_capture_not_before_ns = time.monotonic_ns()
+        return False
+
+    def shifted(identity):
+        assert len(waited) == 1
+        return original(identity).crop((-24, -32, 296, 160))
+
+    loop._first_capture_not_before_ns = time.monotonic_ns() + 1_500_000_000
+    monkeypatch.setattr(loop._stop_event, "wait", wait)
+    monkeypatch.setattr(source, "capture", shifted)
+    step = loop.step()
+    assert step["disposition"] == "not_dispatched"
+    assert step["failure_reason"] == "unknown_observation"
+    assert step["before_frame"] == 0 and step["after_frame"] is None
+    assert loop._stop_reason == "observation_unavailable" and loop.step() is None
+    assert loop._capture_attempts == len(loop._frames) == 1 and not commands(loop)
+    assert (loop.output / "frames/000000.png").is_file()
+
+
+@pytest.mark.parametrize("failure", ["none", "enter", "body", "restore"])
+def test_per_monitor_context_is_thread_local_and_restored_on_error(monkeypatch, failure):
+    import ctypes
+    from types import SimpleNamespace
+
+    from maple_vision import desktop_window as desktop
+
+    calls = []
+    previous = 0x100000001 if ctypes.sizeof(ctypes.c_void_p) == 8 else 123
+
+    def switch(value):
+        calls.append(value)
+        if (failure == "enter" and len(calls) == 1) or (failure == "restore" and len(calls) == 2):
+            return None
+        return previous
+
+    def library(name, use_last_error):
+        assert name == "user32" and use_last_error
+        return SimpleNamespace(SetThreadDpiAwarenessContext=switch)
+
+    monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(ctypes, "WinDLL", library, raising=False)
+
+    def run():
+        with desktop.physical_desktop_pixels():
+            assert switch.restype is ctypes.c_void_p and switch.argtypes == [ctypes.c_void_p]
+            assert calls == [-3] and failure != "enter"
+            if failure == "body":
+                raise ValueError("capture failed")
+
+    if failure == "none":
+        run()
+    else:
+        with pytest.raises(ValueError if failure == "body" else OSError):
+            run()
+    assert calls == ([-3] if failure == "enter" else [-3, previous])

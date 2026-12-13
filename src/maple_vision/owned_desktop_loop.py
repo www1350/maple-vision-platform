@@ -30,6 +30,7 @@ from .desktop_window import (
     DesktopWindowSession,
     NativeWindowsBackend,
     WindowIdentity,
+    physical_desktop_pixels,
 )
 from .input_bindings import InputBindingProfile
 from .map_pack import MapPack
@@ -55,6 +56,10 @@ from .state_estimation import TemporalStateEstimator
 from .task_runtime import ActionIntent, verify_action_effect
 from .task_runtime import TaskRuntime as VisualTaskRuntime
 from .vision import PixelPerception, VisualObservation
+
+# Give the visible window time to settle before the single first capture.
+# This time is inside the run budget, never inside a frame's freshness window.
+FIRST_CAPTURE_DELAY_NS = 1_500_000_000
 
 
 def _child_interpreter(environment: dict[str, str]) -> str:
@@ -159,6 +164,7 @@ class OwnedDesktopLoop:
         self._started = False
         self._owns_output = False
         self._ready_ns: int | None = None
+        self._first_capture_not_before_ns: int | None = None
         self._commands: BinaryIO | None = None
         self._responses: BinaryIO | None = None
         self._stderr: BinaryIO | None = None
@@ -274,6 +280,7 @@ class OwnedDesktopLoop:
             raise RuntimeError("owned child stopped before acknowledgement")
         return value
 
+    @physical_desktop_pixels()
     def start(self) -> dict[str, Any]:
         if self._started or self._stop_event.is_set() or self._summary is not None:
             raise ValueError("an owned desktop attempt cannot start twice or resume")
@@ -374,6 +381,7 @@ class OwnedDesktopLoop:
             _write_json(self.output / "start.json", ready)
             self.identity = self.session.select(actual.handle)
             self.session.confirm()
+            self._first_capture_not_before_ns = ready["ready_ns"] + FIRST_CAPTURE_DELAY_NS
             self._ready_ns = ready["ready_ns"]
             self._require_active()
             return _detached(ready)
@@ -585,6 +593,7 @@ class OwnedDesktopLoop:
         ):
             raise ValueError("unmatched, late or invalid owned execution receipt")
 
+    @physical_desktop_pixels()
     def step(self) -> dict[str, Any] | None:
         if not self.active:
             return None
@@ -592,6 +601,12 @@ class OwnedDesktopLoop:
             raise ValueError("only one owned desktop step may run at a time")
         row: dict[str, Any] | None = None
         try:
+            # The child keeps pumping Tk events and watching focus, resize,
+            # Esc and close. Any stop interrupts the wait before any capture.
+            if self._capture_attempts == 0 and self._first_capture_not_before_ns is not None:
+                while (remaining := self._first_capture_not_before_ns - time.monotonic_ns()) > 0:
+                    if self._stop_event.wait(remaining / 1_000_000_000):
+                        return None
             frame, image, saved, observation = self._capture()
             now_ms = time.monotonic_ns() // 1_000_000
             belief = self._estimator.update(observation, now_ms)
