@@ -2060,7 +2060,9 @@ async function exportFeedback() {
     const path = mode === "owned_desktop" ? validatedFeedbackOwnedExport(result, preview, identity) : mode === "case" ? safeFeedbackCaseDownload(result.download_url, caseLedger, caseSession) : mode === "practice" ? safeFeedbackPracticeDownload(result.download_url, identity) : safeFeedbackDownload(result.download_url, identity);
     const link = acceptanceNode("a", "下载已确认的反馈包", "acceptance-export-link");
     link.href = path; link.download = result.filename || "maple-feedback.zip";
-    text("feedback-export-status", "反馈包已在本机生成，包含刚才检查的实际文件和打包清单。没有上传或发送。");
+    const message = "反馈包已在本机生成，包含刚才检查的实际文件和打包清单。没有上传或发送。";
+    text("feedback-status", message); el("feedback-status").classList.remove("error");
+    text("feedback-export-status", message);
     el("feedback-export-status").append(document.createElement("br"), link); link.click();
   } catch (error) { if (feedbackCurrent(request, scope) && revision === feedbackPreviewRevision) feedbackError(error, "feedback-export-status"); }
   finally { if (feedbackCurrent(request, scope)) { feedbackBusy = false; el("feedback-confirm").checked = false; updateFeedbackControls(); } }

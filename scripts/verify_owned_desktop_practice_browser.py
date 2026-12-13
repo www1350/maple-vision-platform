@@ -721,6 +721,8 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
         browser, origin, fixture, report, "zero-cancel-interrupted-unavailable", screenshots
     ) as page:
         expect(page.locator("#owned-desktop-practice-start")).to_be_disabled()
+        expect(page.locator("#owned-desktop-practice-status")).to_contain_text("不能开始")
+        expect(page.locator("#owned-desktop-practice-status")).not_to_contain_text("可以明确开始")
         expect(page.locator("#owned-desktop-practice-created")).to_contain_text("创建时间未记录")
         expect(page.locator("#owned-desktop-practice-move")).to_have_text("待确认")
         page.locator(f'[data-session-id="{SECOND}"]').click()
@@ -800,7 +802,11 @@ def exercise(browser: Browser, origin: str, report: dict[str, Any], screenshots:
                 page.locator("#feedback-export").click()
             raw = Path(download.value.path()).read_bytes()
             assert raw == fixture.feedback_zip
+            expect(page.locator("#feedback-status")).to_contain_text("反馈包已在本机生成")
+            expect(page.locator("#feedback-status")).not_to_contain_text("尚未导出")
+            expect(page.locator("#feedback-status")).to_contain_text("没有上传或发送")
             report["cases"][-1]["authored_download_sha256"] = hashlib.sha256(raw).hexdigest()
+            report["cases"][-1]["export_notice_updated"] = True
             assert len(fixture.posts()) == 3
             assert all(
                 row["path"] not in (BASE + "/start", BASE + f"/sessions/{FIRST}/stop")

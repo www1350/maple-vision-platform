@@ -1348,6 +1348,9 @@ def verify_case_observations(
         ) as exported:
             page.click("#feedback-export")
     require(exported.value.status == 201, exported.value.text())
+    expect(page.locator("#feedback-status")).to_contain_text("反馈包已在本机生成")
+    expect(page.locator("#feedback-status")).not_to_contain_text("尚未导出")
+    expect(page.locator("#feedback-status")).to_contain_text("没有上传或发送")
     export_result = exported.value.json()["result"]
     require(
         url + export_result["download_url"] == case_base + "/exports/" + export_result["export_id"],

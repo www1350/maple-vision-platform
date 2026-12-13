@@ -143,11 +143,13 @@
   }
   function renderCurrent() {
     const item = active();
+    const unavailable = catalog && (!catalog.available || catalog.closing || atCapacity());
     let name = item ? stateNames[item.state] : known ? "当前未在运行" : "状态未确认";
     let message = item ? item.state === "queued" ? "开始请求已经保存，正在等待启动练习窗口。计数将在实际结束后确认。" :
       item.state === "starting" ? "正在打开自己的练习窗口。窗口打开后请保持其在前台。" :
       item.state === "running" ? "正在读取练习窗口画面并执行有界动作。计数将在实际结束后确认。" :
       "正在等待执行返回、实际退出与保存，尚不能确认本次练习已经结束。" :
+      unavailable ? "当前不能开始新的自有窗口练习。已有记录仍可在下方查看。" :
       "可以明确开始一次新的自有窗口练习，也可以在下方选择已有记录。";
     if (item?.terminal) { name = "等待作业释放"; message = "结束记录已保存，正在等待作业释放。已有结果可在下方查看。"; }
     if (item && (stopAttempt?.id === item.id || stopAcknowledged.has(item.id) || item.stop_requested)) {
@@ -160,7 +162,6 @@
     }
     setText("state", name); control("state").className = "badge" + (item && !item.terminal ? " running" : "");
     setText("status", message);
-    const unavailable = catalog && (!catalog.available || catalog.closing || atCapacity());
     visible("availability", Boolean(unavailable));
     if (unavailable) setText("availability", catalog.closing ? "工作台正在关闭，不能开始新的练习；请等待现有练习退出。" :
       atCapacity() ? "练习记录与未完成残留已达到 8 次保存上限。已有结果仍可查看，失败和未完成记录也会保留。" :
