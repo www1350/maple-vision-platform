@@ -158,6 +158,30 @@ console.log(JSON.stringify({scope: "manual_hud_meter_pixel_fixtures", cases, pas
 // authored DOM, media promises, and timers. These are not native media tests.
 async function runPlaybackCase(code, scenario) {
   const elements = new Map(), intervals = new Map(), callbacks = new Map(), pending = [];
+  const devices = [];
+  let sounds = 0;
+  class AudioContext {
+    constructor() {
+      if (scenario === "audio constructor rejection") throw Error("unavailable");
+      this.state = "suspended";
+      this.destination = {};
+      this.currentTime = 0;
+      devices.push(this);
+    }
+    resume() {
+      return new Promise((resolve, reject) => {
+        this.resolve = () => { if (this.state !== "closed") this.state = "running"; resolve(); };
+        this.reject = reject;
+      });
+    }
+    close() { this.state = "closed"; return Promise.resolve(); }
+    createOscillator() {
+      return {frequency:{},connect:volume=>volume,start:()=>sounds++,stop:()=>{}};
+    }
+    createGain() {
+      return {gain:{setValueAtTime:()=>{},exponentialRampToValueAtTime:()=>{}},connect:()=>{}};
+    }
+  }
   let seq = 0, now = 0, initial = true;
   const noop = () => {};
   const ctx = new Proxy({getImageData: () => ({width: 640, height: 320, data: new Uint8Array(4)})},
@@ -204,10 +228,10 @@ async function runPlaybackCase(code, scenario) {
     measure: () => ({ok: true, percent: 80})}, addEventListener: noop};
   const nav = {mediaDevices: {getDisplayMedia: async () => stream}};
   new Function("document", "window", "location", "navigator", "localStorage", "performance",
-    "setTimeout", "clearTimeout", "setInterval", "clearInterval", code)(
+    "setTimeout", "clearTimeout", "setInterval", "clearInterval", "AudioContext", code)(
     doc, win, {hash: "#hud"}, nav, {getItem: () => JSON.stringify(memory)}, {now: () => now},
     () => ++seq, noop, fn => { const id = ++seq; intervals.set(id, fn); return id; },
-    id => intervals.delete(id));
+    id => intervals.delete(id), AudioContext);
   const el = id => get("hud-" + id);
   await el("share").onclick();
   video.onloadeddata();
@@ -218,6 +242,39 @@ async function runPlaybackCase(code, scenario) {
     callbacks: callbacks.size, watches: intervals.size,
     stats: el("stats").textContent, message: el("message").textContent,
   });
+  if (scenario.startsWith("audio ")) {
+    const beep = el("beep");
+    const toggle = checked => { beep.checked = checked; return beep.onchange(); };
+    const snapshot = () => ({checked:beep.checked, sounds, states:devices.map(d=>d.state),
+      notice:el("notice").textContent, message:el("message").textContent});
+    const first = toggle(true);
+    if (scenario === "audio constructor rejection") {
+      await first;
+      return snapshot();
+    }
+    if (scenario === "audio current rejection") {
+      devices[0].reject(Error("current")); await first;
+      return snapshot();
+    }
+    if (scenario === "audio close rejection") {
+      el("close").onclick();
+      const before = snapshot();
+      devices[0].reject(Error("old source")); await first;
+      return {before,after:snapshot()};
+    }
+    await toggle(false);
+    if (scenario === "audio disabled success") {
+      devices[0].resolve(); await first;
+      return snapshot();
+    }
+    const second = toggle(true);
+    devices[1].resolve(); await second;
+    const before = snapshot();
+    if (scenario === "audio old success") devices[0].resolve();
+    else devices[0].reject(Error("obsolete"));
+    await first;
+    return {before,after:snapshot()};
+  }
   if (scenario === "old success" || scenario === "old rejection") {
     const first = click();
     await click();
@@ -283,3 +340,22 @@ for (const name of playbackCases) {
   assert.equal(playbackPass(name, result), true, name + ": " + JSON.stringify(result));
 }
 console.log(JSON.stringify({scope: "authored_hud_playback_interleavings", cases: playbackCases, passed: playbackCases.length}, null, 2));
+
+function audioPass(name,result) {
+  const actual = result.after ?? result;
+  if (result.before) return JSON.stringify(result.before) === JSON.stringify(actual);
+  if (name === "audio disabled success") {
+    return !actual.checked && actual.sounds === 0 && actual.states.join() === "closed";
+  }
+  return !actual.checked && actual.sounds === 0 &&
+    actual.states.every(state=>state === "closed") &&
+    actual.message === "当前无法播放提示音，仍可使用页面提示。";
+}
+const audioCases = ["audio old rejection","audio old success","audio close rejection",
+  "audio disabled success","audio current rejection","audio constructor rejection"];
+for (const name of audioCases) {
+  const result = await runPlaybackCase(playbackSource,name);
+  assert.equal(audioPass(name,result),true,name+": "+JSON.stringify(result));
+}
+console.log(JSON.stringify({scope:"authored_hud_audio_interleavings",cases:audioCases,
+  passed:audioCases.length},null,2));
