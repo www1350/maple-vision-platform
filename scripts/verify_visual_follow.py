@@ -28,7 +28,12 @@ def sprite(index: int) -> tuple[int, int, int, int]:
     return (60 + 4 * (index - 1), 112, 20, 24)
 
 
-def fixture(index: int) -> dict[str, Any]:
+def detail(index: int) -> tuple[int, int, int, int]:
+    x, y, _, _ = sprite(index)
+    return (x + 2, y - 20, 16, 16)
+
+
+def fixture(index: int, *, paired: bool = False) -> dict[str, Any]:
     image = Image.new("RGB", SIZE, "#1b1930")
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 149, 319, 191), fill="#403232")
@@ -41,11 +46,18 @@ def fixture(index: int) -> dict[str, Any]:
         draw.rectangle((x, 14, x, 22), fill="#fffde9")
 
     x, y, _, _ = sprite(index)
-    # Frame 3 contains an identical sprite within the local search radius.
-    for left in [x, x + 26] if index == 3 else [x]:
+    # In paired mode the two bodies are always identical. The second patch
+    # disambiguates them except on frame 3 (twins) and frame 5 (occluded).
+    for left in [x, x + 26] if paired or index == 3 else [x]:
         draw.rectangle((left + 2, y + 2, left + 17, y + 21), fill="#43ceef")
         draw.rectangle((left + 10, y + 5, left + 14, y + 8), fill="#ffffff")
         draw.rectangle((left + 5, y + 13, left + 12, y + 16), fill="#944971")
+        if paired and not (index == 5 and left == x):
+            if left == x or index == 3:
+                draw.rectangle((left + 4, y - 18, left + 15, y - 7), fill="#ffc462")
+                draw.rectangle((left + 7, y - 15, left + 10, y - 9), fill="#422131")
+            else:
+                draw.rectangle((left + 8, y - 18, left + 11, y - 7), fill="#61fda8")
     buf = io.BytesIO()
     image.save(buf, format="PNG")
     return {
@@ -55,8 +67,9 @@ def fixture(index: int) -> dict[str, Any]:
     }
 
 
-def select(page: Page, channel: str, rect: tuple[int, int, int, int]) -> None:
-    page.locator("#hud-" + channel).click()
+def select(page: Page, channel: str | None, rect: tuple[int, int, int, int]) -> None:
+    if channel is not None:
+        page.locator("#hud-" + channel).click()
     canvas = page.locator("#hud-display")
     canvas.scroll_into_view_if_needed()
     box = canvas.bounding_box()
@@ -69,14 +82,14 @@ def select(page: Page, channel: str, rect: tuple[int, int, int, int]) -> None:
     page.mouse.up()
 
 
-def export_rows(page: Page) -> list[list[str]]:
+def export_rows(page: Page, *, paired: bool = False) -> list[list[str]]:
     with page.expect_download() as saved:
         page.locator("#hud-follow-export").click()
     assert PRIVATE_NAME not in saved.value.suggested_filename
     raw = saved.value.path().read_text(encoding="utf-8-sig")
     assert PRIVATE_NAME not in raw and "data:image" not in raw
     header, *rows = csv.reader(io.StringIO(raw))
-    assert header == [
+    expected = [
         "图片序号",
         "目标状态",
         "中心X",
@@ -86,10 +99,15 @@ def export_rows(page: Page) -> list[list[str]]:
         "参照相似度",
         "中断说明",
     ]
+    if paired:
+        expected.extend(["复核中心X", "复核中心Y", "复核相似度"])
+    assert header == expected
     assert rows and all(len(row) == len(header) for row in rows)
     for row in rows:
         if row[1] in {"未知", "已停止"}:
             assert row[2:5] == ["", "", ""], row
+            if paired:
+                assert row[8:] == ["", "", ""], row
     return rows
 
 
@@ -111,17 +129,41 @@ def exercise(page: Page, output: Path, cases: list[str]) -> None:
         expect(hud("target-note")).to_contain_text(f"中心 ({sprite(index)[0] + 10}, 124)")
 
     expect(hud("follow-export")).to_be_disabled()
+    expect(hud("jump-loss")).to_be_disabled()
     hud("follow-demo").click()
     expect(hud("position")).to_have_text("1 / 6")
     expect(hud("target-state")).to_have_text("手动选定")
+    expect(hud("target-note")).to_contain_text("双框")
     for i in range(2, 7):
         step(i)
+        if i == 2:
+            page.locator("#view-hud").screenshot(path=output / "follow-demo.png")
         if i < 4:
             expect(hud("target-state")).to_have_text("外观相符")
         else:
             lost()
+            if i == 4:
+                expect(hud("target-note")).to_contain_text("两处图案")
         expect(hud("map-state")).to_have_text("参照相符" if i < 6 else "未知 · 已停止")
     cases.append("six-frame demo, interrupted target and changed map")
+    # Exercise the rolling history bound after the observed loss at 4 and
+    # the later map change at 6. Neither should replace the first timestamp.
+    assert page.evaluate(r"""() => {
+        const follow=window.MapleVisualFollow;
+        const last=document.querySelector("#hud-display");
+        const pixel=last.getContext("2d").getImageData(0,0,1,1);
+        for(let i=7;i<=3606;i++)follow.update(pixel,{kind:"follow-demo",pos:i});
+        return [follow.firstLoss(),follow.csv("follow-demo").trim().split("\n").length];
+    }""") == [4, 3601]
+    hud("jump-loss").click()
+    expect(hud("position")).to_have_text("4 / 6")
+    lost()
+    expect(hud("map-state")).to_have_text("未知 · 已停止")
+    step(3, back=True)
+    step(2, back=True)
+    step(1, back=True)
+    lost()
+    cases.append("first loss returns to the occluded sample and rewinding never reselects")
     # Headless environments without CJK fonts may render the two names identically.
     page.evaluate("""() => {
         const proto=CanvasRenderingContext2D.prototype;
@@ -205,6 +247,69 @@ def exercise(page: Page, output: Path, cases: list[str]) -> None:
     expect(hud("position")).to_have_text("6 / 6")
     assert page.evaluate("Object.keys(localStorage)") == []
     cases.append("reset removes history and reference without discarding media")
+
+    hud("file").set_input_files([fixture(i, paired=True) for i in range(1, 7)])
+    expect(hud("position")).to_have_text("1 / 6")
+    select(page, "target", sprite(1))
+    expect(hud("message")).to_contain_text("多个")
+    select(page, "pair", sprite(1))
+    expect(hud("target-state")).to_have_text("待选第二框")
+    expect(hud("follow-export")).to_be_disabled()
+    step(2)
+    expect(hud("target-state")).to_have_text("未选目标")
+    expect(hud("follow-export")).to_be_disabled()
+    step(1, back=True)
+    cases.append("one ambiguous body cannot start a track, changing frames drops partial pairs")
+
+    select(page, "pair", sprite(1))
+    select(page, None, sprite(1))
+    expect(hud("message")).to_contain_text("不能重叠")
+    expect(hud("target-state")).to_have_text("待选第二框")
+    select(page, None, detail(1))
+    expect(hud("target-state")).to_have_text("手动选定")
+    expect(hud("target-note")).to_contain_text("双框")
+    expect(hud("target-note")).to_contain_text("中心 (70, 124)")
+    step(2)
+    expect(hud("target-state")).to_have_text("外观相符")
+    expect(hud("target-note")).to_contain_text("中心 (74, 124)")
+    page.locator("#view-hud").screenshot(path=output / "follow-pair.png")
+    step(3)
+    lost()
+    step(4)
+    lost()
+    rows = export_rows(page, paired=True)
+    assert [row[:2] for row in rows] == [
+        ["1", "手动选定"],
+        ["2", "外观相符"],
+        ["3", "未知"],
+        ["4", "已停止"],
+    ], rows
+    assert rows[0][2:5] == ["70", "124", ""] and rows[0][8:] == ["70", "100", ""]
+    assert rows[1][2:5] == ["74", "124", "1"] and rows[1][8:] == ["74", "100", "1"]
+    assert rows[2][7] and not rows[3][7]
+    cases.append("two patches distinguish identical bodies, identical pairs stop both positions")
+
+    hud("jump-loss").click()
+    expect(hud("position")).to_have_text("3 / 6")
+    lost()
+    step(4)
+    select(page, "pair", sprite(4))
+    select(page, None, detail(4))
+    expect(hud("jump-loss")).to_be_disabled()
+    expect(hud("target-state")).to_have_text("手动选定")
+    step(5)
+    lost()
+    step(6)
+    lost()
+    rows = export_rows(page, paired=True)
+    assert [row[:2] for row in rows] == [["4", "手动选定"], ["5", "未知"], ["6", "已停止"]]
+    assert rows[1][7]
+    hud("follow-reset").click()
+    expect(hud("target-state")).to_have_text("未选目标")
+    expect(hud("follow-export")).to_be_disabled()
+    expect(hud("follow-events").locator("div")).to_have_count(0)
+    assert page.evaluate("Object.keys(localStorage)") == []
+    cases.append("occluded second patch stops both positions without automatic reacquisition")
 
 
 def verify(executable: str, output: Path, temp: Path, report: dict[str, Any]) -> None:

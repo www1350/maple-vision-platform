@@ -546,7 +546,7 @@
               <div id="hud-stage">
                 <div id="hud-empty"><strong>把画面拖到这里</strong><p>PNG、JPG、WebP 图片或 MP4、WebM 视频</p>
                   <p>没有素材时可点「看跟随示例」，观察目标移动、遮挡与停止。</p></div>
-                <canvas id="hud-display" class="hidden" aria-label="原始画面预览，在条形区域拖动选框"></canvas>
+                <canvas id="hud-display" class="hidden" aria-label="原始画面预览，拖动框选角色、地图参照或状态条"></canvas>
               </div>
               <div class="hud-toolbar" id="hud-controls">
                 <button id="hud-play" type="button" class="button primary" disabled>播放</button>
@@ -555,9 +555,15 @@
                 <button id="hud-next" type="button" class="button subtle" disabled>下一张</button>
                 <output id="hud-position">未载入</output>
               </div>
-              <div class="hud-help">选择「框选目标」后，紧贴明显且独特的名字或图案框选。地图参照建议选择位置固定的地图标题。选 HP 或 MP 时框住<strong>整条色槽的内部</strong>，包括空白段。各项可单独使用。</div>
+              <div class="hud-help">单框可选名字或图案。用「双框跟随」时，依次框选同一角色的两处细节，两个框须保持相对位置。地图参照建议选择位置固定的地图标题。选 HP 或 MP 时框住<strong>整条色槽的内部</strong>，包括空白段。各项可单独使用。</div>
               <div class="hud-follow-log">
-                <div class="hud-inline"><strong>本次跟随记录</strong><button id="hud-follow-export" type="button" class="button subtle" disabled>导出位置 CSV</button></div>
+                <div class="hud-inline">
+                  <strong>本次跟随记录</strong>
+                  <div class="hud-picks">
+                    <button id="hud-jump-loss" type="button" class="button subtle" disabled>定位首次中断</button>
+                    <button id="hud-follow-export" type="button" class="button subtle" disabled>导出位置 CSV</button>
+                  </div>
+                </div>
                 <p id="hud-follow-count">未选目标</p>
                 <div id="hud-follow-events"></div>
               </div>
@@ -565,7 +571,13 @@
             <section class="panel hud-side" aria-label="跟随观察与生命和魔法估算">
               <div class="panel-heading"><h2>画面参照</h2><span id="hud-mode" class="count">等待画面</span></div>
               <div class="hud-follow">
-                <div class="hud-inline"><button id="hud-target" type="button" class="button" aria-pressed="false" disabled>框选目标</button><strong id="hud-target-state">未选目标</strong></div>
+                <div class="hud-inline">
+                  <div class="hud-picks">
+                    <button id="hud-target" type="button" class="button" aria-pressed="false" disabled>框选目标</button>
+                    <button id="hud-pair" type="button" class="button" aria-pressed="false" disabled>双框跟随</button>
+                  </div>
+                  <strong id="hud-target-state">未选目标</strong>
+                </div>
                 <p id="hud-target-note" role="status">选择角色名字或独特图案。</p>
                 <div class="hud-inline"><button id="hud-map" type="button" class="button" aria-pressed="false" disabled>地图参照</button><strong id="hud-map-state">未选参照</strong></div>
                 <p id="hud-map-note" role="status">选择固定的地图标题或图标。</p>

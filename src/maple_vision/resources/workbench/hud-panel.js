@@ -25,7 +25,7 @@
   const live = s => s?.kind === "window";
   const count = s => s?.files?.length || (s?.kind === "demo" ? 4 : s?.kind==="follow-demo" ? 6 : 1);
   const example = s => ["demo","follow-demo"].includes(s?.kind);
-  const sample = s => ({kind:s.kind,pos:s.position});
+  const sample = s => ({kind:s.kind,pos:s.frameTime??s.position,presented:s.frameTime!=null});
   const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
   const sizeOK = (w,h) => w >= 20 && h >= 3 && w <= 8192 && h <= 8192 && w*h <= MAX_PIXELS;
   const clock = t => Math.floor(t/60) + ":" + String(Math.floor(t%60)).padStart(2,"0") +
@@ -70,6 +70,7 @@
       player ? clock(position)+" / "+clock(end) : (position+1)+" / "+count(s));
     text("mode", !s ? "等待画面" : s.loading ? "载入中" : s.stale ? "未收到新帧" : playing ? "正在读取" :
       live(s) ? "共享中 · 定格预览" : example(s) ? "示例" : "当前帧");
+    if(follow.pairing() && (s?.stale || s?.loading))message("画面正在更新，请在同一帧重新选择两个框。");
     follow.controls(ready && !s?.stale && !drag,selected,!!(s?.stale || s?.loading));
     for (const id of channels) {
       el(id).disabled = !ready || !!s?.stale;
@@ -81,6 +82,7 @@
     el("save").disabled = !ready || !has || example(s);
     el("apply").disabled = !ready || !m || s.stale || example(s) || m.w!==raw.width || m.h!==raw.height;
     el("reset").disabled = !ready || !has || !!s?.stale;
+    el("jump-loss").disabled = !ready || live(s) || follow.firstLoss()===null;
     el("minimum").disabled = !ready || live(s) || !rows.some(r=>Number.isFinite(r.hp));
   }
   function draw() {
@@ -162,7 +164,9 @@
     if (sound) playBeep();
     const unknown = channels.some(k=>profiles[k] && entry[k]===null);
     if (unknown) low.push("有未知读数，未按零值处理");
-    text("notice",low.join(" · ") || (audio?"提示音已开启，进入低值时提醒一次。":"未开启声音，低值将在此显示。"));
+    const audioNote=!audio?"未开启声音，低值将在此显示。":
+      audio.state==="running"?"提示音已开启，进入低值时提醒一次。":"提示音正在启动，暂时仅显示文字。";
+    text("notice",low.join(" · ") || audioNote);
     el("notice").classList.toggle("problem",low.length>0);
     if (record && (profiles.hp || profiles.mp)) {
       if (rows.at(-1)?.position===entry.position) rows.pop();
@@ -223,12 +227,16 @@
     visible("empty",false);visible("display",true);
     s.loading=false; s.position=position; s.lastFrame=performance.now(); s.stale=false;
     clearTimeout(s.loadTimer);
+    if(follow.pairing())message("画面已更新，请在同一帧重新选择两个框。");
     follow.update(pixels,sample(s));
     draw();assess(true);controls();
   }
   function pauseForSelection() {
     halt();drag=null;
     screen.classList.remove("panning");
+    if(selected==="pair")return message(follow.pairing()?
+      "再框一处会跟着角色移动的细节，如名字。两框不能重叠。":
+      "先框目标，再框同一角色的另一处细节。第一框选好后会清空上一段跟随记录。");
     if(selected==="target")return message("在预览上框住独特的小图案，如姓名或稳定的角色细节。");
     if(selected==="map")return message("框住固定的地图标题或图标，包括有辨识度的轮廓。框外变化无法识别。");
     message("在预览画面中拖动，框住整条"+labels[selected]+"色槽的内部。");
@@ -239,10 +247,11 @@
     draw();assess(true);controls();
   }
   function calibrate(rect) {
-    if(selected==="target" || selected==="map"){
+    if(["target","pair","map"].includes(selected)){
       const issue=follow.select(selected,pixels,rect,sample(current));
       if(issue)return message(issue,true);
-      message((selected==="target"?"已选目标。":"已选地图参照。")+
+      if(follow.pairing())return message("第一框已选。请直接拖出第二框，选同一角色的另一处细节。");
+      message(({target:"已选目标。",pair:"双框已选。",map:"已选地图参照。"})[selected]+
         (live(current)?"点「开始读数」观察后续画面。":"可播放或逐张查看，跳转会停止目标跟随。"));
       return;
     }
@@ -299,8 +308,8 @@
   function cancelDrag(){pan=null;if(drag){drag=null;draw();controls();}}
   screen.addEventListener("lostpointercapture",cancelDrag);
   screen.addEventListener("pointercancel",cancelDrag);
-  for (const k of ["target","map",...channels]) {
-    el(k).onclick=()=>{selected=k;pauseForSelection();draw();controls();};
+  for (const k of ["target","pair","map",...channels]) {
+    el(k).onclick=()=>{selected=k;pauseForSelection();controls();draw();};
     if(channels.includes(k))el("limit-"+k).onchange=()=>assess();
   }
   el("follow-reset").onclick=()=>{
@@ -340,17 +349,21 @@
     replaceProfiles(next); message("已按当前画面重新取色，请核对框线是否与色槽对齐。");
   };
   el("reset").onclick=()=>{halt();replaceProfiles({});pauseForSelection();};
+  const audioError="当前无法播放提示音，仍可使用页面提示。";
   el("beep").onchange=async()=>{
     if (!el("beep").checked) {silence();assess();return;}
     let device;
     try {
-      device=new AudioContext(); audio=device;
+      device=new AudioContext(); audio=device; assess();
       await device.resume();
-      if(audio===device){playBeep();assess();}
+      if(audio===device){
+        playBeep();assess();
+        if(el("message").textContent===audioError)message("");
+      }
     } catch {
       // A rejected resume from an earlier toggle or source is obsolete.
       if(device && audio!==device)return;
-      silence();message("当前无法播放提示音，仍可使用页面提示。",true);
+      silence();assess();message(audioError,true);
     }
   };
 
@@ -411,29 +424,40 @@
     } else box("#eac36c",40,35,16,16);
     caption(i===5?"晚霞港 · 南":"松林站 · 北",68,50);
     caption("跟随示例    "+(i+1)+" / 6",470,48,17);
-    if(i!==3) {
-      box("#26bcb0",x+4,y,32,4);
-      box("#44e0c4",x,y+4,40,36);
-      box("#042b36",x+4,y+8,32,16);
-      box("#fff7be",x+10,y+12,5,7);
-      box("#fff7be",x+23,y+12,7,7);
-      box("#296f73",x+9,y+29,21,6);
-      box("#ecd078",x+4,y+40,10,5);
-      box("#ecd078",x+26,y+40,10,5);
-    } else {
-      box("#53696c",x-12,y-13,72,69);
-      box("#778e8e",x-12,y-13,72,6);
-      caption("遮挡",x+5,y+26,16);
+    // Same body, different badge. On frames 2 and 3 both bodies fall
+    // inside the search radius around the preceding target position.
+    const robot=(left,gold)=>{
+      box("#26bcb0",left+4,y,32,4);
+      box("#44e0c4",left,y+4,40,36);
+      box("#042b36",left+4,y+8,32,16);
+      box("#fff7be",left+10,y+12,5,7);
+      box("#fff7be",left+23,y+12,7,7);
+      box("#296f73",left+9,y+29,21,6);
+      box("#ecd078",left+4,y+40,10,5);
+      box("#ecd078",left+26,y+40,10,5);
+      box("#102432",left+7,y-35,26,26);
+      box(gold?"#ffcb54":"#cd8efa",left+10,y-32,20,20);
+      box("#102432",left+14,y-24,12,4);
+      if(gold)box("#102432",left+18,y-28,4,12);
+    };
+    robot(x-56,false);
+    robot(x,true);
+    if(i===3){
+      box("#53696c",x-7,y-42,54,41);
+      box("#778e8e",x-7,y-42,54,6);
+      caption("遮挡",x+3,y-13,16);
     }
-    caption(["已选目标与固定参照","观察目标向右移动","目标外观仍相符","目标被挡住，停止跟随",
-      "图案再次出现，仍需手动重选","地图参照发生变化"][i],32,293,20);
+    caption(["双框选中金色标记和下方的目标","两个外观相同的目标同时移动","两处细节仍相符",
+      "金色标记被挡住，停止跟随","图案再次出现，仍需手动重选","地图参照发生变化"][i],32,293,20);
     frame(s,card,640,340,i+1);
-    if(!i){
+    if(!s.initialized){
+      s.initialized=true;
       follow.reset();
       const problem=follow.select("map",pixels,{x:30,y:24,width:166,height:38},sample(s)) ||
-        follow.select("target",pixels,{x,y,width:40,height:45},sample(s));
-      selected="target";draw();controls();
-      message(problem || "点「播放」观察绿色目标。第 4 张会遮挡目标，第 6 张会切换地图参照。",!!problem);
+        follow.select("pair",pixels,{x,y,width:40,height:45},sample(s)) ||
+        follow.select("pair",pixels,{x:x+7,y:y-35,width:26,height:26},sample(s));
+      selected="pair";draw();controls();
+      message(problem || "点「播放」观察金色标记下的目标。第 4 张标记会被遮挡，第 6 张会切换地图参照。",!!problem);
     }
   }
   async function slide(s,index) {
@@ -455,7 +479,7 @@
       if(present(s) && ticket===s.ticket) clear("图片解码失败。请选择可正常打开的 PNG、JPEG 或 WebP。",true);
     } finally { bmp?.close(); }
   }
-  function takeVideo(s) {
+  function takeVideo(s,mediaTime=null) {
     if(!present(s) || s.video.readyState<2 || s.video.seeking || drag) return;
     const v=s.video;
     if(live(s) && !permitted(s.stream)) return clear("共享已结束或来源发生变化。",true);
@@ -463,6 +487,9 @@
       clear("录像缺少有效时长，请选择可定位时间的 MP4 或 WebM。",true);
       return;
     }
+    // A playback clock can lag the presented frame. Follow observations use
+    // its presentation timestamp. Keep the existing HUD sampling clock.
+    s.frameTime=!live(s) && Number.isFinite(mediaTime) && mediaTime>=0 ? mediaTime : null;
     const t=live(s)? (performance.now()-s.started)/1000 : v.currentTime;
     try {
       frame(s,v,v.videoWidth,v.videoHeight,Math.round(t*1000)/1000);
@@ -470,9 +497,9 @@
   }
   // A paused decoder may notify seeked before or after the new frame is
   // presented. Do not label a pre-seek canvas with the new playback time.
-  function seekVideo(s,target,replay=false) {
+  function seekVideo(s,target,replay=false,exactTime=null) {
     const v=s.video, ticket=s.seekTicket={};
-    let sought=false, presented=false;
+    let sought=false, presented=null;
     const waiting=()=>present(s) && s.seekTicket===ticket;
     s.loading=true; s.stale="waiting";
     breakAnchor("已跳转录像时间，请重新框选目标。");
@@ -481,10 +508,10 @@
     buffer.clearRect(0,0,raw.width,raw.height);
     assess(false,"正在等待跳转后的新画面。"); controls();
     function finish() {
-      if(!waiting() || !sought || !presented || v.seeking || v.readyState<2) return;
+      if(!waiting() || !sought || presented===null || v.seeking || v.readyState<2) return;
       if(Math.abs(v.currentTime-target)>0.05) return;
       v.onseeked=null; s.seekTicket=null;
-      takeVideo(s);
+      takeVideo(s,presented);
       if(replay && present(s) && !s.loading) playVideo(s);
     }
     const issued=performance.now();
@@ -493,12 +520,12 @@
       const stamp=metadata.mediaTime;
       // A frame covers a time interval. Allow the preceding frame at the
       // very end, but never use a callback for a distant playback position.
-      if(!Number.isFinite(stamp) || stamp<target-0.5 || stamp>target+0.05 ||
-          metadata.presentationTime+1<issued) {
+      const wrongFrame=exactTime!==null ? stamp!==exactTime : stamp<target-0.5 || stamp>target+0.05;
+      if(!Number.isFinite(stamp) || wrongFrame || metadata.presentationTime+1<issued) {
         s.callback=v.requestVideoFrameCallback(onFrame);
         return;
       }
-      s.callback=null; presented=true; finish();
+      s.callback=null; presented=stamp; finish();
     }
     v.onseeked=()=>{ sought=true; finish(); };
     s.loadTimer=setTimeout(()=>{
@@ -514,10 +541,10 @@
     const running=()=>present(s) && s.playing && s.playSession===session;
     function next() {
       if(!running()) return;
-      s.callback=v.requestVideoFrameCallback(()=>{
+      s.callback=v.requestVideoFrameCallback((_,metadata)=>{
         if (!running()) return;
         s.callback=null;
-        if (performance.now()-s.lastFrame>=220) takeVideo(s);
+        if (performance.now()-s.lastFrame>=220) takeVideo(s,metadata?.mediaTime);
         next();
       });
     }
@@ -675,6 +702,18 @@
   el("next").onclick=()=>seek(Number(el("seek").value)+1);
   el("seek").onpointerdown=()=>{if(current?.playing)halt();};
   el("seek").onchange=e=>seek(e.target.valueAsNumber);
+  el("jump-loss").onclick=()=>{
+    const s=current, pos=follow.firstLoss();
+    if(!s || live(s) || s.loading || pos===null)return;
+    const movie=s.kind==="video";
+    if(movie) {
+      halt(s);cancelDrag();
+      // Seek just inside the frame, then insist on its original mediaTime.
+      if(s.frameTime!==pos)seekVideo(s,Math.min(s.video.duration,pos+0.001),false,pos);
+    } else seek(pos-1);
+    if(present(s))message("本段首次可定位的中断 · "+(movie?pos+" 秒":"第 "+pos+" 张")+
+      "。请核对画面，继续跟随需重新框选。");
+  };
   el("minimum").onclick=()=>{
     const s=current;
     if(!s || live(s) || s.loading)return;

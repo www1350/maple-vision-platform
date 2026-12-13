@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
+import verify_visual_follow as follow
+from PIL import Image, ImageDraw
 from playwright.sync_api import Page, Response, Route, expect, sync_playwright
 from verify_hud_browser import amounts, drag_bar, fixture, serve
 
@@ -26,6 +29,10 @@ def render(ffmpeg: str, movie: Path, *, av1: bool = False) -> None:
         fixture(i, hp, 60)["buffer"] * copies
         for i, (hp, copies) in enumerate([(80, 6), (60, 10), (40, 10), (20, 6)])
     )
+    encode(ffmpeg, movie, frames, fps=10, av1=av1)
+
+
+def encode(ffmpeg: str, movie: Path, frames: bytes, *, fps: int, av1: bool = False) -> None:
     subprocess.run(
         [
             ffmpeg,
@@ -35,7 +42,7 @@ def render(ffmpeg: str, movie: Path, *, av1: bool = False) -> None:
             "-f",
             "image2pipe",
             "-framerate",
-            "10",
+            str(fps),
             "-vcodec",
             "png",
             "-i",
@@ -123,6 +130,126 @@ def exercise(page: Page, movie: Path, output: Path) -> int:
     expect(hud("export")).to_be_disabled()
     amounts(page, "—", "—")
     return len(rows)
+
+
+def pair_loss_checks(page: Page, movie: Path) -> None:
+    """A fixed corner and a receding edge no longer share a displacement."""
+
+    def hud(name: str):
+        return page.locator("#hud-" + name)
+
+    hud("file").set_input_files(movie)
+    expect(hud("size")).to_have_text("640 × 320")
+    hud("pair").click()
+    stage = hud("display")
+    stage.scroll_into_view_if_needed()
+    box = stage.bounding_box()
+    assert box
+    sx, sy = box["width"] / 640, box["height"] / 320
+    for x, y in [(324, 106), (404, 58)]:
+        page.mouse.move(box["x"] + (x - 22) * sx, box["y"] + (y - 20) * sy)
+        page.mouse.down()
+        page.mouse.move(box["x"] + (x + 22) * sx, box["y"] + (y + 20) * sy, steps=5)
+        page.mouse.up()
+    expect(hud("target-state")).to_have_text("手动选定")
+    expect(hud("jump-loss")).to_be_disabled()
+    hud("play").click()
+    expect(hud("message")).to_contain_text("录像播放完毕")
+    expect(hud("target-state")).to_have_text("未知 · 已停止")
+    with page.expect_download() as download:
+        hud("follow-export").click()
+    with download.value.path().open(encoding="utf-8-sig", newline="") as stream:
+        header, *rows = csv.reader(stream)
+    assert header[0] == "录像秒数" and header[-1] == "复核相似度"
+    first = next(i for i, row in enumerate(rows) if row[1] == "未知")
+    assert first > 0 and rows[first][7], rows
+    assert all(row[2:5] == row[8:] == ["", "", ""] for row in rows[first:]), rows
+    assert all(row[1] == "已停止" for row in rows[first + 1 :])
+    pos = float(rows[first][0])
+    assert 0.5 <= pos < 1.6, rows
+    hud("jump-loss").click()
+    expect(hud("mode")).to_have_text("当前帧")
+    expect(hud("target-state")).to_have_text("未知 · 已停止")
+    expect(hud("target-note")).not_to_contain_text("中心")
+    assert abs(float(hud("seek").input_value()) - pos) <= 0.051
+    hud("close").click()
+    expect(hud("jump-loss")).to_be_disabled()
+
+
+def exact_pair_loss_checks(page: Page, ffmpeg: str, movie: Path) -> dict[str, float]:
+    """Revisit the decoded loss frame even when the playback clock reads slightly early."""
+
+    def hud(name: str):
+        return page.locator("#hud-" + name)
+
+    # The body stays visible but the identifying badge vanishes from 0.5 to 1.5 s.
+    # A six-bit counter outside the search area distinguishes even adjacent frames.
+    frames = io.BytesIO()
+    for index in range(60):
+        scene = 1 if index < 12 else 5 if index < 36 else 4
+        with Image.open(io.BytesIO(follow.fixture(scene, paired=True)["buffer"])) as picture:
+            draw = ImageDraw.Draw(picture)
+            for bit in range(6):
+                x = 192 + 16 * bit
+                color = "white" if index & (1 << bit) else "black"
+                draw.rectangle((x, 160, x + 15, 175), fill=color)
+            picture.save(frames, format="PNG")
+    encode(ffmpeg, movie, frames.getvalue(), fps=24)
+    hud("file").set_input_files(movie)
+    expect(hud("size")).to_have_text("320 × 192")
+    follow.select(page, "pair", follow.sprite(1))
+    follow.select(page, None, follow.detail(1))
+    expect(hud("target-state")).to_have_text("手动选定")
+
+    # Keep real presentation times, pixels, seek events and callbacks. During
+    # playback only, reproduce a currentTime read 24 ms behind the decoded frame.
+    page.evaluate("""() => {
+        const proto = HTMLVideoElement.prototype, request = proto.requestVideoFrameCallback;
+        const probe = window.lossProbe = {};
+        probe.restore = () => {proto.requestVideoFrameCallback=request;};
+        const state = document.querySelector("#hud-target-state");
+        const ctx = document.querySelector("#hud-display").getContext("2d");
+        probe.counter = () => {
+            let id = 0;
+            for (let bit = 0; bit < 6; bit++) {
+                if (ctx.getImageData(200+16*bit,168,1,1).data[0] > 127) id |= 1 << bit;
+            }
+            return id;
+        };
+        proto.requestVideoFrameCallback = function(callback) {
+            return request.call(this, (now, meta) => {
+                const playing = !this.paused;
+                if (playing) Object.defineProperty(this, "currentTime",
+                    {configurable:true, value:Math.max(0,meta.mediaTime-0.024)});
+                try {callback(now, meta);}
+                finally {if (playing) delete this.currentTime;}
+                if (!playing) probe.seekTime = meta.mediaTime;
+                else if (!probe.loss && state.textContent === "未知 · 已停止") {
+                    probe.loss = {time:meta.mediaTime, frame:probe.counter()};
+                }
+            });
+        };
+    }""")
+    try:
+        hud("play").click()
+        expect(hud("message")).to_contain_text("录像播放完毕")
+        loss = page.evaluate("window.lossProbe.loss")
+        assert loss and 0.5 <= loss["time"] < 1.5 and 12 <= loss["frame"] < 36, loss
+        with page.expect_download() as saved:
+            hud("follow-export").click()
+        with saved.value.path().open(encoding="utf-8-sig", newline="") as stream:
+            pos = next(float(row[0]) for row in csv.reader(stream) if row[1] == "未知")
+        hud("jump-loss").click()
+        expect(hud("mode")).to_have_text("当前帧")
+        expect(hud("target-state")).to_have_text("未知 · 已停止")
+        seek, frame = page.evaluate("[window.lossProbe.seekTime,window.lossProbe.counter()]")
+        assert frame == loss["frame"], (loss, pos, seek, frame)
+        assert abs(seek - loss["time"]) <= 0.001, (loss, pos, seek)
+        assert abs(pos - loss["time"]) <= 0.001, (loss, pos, seek)
+    finally:
+        page.evaluate("window.lossProbe.restore(); delete window.lossProbe")
+    hud("close").click()
+    return {"frame": frame, "media_time": loss["time"], "csv_time": pos, "seek_time": seek}
 
 
 def seek_checks(page: Page, movie: Path) -> None:
@@ -250,6 +377,8 @@ def verify(executable: str, ffmpeg: str, temp: Path, output: Path) -> None:
             assert "media-src 'self' blob:" in response.headers["content-security-policy"]
             try:
                 samples = exercise(page, movie, output)
+                pair_loss_checks(page, movie)
+                exact_loss = exact_pair_loss_checks(page, ffmpeg, temp / "loss.webm")
                 seek_checks(page, av1)
                 assert not problems, problems
             except Exception as exc:
@@ -263,6 +392,8 @@ def verify(executable: str, ffmpeg: str, temp: Path, output: Path) -> None:
                         "webm": "VP8",
                         "mp4": "AV1",
                         "stale_timeout": True,
+                        "paired_loss_seek": True,
+                        "paired_24fps_loss": exact_loss,
                         "chromium": browser.version,
                         "samples": samples,
                     }
