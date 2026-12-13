@@ -67,16 +67,13 @@ def screen_recording_similarity(
         )
         for index in indices:
             frame = manifest["frames"][index]
-            data = read_regular(
-                roots[name] / frame["file"], MAX_FRAME_BYTES, "recording frame"
-            )
+            data = read_regular(roots[name] / frame["file"], MAX_FRAME_BYTES, "recording frame")
             if hashlib.sha256(data).hexdigest() != frame["sha256"]:
                 raise ValueError("sample PNG changed during screening")
             width, height, rgb = _png(data)
-            if (
-                (width, height) != (manifest["width"], manifest["height"])
-                or hashlib.sha256(rgb).hexdigest() != frame["rgb_sha256"]
-            ):
+            if (width, height) != (manifest["width"], manifest["height"]) or hashlib.sha256(
+                rgb
+            ).hexdigest() != frame["rgb_sha256"]:
                 raise ValueError("sample RGB changed during screening")
             samples.append((name, row["split"], start + index, thumbnail(width, height, rgb)))
 
@@ -96,10 +93,7 @@ def screen_recording_similarity(
     pairs.sort()
     for row in preflight["windows"]:
         _window(roots[row["window_id"]], row)
-    if (
-        hashlib.sha256(read_regular(plan, _MAX_PLAN, "holdout plan")).hexdigest()
-        != plan_sha256
-    ):
+    if hashlib.sha256(read_regular(plan, _MAX_PLAN, "holdout plan")).hexdigest() != plan_sha256:
         raise ValueError("holdout plan changed during screening")
     return {
         "schema_version": 1,
@@ -136,9 +130,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("--plan-sha256", required=True)
-    parser.add_argument(
-        "--window", nargs=2, action="append", required=True, metavar=("ID", "DIR")
-    )
+    parser.add_argument("--window", nargs=2, action="append", required=True, metavar=("ID", "DIR"))
     parser.add_argument("--video", nargs=2, action="append", metavar=("SHA256", "FILE"))
     args = parser.parse_args()
     roots = {name: Path(path) for name, path in args.window}
