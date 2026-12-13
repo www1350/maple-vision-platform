@@ -280,7 +280,9 @@ def check_playback_races(page: Page, report: dict[str, Any]) -> None:
             if (rejectOld) pending[start].reject(Error("superseded play"));
             else pending[start].resolve();
             await Promise.resolve();
-            const result = {registered: requests - before, playing: button.textContent === "暂停读数"};
+            const result = {
+                registered: requests - before, playing: button.textContent === "暂停读数"
+            };
             if (result.playing) button.click();
             return result;
         }
