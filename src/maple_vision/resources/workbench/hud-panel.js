@@ -177,6 +177,7 @@
       breakAnchor("窗口预览已定格，请在当前画面重新框选目标。");
       draw();
     }
+    s.playSession=null;
     clearTimeout(s.timer); clearInterval(s.watch);
     if (s.callback!=null) s.video?.cancelVideoFrameCallback?.(s.callback);
     s.callback=null; s.playing=false;
@@ -398,7 +399,11 @@
     box("#253a3b",0,236,640,104);
     box("#74ac92",0,236,640,4);
     box("#0e2029",30,24,166,38);
-    box(i===5?"#ef9187":"#eac36c",40,35,16,16);
+    // Keep the reference change visible even without Chinese system fonts.
+    if(i===5) {
+      box("#ef9187",40,35,6,16);
+      box("#ef9187",50,35,6,16);
+    } else box("#eac36c",40,35,16,16);
     caption(i===5?"晚霞港 · 南":"松林站 · 北",68,50);
     caption("跟随示例    "+(i+1)+" / 6",470,48,17);
     if(i!==3) {
@@ -506,6 +511,7 @@
       if(!running()) return;
       s.callback=v.requestVideoFrameCallback(()=>{
         if (!running()) return;
+        s.callback=null;
         if (performance.now()-s.lastFrame>=220) takeVideo(s);
         next();
       });
@@ -622,7 +628,7 @@
       return;
     }
     if(s.video.ended && !live(s))seekVideo(s,0,true);
-    else playVideo(s);
+    else return playVideo(s);
   };
   async function playVideo(s) {
     const session=s.playSession={};
@@ -634,13 +640,21 @@
       controls();draw();
       message("正在本地读取。停止共享或切换工作台页面会清空本次记录，需保留读数请先导出。");
     }
-    watchFrames(s,session);
+    // Delay registration until play resolves. Queued success, rejection and
+    // callbacks from any earlier pause/resume cycle cannot affect this one.
+    const running=()=>present(s) && s.playing && s.playSession===session;
+    s.timer=setTimeout(()=>{
+      if(running()){halt(s);message("等待播放超时，请检查画面后重试。",true);}
+    },5000);
     try {await s.video.play();}
     catch {
-      if(present(s) && s.playing && s.playSession===session){
-        halt(s);message("无法播放当前视频。",true);
-      }
+      if(running()){halt(s);message("无法播放当前视频。",true);}
+      return;
     }
+    if(!running())return;
+    clearTimeout(s.timer);
+    s.lastFrame=performance.now();
+    watchFrames(s,session);
   }
   function seek(value) {
     const s=current;

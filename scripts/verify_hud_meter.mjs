@@ -153,3 +153,133 @@ check("serialisable calibration, bounded to the selected region, no input mutati
 });
 
 console.log(JSON.stringify({scope: "manual_hud_meter_pixel_fixtures", cases, passed: cases.length}, null, 2));
+
+// Deterministic playback interleavings execute the complete shipped panel with
+// authored DOM, media promises, and timers. These are not native media tests.
+async function runPlaybackCase(code, scenario) {
+  const elements = new Map(), intervals = new Map(), callbacks = new Map(), pending = [];
+  let seq = 0, now = 0, initial = true;
+  const noop = () => {};
+  const ctx = new Proxy({getImageData: () => ({width: 640, height: 320, data: new Uint8Array(4)})},
+    {get: (target, key) => target[key] ?? noop});
+  function makeElement() {
+    const classes = new Set();
+    return {
+      textContent: "", value: "", disabled: false, checked: false,
+      clientWidth: 640, width: 640, height: 320,
+      classList: {
+        toggle(key, value = !classes.has(key)) {
+          if (value) classes.add(key); else classes.delete(key);
+        },
+        contains: key => classes.has(key),
+        remove: (...keys) => keys.forEach(key => classes.delete(key)),
+        add: (...keys) => keys.forEach(key => classes.add(key)),
+      },
+      setAttribute: noop, addEventListener: noop, getContext: () => ctx,
+      validity: {valid: true}, valueAsNumber: 30,
+    };
+  }
+  function get(id) {
+    if (!elements.has(id)) elements.set(id, makeElement());
+    return elements.get(id);
+  }
+  const video = {
+    readyState: 2, seeking: false, videoWidth: 640, videoHeight: 320, currentTime: 0, ended: false,
+    play() {
+      if (initial) { initial = false; return Promise.resolve(); }
+      return new Promise((resolve, reject) => pending.push({resolve, reject}));
+    },
+    pause: noop, removeAttribute: noop, load: noop,
+    requestVideoFrameCallback(fn) { const id = ++seq; callbacks.set(id, fn); return id; },
+    cancelVideoFrameCallback(id) { callbacks.delete(id); },
+  };
+  const track = {readyState: "live", getSettings: () => ({displaySurface: "window"}),
+    stop() { this.readyState = "ended"; }};
+  const stream = {getTracks: () => [track], getVideoTracks: () => [track]};
+  const memory = {version: 1, w: 640, h: 320,
+    hp: {x: 84, y: 48, width: 400, height: 16}, mp: {x: 84, y: 96, width: 400, height: 16}};
+  const doc = {getElementById: get, createElement: type => type === "video" ? video : makeElement()};
+  const win = {MapleVisualFollow: {reset:noop,controls:noop,draw:noop,update:noop,
+    interrupt:noop,active:()=>false}, MapleHudMeter: {calibrate: (pixels, rect) => ({ok: true, profile: {rect}}),
+    measure: () => ({ok: true, percent: 80})}, addEventListener: noop};
+  const nav = {mediaDevices: {getDisplayMedia: async () => stream}};
+  new Function("document", "window", "location", "navigator", "localStorage", "performance",
+    "setTimeout", "clearTimeout", "setInterval", "clearInterval", code)(
+    doc, win, {hash: "#hud"}, nav, {getItem: () => JSON.stringify(memory)}, {now: () => now},
+    () => ++seq, noop, fn => { const id = ++seq; intervals.set(id, fn); return id; },
+    id => intervals.delete(id));
+  const el = id => get("hud-" + id);
+  await el("share").onclick();
+  video.onloadeddata();
+  el("apply").onclick();
+  const click = () => el("play").onclick();
+  const state = () => ({
+    active: el("play").textContent === "暂停读数",
+    callbacks: callbacks.size, watches: intervals.size,
+    stats: el("stats").textContent, message: el("message").textContent,
+  });
+  if (scenario === "old success" || scenario === "old rejection") {
+    const first = click();
+    await click();
+    const second = click();
+    pending[1].resolve(); await second;
+    if (scenario === "old success") pending[0].resolve();
+    else pending[0].reject(Error("obsolete"));
+    await first;
+    return state();
+  }
+  if (scenario === "older success before latest") {
+    const first = click();
+    await click();
+    const second = click();
+    pending[0].resolve(); await first;
+    const before = state();
+    pending[1].resolve(); await second;
+    return {before, after: state()};
+  }
+  if (scenario === "queued frame" || scenario === "queued watchdog") {
+    const first = click();
+    pending[0].resolve(); await first;
+    const oldFrame = [...callbacks.values()][0], oldWatch = [...intervals.values()][0];
+    await click();
+    const second = click();
+    pending[1].resolve(); await second;
+    const before = state();
+    now = 2500;
+    if (scenario === "queued frame") oldFrame(); else oldWatch();
+    return {before, after: state()};
+  }
+  if (scenario === "pause pending") {
+    const first = click();
+    await click();
+    pending[0].resolve(); await first;
+    return state();
+  }
+  if (scenario === "current rejection") {
+    const first = click();
+    pending[0].reject(Error("current")); await first;
+    return state();
+  }
+  throw Error("unknown playback case: " + scenario);
+}
+
+function playbackPass(name, result) {
+  const actual = result.after ?? result;
+  const stopped = name === "pause pending" || name === "current rejection";
+  if (actual.active !== !stopped || actual.callbacks !== (stopped ? 0 : 1) ||
+      actual.watches !== (stopped ? 0 : 1)) return false;
+  if (name === "older success before latest" &&
+      (result.before.callbacks !== 0 || result.before.watches !== 0)) return false;
+  if (name === "queued watchdog" || name === "queued frame") {
+    if (result.before.stats !== actual.stats || result.before.message !== actual.message) return false;
+  }
+  return name !== "current rejection" || actual.message === "无法播放当前视频。";
+}
+
+const playbackSource = readFileSync(join(process.argv[2] || ".", "src/maple_vision/resources/workbench/hud-panel.js"), "utf8");
+const playbackCases = ["old success","old rejection","older success before latest","queued frame","queued watchdog","pause pending","current rejection"];
+for (const name of playbackCases) {
+  const result = await runPlaybackCase(playbackSource, name);
+  assert.equal(playbackPass(name, result), true, name + ": " + JSON.stringify(result));
+}
+console.log(JSON.stringify({scope: "authored_hud_playback_interleavings", cases: playbackCases, passed: playbackCases.length}, null, 2));

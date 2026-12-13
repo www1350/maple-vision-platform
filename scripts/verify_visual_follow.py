@@ -122,6 +122,20 @@ def exercise(page: Page, output: Path, cases: list[str]) -> None:
             lost()
         expect(hud("map-state")).to_have_text("参照相符" if i < 6 else "未知 · 已停止")
     cases.append("six-frame demo, interrupted target and changed map")
+    # Headless environments without CJK fonts may render the two names identically.
+    page.evaluate("""() => {
+        const proto=CanvasRenderingContext2D.prototype;
+        window.originalLabel=proto.fillText;
+        proto.fillText=function(){};
+    }""")
+    try:
+        hud("follow-demo").click()
+        for i in range(2, 7):
+            step(i)
+            expect(hud("map-state")).to_have_text("参照相符" if i < 6 else "未知 · 已停止")
+    finally:
+        page.evaluate("() => { CanvasRenderingContext2D.prototype.fillText=window.originalLabel; }")
+    cases.append("map reference change remains visible without text rendering")
 
     hud("file").set_input_files([fixture(i) for i in range(6, 0, -1)])
     expect(hud("position")).to_have_text("1 / 6")

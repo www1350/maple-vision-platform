@@ -35,7 +35,7 @@
 
 ## 工程验证范围
 
-运行 `node scripts/verify_hud_meter.mjs` 检查颜色、填充边界和未知条件。用安装了工作台依赖和 Playwright 的环境运行以下命令，录像测试还需要支持 VP8 和 AV1 的 FFmpeg。
+运行 `node scripts/verify_hud_meter.mjs` 检查颜色、填充边界、未知条件以及快速播放、暂停和再次播放期间旧回调与计时器的交错。浏览器也会核对旧播放请求延迟成功或失败时的新一轮状态。用安装了工作台依赖和 Playwright 的环境运行以下命令，录像测试还需要支持 VP8 和 AV1 的 FFmpeg。
 
 ```bash
 node scripts/verify_visual_anchor.mjs
