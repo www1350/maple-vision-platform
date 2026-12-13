@@ -20,6 +20,10 @@
 
 固定协议见 [工程合同](../engineering/owned-desktop-loop-v1.json)。预算不是实测性能或成功率，失败后不能修改预算来迁就一次成绩。
 
+在 [Windows 工作台检查 48480323505](https://github.com/www1350/maple-vision-platform/actions/runs/48480323505) 中，首次采集通过了窗口身份检查，保存的第 0 帧却是日志文字。程序以 `observation_unavailable` 停止，未派发动作。单帧无法确定当时发生了窗口遮挡还是绘制尚未完成。
+
+为避免窗口刚获焦便立即抓屏，子进程在首次 `ready` 前等待 Tk 画布可见，处理画布重绘并依次调用 `GdiFlush` 和 `DwmFlush`，之后复核窗口身份、焦点、可见性和原启动期限。系统接口不可用、绘制同步失败或复核失败均不发送 `ready`。此同步不保证画面无遮挡，不增加预采集或重试。父进程仍保存真实首帧并在无法识别时停止。实际 Windows 检查沿用原来的通过条件。
+
 地面变体位于 `resources/practice/owned-desktop/throwing_star_ground.json`，由本入口显式读取。它与普通职业包具有相同的游戏职业 ID，因此不能放进工作台自动扫描的 `classes` 目录；原目录继续只提供原 `jump_throw` 职业配置。初次完整 CI 实际发现的重复职业 ID 启动失败及修复资格保留在本增量 PR。
 
 ## 2. 真值隔离与动作链

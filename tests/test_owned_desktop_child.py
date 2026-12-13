@@ -13,6 +13,7 @@ from maple_vision.owned_desktop_child import (
     ChildExecutionOutcome,
     _ExecutionDenied,
     _latch_window_event,
+    _present_initial_surface,
     _read_commands,
 )
 from maple_vision.owned_desktop_protocol import (
@@ -495,3 +496,72 @@ def test_window_event_preserves_an_earlier_manual_stop(configuration):
     root = object()
     _latch_window_event(gate, root, SimpleNamespace(widget=root), kind="focus_out")
     assert gate.reason == "manual_stop"
+
+
+def _presentation_fixture(monkeypatch, calls, *, failure=None):
+    # The fake deliberately has no capture, simulator, focus or retry APIs.
+    def update(handle):
+        assert handle == 123
+        calls.append("paint")
+        return failure != "paint"
+
+    def gdi():
+        calls.append("gdi")
+        return failure != "gdi"
+
+    def dwm():
+        calls.append("dwm")
+        return -1 if failure == "dwm" else 0
+
+    def load(name, *, use_last_error):
+        if name == "dwmapi" and failure == "missing":
+            raise OSError("DWM unavailable")
+        return {"gdi32": SimpleNamespace(GdiFlush=gdi), "dwmapi": SimpleNamespace(DwmFlush=dwm)}[
+            name
+        ]
+
+    def check():
+        calls.append("recheck")
+        return failure if failure in {"focus_lost", "window_identity_changed"} else None
+
+    backend = SimpleNamespace(
+        user32=SimpleNamespace(UpdateWindow=update),
+        wintypes=SimpleNamespace(HWND=int, BOOL=int, LONG=int),
+        ctypes=SimpleNamespace(WinDLL=load),
+    )
+    surface = SimpleNamespace(
+        winfo_id=lambda: 123,
+        winfo_viewable=lambda: failure != "hidden" or "dwm" not in calls,
+        update_idletasks=lambda: calls.append("idle"),
+    )
+    monkeypatch.setattr("maple_vision.owned_desktop_child.time.monotonic_ns", lambda: READY)
+    return backend, surface, check
+
+
+def test_initial_paint_is_submitted_before_final_window_check_and_ready(monkeypatch):
+    calls = []
+    args = _presentation_fixture(monkeypatch, calls)
+    assert _present_initial_surface(*args, READY + 1) == READY
+    assert calls == ["paint", "idle", "gdi", "dwm", "recheck"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "error", "last"),
+    [
+        ("missing", OSError, None),
+        ("paint", OSError, "paint"),
+        ("gdi", OSError, "gdi"),
+        ("dwm", OSError, "dwm"),
+        ("hidden", RuntimeError, "recheck"),
+        ("focus_lost", RuntimeError, "recheck"),
+        ("window_identity_changed", RuntimeError, "recheck"),
+        ("late", TimeoutError, "recheck"),
+    ],
+)
+def test_initial_presentation_failure_cannot_return_ready(monkeypatch, failure, error, last):
+    calls = []
+    args = _presentation_fixture(monkeypatch, calls, failure=failure)
+    with pytest.raises(error):
+        _present_initial_surface(*args, READY if failure == "late" else READY + 1)
+    assert (calls[-1] if calls else None) == last
+    assert len(calls) == len(set(calls))

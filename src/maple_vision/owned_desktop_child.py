@@ -282,6 +282,46 @@ def _latch_window_event(
         gate.stop("window_identity_changed")
 
 
+def _present_initial_surface(
+    backend: Any,
+    surface: Any,
+    window_check: Callable[[], str | None],
+    deadline_ns: int,
+) -> int:
+    """Finish startup painting on the owning Tk thread before advertising ready.
+
+    Foreground ownership alone can precede composition of the new window.
+    Do not sample desktop pixels here: the parent's first actual observation
+    must still be preserved and can still terminate the run as UNKNOWN.
+    """
+    update = backend.user32.UpdateWindow
+    update.argtypes = [backend.wintypes.HWND]
+    update.restype = backend.wintypes.BOOL
+    flush_gdi = backend.ctypes.WinDLL("gdi32", use_last_error=True).GdiFlush
+    flush_gdi.argtypes = []
+    flush_gdi.restype = backend.wintypes.BOOL
+    flush_dwm = backend.ctypes.WinDLL("dwmapi", use_last_error=True).DwmFlush
+    flush_dwm.argtypes = []
+    flush_dwm.restype = backend.wintypes.LONG
+    if not surface.winfo_viewable() or not update(surface.winfo_id()):
+        raise OSError("owned canvas could not be painted")
+    # A native paint can enqueue a Tk canvas redraw. Drain only idle drawing
+    # work, then submit this thread's GDI batch before the compositor fence.
+    surface.update_idletasks()
+    if not flush_gdi():
+        raise OSError("owned canvas GdiFlush failed")
+    status = flush_dwm()
+    if status != 0:
+        raise OSError(f"owned canvas DwmFlush failed: {status:#x}")
+    reason = window_check()
+    if reason is not None or not surface.winfo_viewable():
+        raise RuntimeError(reason or "owned canvas is no longer visible")
+    ready_ns = time.monotonic_ns()
+    if ready_ns >= deadline_ns:
+        raise TimeoutError("owned canvas presentation exceeded startup deadline")
+    return ready_ns
+
+
 def _child(configuration: dict[str, Any], oracle_path: Path) -> int:
     if sys.platform != "win32":
         raise OSError("owned native desktop execution is available only on Windows")
@@ -447,7 +487,11 @@ def _child(configuration: dict[str, Any], oracle_path: Path) -> int:
         backend.user32.GetAncestor.restype = wintypes.HWND
         handle = int(backend.user32.GetAncestor(handle, 2) or handle)
         candidate = backend.describe(handle)
-        if candidate is None or backend.foreground_handle() != handle:
+        if (
+            candidate is None
+            or backend.foreground_handle() != handle
+            or not surface.winfo_viewable()
+        ):
             if time.monotonic_ns() < ready_deadline:
                 root.after(10, ready)
                 return
@@ -465,7 +509,8 @@ def _child(configuration: dict[str, Any], oracle_path: Path) -> int:
         ):
             raise ValueError("owned child native identity is invalid")
         identity = candidate
-        ready_ns = time.monotonic_ns()
+        startup_reason = "initial_presentation_failed"
+        ready_ns = _present_initial_surface(backend, surface, window_check, ready_deadline)
         gate = ChildCommandGate(configuration, ready_ns)
         emit(
             {
@@ -514,7 +559,7 @@ def _child(configuration: dict[str, Any], oracle_path: Path) -> int:
         root.deiconify()
         root.lift()
         root.focus_force()
-        root.after(0, ready)
+        root.after_idle(ready)
         root.mainloop()
     finally:
         # No live response contains these state or event fields. The file is

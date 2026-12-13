@@ -1408,9 +1408,7 @@ def verify(
         expect(page.locator("#detail-status")).to_have_text("目标完成", timeout=30000)
         expect(page.locator("#evidence-json")).to_contain_text("input_dispatch_summary")
         expect(page.locator("#evidence-json")).to_contain_text("input_confirmation")
-        saved_run_events = verify_saved_run_events(
-            page, url, screenshots, "ordinary", workspace
-        )
+        saved_run_events = verify_saved_run_events(page, url, screenshots, "ordinary", workspace)
         page.click('[data-view="simulator"]')
         page.select_option("#sim-class", "dragon_knight")
         page.click("#sim-create")

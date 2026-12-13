@@ -119,10 +119,27 @@ def following_frame_hold(report: dict[str, Any], name: str):
 def observe(page: Page, origin: str, report: dict[str, Any]) -> None:
     page.on("pageerror", lambda error: report["page_errors"].append(str(error)))
 
+    # Saved PNGs are displayed via URL.createObjectURL. Only a Chromium
+    # object image from this server instance is an in-memory read.
+    image_url = re.compile(
+        re.escape(f"blob:{origin}/")
+        + r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    )
+
     def request_seen(request):
-        row = {"url": request.url, "method": request.method, "body": request.post_data}
+        row = {
+            "url": request.url,
+            "method": request.method,
+            "body": request.post_data,
+            "resource_type": request.resource_type,
+        }
         report["browser_requests"].append(row)
-        if not request.url.startswith(origin + "/"):
+        local_image = (
+            request.method == "GET"
+            and request.resource_type == "image"
+            and image_url.fullmatch(request.url) is not None
+        )
+        if not request.url.startswith(origin + "/") and not local_image:
             report["unexpected_external_requests"].append(request.url)
         if request.method == "POST":
             report["posts"].append(row)
