@@ -71,10 +71,9 @@ def screen_recording_similarity(
             if hashlib.sha256(data).hexdigest() != frame["sha256"]:
                 raise ValueError("sample PNG changed during screening")
             width, height, rgb = _png(data)
-            if (
-                (width, height) != (manifest["width"], manifest["height"])
-                or hashlib.sha256(rgb).hexdigest() != frame["rgb_sha256"]
-            ):
+            if (width, height) != (manifest["width"], manifest["height"]) or hashlib.sha256(
+                rgb
+            ).hexdigest() != frame["rgb_sha256"]:
                 raise ValueError("sample RGB changed during screening")
             samples.append((name, row["split"], start + index, thumbnail(width, height, rgb)))
 
