@@ -10,6 +10,7 @@ import hashlib
 import html
 import io
 import json
+import math
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -248,6 +249,24 @@ def _viewer(
         "observation_failed": "观察未能完成",
     }
     message = html.escape(reason_labels.get(reason, f"观察已停止（{reason}）"))
+    capture_times = [row.get("elapsed_ns") for row in rows]
+    intervals = [
+        right - left
+        for left, right in zip(capture_times, capture_times[1:])
+        if type(left) is int and type(right) is int and right > left
+    ]
+    if intervals:
+        ordered = sorted(intervals)
+        p50_ns = ordered[(len(ordered) - 1) // 2]
+        p95_ns = ordered[max(0, math.ceil(len(ordered) * 0.95) - 1)]
+        span_ns = capture_times[-1] - capture_times[0]
+        rate = (len(capture_times) - 1) * 1_000_000_000 / span_ns if span_ns > 0 else 0
+        cadence = (
+            f"采样帧率 {rate:.1f} 帧/秒 · p50 帧间隔 {p50_ns / 1_000_000:.1f} ms"
+            f" · p95 帧间隔 {p95_ns / 1_000_000:.1f} ms · {len(intervals)} 个间隔样本"
+        )
+    else:
+        cadence = "采样帧率：样本不足（至少需要两帧）"
     missing = "另有未完成帧，保留在 frames/incomplete-*，不计入下方观察。" if incomplete else ""
     scope = (
         "本次只保存窗口画面，没有运行模型、人物或文字识别；本人身份未确认，输入关闭。"
@@ -269,6 +288,7 @@ pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:#182632;padding:16px
 </style><main><h1>连续只读观察回看</h1>
 <p>停止原因：{message}。{missing}</p><p>{scope}</p>
 <p>这是已保存的观察，打开本页不会采集画面、运行模型或操作游戏。</p>
+<p><strong>采样节奏：</strong>{html.escape(cadence)}。这是相邻已保存帧的时间差统计，不是模型推理 FPS 或端到端延迟。</p>
 <button id="prev">上一帧</button>
 <input id="frame" type="range" min="0" value="0" aria-label="帧序号">
 <button id="next">下一帧</button><span id="position"></span>
@@ -472,6 +492,7 @@ def capture_observation_series(
             {
                 "directory": f"frames/{path.name}",
                 "elapsed_ms": (stored["frame"]["captured_monotonic_ns"] - started) // 1_000_000,
+                "elapsed_ns": stored["frame"]["captured_monotonic_ns"] - started,
                 "state": stored["belief"]["reason"],
                 "owner_identity": "unconfirmed",
                 "track_count": len(tracks),
