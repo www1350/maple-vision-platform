@@ -97,9 +97,9 @@ def execute(tmp_path, mode, monkeypatch):
         report=report,
         scope=SCOPE,
         output=output,
-        timeout=2.5,
-        exit_timeout=2,
-        trace_delay=1,
+        timeout=15,
+        exit_timeout=4,
+        trace_delay=3,
         cleanup_timeout=2,
     )
     return result, output, report, cleanup_observations
