@@ -252,13 +252,10 @@ def _viewer(
     capture_times = [
         value
         for row in rows
-        if isinstance((value := row.get("elapsed_ns")), int)
-        and not isinstance(value, bool)
+        if isinstance((value := row.get("elapsed_ns")), int) and not isinstance(value, bool)
     ]
     intervals = [
-        right - left
-        for left, right in zip(capture_times, capture_times[1:])
-        if right > left
+        right - left for left, right in zip(capture_times, capture_times[1:]) if right > left
     ]
     if intervals:
         ordered = sorted(intervals)
