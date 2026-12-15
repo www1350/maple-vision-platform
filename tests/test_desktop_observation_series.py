@@ -131,6 +131,11 @@ def test_pixels_produce_two_moving_tracks_without_claiming_an_owner(tmp_path):
     )
     assert verify_observation_series(output)["completed_frames"] == 3
     assert (output / "index.html").read_text(encoding="utf-8").count("frames/000002") == 1
+    viewer = (output / "index.html").read_text(encoding="utf-8")
+    assert "采样帧率" in viewer
+    assert "p50 帧间隔" in viewer and "p95 帧间隔" in viewer
+    assert "不是模型推理 FPS 或端到端延迟" in viewer
+    assert '"elapsed_ns":1000000' in viewer
 
 
 def test_passive_verification_does_not_capture_detect_or_update_state(tmp_path, monkeypatch):
