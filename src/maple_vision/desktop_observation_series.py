@@ -249,11 +249,16 @@ def _viewer(
         "observation_failed": "观察未能完成",
     }
     message = html.escape(reason_labels.get(reason, f"观察已停止（{reason}）"))
-    capture_times = [row.get("elapsed_ns") for row in rows]
+    capture_times = [
+        value
+        for row in rows
+        if isinstance((value := row.get("elapsed_ns")), int)
+        and not isinstance(value, bool)
+    ]
     intervals = [
         right - left
         for left, right in zip(capture_times, capture_times[1:])
-        if type(left) is int and type(right) is int and right > left
+        if right > left
     ]
     if intervals:
         ordered = sorted(intervals)
