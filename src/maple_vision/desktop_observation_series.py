@@ -288,7 +288,8 @@ pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:#182632;padding:16px
 </style><main><h1>连续只读观察回看</h1>
 <p>停止原因：{message}。{missing}</p><p>{scope}</p>
 <p>这是已保存的观察，打开本页不会采集画面、运行模型或操作游戏。</p>
-<p><strong>采样节奏：</strong>{html.escape(cadence)}。这是相邻已保存帧的时间差统计，不是模型推理 FPS 或端到端延迟。</p>
+<p><strong>采样节奏：</strong>{html.escape(cadence)}。
+这是相邻已保存帧的时间差统计，不是模型推理 FPS 或端到端延迟。</p>
 <button id="prev">上一帧</button>
 <input id="frame" type="range" min="0" value="0" aria-label="帧序号">
 <button id="next">下一帧</button><span id="position"></span>
