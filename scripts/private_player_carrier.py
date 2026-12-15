@@ -655,6 +655,22 @@ def _cleanup_startup(root, service, view, original: BaseException) -> None:
         )
 
 
+def open_manager_service(manager: Path, mode, modules: dict):
+    # The bundled manager creates both databases before it writes its private runtime binding.
+    # Once that binding exists, a missing or empty database must not start a second history.
+    marker = plain(
+        manager / "runtime" / modules["manager_runtime"].PRIVATE_RUNTIME_MARKER, missing=True
+    )
+    if marker.exists():
+        for name in ("manager.sqlite", "manager-runtime.sqlite"):
+            path = plain(manager / name, missing=True)
+            require(
+                path.is_file() and path.stat().st_size > 0,
+                f"原管理数据库 {name} 缺失或为空。请保留当前数据目录，从备份恢复后再打开。",
+            )
+    return modules["version_manager"].VersionManager(manager, private_installation=mode)
+
+
 def open_manager(
     carrier: Path, state: Path, manifest: dict, modules: dict, manifest_sha256: str
 ) -> None:
@@ -681,9 +697,7 @@ def open_manager(
     bind_location(carrier, state, manifest_sha256)
     root, service, view = None, None, None
     try:
-        service = modules["version_manager"].VersionManager(
-            state / "manager", private_installation=mode
-        )
+        service = open_manager_service(state / "manager", mode, modules)
         root = tk.Tk()
         root.withdraw()
         window_type = modules["manager_ui"].VersionManagerWindow

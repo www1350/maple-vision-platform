@@ -2,7 +2,7 @@ name: Private carrier actual Windows entry candidate
 on:
   push:
     branches:
-      - 'feature/private-carrier-entry-20261202-1ff'
+      - 'feature/private-carrier-entry-*'
 permissions:
   contents: read
   actions: read
@@ -89,7 +89,7 @@ jobs:
             --runtime-source-lock (Join-Path $materials 'inputs/runtime-source-lock.json') `
             --output $build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Observe actual CMD first use, duplicate rejection and normal reopen
+      - name: Observe actual CMD first use, duplicate and damaged profile rejection, and restored reopen
         timeout-minutes: 35
         shell: pwsh
         run: |

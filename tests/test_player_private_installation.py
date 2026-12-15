@@ -12,6 +12,8 @@ import pytest
 from test_player_manager_dependencies import PARSER, build, sha
 from test_player_manager_dependencies import material_fixture as material_fixture
 
+from scripts import private_player_carrier as carrier
+
 HELPERS = Path(__file__).resolve().parents[1] / "scripts/player_preview"
 sys.path.insert(0, str(HELPERS))
 private = importlib.import_module("manager_private_installation")
@@ -200,6 +202,48 @@ def test_private_manager_uses_new_root_and_reopens_only_with_same_explicit_mode(
     reopened = manager.VersionManager(root, private_installation=private_mode["mode"])
     assert reopened.status()["releases"] == []
     reopened.close()
+
+
+@pytest.mark.parametrize("name", ["manager.sqlite", "manager-runtime.sqlite"])
+@pytest.mark.parametrize("damage", ["missing", "empty"])
+def test_carrier_reopen_preserves_damaged_private_manager(private_mode, tmp_path, name, damage):
+    root = tmp_path / "retained manager"
+    source_zip = tmp_path / "offline-bundle.zip"
+    with zipfile.ZipFile(source_zip, "w") as archive:
+        for path in sorted(private_mode["bundle"].rglob("*")):
+            if path.is_file():
+                archive.write(path, path.relative_to(private_mode["bundle"]).as_posix())
+    modules = {"manager_runtime": runtime, "version_manager": manager}
+
+    def reopen():
+        return carrier.open_manager_service(root, private_mode["mode"], modules)
+
+    first = reopen()
+    try:
+        first.plan_import(source_zip)
+        expected = first.status()
+        assert len(expected["releases"]) == 1 and expected["revision"] > 0
+    finally:
+        first.close()
+
+    path = root / name
+    previous = path.read_bytes()
+    if damage == "missing":
+        path.unlink()
+    else:
+        path.write_bytes(b"")
+    before = {p.relative_to(root): sha(p.read_bytes()) for p in root.rglob("*") if p.is_file()}
+    with pytest.raises(ValueError, match=name):
+        reopen().close()
+    after = {p.relative_to(root): sha(p.read_bytes()) for p in root.rglob("*") if p.is_file()}
+    assert after == before
+
+    path.write_bytes(previous)
+    restored = reopen()
+    try:
+        assert restored.status() == expected
+    finally:
+        restored.close()
 
 
 def test_private_manager_rejects_existing_legacy_state_before_writing(private_mode, tmp_path):

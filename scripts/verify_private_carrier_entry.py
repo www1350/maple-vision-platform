@@ -988,6 +988,55 @@ def closed_initial_state(state):
     return result
 
 
+def exercise_damaged_profile_copy(profile, state, output, baseline, attempt):
+    """Keep the healthy, closed profile intact. Exercise only a new copy at its bound path."""
+    manager = state.relative_to(profile) / "manager"
+    retained = output / "profile-files"
+    require(not retained.exists() and not retained.is_symlink(), "healthy profile already exists")
+    require(inventory(profile) == baseline, "healthy profile changed before preservation")
+    profile.rename(retained)
+    profile.mkdir()
+    for name in sorted(baseline["directories"]):
+        (profile / name).mkdir()
+    for name, row in baseline["files"].items():
+        raw = read(retained / name, 4 * 1024 * 1024)
+        require({"bytes": len(raw), "sha256": digest(raw)} == row, "healthy file changed")
+        with (profile / name).open("xb") as held:
+            held.write(raw)
+    require(inventory(profile) == baseline, "disposable profile copy differs")
+
+    for name in ("manager.sqlite", "manager-runtime.sqlite"):
+        path = plain(profile / manager / name)
+        for damage in ("missing", "empty"):
+            label = f"{damage}-{name}"
+            saved = output / (label + ".original")
+            require(not saved.exists() and not saved.is_symlink(), "backup already exists")
+            path.rename(saved)
+            if damage == "empty":
+                with path.open("xb"):
+                    pass
+            before = inventory(profile)
+            write(output / (label + ".before.json"), before)
+            attempt(label, name)
+            after = inventory(profile)
+            write(output / (label + ".after.json"), after)
+            require(after == before, "rejected entry modified the damaged profile: " + label)
+            if damage == "empty":
+                require(read(path, 0) == b"", "empty database was replaced")
+                empty = output / (label + ".empty")
+                require(not empty.exists() and not empty.is_symlink(), "damage evidence exists")
+                path.rename(empty)
+            require(not path.exists() and not path.is_symlink(), "restore would overwrite a file")
+            with path.open("xb") as held:
+                held.write(read(saved, 4 * 1024 * 1024))
+            require(
+                inventory(profile) == baseline, "database restoration changed profile: " + label
+            )
+    attempt("restored-profile", None)
+    require(inventory(profile) == baseline, "healthy profile changed after restored entry")
+    require(inventory(retained) == baseline, "original healthy profile changed")
+
+
 def verify(args, output, report):
     require(
         os.name == "nt", "this gate requires actual Windows; no platform substitution is permitted"
@@ -1103,21 +1152,34 @@ def verify(args, output, report):
             and all(row["bytes"] <= 4 * 1024 * 1024 for row in closed_profile["files"].values()),
             "closed first-use profile exceeds its evidence budget",
         )
-        retained = output / "profile-files"
-        retained.mkdir()
-        for name, row in closed_profile["files"].items():
-            raw = read(profile / name, 4 * 1024 * 1024)
-            require(
-                {"bytes": len(raw), "sha256": digest(raw)} == row,
-                "closed profile changed before capture",
+
+        def attempt(label, damaged_name):
+            report["phase"] = label
+            process = launch(label)
+            window = process.window(ERROR_TITLE if damaged_name else TITLE)
+            process.record["screenshot"] = native.screenshot(
+                process.child, window, output / (label + ".png")
             )
-            target = retained.joinpath(*PurePosixPath(name).parts)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with target.open("xb") as held:
-                held.write(raw)
-        require(inventory(profile) == closed_profile, "closed profile changed during capture")
+            process.normal_close(window, 1 if damaged_name else 0)
+            process.cleanup()
+            processes.remove(process)
+            if damaged_name:
+                stderr = read(output / (label + ".stderr.txt"), 4 * 1024 * 1024).decode("utf-8")
+                require(
+                    f"原管理数据库 {damaged_name} 缺失或为空。" in stderr,
+                    "actual failure did not identify the damaged database",
+                )
+
+        exercise_damaged_profile_copy(profile, state, output, closed_profile, attempt)
+        require(
+            closed_initial_state(state) == initial_state
+            and verify_location(carrier, state, args.manifest_sha256) == binding,
+            "restored profile differs from the original closed databases or binding",
+        )
+        require(inventory(carrier, omit=frozenset({LOCATION})) == baseline, "carrier changed")
         report.update(
-            phase="first_open_duplicate_and_reopen_complete",
+            phase="restored_profile_reopened_after_four_database_rejections",
+            retained_profile_restored_and_reopened=True,
             carrier_materials_unchanged=True,
             location_binding=binding,
             real_user_acceptance_cases="not_run",
@@ -1138,7 +1200,7 @@ def verify(args, output, report):
             else:
                 raise AssertionError("driver cleanup did not complete: " + repr(errors))
     require(
-        len(report["cases"]) == 3
+        len(report["cases"]) == 8
         and all(
             row["passed"]
             and row["normal_exit"]
