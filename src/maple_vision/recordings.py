@@ -822,7 +822,7 @@ def observe_recording(
             "effect_success_rate": None,
             "action_execution": "none",
             "timing_accuracy": "source_pts"
-            if manifest["schema_version"] == 2
+            if manifest["timebase"] == "video_presentation_ticks"
             else "nominal_fps_only",
             "limitations": [
                 "fixed recordings cannot verify counterfactual action outcomes",
