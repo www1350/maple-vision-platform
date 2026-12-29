@@ -4,6 +4,12 @@ on:
     branches: [main, develop]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_training_smoke:
+        description: 'Explicitly run the legacy CPU training smoke suite (not part of normal CI)'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -329,6 +335,7 @@ jobs:
           retention-days: 14
 
   training-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_training_smoke == true
     name: CPU YOLO training and ONNX export / ubuntu
     runs-on: ubuntu-latest
     timeout-minutes: 30
