@@ -418,3 +418,19 @@ def test_pts_rejects_a_directory_or_fps_override(source, tmp_path):
     with pytest.raises(ValueError, match="without an fps override"):
         ingest(source, tmp_path / "out", presentation_time=True)
     assert not (tmp_path / "out").exists()
+
+
+def test_exact_pts_window_replay_report_preserves_source_timing(variable_rate_mp4, tmp_path):
+    recording = tmp_path / "exact-window"
+    ingest(
+        variable_rate_mp4,
+        recording,
+        fps=None,
+        presentation_time=True,
+        start_frame=2,
+        max_frames=2,
+    )
+    report = observe_recording(recording, tmp_path / "observed-window")
+    assert report["frames_processed"] == 2
+    assert report["timing_accuracy"] == "source_pts"
+    assert report["action_execution"] == "none"
