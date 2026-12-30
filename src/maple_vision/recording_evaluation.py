@@ -2056,7 +2056,9 @@ _STATE_LABEL_FIELDS = {
 }
 
 
-def _state_label_source_timestamp_ms(manifest: dict[str, Any], item: dict[str, Any]) -> int | None:
+def _state_label_source_timestamp_ms(
+    manifest: dict[str, Any], item: dict[str, Any]
+) -> int | None:
     """Return source-relative media time only when the source clock is known."""
     if manifest["timebase"] == "video_presentation_ticks":
         first_pts = manifest["frames"][0]["pts"]
