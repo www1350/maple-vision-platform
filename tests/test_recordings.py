@@ -435,6 +435,7 @@ def test_exact_pts_window_replay_report_preserves_source_timing(variable_rate_mp
     assert report["timing_accuracy"] == "source_pts"
     assert report["action_execution"] == "none"
 
+
 def test_replay_trace_binds_source_frames_pts_and_implementation(variable_rate_mp4, tmp_path):
     recording = tmp_path / "exact-window"
     ingest(
