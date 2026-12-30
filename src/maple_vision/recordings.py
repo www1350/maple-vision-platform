@@ -764,7 +764,9 @@ def observe_recording(
         detector_metadata["model_manifest"] = asdict(model_manifest)
         detector_metadata["confidence_threshold"] = getattr(detector, "confidence_threshold", None)
         detector_metadata["iou_threshold"] = getattr(detector, "iou_threshold", None)
-    implementation_identity_sha256 = _sha(canonical_json(detector_metadata).encode("utf-8"))
+    detector_type = type(baseline if baseline is not None else detector)
+    implementation_identity = f"{detector_type.__module__}.{detector_type.__qualname__}:{source_id}"
+    detector_configuration_sha256 = _sha(canonical_json(detector_metadata).encode("utf-8"))
     statuses: Counter[str] = Counter()
     classes: Counter[str] = Counter()
     with_detections = 0
@@ -818,7 +820,8 @@ def observe_recording(
                             "timestamp_source": timestamp_source,
                             "timestamp_ms": item["timestamp_ms"],
                             "frame_sha256": item["sha256"],
-                            "implementation_identity_sha256": implementation_identity_sha256,
+                            "implementation_identity": implementation_identity,
+                            "detector_configuration_sha256": detector_configuration_sha256,
                             "state": observation.status.value,
                         }
                     )
@@ -844,7 +847,7 @@ def observe_recording(
             "observations_sha256": _file_hash(stage / "observations.jsonl"),
             "trace_schema_version": 1,
             "trace_sha256": _file_hash(stage / "trace.jsonl"),
-            "implementation_identity_sha256": implementation_identity_sha256,
+            "detector_configuration_sha256": detector_configuration_sha256,
             "frames_processed": manifest["frame_count"],
             "frames_with_detections": with_detections,
             "status_counts": dict(sorted(statuses.items())),
