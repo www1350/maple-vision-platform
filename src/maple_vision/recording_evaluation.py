@@ -2061,12 +2061,11 @@ def _state_label_source_timestamp_ms(
 ) -> int | None:
     """Return source-relative media time only when the source clock is known."""
     if manifest["timebase"] == "video_presentation_ticks":
-        first_pts = manifest["frames"][0]["pts"]
         clock = Fraction(
             manifest["video_clock"]["numerator"],
             manifest["video_clock"]["denominator"],
         )
-        return round((item["pts"] - first_pts) * clock * 1000)
+        return round(item["pts"] * clock * 1000)
     if (
         manifest["source_kind"] == "mp4"
         and manifest["timebase"] == "nominal_fps_video_metadata"

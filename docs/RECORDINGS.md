@@ -297,7 +297,7 @@ python -m maple_vision recording state-labels artifacts/clip --output artifacts/
 python -m maple_vision recording verify-state-labels artifacts/clip artifacts/clip-labels.json
 ```
 
-时间字段区分三种语义：`source_timestamp_ms` 是可确认的原视频显示时间，相对原片首个解码帧；仅当原 MP4 的 PTS 可用，或使用 MP4 声明的源视频帧率时间基时填写。PNG 序列、以及仅由用户指定帧率建立时间轴的素材，该字段为 `null`，不把导入工具生成的时间当作原片时间。`timestamp_ms` 始终是当前导入窗口内、以窗口首帧为零点的相对时间；`pts` 是原视频显示时间戳整数，必须与 `timebase` 一起解释。验证会逐帧核对 session、源文件哈希、源帧号、PTS/时基、时间戳和像素哈希，统计已审、未审及各状态数量。它只验证人工参考文件与录像的绑定完整性，不证明标签内容正确，也不计算机器准确率。未审帧必须保留，不能用相邻状态或机器预测补齐。
+时间字段区分三种语义：`source_timestamp_ms` 是可确认的原视频显示时间：PTS 视频使用原始 `pts × timebase`，以媒体 PTS=0 为时间原点；无 PTS 但有源视频帧率元数据的 MP4 使用原始源帧号除以该帧率。PNG 序列、以及仅由用户指定帧率建立时间轴的素材，该字段为 `null`，不把导入工具生成的时间当作原片时间。`timestamp_ms` 始终是当前导入窗口内、以窗口首帧为零点的相对时间；`pts` 是原视频显示时间戳整数，必须与 `timebase` 一起解释。验证会逐帧核对 session、源文件哈希、源帧号、PTS/时基、时间戳和像素哈希，统计已审、未审及各状态数量。它只验证人工参考文件与录像的绑定完整性，不证明标签内容正确，也不计算机器准确率。未审帧必须保留，不能用相邻状态或机器预测补齐。
 
 ## 逐帧来源绑定轨迹
 
