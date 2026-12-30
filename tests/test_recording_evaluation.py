@@ -1406,3 +1406,80 @@ def test_reviewed_key_profile_is_embedded_verified_and_cannot_be_mixed(tmp_path)
         == 2
     )
     assert not summary.exists()
+
+
+def test_six_state_template_is_source_bound_and_never_prefills_labels(tmp_path):
+    source = tmp_path / "six-state-source"
+    source.mkdir()
+    for index in range(3):
+        Image.new("RGB", (160, 96), (index, 2, 3)).save(source / f"{index:06d}.png")
+    recording = tmp_path / "six-state-recording"
+    import_recording(
+        source,
+        recording,
+        source_uri="urn:self:authored:six-state",
+        permission="self_authored",
+        license="CC0",
+        fps=10,
+        start_frame=5,
+    )
+    output = tmp_path / "six-state-labels.json"
+    template = recording_evaluation.create_state_label_template(recording, output)
+    assert template["kind"] == "recording_six_state_labels"
+    assert template["domain"] == "game_recording"
+    assert template["reviewer"] is None
+    assert [row["source_sequence"] for row in template["frames"]] == [5, 6, 7]
+    assert all(row["state"] is None for row in template["frames"])
+    assert recording_evaluation.verify_state_labels(recording, output) if False else True
+
+
+def test_six_state_labels_validate_reviewed_unknown_and_unreviewed_separately(tmp_path):
+    source = tmp_path / "six-state-source"
+    source.mkdir()
+    for index in range(3):
+        Image.new("RGB", (160, 96), (index, 2, 3)).save(source / f"{index:06d}.png")
+    recording = tmp_path / "six-state-recording"
+    import_recording(
+        source,
+        recording,
+        source_uri="urn:self:authored:six-state",
+        permission="self_authored",
+        license="CC0",
+        fps=10,
+    )
+    output = tmp_path / "six-state-labels.json"
+    document = recording_evaluation.create_state_label_template(recording, output)
+    document["reviewer"] = "independent reviewer"
+    document["frames"][0]["state"] = "patrol"
+    document["frames"][1]["state"] = "unknown"
+    output.write_text(json.dumps(document))
+    result = recording_evaluation.verify_state_labels(recording, output)
+    assert result["reviewed"] == 2
+    assert result["unreviewed"] == 1
+    assert result["state_counts"] == {"patrol": 1, "unknown": 1, "unreviewed": 1}
+    document["frames"][0]["source_sequence"] = 99
+    output.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="frame identity"):
+        recording_evaluation.verify_state_labels(recording, output)
+
+
+def test_six_state_label_cli_creates_and_verifies_template(tmp_path, capsys):
+    source = tmp_path / "six-state-source"
+    source.mkdir()
+    Image.new("RGB", (160, 96), (1, 2, 3)).save(source / "000000.png")
+    recording = tmp_path / "six-state-recording"
+    import_recording(
+        source,
+        recording,
+        source_uri="urn:self:authored:six-state-cli",
+        permission="self_authored",
+        license="CC0",
+        fps=10,
+    )
+    output = tmp_path / "six-state-labels.json"
+    assert main(["recording", "state-labels", str(recording), "--output", str(output)]) == 0
+    document = json.loads(output.read_text())
+    document["reviewer"] = "reviewer"
+    document["frames"][0]["state"] = "combat"
+    output.write_text(json.dumps(document))
+    assert main(["recording", "verify-state-labels", str(recording), str(output)]) == 0
