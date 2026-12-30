@@ -1411,7 +1411,7 @@ def test_reviewed_key_profile_is_embedded_verified_and_cannot_be_mixed(tmp_path)
 def test_six_state_template_is_source_bound_and_never_prefills_labels(tmp_path):
     source = tmp_path / "six-state-source"
     source.mkdir()
-    for index in range(3):
+    for index in range(8):
         Image.new("RGB", (160, 96), (index, 2, 3)).save(source / f"{index:06d}.png")
     recording = tmp_path / "six-state-recording"
     import_recording(
@@ -1422,6 +1422,7 @@ def test_six_state_template_is_source_bound_and_never_prefills_labels(tmp_path):
         license="CC0",
         fps=10,
         start_frame=5,
+        max_frames=3,
     )
     output = tmp_path / "six-state-labels.json"
     template = recording_evaluation.create_state_label_template(recording, output)
@@ -1449,6 +1450,9 @@ def test_six_state_labels_validate_reviewed_unknown_and_unreviewed_separately(tm
     output = tmp_path / "six-state-labels.json"
     document = recording_evaluation.create_state_label_template(recording, output)
     document["reviewer"] = "independent reviewer"
+    with pytest.raises(ValueError, match="game recording"):
+        recording_evaluation.verify_state_labels(recording, output)
+    document["domain"] = "game_recording"
     document["frames"][0]["state"] = "patrol"
     document["frames"][1]["state"] = "unknown"
     output.write_text(json.dumps(document))
@@ -1457,6 +1461,31 @@ def test_six_state_labels_validate_reviewed_unknown_and_unreviewed_separately(tm
     assert result["unreviewed"] == 1
     assert result["state_counts"] == {"patrol": 1, "unknown": 1, "unreviewed": 1}
     document["frames"][0]["source_sequence"] = 99
+    output.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="frame identity"):
+        recording_evaluation.verify_state_labels(recording, output)
+
+
+@pytest.mark.parametrize("field", ["sequence", "source_sequence", "timestamp_ms"])
+def test_six_state_frame_identity_rejects_boolean_integer_aliases(tmp_path, field):
+    source = tmp_path / "six-state-source"
+    source.mkdir()
+    for index in range(2):
+        Image.new("RGB", (160, 96), (index, 2, 3)).save(source / f"{index:06d}.png")
+    recording = tmp_path / "six-state-recording"
+    import_recording(
+        source,
+        recording,
+        source_uri="urn:self:authored:six-state-types",
+        permission="self_authored",
+        license="CC0",
+        fps=10,
+    )
+    output = tmp_path / "six-state-labels.json"
+    document = recording_evaluation.create_state_label_template(recording, output)
+    document["domain"] = "game_recording"
+    document["reviewer"] = "independent reviewer"
+    document["frames"][0][field] = False
     output.write_text(json.dumps(document))
     with pytest.raises(ValueError, match="frame identity"):
         recording_evaluation.verify_state_labels(recording, output)

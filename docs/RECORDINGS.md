@@ -286,10 +286,11 @@ python -m maple_vision recording render-reviewed-events \
 
 `recording state-labels` 为已导入录像创建逐帧人工参考模板，覆盖 `patrol`、`combat`、`pickup`、`return`、`death_revive`、`stuck_recovery` 六种状态，并允许显式 `unknown`。`state=null` 表示尚未复核，与人工确认后的 `unknown` 严格区分。模板不会运行检测器、读取模型输出或预填任何状态。
 
-人工审阅者填写 `reviewer` 和每帧 `state` 后，可运行：
+人工审阅者必须明确填写顶层 `domain="game_recording"` 和非空 `reviewer`，再逐帧填写 `state`。模板初始的 domain、reviewer 和所有 state 均为空；未明确确认素材属于真实游戏录像的模板会被验证器拒绝。示例流程：
 
 ```bash
+# 人工编辑 labels.json：设置 domain、reviewer，并逐帧填写 state
 python -m maple_vision recording verify-state-labels artifacts/clip labels.json
 ```
 
-验证会逐帧核对 session、源文件哈希、源帧号、PTS/时基、时间戳和像素哈希，统计已审、未审及各状态数量。它只验证人工参考文件与录像的绑定完整性，不证明标签内容正确，也不计算机器准确率。未审帧必须保留，不能用相邻状态或机器预测补齐。
+时间字段区分三种语义：`source_timestamp_ms` 是相对原视频首个解码帧的显示时间；`timestamp_ms` 是当前导入窗口内、以窗口首帧为零点的相对时间；`pts` 是原视频显示时间戳整数，必须与 `timebase` 一起解释。PNG 序列没有原视频 PTS，不能补造原片时间。验证会逐帧核对 session、源文件哈希、源帧号、PTS/时基、时间戳和像素哈希，统计已审、未审及各状态数量。它只验证人工参考文件与录像的绑定完整性，不证明标签内容正确，也不计算机器准确率。未审帧必须保留，不能用相邻状态或机器预测补齐。

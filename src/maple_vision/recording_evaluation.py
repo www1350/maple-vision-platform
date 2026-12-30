@@ -2173,7 +2173,10 @@ def verify_state_labels(recording: Path, labels: Path) -> dict[str, Any]:
         if (
             not isinstance(entry, dict)
             or set(entry) != {*identity, "state", "note"}
-            or any(entry.get(key) != value for key, value in identity.items())
+            or any(
+                type(entry.get(key)) is not type(value) or entry.get(key) != value
+                for key, value in identity.items()
+            )
         ):
             raise ValueError("six-state frame identity differs from the source recording")
         state = entry["state"]
