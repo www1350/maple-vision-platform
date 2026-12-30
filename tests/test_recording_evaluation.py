@@ -1426,11 +1426,10 @@ def test_six_state_template_is_source_bound_and_never_prefills_labels(tmp_path):
     output = tmp_path / "six-state-labels.json"
     template = recording_evaluation.create_state_label_template(recording, output)
     assert template["kind"] == "recording_six_state_labels"
-    assert template["domain"] == "game_recording"
+    assert template["domain"] is None
     assert template["reviewer"] is None
     assert [row["source_sequence"] for row in template["frames"]] == [5, 6, 7]
     assert all(row["state"] is None for row in template["frames"])
-    assert recording_evaluation.verify_state_labels(recording, output) if False else True
 
 
 def test_six_state_labels_validate_reviewed_unknown_and_unreviewed_separately(tmp_path):
@@ -1479,6 +1478,7 @@ def test_six_state_label_cli_creates_and_verifies_template(tmp_path, capsys):
     output = tmp_path / "six-state-labels.json"
     assert main(["recording", "state-labels", str(recording), "--output", str(output)]) == 0
     document = json.loads(output.read_text())
+    document["domain"] = "game_recording"
     document["reviewer"] = "reviewer"
     document["frames"][0]["state"] = "combat"
     output.write_text(json.dumps(document))
