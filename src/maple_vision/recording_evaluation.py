@@ -2104,7 +2104,7 @@ def create_state_label_template(recording: Path, output: Path) -> dict[str, Any]
         "session_id": manifest["session_id"],
         "source_sha256": manifest["source_sha256"],
         "manifest_sha256": hashlib.sha256(canonical_json(manifest).encode("utf-8")).hexdigest(),
-        "domain": "game_recording",
+        "domain": None,
         "reviewer": None,
         "frames": frames,
     }
@@ -2178,7 +2178,7 @@ def verify_state_labels(recording: Path, labels: Path) -> dict[str, Any]:
             raise ValueError("six-state frame identity differs from the source recording")
         state = entry["state"]
         note = entry["note"]
-        if state is not None and state not in SIX_STATE_LABELS:
+        if state is not None and (not isinstance(state, str) or state not in SIX_STATE_LABELS):
             raise ValueError("invalid six-state label")
         if (
             not isinstance(note, str)
