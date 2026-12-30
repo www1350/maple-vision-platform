@@ -1526,11 +1526,14 @@ def test_six_state_frame_identity_rejects_boolean_pts_alias(tmp_path):
     document = recording_evaluation.create_state_label_template(recording, output)
     document["domain"] = "game_recording"
     document["reviewer"] = "independent reviewer"
+    manifest = recording_evaluation._validated_manifest(recording)
     clock = Fraction(
-        document["frames"][0]["pts"] * recording_evaluation._validated_manifest(recording)["video_clock"]["numerator"],
-        recording_evaluation._validated_manifest(recording)["video_clock"]["denominator"],
+        manifest["video_clock"]["numerator"],
+        manifest["video_clock"]["denominator"],
     )
-    assert document["frames"][0]["source_timestamp_ms"] == round(clock * 1000)
+    assert document["frames"][0]["source_timestamp_ms"] == round(
+        document["frames"][0]["pts"] * clock * 1000
+    )
     document["frames"][0]["pts"] = False
     output.write_text(json.dumps(document))
     with pytest.raises(ValueError, match="frame identity"):
