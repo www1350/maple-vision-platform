@@ -280,3 +280,16 @@ python -m maple_vision recording render-reviewed-events \
 `python -m maple_vision recording audit-route SESSION LABELS examples/navigation/cms-east-hill.json REPORT`
 
 使用上面的逐帧标注表。报告列出相邻采样帧中地图名改变的位置、两帧时间以及资料图是否登记该方向的直达出口。连续相同的地图只计作停留。报告保留资料图以外的地图名和无匹配边的变化。两帧之间可能经过未采样的地图，时间区间也只是观测边界。此检查使用人工标注，不能据此计算自动识图准确率或证明角色使用了某个出口。
+
+
+## 六状态人工参考
+
+`recording state-labels` 为已导入录像创建逐帧人工参考模板，覆盖 `patrol`、`combat`、`pickup`、`return`、`death_revive`、`stuck_recovery` 六种状态，并允许显式 `unknown`。`state=null` 表示尚未复核，与人工确认后的 `unknown` 严格区分。模板不会运行检测器、读取模型输出或预填任何状态。
+
+人工审阅者填写 `reviewer` 和每帧 `state` 后，可运行：
+
+```bash
+python -m maple_vision recording verify-state-labels artifacts/clip labels.json
+```
+
+验证会逐帧核对 session、源文件哈希、源帧号、PTS/时基、时间戳和像素哈希，统计已审、未审及各状态数量。它只验证人工参考文件与录像的绑定完整性，不证明标签内容正确，也不计算机器准确率。未审帧必须保留，不能用相邻状态或机器预测补齐。
