@@ -2056,6 +2056,24 @@ _STATE_LABEL_FIELDS = {
 }
 
 
+def _state_label_source_timestamp_ms(manifest: dict[str, Any], item: dict[str, Any]) -> int | None:
+    """Return source-relative media time only when the source clock is known."""
+    if manifest["timebase"] == "video_presentation_ticks":
+        first_pts = manifest["frames"][0]["pts"]
+        clock = Fraction(
+            manifest["video_clock"]["numerator"],
+            manifest["video_clock"]["denominator"],
+        )
+        return round((item["pts"] - first_pts) * clock * 1000)
+    if (
+        manifest["source_kind"] == "mp4"
+        and manifest["timebase"] == "nominal_fps_video_metadata"
+    ):
+        source_frame = manifest.get("source_start_frame", 0) + item["sequence"]
+        return round(Fraction(source_frame * 1000, 1) / Fraction(str(manifest["fps"])))
+    return None
+
+
 def create_state_label_template(recording: Path, output: Path) -> dict[str, Any]:
     """Create a source-bound, entirely unreviewed six-state frame template."""
     recording, output = Path(recording), Path(output)
@@ -2067,27 +2085,9 @@ def create_state_label_template(recording: Path, output: Path) -> dict[str, Any]
     if manifest["frame_count"] > MAX_FRAMES:
         raise ValueError("state labeling supports at most 5000 imported frames")
     source_start = manifest.get("source_start_frame", 0)
-    first_pts = manifest["frames"][0].get("pts")
-    clock = (
-        Fraction(
-            manifest["video_clock"]["numerator"],
-            manifest["video_clock"]["denominator"],
-        )
-        if manifest["timebase"] == "video_presentation_ticks"
-        else None
-    )
     frames = []
     for item in manifest["frames"]:
-        source_timestamp_ms = (
-            round((item["pts"] - first_pts) * clock * 1000)
-            if clock is not None
-            else (
-                item["timestamp_ms"]
-                if manifest["source_kind"] == "mp4"
-                and manifest["timebase"] == "nominal_fps_video_metadata"
-                else None
-            )
-        )
+        source_timestamp_ms = _state_label_source_timestamp_ms(manifest, item)
         frames.append(
             {
                 "sequence": item["sequence"],
@@ -2150,25 +2150,7 @@ def verify_state_labels(recording: Path, labels: Path) -> dict[str, Any]:
     counts: Counter[str] = Counter()
     for entry, item in zip(frames, manifest["frames"], strict=True):
         source_start = manifest.get("source_start_frame", 0)
-        clock = (
-            Fraction(
-                manifest["video_clock"]["numerator"],
-                manifest["video_clock"]["denominator"],
-            )
-            if manifest["timebase"] == "video_presentation_ticks"
-            else None
-        )
-        first_pts = manifest["frames"][0].get("pts")
-        source_timestamp_ms = (
-            round((item["pts"] - first_pts) * clock * 1000)
-            if clock is not None
-            else (
-                item["timestamp_ms"]
-                if manifest["source_kind"] == "mp4"
-                and manifest["timebase"] == "nominal_fps_video_metadata"
-                else None
-            )
-        )
+        source_timestamp_ms = _state_label_source_timestamp_ms(manifest, item)
         identity = {
             "sequence": item["sequence"],
             "source_sequence": source_start + item["sequence"],

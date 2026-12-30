@@ -1525,7 +1525,9 @@ def test_six_state_frame_identity_rejects_boolean_pts_alias(tmp_path):
     document = recording_evaluation.create_state_label_template(recording, output)
     document["domain"] = "game_recording"
     document["reviewer"] = "independent reviewer"
+    first_pts = document["frames"][0]["pts"]
     document["frames"][0]["pts"] = False
+    assert document["frames"][0]["source_timestamp_ms"] == 0
     output.write_text(json.dumps(document))
     with pytest.raises(ValueError, match="frame identity"):
         recording_evaluation.verify_state_labels(recording, output)
