@@ -280,3 +280,18 @@ python -m maple_vision recording render-reviewed-events \
 `python -m maple_vision recording audit-route SESSION LABELS examples/navigation/cms-east-hill.json REPORT`
 
 使用上面的逐帧标注表。报告列出相邻采样帧中地图名改变的位置、两帧时间以及资料图是否登记该方向的直达出口。连续相同的地图只计作停留。报告保留资料图以外的地图名和无匹配边的变化。两帧之间可能经过未采样的地图，时间区间也只是观测边界。此检查使用人工标注，不能据此计算自动识图准确率或证明角色使用了某个出口。
+
+
+## 逐帧来源绑定轨迹
+
+`observe_recording()` 同时输出 `trace.jsonl`，每行对应一个已验证的源帧。它与 `observations.jsonl` 分开保存，避免改变旧观察记录结构。
+
+每行包含：
+- `session_id`、原始 `source_name`、完整源文件 SHA-256；
+- 原始源帧编号（窗口起点加窗口内序号）；
+- 可用时的原始 PTS，以及明确的 `timestamp_source`；
+- 规范化帧 PNG 哈希；
+- 检测器实现类型标识和配置描述哈希；
+- 本帧观测状态。未知状态照实写为 `unknown`，不会根据相邻帧补齐。
+
+报告同时保存 `trace_sha256`、轨迹 schema 版本和检测器配置描述哈希。该轨迹用于证明“哪份源录像的哪一帧由哪个检测器描述产生了什么输出”，不等于人工真值，不计算识别准确率，也不把检测框升级为六状态标签。检测器类型标识是运行时类型名，不是对源代码仓库提交的密码学证明；模型自身的 manifest/权重身份仍由模型 manifest 单独记录。
