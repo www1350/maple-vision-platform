@@ -822,7 +822,7 @@ def observe_recording(
                             "state": observation.status.value,
                         }
                     )
-                    + "\\n"
+                    + "\n"
                 )
                 stream.write(
                     canonical_json(
