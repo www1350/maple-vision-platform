@@ -222,6 +222,16 @@ def _parser() -> argparse.ArgumentParser:
     )
     movement_labels.add_argument("path", type=Path)
     movement_labels.add_argument("--output", type=Path, required=True)
+    state_labels = recording_commands.add_parser(
+        "state-labels", help="create a source-bound, initially unreviewed six-state template"
+    )
+    state_labels.add_argument("path", type=Path)
+    state_labels.add_argument("--output", type=Path, required=True)
+    verify_state_labels_command = recording_commands.add_parser(
+        "verify-state-labels", help="validate six-state human labels against source frames"
+    )
+    verify_state_labels_command.add_argument("path", type=Path)
+    verify_state_labels_command.add_argument("labels", type=Path)
     actor_labels = recording_commands.add_parser(
         "actor-labels", help="create source-bound, initially unreviewed target identity labels"
     )
@@ -1400,6 +1410,14 @@ def _extended(args: argparse.Namespace) -> dict[str, Any]:
         from .recording_evaluation import assess_strike_readiness
 
         return assess_strike_readiness(args.requirements, args.verified_case, args.output)
+    if args.command == "recording" and args.operation == "state-labels":
+        from .recording_evaluation import create_state_label_template
+
+        return create_state_label_template(args.path, args.output)
+    if args.command == "recording" and args.operation == "verify-state-labels":
+        from .recording_evaluation import verify_state_labels
+
+        return verify_state_labels(args.path, args.labels)
     if args.command == "recording" and args.operation == "review-events":
         from .recording_evaluation import review_events
 
