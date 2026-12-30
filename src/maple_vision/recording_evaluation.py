@@ -2081,7 +2081,12 @@ def create_state_label_template(recording: Path, output: Path) -> dict[str, Any]
         source_timestamp_ms = (
             round((item["pts"] - first_pts) * clock * 1000)
             if clock is not None
-            else item["timestamp_ms"]
+            else (
+                item["timestamp_ms"]
+                if manifest["source_kind"] == "mp4"
+                and manifest["timebase"] == "nominal_fps_video_metadata"
+                else None
+            )
         )
         frames.append(
             {
@@ -2157,7 +2162,12 @@ def verify_state_labels(recording: Path, labels: Path) -> dict[str, Any]:
         source_timestamp_ms = (
             round((item["pts"] - first_pts) * clock * 1000)
             if clock is not None
-            else item["timestamp_ms"]
+            else (
+                item["timestamp_ms"]
+                if manifest["source_kind"] == "mp4"
+                and manifest["timebase"] == "nominal_fps_video_metadata"
+                else None
+            )
         )
         identity = {
             "sequence": item["sequence"],

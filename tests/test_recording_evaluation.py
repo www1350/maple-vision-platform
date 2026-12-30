@@ -1431,6 +1431,9 @@ def test_six_state_template_is_source_bound_and_never_prefills_labels(tmp_path):
     assert template["reviewer"] is None
     assert [row["source_sequence"] for row in template["frames"]] == [5, 6, 7]
     assert all(row["state"] is None for row in template["frames"])
+    assert all(row["pts"] is None for row in template["frames"])
+    assert all(row["source_timestamp_ms"] is None for row in template["frames"])
+    assert [row["timestamp_ms"] for row in template["frames"]] == [0, 100, 200]
 
 
 def test_six_state_labels_validate_reviewed_unknown_and_unreviewed_separately(tmp_path):
