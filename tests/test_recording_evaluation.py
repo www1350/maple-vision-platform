@@ -1491,6 +1491,43 @@ def test_six_state_frame_identity_rejects_boolean_integer_aliases(tmp_path, fiel
         recording_evaluation.verify_state_labels(recording, output)
 
 
+def test_six_state_frame_identity_rejects_boolean_pts_alias(tmp_path):
+    av = pytest.importorskip("av")
+    from fractions import Fraction
+
+    source = tmp_path / "six-state-pts.mp4"
+    clock = Fraction(1, 1000)
+    with av.open(str(source), "w", format="mp4") as writer:
+        stream = writer.add_stream("mpeg4", rate=25)
+        stream.width, stream.height = 64, 48
+        stream.pix_fmt = "yuv420p"
+        stream.codec_context.time_base = clock
+        for pts in (0, 40):
+            frame = av.VideoFrame.from_image(Image.new("RGB", (64, 48), (pts, 2, 3)))
+            frame.pts, frame.time_base = pts, clock
+            for packet in stream.encode(frame):
+                writer.mux(packet)
+        for packet in stream.encode():
+            writer.mux(packet)
+    recording = tmp_path / "six-state-pts-recording"
+    import_recording(
+        source,
+        recording,
+        source_uri="urn:self:authored:six-state-pts",
+        permission="self_authored",
+        license="CC0",
+        presentation_time=True,
+    )
+    output = tmp_path / "six-state-pts-labels.json"
+    document = recording_evaluation.create_state_label_template(recording, output)
+    document["domain"] = "game_recording"
+    document["reviewer"] = "independent reviewer"
+    document["frames"][0]["pts"] = False
+    output.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="frame identity"):
+        recording_evaluation.verify_state_labels(recording, output)
+
+
 def test_six_state_label_cli_creates_and_verifies_template(tmp_path, capsys):
     source = tmp_path / "six-state-source"
     source.mkdir()
