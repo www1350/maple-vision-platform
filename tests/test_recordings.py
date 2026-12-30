@@ -434,3 +434,36 @@ def test_exact_pts_window_replay_report_preserves_source_timing(variable_rate_mp
     assert report["frames_processed"] == 2
     assert report["timing_accuracy"] == "source_pts"
     assert report["action_execution"] == "none"
+
+def test_replay_trace_binds_source_frames_pts_and_implementation(variable_rate_mp4, tmp_path):
+    recording = tmp_path / "exact-window"
+    ingest(
+        variable_rate_mp4,
+        recording,
+        fps=None,
+        presentation_time=True,
+        start_frame=2,
+        max_frames=2,
+    )
+    manifest = json.loads((recording / "manifest.json").read_text())
+    output = tmp_path / "observed-window"
+    report = observe_recording(recording, output)
+    trace = [
+        json.loads(line) for line in (output / "trace.jsonl").read_text().splitlines()
+    ]
+    assert report["trace_schema_version"] == 1
+    assert report["trace_sha256"]
+    assert len(trace) == 2
+    assert [row["source_frame_number"] for row in trace] == [2, 3]
+    assert [row["source_pts"] for row in trace] == [
+        item["pts"] for item in manifest["frames"]
+    ]
+    assert all(row["timestamp_source"] == "source_pts" for row in trace)
+    assert all(row["source_sha256"] == manifest["source_sha256"] for row in trace)
+    assert all(row["session_id"] == manifest["session_id"] for row in trace)
+    assert all(row["implementation_identity_sha256"] for row in trace)
+    assert all(
+        row["frame_sha256"] == item["sha256"]
+        for row, item in zip(trace, manifest["frames"], strict=True)
+    )
+
