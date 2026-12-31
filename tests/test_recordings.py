@@ -464,4 +464,3 @@ def test_replay_trace_binds_source_frames_pts_and_implementation(variable_rate_m
         row["frame_sha256"] == item["sha256"]
         for row, item in zip(trace, manifest["frames"], strict=True)
     )
-
