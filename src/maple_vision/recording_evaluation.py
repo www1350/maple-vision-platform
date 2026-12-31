@@ -2056,9 +2056,7 @@ _STATE_LABEL_FIELDS = {
 }
 
 
-def _state_label_source_timestamp_ms(
-    manifest: dict[str, Any], item: dict[str, Any]
-) -> int | None:
+def _state_label_source_timestamp_ms(manifest: dict[str, Any], item: dict[str, Any]) -> int | None:
     """Return source-relative media time only when the source clock is known."""
     if manifest["timebase"] == "video_presentation_ticks":
         clock = Fraction(
@@ -2066,10 +2064,7 @@ def _state_label_source_timestamp_ms(
             manifest["video_clock"]["denominator"],
         )
         return round(item["pts"] * clock * 1000)
-    if (
-        manifest["source_kind"] == "mp4"
-        and manifest["timebase"] == "nominal_fps_video_metadata"
-    ):
+    if manifest["source_kind"] == "mp4" and manifest["timebase"] == "nominal_fps_video_metadata":
         source_frame = manifest.get("source_start_frame", 0) + item["sequence"]
         return round(Fraction(source_frame * 1000, 1) / Fraction(str(manifest["fps"])))
     return None

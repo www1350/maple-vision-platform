@@ -454,16 +454,11 @@ def test_replay_trace_binds_source_frames_pts_and_implementation(variable_rate_m
     assert report["trace_sha256"]
     assert len(trace) == 2
     assert [row["source_frame_number"] for row in trace] == [2, 3]
-    assert [row["source_pts"] for row in trace] == [
-        item["pts"] for item in manifest["frames"]
-    ]
+    assert [row["source_pts"] for row in trace] == [item["pts"] for item in manifest["frames"]]
     assert all(row["timestamp_source"] == "source_pts" for row in trace)
     assert all(row["source_sha256"] == manifest["source_sha256"] for row in trace)
     assert all(row["session_id"] == manifest["session_id"] for row in trace)
-    assert all(
-        row["implementation_identity"].endswith(":synthetic-palette-v2")
-        for row in trace
-    )
+    assert all(row["implementation_identity"].endswith(":synthetic-palette-v2") for row in trace)
     assert all(row["detector_configuration_sha256"] for row in trace)
     assert all(
         row["frame_sha256"] == item["sha256"]
