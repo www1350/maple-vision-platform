@@ -280,3 +280,35 @@ python -m maple_vision recording render-reviewed-events \
 `python -m maple_vision recording audit-route SESSION LABELS examples/navigation/cms-east-hill.json REPORT`
 
 使用上面的逐帧标注表。报告列出相邻采样帧中地图名改变的位置、两帧时间以及资料图是否登记该方向的直达出口。连续相同的地图只计作停留。报告保留资料图以外的地图名和无匹配边的变化。两帧之间可能经过未采样的地图，时间区间也只是观测边界。此检查使用人工标注，不能据此计算自动识图准确率或证明角色使用了某个出口。
+
+
+## 六状态人工参考
+
+`recording state-labels` 为已导入录像创建逐帧人工参考模板，覆盖 `patrol`、`combat`、`pickup`、`return`、`death_revive`、`stuck_recovery` 六种状态，并允许显式 `unknown`。`state=null` 表示尚未复核，与人工确认后的 `unknown` 严格区分。模板不会运行检测器、读取模型输出或预填任何状态。
+
+人工审阅者必须明确填写顶层 `domain="game_recording"` 和非空 `reviewer`，再逐帧填写 `state`。模板初始的 domain、reviewer 和所有 state 均为空；未明确确认素材属于真实游戏录像的模板会被验证器拒绝。可执行流程如下：
+
+```bash
+# 1. 为已导入录像创建空白模板；输出必须放在录像目录之外
+python -m maple_vision recording state-labels artifacts/clip --output artifacts/clip-labels.json
+# 2. 人工编辑 clip-labels.json：明确填写 domain、reviewer 和每帧 state
+#    未审帧保持 null；只有人工确认无法判断时才填 unknown
+# 3. 验证标签与原始录像、帧身份和像素哈希的绑定
+python -m maple_vision recording verify-state-labels artifacts/clip artifacts/clip-labels.json
+```
+
+时间字段区分三种语义：`source_timestamp_ms` 是可确认的原视频显示时间：PTS 视频使用原始 `pts × timebase`，以媒体 PTS=0 为时间原点；无 PTS 但有源视频帧率元数据的 MP4 使用原始源帧号除以该帧率。PNG 序列、以及仅由用户指定帧率建立时间轴的素材，该字段为 `null`，不把导入工具生成的时间当作原片时间。`timestamp_ms` 始终是当前导入窗口内、以窗口首帧为零点的相对时间；`pts` 是原视频显示时间戳整数，必须与 `timebase` 一起解释。验证会逐帧核对 session、源文件哈希、源帧号、PTS/时基、时间戳和像素哈希，统计已审、未审及各状态数量。它只验证人工参考文件与录像的绑定完整性，不证明标签内容正确，也不计算机器准确率。未审帧必须保留，不能用相邻状态或机器预测补齐。
+
+## 逐帧来源绑定轨迹
+
+`observe_recording()` 同时输出 `trace.jsonl`，每行对应一个已验证的源帧。它与 `observations.jsonl` 分开保存，避免改变旧观察记录结构。
+
+每行包含：
+- `session_id`、原始 `source_name`，以及按来源类型解释的 SHA-256：MP4 为完整原片文件哈希；PNG 目录为本次选中 PNG 输入集合的规范摘要，不代表整个目录或不存在的原片哈希；
+- 原始源帧编号（窗口起点加窗口内序号）；
+- 可用时的原始 PTS，以及明确的 `timestamp_source`；
+- 规范化帧 PNG 哈希；
+- 检测器运行时类型标识和配置描述哈希。它们只标识实现类别及被序列化的配置描述，不证明完整源码提交、依赖环境或全部运行时参数；
+- 本帧观测状态。未知状态照实写为 `unknown`，不会根据相邻帧补齐。
+
+报告同时保存 `trace_sha256`、轨迹 schema 版本和检测器配置描述哈希。该轨迹绑定“哪份来源输入的哪一帧由哪类检测器及其记录的配置描述产生了什么输出”，不等于人工真值，不计算识别准确率，也不把检测框升级为六状态标签。检测器类型标识是运行时类型名，不是对源代码仓库提交的密码学证明；模型自身的 manifest/权重身份仍由模型 manifest 单独记录。

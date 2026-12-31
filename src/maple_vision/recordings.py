@@ -764,11 +764,23 @@ def observe_recording(
         detector_metadata["model_manifest"] = asdict(model_manifest)
         detector_metadata["confidence_threshold"] = getattr(detector, "confidence_threshold", None)
         detector_metadata["iou_threshold"] = getattr(detector, "iou_threshold", None)
+    detector_type = type(baseline if baseline is not None else detector)
+    implementation_identity = f"{detector_type.__module__}.{detector_type.__qualname__}:{source_id}"
+    detector_configuration_sha256 = _sha(canonical_json(detector_metadata).encode("utf-8"))
     statuses: Counter[str] = Counter()
     classes: Counter[str] = Counter()
     with_detections = 0
     with _new_output(output, root) as (stage, destination):
-        with (stage / "observations.jsonl").open("x", encoding="utf-8") as stream:
+        with (
+            (stage / "observations.jsonl").open("x", encoding="utf-8") as stream,
+            (stage / "trace.jsonl").open("x", encoding="utf-8") as trace_stream,
+        ):
+            source_start_frame = manifest.get("source_start_frame", 0)
+            timestamp_source = (
+                "source_pts"
+                if manifest["timebase"] == "video_presentation_ticks"
+                else manifest["timebase"]
+            )
             for item in manifest["frames"]:
                 frame = _load_frame(root, item)
                 if baseline is not None:
@@ -796,6 +808,25 @@ def observe_recording(
                 statuses[observation.status.value] += 1
                 classes.update(detection.class_id for detection in observation.detections)
                 with_detections += bool(observation.detections)
+                trace_stream.write(
+                    canonical_json(
+                        {
+                            "schema_version": 1,
+                            "session_id": manifest["session_id"],
+                            "source_name": item["source_name"],
+                            "source_sha256": manifest["source_sha256"],
+                            "source_frame_number": source_start_frame + item["sequence"],
+                            "source_pts": item.get("pts"),
+                            "timestamp_source": timestamp_source,
+                            "timestamp_ms": item["timestamp_ms"],
+                            "frame_sha256": item["sha256"],
+                            "implementation_identity": implementation_identity,
+                            "detector_configuration_sha256": detector_configuration_sha256,
+                            "state": observation.status.value,
+                        }
+                    )
+                    + "\n"
+                )
                 stream.write(
                     canonical_json(
                         {
@@ -814,6 +845,9 @@ def observe_recording(
             "detector": source_id,
             "detector_metadata": detector_metadata,
             "observations_sha256": _file_hash(stage / "observations.jsonl"),
+            "trace_schema_version": 1,
+            "trace_sha256": _file_hash(stage / "trace.jsonl"),
+            "detector_configuration_sha256": detector_configuration_sha256,
             "frames_processed": manifest["frame_count"],
             "frames_with_detections": with_detections,
             "status_counts": dict(sorted(statuses.items())),

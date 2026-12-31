@@ -2039,3 +2039,157 @@ def assess_strike_readiness(
     }
     _write(output, report)
     return report
+
+
+SIX_STATE_LABELS = frozenset(
+    {"patrol", "combat", "pickup", "return", "death_revive", "stuck_recovery", "unknown"}
+)
+_STATE_LABEL_FIELDS = {
+    "schema_version",
+    "kind",
+    "session_id",
+    "source_sha256",
+    "manifest_sha256",
+    "domain",
+    "reviewer",
+    "frames",
+}
+
+
+def _state_label_source_timestamp_ms(manifest: dict[str, Any], item: dict[str, Any]) -> int | None:
+    """Return source-relative media time only when the source clock is known."""
+    if manifest["timebase"] == "video_presentation_ticks":
+        if type(item.get("pts")) is not int:
+            raise ValueError("frame PTS must be an integer")
+        pts: int = item["pts"]
+        clock = Fraction(
+            manifest["video_clock"]["numerator"],
+            manifest["video_clock"]["denominator"],
+        )
+        return round(pts * clock * 1000)
+    if manifest["source_kind"] == "mp4" and manifest["timebase"] == "nominal_fps_video_metadata":
+        source_frame = manifest.get("source_start_frame", 0) + item["sequence"]
+        return round(Fraction(source_frame * 1000, 1) / Fraction(str(manifest["fps"])))
+    return None
+
+
+def create_state_label_template(recording: Path, output: Path) -> dict[str, Any]:
+    """Create a source-bound, entirely unreviewed six-state frame template."""
+    recording, output = Path(recording), Path(output)
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"state label output already exists: {output}")
+    if output.resolve().is_relative_to(recording.resolve()):
+        raise ValueError("write state labels outside the source recording")
+    manifest = _validated_manifest(recording)
+    if manifest["frame_count"] > MAX_FRAMES:
+        raise ValueError("state labeling supports at most 5000 imported frames")
+    source_start = manifest.get("source_start_frame", 0)
+    frames = []
+    for item in manifest["frames"]:
+        source_timestamp_ms = _state_label_source_timestamp_ms(manifest, item)
+        frames.append(
+            {
+                "sequence": item["sequence"],
+                "source_sequence": source_start + item["sequence"],
+                "timestamp_ms": item["timestamp_ms"],
+                "source_timestamp_ms": source_timestamp_ms,
+                "pts": item.get("pts"),
+                "timebase": manifest["timebase"],
+                "source_name": item["source_name"],
+                "frame_sha256": item["sha256"],
+                "rgb_sha256": item["rgb_sha256"],
+                "state": None,
+                "note": "",
+            }
+        )
+    document = {
+        "schema_version": 1,
+        "kind": "recording_six_state_labels",
+        "session_id": manifest["session_id"],
+        "source_sha256": manifest["source_sha256"],
+        "manifest_sha256": hashlib.sha256(canonical_json(manifest).encode("utf-8")).hexdigest(),
+        "domain": None,
+        "reviewer": None,
+        "frames": frames,
+    }
+    _write(output, document)
+    return document
+
+
+def verify_state_labels(recording: Path, labels: Path) -> dict[str, Any]:
+    """Validate independent human labels without running or consulting inference."""
+    recording, labels = Path(recording), Path(labels)
+    manifest = _validated_manifest(recording)
+    raw = read_regular(labels, MAX_LABEL_BYTES, "six-state labels")
+    document = strict_json(raw.decode("utf-8"))
+    if (
+        not isinstance(document, dict)
+        or set(document) != _STATE_LABEL_FIELDS
+        or type(document.get("schema_version")) is not int
+        or document["schema_version"] != 1
+        or document["kind"] != "recording_six_state_labels"
+        or document["session_id"] != manifest["session_id"]
+        or document["source_sha256"] != manifest["source_sha256"]
+        or document["manifest_sha256"]
+        != hashlib.sha256(canonical_json(manifest).encode("utf-8")).hexdigest()
+        or document["domain"] != "game_recording"
+    ):
+        raise ValueError("six-state labels are not bound to this game recording")
+    reviewer = document["reviewer"]
+    if (
+        not isinstance(reviewer, str)
+        or not reviewer.strip()
+        or len(reviewer) > 128
+        or any(ord(character) < 32 for character in reviewer)
+    ):
+        raise ValueError("six-state labels require a reviewer identity")
+    frames = document["frames"]
+    if not isinstance(frames, list) or len(frames) != manifest["frame_count"]:
+        raise ValueError("six-state labels must inventory every imported frame")
+    counts: Counter[str] = Counter()
+    for entry, item in zip(frames, manifest["frames"], strict=True):
+        source_start = manifest.get("source_start_frame", 0)
+        source_timestamp_ms = _state_label_source_timestamp_ms(manifest, item)
+        identity = {
+            "sequence": item["sequence"],
+            "source_sequence": source_start + item["sequence"],
+            "timestamp_ms": item["timestamp_ms"],
+            "source_timestamp_ms": source_timestamp_ms,
+            "pts": item.get("pts"),
+            "timebase": manifest["timebase"],
+            "source_name": item["source_name"],
+            "frame_sha256": item["sha256"],
+            "rgb_sha256": item["rgb_sha256"],
+        }
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {*identity, "state", "note"}
+            or any(
+                type(entry.get(key)) is not type(value) or entry.get(key) != value
+                for key, value in identity.items()
+            )
+        ):
+            raise ValueError("six-state frame identity differs from the source recording")
+        state = entry["state"]
+        note = entry["note"]
+        if state is not None and (not isinstance(state, str) or state not in SIX_STATE_LABELS):
+            raise ValueError("invalid six-state label")
+        if (
+            not isinstance(note, str)
+            or len(note) > 512
+            or any(ord(character) < 32 and character not in "\\t" for character in note)
+        ):
+            raise ValueError("invalid six-state review note")
+        counts["unreviewed" if state is None else state] += 1
+    return {
+        "kind": "recording_six_state_label_validation",
+        "session_id": manifest["session_id"],
+        "source_sha256": manifest["source_sha256"],
+        "reviewer": reviewer,
+        "frames": manifest["frame_count"],
+        "reviewed": manifest["frame_count"] - counts["unreviewed"],
+        "unreviewed": counts["unreviewed"],
+        "state_counts": dict(sorted(counts.items())),
+        "labels_sha256": hashlib.sha256(raw).hexdigest(),
+        "inference_used": False,
+    }
